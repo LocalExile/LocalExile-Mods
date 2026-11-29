@@ -5,7 +5,7 @@
 > (or comment on this mod's pull request) with what you saw, where, and the output of `/loot why` or `/loot stats`.
 > `/loot off` switches back to the server's own loot at any time, so the two can be compared in the same map.
 
-> **Works with:** LocalExile 0.7.0-beta. Mods that change drops (Exciting Items and the like) still get to change what this mod rolls.  
+> **Works with:** LocalExile 0.7.0-beta and 0.7.1-beta. Mods that change drops (Exciting Items and the like) still get to change what this mod rolls.  
 > **Replaces:** mods that reweight the server's own roll (lootweights, currencyloot, itemquantity, itemrarity) have no effect on what this mod rolls; use its settings instead.  
 > **Chests and strongboxes** are rolled by this mod only on a LocalExile that has the `GameEvents.ChestDrops` event; otherwise they keep the server's loot.
 
@@ -20,6 +20,8 @@
 | Currency weights | a 2013-14 weight table, checked against 19,995 Emperor's Luck sets | medium |
 | Divination cards by area | the community's Divcord and stacked-deck sheets | medium |
 | Base rarity chances (0.04% unique, 1.2% rare, 8% magic) | worked back from one old test; not published | low: tune by feel |
+| Map tiers from kills (the area's tier, +1 from magic and rare monsters, up to +2 from bosses; no Nightmare Map inside one) | the wiki | medium |
+| Extra map chances inside maps, the share of lower tiers, unique and Originator map chances | not published | guesses |
 | Stack sizes, party bonus, rare monsters' reward modifiers | not published | guesses |
 
 Rolls a killed monster's ordinary loot the way the real game does, in place of the server's own roll.
@@ -59,10 +61,21 @@ For each kill:
   same number of orbs over time, fewer piles.
 - **Rare monsters' reward modifiers.** 8% of rare monsters turn all their ordinary drops into currency, cards, maps,
   scarabs, gems, jewels, rings, amulets or utility flasks, or drop everything one rarity higher, twice, or with quality.
+- **Maps** (settings group "maps"). The server still decides when its own maps drop (its chance, Atlas and Voidstone
+  bonuses). In maps this mod adds more: each kill has a chance of a map of the area's tier (0.5% normal, 1.5% magic,
+  5% rare, 50% unique monsters and map bosses), about four more maps a map. Every map drop is then rolled, as in the real game: mostly the area's own tier, sometimes lower
+  ("lower": weights for 0, 1, 2, 3, 4 tiers lower), one tier higher from magic (10%) and rare (20%) monsters, and
+  from unique monsters one (35%) or two (10%) tiers higher. 1.5% become a unique map of that tier or lower. Tier 16
+  maps dropped in tier 16 areas are Originator influenced 10% of the time, and "nightmareChance" (0 by default, so
+  only Voidstones make them) turns some into Nightmare (tier 17) maps. A Nightmare Map never drops inside a tier 17
+  map (it becomes tier 16), as in the game.
+- **Heist's experimented bases** (Micro-Distillery Belt and the like) drop only in Heist, as in the retail game: outside
+  it one becomes an ordinary base of its class, keeping its modifiers (setting "heistBasesOutsideHeist", 0 by default).
 
 ## Left to the server
 
-Boss drop tables and first-kill bonuses, league rewards, map drops, gold, and scarabs in maps.
+Boss drop tables and first-kill bonuses, league rewards, when the server's own maps drop (their chance, Atlas and
+Voidstone bonuses), gold, and scarabs in maps.
 
 ## Commands
 

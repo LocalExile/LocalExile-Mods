@@ -4,7 +4,7 @@
     "enabled": {
       "type": "bool",
       "default": true,
-      "label": "Loot Rework rolls the loot",
+      "label": "Real Loot rolls the loot",
       "description": "Off: the server's own loot system rolls, as if the mod were not there. /loot off does the same until the server restarts.",
       "applies": "now"
     },
@@ -391,6 +391,15 @@
       "description": "Bases matching this only drop through the HeistEquipment pool (Micro-Distillery Belt is BeltE1). Empty: they drop as ordinary bases.",
       "applies": "now"
     },
+    "heistBasesOutsideHeist": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "label": "Heist bases outside Heist: chance they stay (%)",
+      "description": "Heist's experimented bases (Micro-Distillery Belt, Mechalarm Belt, the E1-E3 weapons and armours) drop only in Heist in the real game. Outside a Heist, one that drops from anything (monsters, Tormented Spirits, chests, strongboxes, other mods) becomes an ordinary base of its kind, keeping its rarity and modifiers, unless this chance keeps it. 0: never outside Heist. 100: wherever the server drops them. Uniques are left alone.",
+      "applies": "now"
+    },
     "neverBases": {
       "type": "list",
       "default": [
@@ -593,6 +602,170 @@
           "max": 30,
           "label": "Highest quality from the quality modifier",
           "description": "",
+          "applies": "now"
+        }
+      }
+    },
+    "maps": {
+      "type": "group",
+      "label": "Maps",
+      "description": "The server decides when its own maps drop (its chance, the map's and the Atlas' bonuses, Voidstones turning maps into gold); in maps this mod adds more (the extra map chances below). This decides which map each one is, as in the real game: mostly the map's own tier, sometimes lower ones, one tier higher from magic and rare monsters and up to two from unique monsters and bosses; then some become unique maps, Originator-influenced tier 16 maps or Nightmare (tier 17) maps.",
+      "settings": {
+        "enabled": {
+          "type": "bool",
+          "default": true,
+          "label": "Map tiers as in the real game",
+          "description": "Off: maps drop at the tier the server gives them, and none become unique, Originator or Nightmare maps here.",
+          "applies": "now"
+        },
+        "lower": {
+          "type": "list",
+          "item": {
+            "type": "number",
+            "min": 0
+          },
+          "default": [
+            70,
+            15,
+            8,
+            4,
+            3
+          ],
+          "label": "Lower tiers (weights)",
+          "description": "Weights for the dropped map being 0, 1, 2, 3, 4 ... tiers below the tier the server gave it (never below tier 1). Add more numbers for lower tiers.",
+          "applies": "now"
+        },
+        "magicUp": {
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "label": "Magic monsters: one tier higher",
+          "description": "Chance a magic monster's map is one tier higher.",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "rareUp": {
+          "type": "number",
+          "default": 20,
+          "min": 0,
+          "label": "Rare monsters: one tier higher",
+          "description": "Chance a rare monster's map is one tier higher.",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "uniqueUp": {
+          "type": "number",
+          "default": 35,
+          "min": 0,
+          "label": "Unique monsters: one tier higher",
+          "description": "Chance a unique monster's (a boss's) map is one tier higher.",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "uniqueUpTwo": {
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "label": "Unique monsters: two tiers higher",
+          "description": "Chance a unique monster's map is two tiers higher (checked first).",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "uniqueMapChance": {
+          "type": "number",
+          "default": 1.5,
+          "min": 0,
+          "label": "Unique maps",
+          "description": "Chance a dropped map is a unique map of its tier or lower (the ones the game lets drop).",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "originatorChance": {
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "label": "Originator-influenced maps",
+          "description": "Chance a tier 16 map that drops is influenced by the Originator's Memories.",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "originatorAreaTier": {
+          "type": "integer",
+          "default": 16,
+          "min": 1,
+          "max": 17,
+          "label": "Originator maps from map tier",
+          "description": "Originator-influenced maps drop only in maps of this tier or higher.",
+          "applies": "now"
+        },
+        "nightmareChance": {
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "label": "Nightmare (tier 17) maps: extra chance",
+          "description": "Extra chance (%) a tier 16 map dropped in a tier 16 map is a Nightmare Map. The server already turns some into Nightmare Maps for each socketed Voidstone (0.4% each).",
+          "applies": "now",
+          "max": 100,
+          "unit": "%"
+        },
+        "noNightmareInNightmare": {
+          "type": "bool",
+          "default": true,
+          "label": "No Nightmare Maps inside Nightmare Maps",
+          "description": "As in the real game: a Nightmare Map that drops inside one becomes a tier 16 map.",
+          "applies": "now"
+        },
+        "extraNormal": {
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "label": "Extra maps: normal monsters",
+          "description": "In maps, the chance (%) a normal monster drops a map of the area's tier on top of the server's own map drops (then rolled like any map: lower, higher, unique...). 0 turns it off.",
+          "applies": "now"
+        },
+        "extraMagic": {
+          "type": "number",
+          "default": 1.5,
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "label": "Extra maps: magic monsters",
+          "description": "The same for magic monsters (their maps are one tier higher 10% of the time by default).",
+          "applies": "now"
+        },
+        "extraRare": {
+          "type": "number",
+          "default": 5,
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "label": "Extra maps: rare monsters",
+          "description": "The same for rare monsters (one tier higher 20% of the time by default).",
+          "applies": "now"
+        },
+        "extraUnique": {
+          "type": "number",
+          "default": 50,
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "label": "Extra maps: unique monsters and map bosses",
+          "description": "The same for unique monsters, map bosses included (one tier higher 35% and two tiers higher 10% of the time by default): the usual way up to the next tier.",
+          "applies": "now"
+        },
+        "logMaps": {
+          "type": "bool",
+          "default": true,
+          "label": "Log map drops",
+          "description": "Writes each map drop and what it became to the server log (logs\\live-gateway.log, lines starting \"realloot: map:\").",
           "applies": "now"
         }
       }
