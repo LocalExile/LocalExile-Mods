@@ -1,0 +1,15 @@
+{
+  "id": "crucible",
+  "name": "Crucible weapon trees",
+  "description": "Crucible (3.21) weapon passive trees: the node pool of every weapon base, and the rules that make a tree and allocate it.",
+  "author": "707617459",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.0-beta"
+  ],
+  "kind": "feature",
+  "leagues": "all",
+  "depends": [
+    "Game"
+  ]
+}

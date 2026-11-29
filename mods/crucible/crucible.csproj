@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Crucible weapon trees (README.md): the node pool and the rules that make and allocate a tree. It uses the game
+       module's API, and the static usings a mod's build gives. -->
+
+  <ItemGroup>
+    <Using Include="Program" Static="true" />
+    <Using Include="Game" Static="true" />
+    <!-- The rules' tests, kept with the mod: they need LocalExile's test project, and are not built here until this
+         repository runs tests. -->
+    <Compile Remove="tests\**" />
+  </ItemGroup>
+
+</Project>
