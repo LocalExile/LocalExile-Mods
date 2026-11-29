@@ -1,0 +1,15 @@
+{
+  "id": "realloot",
+  "name": "Real Loot (beta test before a pull request)",
+  "description": "A beta test, asking for feedback: a monster's ordinary loot rolled closer to the retail game, to be proposed for LocalExile itself once players have tried it. How many items a kill drops, each item's rarity (unique, then rare, then magic), what kind of item it is (the game's drop pool shares) and which currency, with the 3.29 rule that magic, rare and unique monsters drop less currency per item. Divination cards by area, chests and strongboxes, party bonus and stacks of common orbs are included. Maps from kills drop as in the retail game: mostly the map's tier, sometimes lower, one tier higher from magic and rare monsters and up to two from bosses, with unique maps, Originator-influenced tier 16 maps and an optional Nightmare (tier 17) chance; maps also drop a little more often inside maps. Heist's experimented bases stay in Heist. Boss tables, when the server's own maps drop, gold and league rewards stay the server's. Every number is a setting. Commands: /loot on | off (switch between this and the server's loot, to compare); /loot sim <kills> [normal|magic|rare|unique] [level]; /loot stats | reset; /loot why. Please report what feels wrong, with /loot why or /loot stats output.",
+  "author": "marshmellion",
+  "version": "0.2.0",
+  "compatibleClientVersions": [
+    "0.7.0-beta",
+    "0.7.1-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ]
+}
