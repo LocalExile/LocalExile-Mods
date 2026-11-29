@@ -72,4 +72,4 @@ only the rule.
 
 Only new drops are changed: an item a player drops from the inventory is never rolled again.
 
-1.0.4 works with LocalExile v0.6.0-beta, v0.6.1-beta and v0.7.0-beta, and leaves a Forbidden Flame's or Flesh's notable alone; earlier 1.0.1 worked with v0.5.2-beta.
+1.0.5 works with LocalExile v0.6.0-beta, v0.6.1-beta, v0.7.0-beta and v0.7.1-beta, and leaves a Forbidden Flame's or Flesh's notable alone; earlier 1.0.1 worked with v0.5.2-beta.

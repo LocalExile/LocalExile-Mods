@@ -40,6 +40,7 @@ None.
 
 ## Works with
 
+1.0.7: LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (the same code as 1.0.5).
 1.0.6: LocalExile v0.6.1-beta and v0.7.0-beta (the same code as 1.0.5).
 1.0.5: LocalExile v0.6.1-beta (the same code as 1.0.4, built against v0.6.1-beta's chat line).
 1.0.4: LocalExile v0.6.0-beta (`Player`, `GameEvents.AreaTick`).

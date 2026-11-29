@@ -29,7 +29,7 @@ gems never supply stats, requirements or skills while the item is a donor.
 
 Requires LocalExile's native skin-transfer implementation and the general `GameEvents.ItemStatSources` interface,
 merged in [LocalExile #1155](https://github.com/LocalExile/LocalExile/pull/1155), and `Player` (0.6.0-beta). Works with
-LocalExile 0.6.0-beta, 0.6.1-beta and 0.7.0-beta.
+LocalExile 0.6.0-beta, 0.6.1-beta, 0.7.0-beta and 0.7.1-beta.
 
 Build with `dotnet build mods/equipmentfusion/equipmentfusion.csproj -p:LocalExileRoot=<matching-checkout>`.
 Install the output in `Mods/Binaries/equipmentfusion/` of that matching server. It starts disabled.

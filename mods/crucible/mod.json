@@ -1,0 +1,15 @@
+{
+  "id": "crucible",
+  "name": "Crucible",
+  "description": "Crucible (3.21): channel in-zone Crucible Forges to reveal and level Passive Skill Trees on weapons and shields, sell-bonus rewards, Geodes and Remnants, and the Forge of the Titans combining bench.",
+  "author": "evrydayjunglist",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.1-beta"
+  ],
+  "kind": "feature",
+  "leagues": "listed",
+  "depends": [
+    "Game"
+  ]
+}

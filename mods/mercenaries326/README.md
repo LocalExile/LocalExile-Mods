@@ -43,4 +43,4 @@ Until your next area change, `/merc326 status` then shows LECE as a vanilla clie
 
 ## Compatibility
 
-Works with LocalExile 0.7.0-beta (requires [LocalExile PR #1639](https://github.com/LocalExile/LocalExile/pull/1639) for permanent mercenaries, Luminary mechanics, and the `CompanionRules` / `CompanionEquip` / `EncounterSpawn` hooks).
+Works with LocalExile 0.7.0-beta and 0.7.1-beta (requires [LocalExile PR #1639](https://github.com/LocalExile/LocalExile/pull/1639) for permanent mercenaries, Luminary mechanics, and the `CompanionRules` / `CompanionEquip` / `EncounterSpawn` hooks).

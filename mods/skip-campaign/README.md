@@ -45,4 +45,4 @@ Editable in Waypoint or `data/mods/skip-campaign.json`:
 
 ## Compatibility
 
-Works with LocalExile **0.7.0-beta** (requires the `GameEvents.CharacterCreated` and `IPlayerWorld` progression hooks merged in [LocalExile PR #1620](https://github.com/LocalExile/LocalExile/pull/1620)). For the in-client character-creation checkbox, enable LECE (formerly NativeMods) in [Waypoint](https://github.com/LocalExile/Waypoint/pull/54).
+Works with LocalExile **0.7.0-beta** and **0.7.1-beta** (requires the `GameEvents.CharacterCreated` and `IPlayerWorld` progression hooks merged in [LocalExile PR #1620](https://github.com/LocalExile/LocalExile/pull/1620)). For the in-client character-creation checkbox, enable LECE (formerly NativeMods) in [Waypoint](https://github.com/LocalExile/Waypoint/pull/54).

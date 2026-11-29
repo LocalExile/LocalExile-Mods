@@ -12,4 +12,4 @@ No chat commands and no settings; it changes no items, quests or client files.
 Take the ring out of the third slot before you disable or remove the mod: `/mod_disable thirdringslot` drops the stat, and
 the client closes the slot, so a ring left there is out of reach until the mod is enabled again.
 
-1.0.1 works with LocalExile v0.6.0-beta, v0.6.1-beta and v0.7.0-beta (the `uint` `Stat.*` API).
+1.0.2 works with LocalExile v0.6.0-beta, v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (the `uint` `Stat.*` API).
