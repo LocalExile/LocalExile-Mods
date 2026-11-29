@@ -1,0 +1,1730 @@
+{
+"source": "Weights: Prohibited Library stacked-deck sheet, 3.29 column (745,364 decks), Rain of Chaos = 121,400. Areas: Divcord tag association sheet 3.27 (atlas and non-atlas locations, confidence DONE or OK).",
+"weights": {
+"Rain of Chaos": 121400,
+"Emperor's Luck": 50316,
+"The Lover": 63555,
+"The King's Blade": 42762,
+"Destined to Crumble": 45947,
+"The Scholar": 45967,
+"Loyalty": 33999,
+"The Metalsmith's Gift": 34650,
+"Three Faces in the Dark": 23182,
+"The Carrion Crow": 23210,
+"The Hoarder": 23633,
+"The Catalyst": 24170,
+"The Flora's Gift": 28174,
+"More is Never Enough": 22641,
+"Lantador's Lost Love": 17184,
+"The Hermit": 18001,
+"The Scarred Meadow": 18016,
+"The Doppelganger": 20504,
+"Rats": 15709,
+"The Witch": 16070,
+"The Harvester": 16709,
+"The Sword King's Salute": 13717,
+"Doedre's Madness": 12146,
+"The Opulent": 11604,
+"The Arena Champion": 11630,
+"The Blazing Fire": 11950,
+"Three Voices": 11960,
+"Prosperity": 12032,
+"Imperial Legacy": 12139,
+"The Journalist": 12152,
+"Rain Tempter": 12218,
+"The Sun": 10812,
+"The Saint's Treasure": 10276,
+"Dark Temptation": 9621,
+"The Demoness": 9873,
+"Thunderous Skies": 10174,
+"Glimmer of Hope": 10239,
+"Assassin's Favour": 10465,
+"The Warden": 8920,
+"The Tireless Extractor": 9315,
+"The Chains that Bind": 9438,
+"Her Mask": 9864,
+"Hunter's Resolve": 8875,
+"The Adventuring Spirit": 8908,
+"The Visionary": 9429,
+"The Army of Blood": 9438,
+"Lost Worlds": 8536,
+"The Explorer": 7654,
+"Boon of Justice": 7933,
+"The Wrath": 7993,
+"Gemcutter's Promise": 8047,
+"The Survivalist": 7437,
+"Thirst for Knowledge": 7548,
+"A Sea of Blue": 7593,
+"The Sigil": 7685,
+"The Lunaris Priestess": 7710,
+"Struck by Lightning": 7082,
+"Lucky Connections": 7153,
+"The Web": 7395,
+"Coveted Possession": 6946,
+"The Cache": 6665,
+"The Tower": 6908,
+"Alone in the Darkness": 7106,
+"Time-Lost Relic": 6177,
+"The Inventor": 6434,
+"The Inoculated": 6516,
+"The Stormcaller": 5812,
+"The Standoff": 6021,
+"The Summoner": 6052,
+"Volatile Power": 6182,
+"Last Hope": 6200,
+"The Dragon": 6258,
+"The Trial": 5923,
+"The Penitent": 6034,
+"Hubris": 5351,
+"The Aesthete": 5391,
+"The Battle Born": 5438,
+"The Gladiator": 5905,
+"Mitts": 5784,
+"Vinia's Token": 4486,
+"Grave Knowledge": 2730,
+"Left to Fate": 2880,
+"Azure Rage": 2982,
+"The Master Artisan": 3208,
+"Acclimatisation": 3307,
+"The Fool": 3349,
+"Society's Remorse": 3364,
+"The Valkyrie": 3390,
+"Cursed Words": 3407,
+"The Watcher": 3450,
+"Chaotic Disposition": 3475,
+"Abandoned Wealth": 3493,
+"The Porcupine": 3706,
+"The Jeweller's Boon": 3717,
+"The Lion": 4055,
+"The Calling": 4247,
+"The Wretched": 4249,
+"The Surveyor": 4260,
+"The Wolf's Shadow": 4495,
+"Jack in the Box": 4514,
+"The Lich": 4556,
+"Sambodhi's Vow": 4571,
+"The Body": 4601,
+"Cartographer's Delight": 4620,
+"The Twins": 4718,
+"The Mountain": 4756,
+"The Risk": 4785,
+"The Rabid Rhoa": 4794,
+"The Surgeon": 4859,
+"The Gambler": 4898,
+"Cameria's Cut": 4919,
+"Boundless Realms": 4968,
+"The Wolf": 4977,
+"The Gemcutter": 5041,
+"The Endurance": 5294,
+"Shard of Fate": 5299,
+"The Skeleton": 5458,
+"The Scout": 2359,
+"No Traces": 1865,
+"The Forsaken": 1993,
+"Scholar of the Seas": 2036,
+"Lysah's Respite": 2209,
+"The Archmage's Right Hand": 2213,
+"The Coming Storm": 2248,
+"The Drunken Aristocrat": 2259,
+"The Fox": 2267,
+"The One With All": 2293,
+"The Scavenger": 2308,
+"Dying Anguish": 2335,
+"The Dapper Prodigy": 2407,
+"The Cataclysm": 2464,
+"The Wilted Rose": 2466,
+"The Betrayal": 2487,
+"Humility": 2524,
+"Might is Right": 2605,
+"The Ruthless Ceinture": 2746,
+"The Poet": 1801,
+"Hope": 1848,
+"Blind Venture": 1879,
+"Emperor of Purity": 1885,
+"Forbidden Power": 1978,
+"The Feast": 1998,
+"Gift of the Gemling Queen": 2016,
+"The Fletcher": 2025,
+"Prejudice": 2050,
+"The Rite of Elements": 2108,
+"Runic Luck": 1624,
+"The Beast": 1644,
+"The Pack Leader": 1679,
+"Alivia's Grace": 1747,
+"The Oath": 1844,
+"Demigod's Wager": 1391,
+"Alluring Bounty": 1453,
+"Guardian's Challenge": 1317,
+"The Price of Protection": 1342,
+"Earth Drinker": 1366,
+"Broken Truce": 1468,
+"The Mercenary": 1479,
+"Vile Power": 1495,
+"The Deceiver": 1558,
+"Heterochromia": 1609,
+"The Easy Stroll": 1609,
+"Call to the First Ones": 1681,
+"The Insatiable": 1106,
+"Ever-Changing": 1142,
+"Dialla's Subjugation": 1234,
+"The Golden Era": 1274,
+"The Fortunate": 1289,
+"The Union": 1337,
+"Divine Shard": 1235,
+"The Deal": 1027,
+"The Forward Gaze": 1079,
+"A Mother's Parting Gift": 1090,
+"Atziri's Arsenal": 1143,
+"The Dreamland": 1157,
+"The Incantation": 1160,
+"The Wolverine": 1169,
+"The Gentleman": 1178,
+"Triskaidekaphobia": 1179,
+"The Traitor": 1214,
+"Death": 1220,
+"The Realm": 828,
+"The Primordial": 853,
+"The Undaunted": 862,
+"The Return of the Rat": 885,
+"The Lord in Black": 900,
+"The Encroaching Darkness": 935,
+"Lingering Remnants": 1038,
+"The Dark Mage": 1084,
+"Haunting Shadows": 623,
+"The Lord of Celebration": 670,
+"Vanity": 677,
+"The Fox in the Brambles": 698,
+"Immortal Resolve": 723,
+"The Celestial Justicar": 730,
+"The Patient": 738,
+"The Bear Woman": 747,
+"The Spoiled Prince": 790,
+"Matryoshka": 651,
+"The Messenger": 596,
+"The Escape": 502,
+"Something Dark": 530,
+"The Siren": 532,
+"Astral Protection": 571,
+"The Warlord": 582,
+"Buried Treasure": 585,
+"Turn the Other Cheek": 599,
+"Man With Bear": 606,
+"Arrogance of the Vaal": 610,
+"The Cursed King": 621,
+"Light and Truth": 634,
+"Brush, Paint and Palette": 641,
+"The Spark and the Flame": 662,
+"A Dab of Ink": 474,
+"The Hunger": 492,
+"The Conduit": 507,
+"Rebirth and Renewal": 541,
+"Lachrymal Necrosis": 554,
+"The Ethereal": 570,
+"Monochrome": 462,
+"The Wolven King's Bite": 430,
+"Brother's Stash": 449,
+"The Unexpected Prize": 331,
+"Divine Beauty": 352,
+"Baited Expectations": 353,
+"The Wind": 356,
+"The Mind's Eyes": 372,
+"Unchained": 388,
+"The Twilight Moon": 394,
+"The Last Laugh": 394,
+"The Tyrant": 402,
+"The Card Sharp": 404,
+"The King's Heart": 407,
+"Endless Night": 408,
+"The Finishing Touch": 409,
+"The Jester": 412,
+"The Magma Crab": 412,
+"The Bones": 414,
+"The Offering": 416,
+"Echoes of Love": 417,
+"Justified Ambition": 434,
+"The Whiteout": 437,
+"The Enthusiasts": 281,
+"Disdain": 324,
+"The Innocent": 465,
+"The Wolf's Legacy": 283,
+"The Offspring": 217,
+"Hunter's Reward": 218,
+"The Transformation": 239,
+"The Sephirot": 249,
+"Checkmate": 252,
+"A Chilling Wind": 252,
+"A Dusty Memory": 264,
+"The Darkest Dream": 271,
+"The Seeker": 610,
+"Bound by Flame": 509,
+"The Silly Boy": 162,
+"The Forbidden Fruit": 272,
+"The Shepherd's Sandals": 166,
+"Bijoux": 183,
+"Merciless Armament": 185,
+"The Breach": 203,
+"A Note in the Wind": 209,
+"Peaceful Moments": 211,
+"The Road to Power": 211,
+"The Tinkerer's Table": 221,
+"Lucky Deck": 227,
+"Desperate Crusade": 163,
+"The Prince of Darkness": 140,
+"The Avenger": 141,
+"The Brawny Battle Mage": 142,
+"The Blessing of Moosh": 175,
+"Toxic Tidings": 178,
+"The Cacophony": 179,
+"Harmony of Souls": 181,
+"Deathly Designs": 183,
+"The Polymath": 188,
+"The Price of Prescience": 170,
+"The Professor": 128,
+"The Deep Ones": 141,
+"From Bone to Ashes": 148,
+"The Throne": 155,
+"The Academic": 158,
+"Akil's Prophecy": 118,
+"The Dreamer": 105,
+"The Shortcut": 107,
+"Bowyer's Dream": 110,
+"The Rusted Bard": 114,
+"A Stone Perfected": 117,
+"When Currents Blaze": 138,
+"Treasure Hunter": 121,
+"Underground Forest": 171,
+"The Nurse": 87,
+"The Bitter Blossom": 99,
+"Gift of Asenath": 105,
+"Doryani's Epiphany": 110,
+"The Brittle Emperor": 119,
+"Pride Before the Fall": 121,
+"Gemcutter's Mercy": 89,
+"The Thaumaturgist": 121,
+"The Heroic Shot": 94,
+"The Hook": 76,
+"Avian Pursuit": 205,
+"Dementophobia": 73,
+"The Craving": 76,
+"Dark Dreams": 80,
+"The Garish Power": 83,
+"Audacity": 59,
+"A Fate Worse Than Death": 65,
+"The Enlightened": 74,
+"Poisoned Faith": 45,
+"Seven Years Bad Luck": 52,
+"The Long Watch": 54,
+"The Wedding Gift": 54,
+"Sambodhi's Wisdom": 62,
+"The Eye of the Dragon": 54,
+"Brother's Gift": 35,
+"Draped in Dreams": 46,
+"The Hale Heart": 35,
+"The White Knight": 40,
+"Perfection": 36,
+"The Dragon's Heart": 31,
+"The Artist": 36,
+"Wealth and Power": 27,
+"The Celestial Stone": 29,
+"The Strategist": 22,
+"Etched in Blood": 31,
+"The Tumbleweed": 31,
+"Eternal Bonds": 24,
+"Altered Perception": 25,
+"Mawr Blaidd": 26,
+"Darker Half": 24,
+"I See Brothers": 10,
+"The Hive of Knowledge": 23,
+"The Immortal": 14,
+"The Fishmonger": 16,
+"The Undisputed": 15,
+"Void of the Elements": 18,
+"The Soul": 20,
+"Keeper's Corruption": 12,
+"The Doctor": 12,
+"The Awakened": 13,
+"The Catch": 14,
+"The Shieldbearer": 12,
+"Nook's Crown": 13,
+"The Aspirant": 16,
+"Tranquillity": 12,
+"The Eternal War": 14,
+"The Formless Sea": 7,
+"One Last Score": 4,
+"Who Asked": 12,
+"The Last Supper": 14,
+"The Enforcer": 7,
+"The Apothecary": 8,
+"The Eye of Terror": 5,
+"The Vast": 5,
+"Anarchy's Price": 4,
+"Lonely Warrior": 5,
+"Terrible Secret of Space": 6,
+"Reflection of the Heart": 4,
+"Apocalypse": 5,
+"Energy Sword": 6,
+"The Fiend": 4,
+"Love Through Ice": 4,
+"The One That Got Away": 2,
+"Unrequited Love": 5,
+"The Slumbering Beast": 2,
+"The Lake": 5,
+"The Price of Loyalty": 1,
+"The Old Man": 2,
+"House of Mirrors": 1,
+"The Insane Cat": 1,
+"The Price of Devotion": 1,
+"Ambitious Obsession": 2
+},
+"areas": {
+"Abomination": [
+"Death",
+"Harmony of Souls",
+"Immortal Resolve",
+"The Aesthete",
+"The Artist",
+"The Hunger",
+"The Inoculated",
+"The Insatiable",
+"The Nurse",
+"The Offering",
+"The Prince of Darkness",
+"Vile Power"
+],
+"Abyssal Trove": [
+"Alone in the Darkness"
+],
+"Acid Caverns": [
+"Death",
+"The Oath",
+"The Tinkerer's Table",
+"Vile Power"
+],
+"Acton's Nightmare": [
+"Emperor of Purity",
+"The Craving",
+"The Garish Power",
+"The Skeleton"
+],
+"Ailentia Rac": [
+"The Valkyrie"
+],
+"Al-Hezmin, The Hunter": [
+"A Fate Worse Than Death",
+"Dementophobia",
+"Justified Ambition"
+],
+"All Incursion Architects in Alva missions/Alva's Memory": [
+"Akil's Prophecy"
+],
+"Alleyways": [
+"The Enthusiasts",
+"The Poet"
+],
+"Altered Distant Memory": [
+"A Dusty Memory"
+],
+"Ancient City": [
+"Blind Venture",
+"Humility",
+"Hunter's Resolve"
+],
+"Antalie Napora": [
+"The Valkyrie"
+],
+"Arachnid Tomb": [
+"Draped in Dreams",
+"The Surgeon",
+"The Web",
+"The Wedding Gift"
+],
+"Arcade": [
+"Demigod's Wager",
+"The Tyrant"
+],
+"Arid Lake": [
+"The Bitter Blossom",
+"The Eye of the Dragon",
+"The Offspring",
+"The Rabid Rhoa"
+],
+"Armourer's Strongbox": [
+"The Body"
+],
+"Armoury": [
+"Rats",
+"The Long Watch",
+"The Return of the Rat",
+"Three Faces in the Dark"
+],
+"Arsenal": [
+"Harmony of Souls",
+"Rats",
+"The Return of the Rat",
+"Three Faces in the Dark"
+],
+"Ash Lessard": [
+"Deathly Designs"
+],
+"Ashen Wood": [
+"Alivia's Grace",
+"Bowyer's Dream",
+"The Scarred Meadow",
+"Tranquillity"
+],
+"Atoll": [
+"Struck by Lightning",
+"The Awakened",
+"The Cacophony",
+"The Wind"
+],
+"Augmented Distant Memory": [
+"A Dusty Memory"
+],
+"Augustina Solaria": [
+"The Valkyrie"
+],
+"Baran, The Crusader": [
+"A Fate Worse Than Death",
+"Dementophobia",
+"Justified Ambition"
+],
+"Basilica": [
+"Demigod's Wager",
+"Seven Years Bad Luck",
+"The Enlightened"
+],
+"Bazaar": [
+"Assassin's Favour",
+"The Enthusiasts",
+"The Gentleman"
+],
+"Beach": [
+"Astral Protection",
+"Boundless Realms",
+"The Catch"
+],
+"Belfry": [
+"The Innocent",
+"The Journalist",
+"The Wrath"
+],
+"Bog": [
+"The Darkest Dream",
+"The Inoculated",
+"The Rabid Rhoa",
+"The Survivalist"
+],
+"Bone Crypt": [
+"Rebirth and Renewal",
+"The Craving",
+"The Wretched"
+],
+"Bramble Valley": [
+"Avian Pursuit",
+"Mawr Blaidd",
+"The Mind's Eyes",
+"The Offspring"
+],
+"Breach monsters": [
+"The Realm"
+],
+"Caer Blaidd, Wolfpack's Den": [
+"Loyalty",
+"The Dragon",
+"The Shepherd's Sandals",
+"The Wolf's Shadow"
+],
+"Canyon": [
+"The Arena Champion",
+"The Deceiver",
+"The King's Blade",
+"Unchained"
+],
+"Cartographer's Strongbox": [
+"The Dreamland"
+],
+"Castle Ruins": [
+"Lingering Remnants",
+"The Fox",
+"The Harvester"
+],
+"Catarina, Master of Undeath": [
+"Keeper's Corruption",
+"Nook's Crown"
+],
+"Cemetery": [
+"Cursed Words",
+"The Bear Woman",
+"The Union",
+"The Wolverine"
+],
+"Chambers of Impurity": [
+"Justified Ambition",
+"The Fiend",
+"The Polymath"
+],
+"Channel": [
+"Desperate Crusade",
+"The Long Watch",
+"When Currents Blaze"
+],
+"Chateau": [
+"Prosperity",
+"The Avenger",
+"The Scavenger"
+],
+"Chayula's Domain": [
+"The Archmage's Right Hand"
+],
+"Chayula, Who Dreamt": [
+"Something Dark",
+"The Escape"
+],
+"Citadel": [
+"Grave Knowledge",
+"The Celestial Justicar",
+"The Forsaken",
+"The Jeweller's Boon",
+"The Shieldbearer",
+"Wealth and Power"
+],
+"City Square": [
+"The Sigil",
+"The Trial"
+],
+"Cold River": [
+"Mitts",
+"The Mountain",
+"The Pack Leader",
+"The Whiteout"
+],
+"Colonnade": [
+"Gemcutter's Promise",
+"Merciless Armament",
+"The Traitor",
+"The Warlord"
+],
+"Colosseum": [
+"The Gladiator",
+"The Sword King's Salute",
+"The Watcher"
+],
+"Conservatory": [
+"Emperor's Luck",
+"Peaceful Moments",
+"Rain Tempter",
+"The Fox in the Brambles"
+],
+"Coral Ruins": [
+"Azure Rage",
+"The One That Got Away",
+"The Stormcaller",
+"The Vast"
+],
+"Core": [
+"Brush, Paint and Palette",
+"The Hunger",
+"The Prince of Darkness"
+],
+"Cortex": [
+"A Dusty Memory"
+],
+"Courtyard": [
+"Emperor's Luck",
+"The Flora's Gift",
+"The Fox in the Brambles",
+"The Porcupine"
+],
+"Courtyard of Wasting": [
+"Astral Protection"
+],
+"Crimson Township": [
+"The Blazing Fire",
+"The Enlightened"
+],
+"Crystal Ore": [
+"The Jeweller's Boon",
+"The Sigil",
+"Time-Lost Relic",
+"Volatile Power"
+],
+"Cursed Crypt": [
+"Coveted Possession",
+"Might is Right",
+"No Traces",
+"The Summoner"
+],
+"Daresso's Dream": [
+"The Sword King's Salute"
+],
+"Dark Forest": [
+"Call to the First Ones",
+"Etched in Blood",
+"The Cursed King",
+"The Wolf"
+],
+"Death and Taxes": [
+"Shard of Fate",
+"The Dark Mage",
+"The Encroaching Darkness",
+"The Garish Power"
+],
+"Defiled Cathedral": [
+"The Apothecary",
+"The Blazing Fire",
+"The Journalist"
+],
+"Delirium Currency reward": [
+"Darker Half"
+],
+"Delve Chest": [
+"Dark Temptation"
+],
+"Dena Lorenni": [
+"The Valkyrie"
+],
+"Desert Spring": [
+"Ambitious Obsession",
+"Baited Expectations",
+"Gift of Asenath",
+"More is Never Enough"
+],
+"Dig": [
+"More is Never Enough",
+"Runic Luck",
+"Time-Lost Relic"
+],
+"Doedre's Cesspool": [
+"Doedre's Madness",
+"The Feast",
+"Vile Power"
+],
+"Dominus, Ascendant": [
+"The Sephirot"
+],
+"Doryani's Machinarium": [
+"The Forward Gaze"
+],
+"Drox, The Warlord": [
+"A Fate Worse Than Death",
+"Dementophobia",
+"Justified Ambition",
+"The Strategist"
+],
+"Dunes": [
+"Acclimatisation",
+"Baited Expectations",
+"Gift of Asenath",
+"The Tumbleweed"
+],
+"Dungeon": [
+"Boon of Justice",
+"The Enforcer",
+"The Warden"
+],
+"Esh's Domain": [
+"The Archmage's Right Hand"
+],
+"Esh, Forked Thought": [
+"Something Dark",
+"The Escape"
+],
+"Estuary": [
+"From Bone to Ashes",
+"Lonely Warrior",
+"The Battle Born",
+"The Lion"
+],
+"Eyepecker": [
+"The Fletcher"
+],
+"Fenumus, First of the Night": [
+"Hunter's Reward"
+],
+"Flooded Mine": [
+"Glimmer of Hope",
+"The Rite of Elements",
+"The Survivalist",
+"Underground Forest"
+],
+"Forbidden Woods": [
+"Mawr Blaidd",
+"The Adventuring Spirit",
+"The Demoness",
+"The Scout"
+],
+"Forge of the Phoenix": [
+"The Standoff",
+"The Tireless Extractor",
+"Who Asked"
+],
+"Fortress": [
+"The Dragon's Heart",
+"The Standoff",
+"The Tireless Extractor",
+"Who Asked"
+],
+"Foundry": [
+"Haunting Shadows",
+"The Golden Era",
+"The Professor",
+"Who Asked"
+],
+"Frozen Cabins": [
+"A Chilling Wind",
+"Mitts",
+"The Pack Leader",
+"The Whiteout"
+],
+"Gemcutter's Strongbox": [
+"The Gemcutter"
+],
+"Geode": [
+"Bijoux",
+"Lachrymal Necrosis",
+"Terrible Secret of Space",
+"The Endurance"
+],
+"Ghetto": [
+"Dying Anguish",
+"The Saint's Treasure"
+],
+"Glacier": [
+"A Chilling Wind",
+"The Twilight Moon",
+"The Wolverine",
+"Treasure Hunter"
+],
+"Grave Trough": [
+"Brother's Gift",
+"Brother's Stash",
+"Cursed Words",
+"The One With All"
+],
+"Grotto": [
+"A Sea of Blue",
+"A Stone Perfected",
+"Lachrymal Necrosis",
+"The Primordial"
+],
+"Guardian of the Chimera": [
+"Perfection"
+],
+"Guardian of the Hydra": [
+"Perfection"
+],
+"Guardian of the Minotaur": [
+"Perfection"
+],
+"Guardian of the Phoenix": [
+"Perfection"
+],
+"Hallowed Ground": [
+"The Chains that Bind",
+"The Last Supper",
+"The Penitent"
+],
+"Hillock, the Blacksmith": [
+"The Finishing Touch"
+],
+"Hive Colony": [
+"The Archmage's Right Hand"
+],
+"Hiveborn monsters": [
+"The Calling",
+"The Realm"
+],
+"Iceberg": [
+"The Mountain",
+"The Oath",
+"The Undaunted"
+],
+"Igna Phoenix": [
+"The Valkyrie"
+],
+"Innocence, God-Emperor of Eternity": [
+"Demigod's Wager"
+],
+"Invasion bosses": [
+"The Price of Protection"
+],
+"It That Fled": [
+"The Eye of Terror"
+],
+"It That Was Esh": [
+"Something Dark"
+],
+"It That Was Tul": [
+"Something Dark"
+],
+"Ivory Temple": [
+"I See Brothers",
+"Light and Truth",
+"The Conduit",
+"The Sephirot"
+],
+"Janus Perandus": [
+"The Fool"
+],
+"Jeweller's Strongbox": [
+"Hubris"
+],
+"Jungle Valley": [
+"Alivia's Grace",
+"Poisoned Faith",
+"The Web",
+"The Wedding Gift"
+],
+"K'tash, the Hate Shepherd": [
+"The Lord in Black"
+],
+"Kaom's Dream": [
+"The Battle Born"
+],
+"Kaom's Stronghold": [
+"The Battle Born"
+],
+"Kirac shop": [
+"Guardian's Challenge",
+"Lost Worlds"
+],
+"Kirmes Olli": [
+"The Valkyrie"
+],
+"Kosis, The Revelation (maps only)": [
+"The Insane Cat"
+],
+"Laboratory": [
+"A Dab of Ink",
+"Checkmate",
+"Sambodhi's Wisdom",
+"The Scholar"
+],
+"Lael Furia": [
+"The Valkyrie"
+],
+"Lair of the Hydra": [
+"The Feast",
+"The Throne"
+],
+"Lava Lake": [
+"Pride Before the Fall",
+"The King's Heart",
+"The Standoff"
+],
+"Leyline": [
+"Bowyer's Dream",
+"Matryoshka",
+"The Coming Storm",
+"The Fletcher"
+],
+"Lighthouse": [
+"The Surveyor",
+"The Tower",
+"The Vast"
+],
+"Maelström of Chaos": [
+"The Doppelganger",
+"The Encroaching Darkness",
+"The Siren",
+"The Transformation"
+],
+"Magnus Stonethorn": [
+"The Magma Crab"
+],
+"Malformation": [
+"A Sea of Blue",
+"The Darkest Dream",
+"The Jeweller's Boon",
+"The Soul",
+"Vinia's Token"
+],
+"Maligaro's Sanctum": [
+"The Hermit"
+],
+"Mao Kun": [
+"Scholar of the Seas",
+"The Deep Ones",
+"The Formless Sea"
+],
+"Map Reward Heist Chests": [
+"Eternal Bonds"
+],
+"Mausoleum": [
+"Might is Right",
+"The Celestial Justicar",
+"The Forsaken"
+],
+"Maze": [
+"Arrogance of the Vaal",
+"The Inventor",
+"The Spoiled Prince"
+],
+"Maze of the Minotaur": [
+"The Tinkerer's Table",
+"Treasure Hunter"
+],
+"Mesa": [
+"The Betrayal",
+"The Enforcer",
+"The Fortunate",
+"The Mercenary"
+],
+"Minara Anemina": [
+"The Bones",
+"The Valkyrie"
+],
+"Mineral Pools": [
+"Abandoned Wealth",
+"The Cache",
+"The Gambler",
+"The Lover"
+],
+"Moon Temple": [
+"Gemcutter's Promise",
+"The Army of Blood",
+"The Twins"
+],
+"Museum": [
+"Destined to Crumble",
+"Echoes of Love",
+"The Academic",
+"Thirst for Knowledge"
+],
+"Necropolis": [
+"Brother's Stash",
+"Coveted Possession",
+"Grave Knowledge",
+"The One With All"
+],
+"Nightmare of Catarina": [
+"Nook's Crown"
+],
+"Oba's Cursed Trove": [
+"No Traces",
+"Rebirth and Renewal",
+"The Dark Mage",
+"The Lich"
+],
+"Olmec's Sanctum": [
+"The Celestial Justicar",
+"The Forsaken",
+"The Lich",
+"The Transformation"
+],
+"Omniphobia, Fear Manifest (maps only)": [
+"The Insane Cat"
+],
+"Orchard": [
+"Boon of Justice",
+"The Easy Stroll",
+"The Road to Power",
+"The Wilted Rose"
+],
+"Oriath Square": [
+"The Carrion Crow"
+],
+"Orra Greengate": [
+"The Valkyrie"
+],
+"Oshabi, Avatar of the Grove": [
+"The Aspirant"
+],
+"Overgrown Shrine": [
+"Draped in Dreams",
+"Emperor of Purity",
+"Shard of Fate",
+"The Surgeon"
+],
+"Palace": [
+"The Opulent",
+"The Unexpected Prize"
+],
+"Park": [
+"Assassin's Favour",
+"The Poet",
+"The Road to Power",
+"The Sun"
+],
+"Peninsula": [
+"Azure Rage",
+"Rain of Chaos",
+"The Harvester",
+"The Old Man"
+],
+"Phantasmagoria": [
+"Immortal Resolve",
+"The Insatiable",
+"The Soul"
+],
+"Pier": [
+"Rain of Chaos",
+"The Drunken Aristocrat",
+"The Fishmonger"
+],
+"Pillars of Arun": [
+"A Note in the Wind",
+"Earth Drinker",
+"Imperial Legacy",
+"The Surveyor"
+],
+"Pit of the Chimera": [
+"The Arena Champion",
+"The Deceiver",
+"The Gladiator",
+"The King's Blade",
+"The Sword King's Salute",
+"The Visionary",
+"Unchained"
+],
+"Plateau": [
+"I See Brothers",
+"The Spark and the Flame",
+"The Wind",
+"Thunderous Skies"
+],
+"Poorjoy's Asylum": [
+"Gift of the Gemling Queen",
+"The Fiend",
+"The Lunaris Priestess",
+"The Thaumaturgist"
+],
+"Precinct": [
+"Dying Anguish",
+"Jack in the Box",
+"The Gentleman",
+"The Undaunted"
+],
+"Primordial Blocks": [
+"Blind Venture",
+"Lingering Remnants",
+"The Tinkerer's Table"
+],
+"Prisoner's Gate": [
+"The Metalsmith's Gift",
+"The Wolverine"
+],
+"Promenade": [
+"Jack in the Box",
+"Merciless Armament",
+"The Ruthless Ceinture",
+"The Traitor"
+],
+"Racecourse": [
+"The Sword King's Salute",
+"The Visionary"
+],
+"Ramparts": [
+"Hunter's Resolve",
+"The Drunken Aristocrat",
+"The Patient",
+"The Ruthless Ceinture"
+],
+"Redeemer influenced maps": [
+"Prejudice"
+],
+"Rewritten Distant Memory": [
+"A Dusty Memory"
+],
+"Sanctuary": [
+"Blind Venture",
+"Coveted Possession",
+"Demigod's Wager",
+"Prosperity",
+"The Enlightened",
+"The Innocent",
+"The Lord of Celebration",
+"The Opulent"
+],
+"Scriptorium": [
+"Checkmate",
+"Immortal Resolve",
+"The Aesthete",
+"The Nurse"
+],
+"Sepulchre": [
+"The Brawny Battle Mage",
+"The Doctor",
+"The Incantation",
+"The Witch"
+],
+"Shavronne's Tower": [
+"The Aesthete",
+"The Chains that Bind",
+"The Metalsmith's Gift",
+"The Summoner",
+"The Tower",
+"The Warden",
+"Thunderous Skies"
+],
+"Shipyard": [
+"Lucky Connections",
+"The Fishmonger",
+"The Tireless Extractor",
+"Who Asked"
+],
+"Shore": [
+"Hope",
+"The Fortunate",
+"The Messenger",
+"The One That Got Away"
+],
+"Siege": [
+"The Trial"
+],
+"Silo": [
+"Heterochromia",
+"The Polymath",
+"The Professor"
+],
+"Sirus, Awakener of Worlds": [
+"A Fate Worse Than Death"
+],
+"Spider Forest": [
+"The Doctor",
+"The Explorer",
+"The Mercenary",
+"The Witch"
+],
+"Strand": [
+"Boundless Realms",
+"Lantador's Lost Love",
+"The Betrayal"
+],
+"Stygian Spire": [
+"Alone in the Darkness"
+],
+"Sunken City": [
+"Ambitious Obsession",
+"Poisoned Faith",
+"The Fox",
+"Toxic Tidings"
+],
+"Temple": [
+"Dialla's Subjugation",
+"Forbidden Power",
+"Prosperity",
+"The Innocent"
+],
+"Terrace": [
+"Peaceful Moments",
+"Rain Tempter",
+"The Easy Stroll",
+"The Porcupine"
+],
+"Thane Jorgin": [
+"Broken Truce"
+],
+"The Ancient Pyramid": [
+"The Catalyst"
+],
+"The Aqueduct": [
+"Humility",
+"The Carrion Crow"
+],
+"The Archives": [
+"The Scholar"
+],
+"The Ascent": [
+"Mitts",
+"The Carrion Crow",
+"The Mountain",
+"The Ruthless Ceinture"
+],
+"The Ashen Fields": [
+"The Hermit",
+"The Scarred Meadow"
+],
+"The Battlefront": [
+"Jack in the Box",
+"The Carrion Crow"
+],
+"The Beacon": [
+"Lantador's Lost Love",
+"The Metalsmith's Gift"
+],
+"The Belly of the Beast": [
+"The Beast",
+"Vile Power"
+],
+"The Blood Aqueduct": [
+"The Carrion Crow"
+],
+"The Boiling Lake": [
+"The Eye of the Dragon"
+],
+"The Bone Sculptor": [
+"The Lich"
+],
+"The Brine King's Reef": [
+"Lantador's Lost Love",
+"The Metalsmith's Gift"
+],
+"The Broken Bridge": [
+"The Hermit"
+],
+"The Canals": [
+"The Blazing Fire",
+"The Journalist"
+],
+"The Catacombs": [
+"Coveted Possession"
+],
+"The Cathedral Rooftop": [
+"The Blazing Fire",
+"The Wrath"
+],
+"The Causeway": [
+"The Hermit"
+],
+"The Cavern of Anger": [
+"The Metalsmith's Gift",
+"The Survivalist"
+],
+"The Chamber of Innocence": [
+"Lachrymal Necrosis",
+"The Innocent"
+],
+"The Chamber of Sins Level 1": [
+"Shard of Fate",
+"The Summoner"
+],
+"The Chamber of Sins Level 2": [
+"Shard of Fate"
+],
+"The Coast": [
+"The Metalsmith's Gift"
+],
+"The Constrictor": [
+"The Hale Heart"
+],
+"The Control Blocks": [
+"The Blazing Fire",
+"The Warden"
+],
+"The Coward's Trial": [
+"Grave Knowledge",
+"The Skeleton",
+"The Wretched"
+],
+"The Crematorium": [
+"The Standoff",
+"The Summoner"
+],
+"The Crossroads": [
+"Rain of Chaos",
+"The Harvester",
+"The Hermit"
+],
+"The Crystal Veins": [
+"A Sea of Blue",
+"Volatile Power"
+],
+"The Den": [
+"Loyalty",
+"The Dragon",
+"The Wretched"
+],
+"The Descent": [
+"Mitts",
+"The Mountain",
+"The Ruthless Ceinture"
+],
+"The Desecrated Chambers": [
+"Lachrymal Necrosis",
+"Seven Years Bad Luck",
+"The Blazing Fire"
+],
+"The Docks": [
+"Jack in the Box",
+"Lucky Connections"
+],
+"The Ebony Barracks": [
+"Gemcutter's Promise",
+"The Carrion Crow"
+],
+"The Elder": [
+"Void of the Elements"
+],
+"The Enslaver": [
+"The Hale Heart"
+],
+"The Eradicator": [
+"The Hale Heart"
+],
+"The Feeding Trough": [
+"The Blazing Fire",
+"The Journalist",
+"The Wrath"
+],
+"The Fellshrine Ruins": [
+"The Hermit"
+],
+"The Foothills": [
+"The Ruthless Ceinture"
+],
+"The Grain Gate": [
+"Jack in the Box",
+"Rats",
+"Three Faces in the Dark"
+],
+"The Grand Arena": [
+"The Sword King's Salute"
+],
+"The Grand Promenade": [
+"The Carrion Crow"
+],
+"The Harbour Bridge": [
+"Jack in the Box",
+"The Lunaris Priestess",
+"The Sun"
+],
+"The Harvest": [
+"Doedre's Madness",
+"The Aesthete"
+],
+"The High Gardens": [
+"Emperor's Luck",
+"The Porcupine"
+],
+"The Imperial Fields": [
+"Rain of Chaos",
+"The Harvester",
+"The Scarred Meadow"
+],
+"The Imperial Gardens": [
+"Emperor's Luck",
+"The Carrion Crow"
+],
+"The Karui Fortress": [
+"The Metalsmith's Gift"
+],
+"The Library": [
+"The Scholar"
+],
+"The Lower Prison": [
+"The Chains that Bind",
+"The Metalsmith's Gift",
+"The Summoner",
+"The Warden"
+],
+"The Lunaris Concourse": [
+"Gemcutter's Promise"
+],
+"The Lunaris Temple Level 1/2": [
+"The Lunaris Priestess"
+],
+"The Lunaris Temple Level 2": [
+"The Army of Blood"
+],
+"The Marketplace": [
+"Assassin's Favour"
+],
+"The Maven's Crucible": [
+"Disdain"
+],
+"The Mines Level 2": [
+"The Endurance",
+"Volatile Power"
+],
+"The Mud Flats": [
+"Lantador's Lost Love",
+"The Metalsmith's Gift"
+],
+"The Northern Forest": [
+"The Hermit"
+],
+"The Oasis": [
+"Earth Drinker"
+],
+"The Ossuary": [
+"Coveted Possession",
+"Might is Right",
+"No Traces"
+],
+"The Purifier": [
+"The Hale Heart"
+],
+"The Putrid Cloister": [
+"Brush, Paint and Palette",
+"Doedre's Madness",
+"The Brawny Battle Mage",
+"The Incantation"
+],
+"The Quarry": [
+"The Endurance",
+"Volatile Power"
+],
+"The Quay": [
+"Assassin's Favour",
+"Jack in the Box",
+"Lucky Connections"
+],
+"The Ravaged Square": [
+"The Blazing Fire",
+"The Standoff"
+],
+"The Refinery": [
+"Rats",
+"The Return of the Rat",
+"Three Faces in the Dark"
+],
+"The Reliquary": [
+"Blind Venture",
+"No Traces"
+],
+"The Ridge": [
+"The Metalsmith's Gift"
+],
+"The Riverways": [
+"The Metalsmith's Gift"
+],
+"The Rotting Core": [
+"Doedre's Madness",
+"The Aesthete"
+],
+"The Ruined Square": [
+"The Standoff"
+],
+"The Sarn Ramparts": [
+"Hunter's Resolve"
+],
+"The Sewers": [
+"Vile Power"
+],
+"The Slave Pens": [
+"The Chains that Bind",
+"The Warden"
+],
+"The Slums": [
+"Jack in the Box"
+],
+"The Solaris Concourse": [
+"Jack in the Box",
+"The Traitor"
+],
+"The Solaris Temple Level 1": [
+"Dialla's Subjugation"
+],
+"The Solaris Temple Level 1/2": [
+"The Sun"
+],
+"The Southern Forest": [
+"Hunter's Resolve",
+"The Metalsmith's Gift"
+],
+"The Temple of Atzoatl": [
+"The Hive of Knowledge",
+"The Seeker"
+],
+"The Temple of Decay Level 1/2": [
+"The Catalyst",
+"Unrequited Love"
+],
+"The Tidal Island": [
+"Lantador's Lost Love",
+"The Metalsmith's Gift"
+],
+"The Torched Courts": [
+"The Blazing Fire",
+"The Standoff"
+],
+"The Toxic Conduits": [
+"Vile Power"
+],
+"The Tunnel": [
+"The Endurance",
+"Volatile Power"
+],
+"The Twilight Strand": [
+"Lantador's Lost Love",
+"The Metalsmith's Gift",
+"Thunderous Skies"
+],
+"The Twilight Temple": [
+"Dialla's Subjugation",
+"The Sun",
+"The Twilight Moon"
+],
+"The Upper Sceptre of God": [
+"The Tower"
+],
+"The Vaal City": [
+"The Hermit"
+],
+"The Vastiri Desert": [
+"Earth Drinker"
+],
+"The Vinktar Square": [
+"The Rusted Bard"
+],
+"The Western Forest": [
+"The Metalsmith's Gift"
+],
+"The Wetlands": [
+"The Metalsmith's Gift"
+],
+"Theatre of Lies": [
+"Heterochromia",
+"Seven Years Bad Luck",
+"The Academic",
+"The Innocent"
+],
+"Thena Moga": [
+"The Valkyrie"
+],
+"Tower": [
+"The Aesthete",
+"The Nurse",
+"The Offering",
+"Thunderous Skies"
+],
+"Toxic Sewer": [
+"The Feast",
+"The Inoculated",
+"The Throne",
+"Toxic Tidings"
+],
+"Tropical Island": [
+"Loyalty",
+"The Old Man",
+"The Shepherd's Sandals"
+],
+"Tul's Domain": [
+"The Archmage's Right Hand"
+],
+"Tul, Creeping Avalanche": [
+"Something Dark",
+"The Escape"
+],
+"Twisted Distant Memory": [
+"A Dusty Memory"
+],
+"Uber Atziri": [
+"Triskaidekaphobia"
+],
+"Uber Elder": [
+"Void of the Elements"
+],
+"Ultima Thule": [
+"The Valkyrie"
+],
+"Underground River": [
+"Left to Fate",
+"The Wolven King's Bite",
+"Treasure Hunter"
+],
+"Underground Sea": [
+"Abandoned Wealth",
+"Glimmer of Hope",
+"Lysah's Respite"
+],
+"Uul-Netol's Domain": [
+"The Archmage's Right Hand"
+],
+"Uul-Netol, Unburdened Flesh": [
+"The Escape"
+],
+"Uul-Netol, Unburdened Flesh (in Breachstones)": [
+"Something Dark"
+],
+"Vaal Pyramid": [
+"The Catalyst",
+"Three Voices",
+"Unrequited Love"
+],
+"Vaal Temple": [
+"The Catalyst",
+"The Inventor",
+"The Sigil",
+"Three Voices",
+"Unrequited Love"
+],
+"Vaal Vessel (Vaal Side Areas)": [
+"Vanity"
+],
+"Vaal side area bosses (including Vaal Temple)": [
+"The Price of Protection"
+],
+"Vanth Agiel": [
+"The Valkyrie"
+],
+"Vault": [
+"Chaotic Disposition",
+"The Hoarder",
+"The Lord of Celebration"
+],
+"Vaults of Atziri": [
+"Atziri's Arsenal",
+"The Gambler"
+],
+"Venarius": [
+"The Hook"
+],
+"Veritania, The Redeemer": [
+"A Fate Worse Than Death",
+"Dementophobia",
+"Justified Ambition",
+"Love Through Ice"
+],
+"Villa": [
+"The Conduit",
+"The Dapper Prodigy",
+"The Sephirot",
+"The Unexpected Prize"
+],
+"Voltaxic Sulphite": [
+"Society's Remorse"
+],
+"Vruun, Marshal of Xesht": [
+"The Undisputed"
+],
+"Waste Pool": [
+"Doedre's Madness",
+"Harmony of Souls",
+"The Feast",
+"The Throne"
+],
+"Wasteland": [
+"Earth Drinker",
+"Imperial Legacy",
+"The Brittle Emperor",
+"The Tumbleweed"
+],
+"Waterways": [
+"Desperate Crusade",
+"Humility",
+"Terrible Secret of Space",
+"The Primordial"
+],
+"Whakawairua Tuahu": [
+"Divine Beauty",
+"The Avenger",
+"The Siren"
+],
+"Wharf": [
+"Lucky Connections",
+"Struck by Lightning",
+"The Coming Storm"
+],
+"Xoph's Domain": [
+"The Archmage's Right Hand"
+],
+"Xoph, Dark Embers": [
+"Something Dark",
+"The Escape"
+],
+"Ziggurat": [
+"A Sea of Blue",
+"Coveted Possession",
+"Grave Knowledge",
+"Lucky Deck",
+"Might is Right",
+"No Traces",
+"The Celestial Justicar",
+"The Forsaken",
+"The Jeweller's Boon"
+]
+}
+}

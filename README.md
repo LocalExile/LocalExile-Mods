@@ -69,6 +69,7 @@ works with. The maintainers publish the releases of the mods in this repository.
 | [mercenaries326](mods/mercenaries326/) | 3.26 Mercenaries of Trarthus for every class: permanent mercenaries, all unique slots including body armour, optional all-zone spawning from Mud Flats, and Luminary bonuses that are on by default and can each be turned off; needs LocalExile 0.7.0-beta |
 | [deposit](mods/deposit/) | `/deposit` at your stash sends currency, fragments, cards, essences, gems and flasks to their special tabs in one go, with a keep list |
 | [currencyaura](mods/currencyaura/) | auto-loots currency near you like gold, with optional divination cards and scarabs, an adjustable radius and a never-pick-up list |
+| [realloot](mods/realloot/) | Beta test, feedback wanted: a monster's ordinary loot rolled closer to the retail game (rarity roll, the drop pool's item kinds, the 3.29 currency rule), meant for a LocalExile pull request once tested |
 | [thirdringslot](mods/thirdringslot/) | the third ring slot for every character, the stat The Unseen Hand grants, without the ascendancy |
 | [statecontrol](mods/statecontrol/) | testing and practice tools: save and load characters and the stash, fill, add and remove stash tabs, make level 100 characters; requires LocalExile #1170 and #1172 |
 

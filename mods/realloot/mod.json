@@ -1,0 +1,14 @@
+{
+  "id": "realloot",
+  "name": "Real Loot (beta test before a pull request)",
+  "description": "A beta test, asking for feedback: a monster's ordinary loot rolled closer to the retail game, to be proposed for LocalExile itself once players have tried it. How many items a kill drops, each item's rarity (unique, then rare, then magic), what kind of item it is (the game's drop pool shares) and which currency, with the 3.29 rule that magic, rare and unique monsters drop less currency per item. Divination cards by area, chests and strongboxes, party bonus and stacks of common orbs are included. Boss tables, map drops, gold and league rewards stay the server's. Every number is a setting. Commands: /loot on | off (switch between this and the server's loot, to compare); /loot sim <kills> [normal|magic|rare|unique] [level]; /loot stats | reset; /loot why. Please report what feels wrong, with /loot why or /loot stats output.",
+  "author": "marshmellion",
+  "version": "0.1.0",
+  "compatibleClientVersions": [
+    "0.7.0-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ]
+}
