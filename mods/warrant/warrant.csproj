@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mercenary Warrant: builds the warrant from chat and serves panel.html on loopback. Everything else is in
+       Directory.Build.props. -->
+
+  <ItemGroup>
+    <None Include="panel.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

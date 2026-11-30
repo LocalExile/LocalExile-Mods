@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "settings": {
+    "port": {
+      "type": "integer",
+      "default": 6120,
+      "min": 1024,
+      "max": 65535,
+      "label": "Port",
+      "description": "The warrant page is served on this loopback port. It differs from the GM Web Tool's 6111 so both can run."
+    }
+  }
+}

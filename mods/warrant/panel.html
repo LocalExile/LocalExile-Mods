@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>佣兵凭证</title>
+<style>
+:root{
+  --bg:#0c0e11; --panel:#14171c; --panel2:#191d24; --line:#282d36; --line2:#353b46;
+  --text:#e9e5dc; --dim:#9aa2ae; --gold:#c8a45c; --gold2:#e3c98a;
+  --ok:#5fbf7f; --bad:#d96a6a; --accent:#6c9bd1;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+a{color:var(--gold2)}
+header{position:sticky;top:0;z-index:30;background:rgba(12,14,17,.96);
+  border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  backdrop-filter:blur(6px)}
+h1{font-size:17px;margin:0;letter-spacing:.04em;color:var(--gold2);font-weight:600}
+.tag{font-size:11px;color:var(--dim);border:1px solid var(--line2);border-radius:99px;padding:2px 9px}
+.grow{flex:1}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:1px}
+.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line2);
+  border-radius:7px;padding:6px 12px;cursor:pointer;transition:.12s}
+button:hover{border-color:var(--gold);color:var(--gold2)}
+button.primary{background:var(--gold);border-color:var(--gold);color:#14171c;font-weight:600}
+button.primary:hover{background:var(--gold2);color:#14171c}
+button:disabled{opacity:.4;cursor:not-allowed}
+main{max-width:1180px;margin:0 auto;padding:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.card>h2{margin:0;padding:11px 16px;font-size:13px;font-weight:600;letter-spacing:.06em;
+  color:var(--gold2);border-bottom:1px solid var(--line);background:var(--panel2);
+  display:flex;align-items:center;gap:10px}
+.card>h2 .n{font:11px/1 "Consolas",monospace;color:var(--dim);border:1px solid var(--line2);
+  border-radius:4px;padding:2px 6px}
+.body{padding:14px 16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--dim)}
+select,input{font:inherit;color:var(--text);background:#0f1216;border:1px solid var(--line2);
+  border-radius:7px;padding:7px 9px;min-width:0}
+select:focus,input:focus{outline:none;border-color:var(--gold)}
+select{cursor:pointer}
+.wide{flex:1;min-width:240px}
+.hint{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.6}
+.hint b{color:var(--gold2);font-weight:600}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11px;letter-spacing:.06em;color:var(--dim);font-weight:600;text-transform:uppercase}
+tr:last-child td{border-bottom:none}
+td.mono,th.mono,.mono{font-family:"Consolas",monospace;font-size:12px}
+.badge{font:10px/1 "Consolas",monospace;padding:2px 5px;border-radius:4px;border:1px solid var(--line2);
+  color:var(--dim);margin-left:5px}
+.badge.t1{color:#8fbf8f;border-color:#33502f}
+.badge.t2{color:#d1b26a;border-color:#5b4a24}
+.badge.t3{color:#d08fa0;border-color:#5c2f3a}
+.skill{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:var(--panel2)}
+.skill .top{display:flex;gap:10px;align-items:center;padding:9px 11px;flex-wrap:wrap}
+.skill .nm{font-weight:600;flex:1;min-width:180px}
+.skill .nm small{display:block;font-weight:400;color:var(--dim);font-size:11.5px;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:560px}
+.skill .sup{padding:0 11px 11px;display:flex;gap:7px;flex-wrap:wrap}
+.chip{font-size:12px;padding:4px 9px;border-radius:99px;border:1px solid var(--line2);cursor:pointer;
+  user-select:none;transition:.1s;background:#12161b;color:var(--dim)}
+.chip:hover{border-color:var(--gold);color:var(--gold2)}
+.chip.on{background:rgba(200,164,92,.16);border-color:var(--gold);color:var(--gold2);font-weight:600}
+.chip .t{opacity:.65;font-size:10px;margin-left:3px}
+.chip .cn{display:block;font-size:11px;opacity:.8;margin-top:1px;letter-spacing:0}
+.skill .nm .cn{display:block;font-weight:600;color:var(--gold2);font-size:12.5px;letter-spacing:.02em}
+select .cn{color:inherit}
+.pool{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;padding:2px}
+.pool .chip{font-size:11.5px}
+.search{display:flex;gap:10px;align-items:center;margin-bottom:11px}
+.search input{flex:1;min-width:0}
+.search .n{font-size:12px;color:var(--dim);white-space:nowrap}
+.bsearch{display:flex;gap:8px;align-items:stretch}
+.bsearch input{flex:0 0 190px;width:190px}
+.bsearch select{flex:1;min-width:0}
+#pool{max-height:240px;margin-bottom:12px;padding:4px}
+#pool:empty{display:none}
+#pool .chip{text-align:left;line-height:1.25}
+#pool .chip.added{opacity:.42;cursor:default}
+#pool .chip.added:hover{border-color:var(--line2);color:var(--dim)}
+textarea{width:100%;font:12.5px/1.6 "Consolas",monospace;background:#0f1216;color:var(--gold2);
+  border:1px solid var(--line2);border-radius:8px;padding:10px 12px;resize:vertical;min-height:52px}
+pre.cmd{margin:0;padding:11px 13px;background:#0f1216;border:1px solid var(--line2);border-radius:8px;
+  font:12.5px/1.6 "Consolas",monospace;color:var(--gold2);white-space:pre-wrap;word-break:break-all;min-height:44px}
+.stat{display:flex;gap:20px;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}
+.stat b{color:var(--text);font-weight:600}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--panel2);border:1px solid var(--gold);color:var(--gold2);border-radius:9px;
+  padding:9px 18px;font-size:13px;pointer-events:none;transition:.25s;z-index:99;
+  box-shadow:0 8px 28px rgba(0,0,0,.55)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+details>summary{cursor:pointer;color:var(--dim);font-size:12.5px;padding:4px 0;user-select:none}
+details>summary:hover{color:var(--gold2)}
+.warn{color:var(--bad)}
+.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">佣兵凭证</h1>
+  <span class="tag">Mercenary Warrant</span>
+  <span class="grow"></span>
+  <span id="status" class="tag"><span class="dot" id="dot"></span><span id="statustext">连接中</span></span>
+  <button id="btn-zh">中</button>
+  <button id="btn-en">EN</button>
+</header>
+
+<main>
+  <div class="card">
+    <h2><span class="ht">一、佣兵身份</span><span class="n">identity</span></h2>
+    <div class="body">
+      <div class="row">
+        <label class="f" style="flex:1">
+          <span class="blab">构建 build</span>
+          <span class="bsearch">
+            <input id="q-build" type="search" autocomplete="off" placeholder="搜索构建：中文名 / English">
+            <select id="sel-build"></select>
+          </span>
+        </label>
+        <label class="f">等级 level
+          <input id="in-level" type="number" min="1" max="100" value="84" style="width:92px">
+        </label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label class="f">名字 first name
+          <select id="sel-first"></select>
+        </label>
+        <label class="f">称号 epithet
+          <select id="sel-epithet"></select>
+        </label>
+        <button id="btn-randname">随机</button>
+        <label class="f">台词 flavour
+          <select id="sel-flavour" class="wide"></select>
+        </label>
+      </div>
+      <div class="hint" id="build-hint"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="ht">二、技能与辅助</span><span class="n">skills</span>
+      <span class="grow"></span>
+      <button id="btn-add-skill">+ 加技能</button>
+      <button id="btn-load-build">按构建填充</button>
+      <button id="btn-clear">清空</button>
+    </h2>
+    <div class="body">
+      <div class="search">
+        <input id="q-skill" type="search" autocomplete="off" placeholder="搜索技能：中文名 / English / 技能 id">
+        <span class="n" id="qcount"></span>
+        <button id="btn-qclear">清空搜索</button>
+      </div>
+      <div id="pool" class="pool"></div>
+      <div id="skills"></div>
+      <div class="hint" id="skill-hint"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="ht">三、发送到游戏</span><span class="n">send</span></h2>
+    <div class="body">
+      <pre class="cmd" id="preview">/warrant …</pre>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btn-send">发送到游戏</button>
+        <button id="btn-copy">复制命令</button>
+        <span class="grow"></span>
+        <span class="stat" id="summary"></span>
+      </div>
+      <div class="hint" id="foot-hint"></div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ------------------------------------------------------------------ 数据 */
+const T = {
+  zh: {
+    title: "佣兵凭证", identity: "一、佣兵身份", skills: "二、技能与辅助", send: "三、发送到游戏",
+    build: "构建 build", level: "等级 level", first: "名字 first name", epithet: "称号 epithet",
+    flavour: "台词 flavour", rnd: "随机", addSkill: "+ 加技能", loadBuild: "按构建填充", clear: "清空",
+    send: "发送到游戏", copy: "复制命令", sending: "发送中…", sent: "已发送", copied: "已复制",
+    noGame: "游戏里没人，先把游戏登进去", conn: "已连接", disconn: "未连接",
+    pickSkill: "选技能", supports: "辅助（最多 5 个）", noSup: "这个技能没有专属辅助可选",
+    addFirst: "先加一个技能", already: "已经在列表里了", maxSkills: "最多 12 个技能",
+    levelBad: "等级要在 1–100 之间", needSkill: "至少加一个技能",
+    skillHint: "辅助宝石列表只显示该技能在游戏数据里允许的那些；点一下选中，再点取消。",
+    qSkill: "搜索技能：中文名 / English / 技能 id", qClear: "清空搜索",
+    qBuild: "搜索构建：中文名 / English",
+    qNone: "没有匹配的技能", qCount: (n, t) => `匹配 ${n} / ${t}`,
+    qHit: "回车加第一个匹配",
+    nick: "俗称",
+    buildHint: "构建决定这个佣兵的职业、属性成长、可用武器和它的基础技能组。",
+    summary: (n, s) => `${n} 个技能 · ${s} 个辅助`,
+    foot: "<b>凭证要放进地图仪、开一张地图才会召来佣兵</b>（联盟机制的地图里）。在城镇或藏身处点它不会立刻生成。同一张凭证可以被反复使用：佣兵阵亡后用它复活。支持宝石不受游戏内「可否镶嵌」限制——这是凭证字段，服务器照单全收。",
+  },
+  en: {
+    title: "Mercenary Warrant", identity: "1. Identity", skills: "2. Skills", send: "3. Send to the game",
+    build: "build", level: "level", first: "first name", epithet: "epithet",
+    flavour: "flavour", rnd: "Random", addSkill: "+ Add skill", loadBuild: "Fill from build", clear: "Clear",
+    send: "Send to game", copy: "Copy command", sending: "Sending…", sent: "Sent", copied: "Copied",
+    noGame: "Nobody is in game", conn: "connected", disconn: "not connected",
+    pickSkill: "skill", supports: "supports (max 5)", noSup: "this skill has no supports of its own",
+    addFirst: "add a skill first", already: "already in the list", maxSkills: "at most 12 skills",
+    levelBad: "the level is 1 to 100", needSkill: "add at least one skill",
+    skillHint: "Only the supports the game data allows for that skill are listed. Click to pick, click again to drop.",
+    qSkill: "Search skills: English / 中文 / id", qClear: "Clear search",
+    qBuild: "Search builds: English / 中文",
+    qNone: "no skill matches", qCount: (n, t) => `${n} of ${t} match`,
+    qHit: "Enter adds the first match",
+    nick: "slang",
+    buildHint: "The build sets the mercenary's class, attribute growth, weapons and its own starting skills.",
+    summary: (n, s) => `${n} skill(s) · ${s} support(s)`,
+    foot: "<b>The warrant only summons once it is put in the map device and a map is opened</b> (league mechanic maps count). Clicking it in town or in a hideout does nothing. The same warrant can be reused: it brings the mercenary back after they die. The supports are a warrant field, so the server takes the ones the game would not let you socket.",
+  },
+};
+let LANG = "zh";
+try { const s = localStorage.getItem("warrant-lang"); if (s === "en" || s === "zh") LANG = s; } catch (e) {}
+// ?lang=en or ?lang=zh wins, so a bookmark can pin the page to one language
+try { const q = new URLSearchParams(location.search).get("lang"); if (q === "en" || q === "zh") LANG = q; } catch (e) {}
+const t = k => T[LANG][k];
+
+/* ------------------------------------------------------------------ 状态 */
+const D = window.__WARRANT__ || { builds: [], skills: [], supports: [], first: [], epithets: [], flavour: [] };
+const state = { build: 0, level: 84, first: 0, epithet: 0, flavour: 0, skills: [] };
+
+/* --- the game's own tables are English, so the Chinese lives here ----------------
+   s: skill name, p: support name without its Lesser / Greater / Gilded tier word,
+   b: build name without the "Infamous " prefix. */
+const ZH = {"b":{"Bastion":"壁垒","Blade Ambusher":"利刃伏击者","Bladebitter":"苦刃","Bladecaster":"刃术师","Bladereach":"刃及","Bloodletter":"血书者","Cardinal":"枢机","Combatant":"战斗者","Cruel Mistress":"残酷女主人","Earthshaker":"撼地者","Eruptor":"喷发者","Fallen Reverend":"堕落牧师","Flamehand":"焰手","Flamequiver":"焰箭袋","Flaming Charlatan":"燃烧的骗子","Frost Ambusher":"冰霜伏击者","Frosthand":"霜手","Kineticist":"力爆佣兵","Manyshot":"冰射佣兵","Mysterious Diver":"神秘潜水者","Reanimator":"复苏者","Ripper":"撕裂者","Sanguimancer":"血术师","Shattersword":"碎剑","Shock Ambusher":"震击伏击者","Smoulderstrike":"阴燃打击","Sniper":"狙击手","Stormhand":"雷手","Storming Zealot":"暴风狂信徒","Striker":"打击者","Swiftblade":"迅刃","Thunderquiver":"雷鸣箭袋","Toxicologist":"毒理学家","Warpriest":"战争祭司","Warpriest of the Ruckus":"喧嚣战争祭司","Winter Deacon":"凛冬执事","Withertouch":"凋零之触"},"p":{"Added Chaos":"附加混沌伤害","Added Cold":"附加冰霜伤害","Added Fire":"附加火焰伤害","Added Lightning":"附加闪电伤害","Additional Duration":"持续时间延长","Additional Fissures":"额外裂隙","Additional Leech":"额外吸取","Additional Pods":"额外荚果","Additional Pulses":"额外脉冲","Ailment Damage":"异常状态伤害","Ailment Effect":"异常状态效果","Arcane Traps":"奥术陷阱","Archers":"弓手","Area of Effect":"范围效果","Area per Projectile":"每投射物范围","Arrow Nova":"箭矢新星","Ash":"灰烬","Astral Totem":"星界图腾","Beam Width":"光束宽度","Bitterwound":"苦痛之伤","Blasting":"爆破","Brittle Chance":"脆弱几率","Brutality":"残暴","Cascade Count":"倾泻数量","Caustic Conversion":"腐蚀转化","Chain":"连锁","Chain Distance":"连锁距离","Chance to Bleed":"流血几率","Chance to Poison":"中毒几率","Chaos Penetration":"混沌穿透","Charged Traps":"充能陷阱","Clone Speed":"分身速度","Cold Penetration":"冰霜穿透","Combustion":"燃烧","Concentrated Effect":"集中效应","Conflagrant":"炽焰","Consecration":"圣化","Cooldown Recovery":"冷却回复","Critical Chance":"暴击几率","Critical Damage":"暴击伤害","Crush":"重压","Cull":"斩杀","Curse Effect":"诅咒效果","Damage from Life":"以生命造成伤害","Devotion":"虔诚","Divine Shield":"神圣之盾","DoT Multiplier":"持续伤害加成","Electrocuting":"触电","Elemental Damage with Attacks":"攻击元素伤害","Elemental Focus":"元素专注","Elemental Weakness on Hit":"击中时元素虚弱","Empowered Link":"强化链接","Ensnare Effect":"缠绕效果","Excommunicate":"逐出教门","Exposure on Hit":"击中时曝露","Extra Armaments":"额外军械","Extra Targets":"额外目标","Faster Attacks":"快速攻击","Faster Casting":"快速施法","Faster Cyclone":"快速旋风","Faster Projectiles":"快速投射物","Fire Penetration":"火焰穿透","Fist of War":"战拳","Fork":"分叉","Fortification":"强化","Fortify":"坚毅","Freeze Chance":"冰冻几率","Freezer Burn":"冻伤","Frenzy":"狂怒","Generosity":"慷慨","Grasp":"之握","Hallow":"圣化之地","Heft":"加重","Hinder Duration":"阻碍持续时间","Hopelessness":"绝望","Hypothermia":"低温","Icecrash Radius":"冰崩范围","Ignite Chance":"点燃几率","Impale Chance":"穿刺几率","Impale Extraction":"穿刺抽取","Increased Angle":"角度增大","Increased Area of Effect":"增大范围","Infused Channelling":"注入引导","Inhibitor":"抑制剂","Inversion":"反转","Ironwood":"铁木","Jolt":"震动","Knockback":"击退","Leech":"吸取","Less Duration":"缩短持续时间","Lightning Penetration":"闪电穿透","Lucky Lightning Damage":"幸运闪电伤害","Lumbering Dead":"蹒跚亡者","Maim":"致残","Malediction":"厄运","Maximum Explosions":"最大爆炸数","Maximum Shock Effect":"最大感电效果","Maximum Spikes":"最大尖刺","Maximum Stages":"最大层数","Maximum Storms":"最大风暴数","Melee Physical Damage":"近战物理伤害","Melee Splash":"近战溅射","Minion Caustic Death":"召唤物腐蚀死亡","Minion Damage":"召唤物伤害","Minion Life":"召唤物生命","Mirage Archer":"幻影弓手","Mitigation Ignore":"无视减伤","Molten Eruption":"熔岩喷发","More Duration":"持续时间延长","Multiple Projectiles":"多重投射物","Multiple Totems":"多重图腾","Multiple Traps":"多重陷阱","Multistrike":"多重打击","Nova":"新星","Onslaught on Cry":"战吼时猛攻","Physical Damage Reduction":"物理减伤","Physical as Extra":"额外物理","Physical as Extra Chaos":"额外物理转混沌","Pierce":"穿透","Power Charge on Critical Strike":"暴击时得暴击球","Pulverise":"粉碎","Purified Ground":"净化之地","Rage on Hit":"击中时获得怒气","Raging Cry":"狂怒战吼","Reactor":"反应堆","Relic Recovery":"遗物恢复","Return":"返回","Sacred Wisps":"神圣鬼火","Scattershot":"散射","Scorch Chance":"灼烧几率","Searing Agony":"灼热之苦","Second Wind":"第二春","Secondary Shots":"次要射击","Shield Damage":"盾牌伤害","Shock Chance":"感电几率","Slower Projectiles":"减速投射物","Snaking":"蛇行","Spell Cascade":"法术倾泻","Sphere Frequency":"球体频率","Strike Distance":"打击距离","Stun Duration":"晕眩持续时间","Swift Affliction":"迅捷苦痛","Throwing Speed":"投掷速度","Totemic Onslaught":"图腾猛攻","Trap and Mine Damage":"陷阱与地雷伤害","Trauma Duration":"创伤持续时间","Trigger Radius":"触发范围","Uncertainty":"无常","Volleys":"齐射","Voltage":"电压","Voltaxic Conversion":"沃塔克斯转化","Warcry Speed":"战吼速度","Wither Stacks":"凋零层数","Wither on Hit":"击中时凋零"},"s":{"Absolution":"圣裁","Abyssal Cry":"深渊战吼","Alchemist's Mark":"炼金术士印记","Altar of Chaos":"混沌祭坛","Anger":"愤怒","Arc":"电弧","Arctic Armour":"极地装甲","Artillery Ballista":"火炮弩","Ashen Fissure":"灰烬裂隙","Aspect of the Spider":"蛛之势","Assassin's Mark":"刺客印记","Ball Lightning of Orbiting Trap":"球状闪电（环绕陷阱）","Ball Lightning of Static":"球状闪电（静止）","Bane":"灾祸","Barrage":"弹幕","Barrage of Volley Fire":"弹幕（齐射）","Battlemage's Cry":"战法师之吼","Beacons of Faith":"信仰灯塔","Bear Trap":"捕熊陷阱","Blade Trap":"刀刃陷阱","Blade Vortex":"刀刃风暴","Bladefall":"刃落","Bladefall of Trarthus":"刃落（特拉图斯）","Bladestorm":"刃暴","Blasphemy Enfeeble":"亵渎·衰弱","Blasphemy Flammability":"亵渎·易燃","Blast Rain of Trarthus":"爆裂箭雨（特拉图斯）","Blight":"枯萎","Blink Arrow":"闪现射击","Blood Mortar":"血迫击","Bloodthirst":"嗜血","Bloody Warp":"血之传送","Bodyswap":"换体","Boiling Blood":"沸腾之血","Bone Offering":"骸骨奉献","Boneshatter":"碎骨","Brutal Teachings":"残酷教诲","Burning Arrow":"燃烧箭","Burrow":"钻地","Call of Steel":"钢铁呼唤","Caustic Arrow":"腐蚀箭","Chain Hook of Trarthus":"链钩（特拉图斯）","Chaotic Burst":"混沌爆发","Chaotic Shot":"混沌射击","Charged Dash of the Arcane":"充能突进（奥术）","Clarity":"清晰","Cleave":"劈砍","Clutches of the Damned":"亡者之握","Cobra Lash":"眼镜蛇鞭击","Conductivity":"导电","Conflagration":"燎原","Consecrated Path":"圣化之路","Corrupted Blade Vortex of the Scythe":"腐化刀刃风暴（镰刀）","Creeping Frost Trap":"蔓延冰霜陷阱","Cyclone of the Empire":"旋风斩（帝国）","Dark Bargain":"黑暗交易","Dash":"冲刺","Decoy Totem":"诱饵图腾","Desecrate":"亵渎","Despair":"绝望","Determination":"坚定","Discipline":"纪律","Divine Ire":"神圣之怒","Divine Retribution":"神罚","Do Nothing":"待机","Dominating Blow":"支配打击","Dual Strike":"双重打击","Earthquake of Amplification":"地震（增幅）","Earthquake of Winter":"地震（凛冬）","Elemental Hit of Ice":"元素打击（冰）","Elemental Weakness":"元素虚弱","Endure":"坚忍","Enduring Cry":"坚毅战吼","Enrage":"激怒","Ensnaring Arrow":"缠绕箭","Envy":"嫉妒","Essence Drain of Wickedness":"精华吸取（邪恶）","Ethereal Knives":"虚化之刃","Explosive Arrow":"爆炸箭","Exsanguinate":"放血","Eye of Winter":"凛冬之眼","Fireball":"火球","Fireball of Impact":"火球（冲击）","Flame Aegis":"烈焰之盾","Flame Dash":"烈焰冲刺","Flame Link":"烈焰链接","Flame Surge":"烈焰涌动","Flame Wall":"火墙","Flameblast":"烈焰爆破","Flamebolt Strike":"焰矢打击","Flammability":"易燃","Flesh Offering":"血肉奉献","Flicker Strike":"闪烁打击","Forbidden Rite Totem":"禁忌仪式图腾","Frenzy":"狂怒","Frigid Forkshot":"寒冽叉射","Frost Blades":"冰霜之刃","Frost Bomb":"冰霜炸弹","Frost Shield":"冰霜之盾","Frost Wall":"冰墙","Frostbite":"冰霜撕咬","Frostblink":"冰霜闪现","Frostbolt":"冰霜箭","Galvanic Arrow":"电流箭","Glacial Hammer":"冰川之锤","Grace":"优雅","Greater Flame Dash":"强效烈焰冲刺","Greater Kinetic Blast":"强效动能爆破","Greater Lightning Arrow":"强效闪电箭","Greater Shock Nova":"强效震击新星","Greater Soulrend":"强效灵魂撕裂","Greater Split Arrow":"强效分裂箭","Greater Stormcall":"强效风暴呼唤","Greater Vortex Trap":"强效漩涡陷阱","Ground Slam":"大地猛击","Haste":"迅捷","Hatred":"憎恨","Heavy Strike of Trarthus":"重击（特拉图斯）","Heavy Strike of Vulnerability":"重击（破甲）","Herald of Ash":"灰烬之捷","Herald of Ice":"寒冰之捷","Herald of Purity":"纯净之捷","Holy Flame Totem":"圣焰图腾","Holy Hammers":"神圣战锤","Holy Mortar":"神圣迫击","Holy Relic":"神圣遗物","Holy Strike":"神圣打击","Holy Sweep":"神圣横扫","Ice Crash":"冰霜崩塌","Ice Nova":"冰霜新星","Ice Nova of Projection":"冰霜新星（投射）","Ice Shot":"冰霜射击","Ice Trap":"冰霜陷阱","Icestorm":"冰风暴","Icicle Rain":"冰锥雨","Impenetrable Bastion":"不破壁垒","Incite":"煽动","Infernal Blow of Immolation":"炼狱打击（燔祭）","Infernal Cry":"炼狱战吼","Inflame":"点燃","Inspiring Cry":"鼓舞战吼","Intimidating Cry":"威慑战吼","Kinetic Blast of Clustering":"动能爆破（集束）","Kinetic Bolt":"动能箭","Kinetic Rain of Impact":"动能箭雨（冲击）","Lacerate":"撕裂","Lancing Steel":"钢刺","Leap Slam":"跃击","Leap Slam of Groundbreaking":"跃击（破地）","Lightning Arrow":"闪电箭","Lightning Spire Trap":"闪电尖塔陷阱","Lightning Trap":"闪电陷阱","Lightning Warp":"闪电传送","Lightning Warp Trap":"闪电传送陷阱","Malevolence":"恶意","Meteor":"陨石","Mirror Arrow":"镜像射击","Molten Shell":"熔岩护盾","Molten Strike":"熔岩打击","Molten Well":"熔岩之井","Oil Slick":"油污","Orb of Storms":"风暴之球","Perforate":"刺穿","Pestilent Strike":"疫病打击","Physical Aegis":"物理之盾","Poacher's Mark":"盗猎者印记","Power Siphon":"力量虹吸","Precision":"精准","Pride":"骄傲","Prismplate":"棱镜护板","Profane Cascade":"亵渎倾泻","Profane Strike":"亵渎打击","Proximity Shield":"近身护盾","Puncture":"穿刺射击","Punishment":"惩罚","Purifying Flame":"净化烈焰","Purity of Fire":"火焰净化","Purity of Ice":"冰霜净化","Purity of Lightning":"闪电净化","Rain of Arrows of Saturation":"箭雨（饱和）","Raise Spectre of Transience":"召唤幽魂（须臾）","Raise Spectre: Holy Flame Elementals":"召唤幽魂：圣焰元素","Raise Zombie of Falling":"召唤僵尸（坠落）","Raise Zombie of Gigantism":"召唤僵尸（巨型）","Rallying Cry":"集结战吼","Reap":"收割","Reinforce: Fallen Bishop":"增援：堕落主教","Reinforce: Fallen Emperor":"增援：堕落皇帝","Reinforce: Fallen Osseotitan":"增援：堕落骨巨","Relic of Binding":"束缚遗物","Rolling Magma":"滚动熔岩","Sanctified Strike":"圣化打击","Scorching Ray Totem":"灼热射线图腾","Scourge Arrow of Menace":"灾祸箭（威胁）","Scourstorm":"灾祸风暴","Seismic Crush":"地震碾压","Shattering Steel":"碎裂钢刃","Shield Charge":"盾牌冲锋","Shield Crush":"盾击","Shockwave Totem of Shocking":"震波图腾（感电）","Shrapnel Ballista":"霰弹弩","Siege Ballista of Trarthus":"攻城弩（特拉图斯）","Sigil of Power":"力量符印","Slicing Wind":"裂风","Smite":"惩击","Smoke Mine":"烟雾地雷","Soulrend of Reaping":"灵魂撕裂（收割）","Spark":"电球","Spectral Helix":"幽魂螺旋","Spectral Helix of Trarthus":"幽魂螺旋（特拉图斯）","Spectral Shield Throw of Trarthus":"幽魂盾投（特拉图斯）","Spectral Throw of Trarthus":"幽魂投掷（特拉图斯）","Split Arrow":"分裂箭","Splitting Steel":"分裂钢刃","Static Strike":"静电打击","Steelskin Ally":"钢皮盟友","Storm Call of Trarthus":"风暴呼唤（特拉图斯）","Storm Rain":"风暴之雨","Stormcall":"风暴呼唤","Summon Raging Spirit":"召唤狂怒之灵","Summon Seeking Void":"召唤寻觅虚空","Summon Skeletons":"召唤骷髅","Summon Skitterbots":"召唤疾行机","Sunder of Trarthus":"裂地（特拉图斯）","Tectonic Cascade":"构造倾泻","Tectonic Slam":"构造猛击","Tempest Shield":"暴风之盾","Temporal Chains":"时空锁链","Tornado Shot":"龙卷射击","Tornado of Elemental Turbulence":"龙卷（元素乱流）","Touch of God":"神之触碰","Toxic Rain":"剧毒之雨","Trarthan Agility":"特拉图斯敏捷","Triggerblades":"扳机刃","Triggerslam":"扳机猛击","Tunnelslam":"隧道猛击","Unnerving Blast":"惊惧爆破","Vaal Ancestral Warchief":"瓦尔先祖战酋","Vaal Arctic Armour":"瓦尔极地装甲","Vaal Burning Arrow":"瓦尔燃烧箭","Vaal Caustic Arrow":"瓦尔腐蚀箭","Vaal Cleave":"瓦尔劈砍","Vaal Double Strike":"瓦尔双重打击","Vaal Flameblast":"瓦尔烈焰爆破","Vaal Glacial Hammer":"瓦尔冰川之锤","Vaal Grace":"瓦尔优雅","Vaal Ground Slam":"瓦尔大地猛击","Vaal Ice Shot":"瓦尔冰霜射击","Vaal Lightning Arrow":"瓦尔闪电箭","Vaal Lightning Trap":"瓦尔闪电陷阱","Vaal Molten Strike":"瓦尔熔岩打击","Vaal Reap":"瓦尔收割","Vaal Vitality":"瓦尔活力","Venom Gyre":"剧毒旋风","Vigilant Strike":"警戒打击","Viper Strike":"毒蛇打击","Vitality":"活力","Void Sphere":"虚空之球","Volcanic Fissure of Snaking":"火山裂隙（蛇行）","Voltaxic Burst":"沃塔克斯爆发","Vortex":"漩涡","Wave of Conviction":"信念之波","Wave of Conviction of Trarthus":"信念之波（特拉图斯）","Whirling Blades":"旋刃","Wild Strike":"野性打击","Wither Totem":"枯萎图腾","Withering Step":"凋零步伐","Wrath":"雷霆","Zealotry":"狂热","[DNT] UNUSED":"（占位）","[DNT] Unused":"（占位）"}};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const sk = i => D.skills[i] || { n: "?", m: 3, p: [], l: 1 };
+const sup = i => D.supports[i] || { n: "?", t: 0 };
+
+/* --- names, in whichever language the page is set to ----------------------- */
+const TIER_ZH = { Lesser: "初级", Greater: "高阶", Gilded: "鎏金" };
+function zhSkill(n) { return ZH.s[n] || ""; }
+function zhBuild(n) {
+  const inf = /^Infamous\s+/.test(n || "");
+  const base = String(n || "").replace(/^Infamous\s+/, "");
+  const z = ZH.b[base] || "";
+  return z ? (inf ? "恶名·" + z : z) : "";
+}
+function zhSupport(n) {
+  const s = String(n || "");
+  const m = /^(Lesser|Greater|Gilded)\s+(.*)$/.exec(s);
+  if (!m) return ZH.p[s] || "";
+  const tail = ZH.p[m[2]] || "";
+  return tail ? TIER_ZH[m[1]] + tail : "";
+}
+/** The Chinese line, or "" when the page is in English or the name is unknown. */
+const zhLine = f => (LANG === "zh" ? f : "");
+
+
+/* --- the game's own rules for supports ------------------------------------
+   A support comes in tiers that differ only by the end of its id (LeechLow / LeechMid / LeechHigh); a skill
+   takes one tier of each, never two, and the tier is weighted by level. The count a skill takes depends on its
+   support mode (0 low, 1 medium, 2 high, 3 none) and is capped by level, so a level 12 mercenary gets one. */
+function stemOf(id) { return String(id || "").replace(/(Low|Mid|High)$/, ""); }
+
+function tierWeight(tier, level, threeTiers) {
+  if (level < 35) return tier === 1 ? 1 : 0;
+  if (level < 65) return tier === 1 ? 60 : tier === 2 ? 40 : 0;
+  if (level < 83) return tier === 1 ? 25 : tier === 2 ? 45 : 30;
+  return tier === 1 ? (threeTiers ? 0 : 25) : tier === 2 ? 67 : 33;
+}
+
+function recoCount(mode, level) {
+  const endgame = mode === 0 ? 2 : mode === 1 ? 3 : mode === 2 ? 5 : 0;
+  return Math.min(endgame, level < 24 ? 1 : level < 45 ? 2 : level < 68 ? 3 : 5);
+}
+
+/** The skill's possible supports, one group per support, tiers together. */
+function groupsOf(skillRow) {
+  const map = new Map();
+  (sk(skillRow).p || []).forEach(i => {
+    const id = stemOf(sup(i).i || sup(i).n);
+    if (!map.has(id)) map.set(id, []);
+    map.get(id).push(i);
+  });
+  return [...map.values()];
+}
+
+/** What the game would roll for this skill at this level: one tier per support, then the first `count` families. */
+function rollSupports(skillRow, level, count) {
+  const groups = groupsOf(skillRow);
+  if (groups.length === 0 || count <= 0) return [];
+  const picked = [];
+  groups.forEach(rows => {
+    const three = new Set(rows.map(r => sup(r).t)).size >= 3;
+    const total = rows.reduce((n, r) => n + tierWeight(sup(r).t, level, three), 0);
+    if (total <= 0) return;
+    let roll = Math.floor(Math.random() * total);
+    let chosen = rows[0];
+    for (const r of rows) { roll -= tierWeight(sup(r).t, level, three); if (roll < 0) { chosen = r; break; } }
+    picked.push(chosen);
+  });
+  if (picked.length === 0) picked.push(...groups.map(rows => rows.reduce((a, b) => (sup(a).t <= sup(b).t ? a : b))));
+  for (let i = picked.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [picked[i], picked[j]] = [picked[j], picked[i]]; }
+  const out = [], families = new Set();
+  for (const row of picked) {
+    if (out.length >= count) break;
+    const fam = sup(row).f;
+    if (fam != null) { if (families.has(fam)) continue; families.add(fam); }
+    out.push(row);
+  }
+  return out;
+}
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+/* ------------------------------------------------------------------ 下拉 */
+function fillSelect(el, items, text, value) {
+  el.innerHTML = "";
+  items.forEach((it, i) => {
+    const o = document.createElement("option");
+    o.value = value ? String(value(it, i)) : String(i);
+    o.textContent = text(it, i);
+    el.appendChild(o);
+  });
+}
+
+const SUPPORT_MODE = { 0: "低 Low", 1: "中 Medium", 2: "高 High", 3: "无 None" };
+const ATTR = ["Str", "Str/Dex", "Dex", "Dex/Int", "Int", "Str/Int", "Str/Dex/Int"];
+const HOUSE = ["Cyaxan", "Azadi", "Keita", "Bardiya"];
+
+const CLASS_ZH = ["元素女巫", "混沌召唤女巫", "陷阱地雷暗影", "暴击单手暗影", "近战范围野蛮人", "近战打击野蛮人",
+  "万金油圣宗", "光环召唤圣堂", "物理转化圣堂", "非元素弓游侠", "元素弓游侠", "物理决斗者", "近战范围打击决斗者"];
+const CLASS_EN = ["Elemental Witch", "Chaos Summoner Witch", "Trap and Mine Shadow", "Critical Melee Shadow",
+  "Melee Area Marauder", "Melee Strike Marauder", "All-round Hierophant", "Aura Summoner Templar",
+  "Physical Convert Templar", "Non-elemental Bow Ranger", "Elemental Bow Ranger", "Physical Duelist",
+  "Melee Area Strike Duelist"];
+/** The class the build belongs to, in the page's language. */
+function classOf(build) {
+  // MercenaryClasses rows line up with the attribute table, so the row number picks the name
+  return (LANG === "zh" ? CLASS_ZH : CLASS_EN)[build.c] || ("class " + build.c);
+}
+
+/** The book name behind a community nickname: 力爆佣兵 is the client's Kineticist, 连珠射手 its Manyshot. */
+const FORMAL_ZH = { Kineticist: "动念者", Manyshot: "连珠射手" };
+const buildBase = n => String(n || "").replace(/^Infamous\s+/, "");
+function zhBuildFull(n) {
+  const z = zhBuild(n);
+  const f = FORMAL_ZH[buildBase(n)] || "";
+  if (!z) return f;
+  return f && f !== z ? `${z}（${f}）` : z;
+}
+
+let BUILD_KEYS = null;
+/** Everything a build can be found by: its id, both names, its book name and its class. */
+function buildKey(i) {
+  const b = D.builds[i];
+  return [String(i), b.n || "", zhBuild(b.n) || "", FORMAL_ZH[buildBase(b.n)] || "", classOf(b)].join(" ").toLowerCase();
+}
+function buildHits(q) {
+  if (!BUILD_KEYS) BUILD_KEYS = D.builds.map((_, i) => buildKey(i));
+  if (!q) return D.builds.map((_, i) => i);
+  return BUILD_KEYS.map((k, i) => (k.includes(q) ? i : -1)).filter(i => i >= 0);
+}
+
+function renderBuildSelect() {
+  const b = $("sel-build");
+  const q = $("q-build").value.trim().toLowerCase();
+  const hits = buildHits(q);
+  if (hits.length === 0) {
+    b.innerHTML = "";
+    const o = document.createElement("option");
+    o.textContent = LANG === "zh" ? "（没有匹配的构建）" : "(no build matches)";
+    o.value = String(state.build);
+    b.appendChild(o);
+    b.value = String(state.build);
+    return hits;
+  }
+  fillSelect(b, hits, (row) => {
+    const x = D.builds[row];
+    const z = zhLine(zhBuildFull(x.n));
+    return (z ? z + " · " : "") + `${x.n} · ${classOf(x)}`;
+  }, (row) => row);
+  if (!hits.includes(state.build)) { state.build = hits[0]; buildHint(); update(); }
+  b.value = String(state.build);
+  return hits;
+}
+
+function renderSelects() {
+  state.build = Math.min(state.build, D.builds.length - 1);
+  renderBuildSelect();
+
+  const f = $("sel-first");
+  fillSelect(f, D.first, x => x.t);
+  f.value = String(state.first);
+
+  const e = $("sel-epithet");
+  fillSelect(e, D.epithets, x => x.t);
+  e.value = String(state.epithet);
+
+  const fl = $("sel-flavour");
+  fillSelect(fl, D.flavour, x => x.t.length > 92 ? x.t.slice(0, 90) + "…" : x.t);
+  fl.value = String(state.flavour);
+}
+
+function buildHint() {
+  const b = D.builds[state.build];
+  if (!b) { $("build-hint").textContent = ""; return; }
+  const full = zhBuildFull(b.n);
+  $("build-hint").innerHTML = `${t("buildHint")} <b>${esc(b.n)}</b>${zhLine(full) ? "（" + esc(full) + "）" : ""} · ${esc(classOf(b))}` +
+    (LANG === "zh"
+      ? ` · 固定技能 ${b.s1.length} · 二选 ${b.n2}/${b.s2.length} · 三选 ${b.n3}/${b.s3.length}`
+      : ` · fixed ${b.s1.length} · p2 ${b.n2}/${b.s2.length} · p3 ${b.n3}/${b.s3.length}`);
+}
+
+/* ------------------------------------------------------------------ 技能卡 */
+function renderSkills() {
+  const host = $("skills");
+  host.innerHTML = "";
+  if (state.skills.length === 0) {
+    host.innerHTML = `<div class="hint">${t("addFirst")}：点右上角「${t("addSkill")}」，或者「${t("loadBuild")}」。</div>`;
+    return;
+  }
+  state.skills.forEach((entry, idx) => {
+    const s = sk(entry.skill);
+    const box = document.createElement("div");
+    box.className = "skill";
+
+    const top = document.createElement("div");
+    top.className = "top";
+
+    const num = document.createElement("span");
+    num.className = "mono";
+    num.style.color = "var(--dim)";
+    num.textContent = String(idx + 1).padStart(2, "0");
+    top.appendChild(num);
+
+    const nm = document.createElement("div");
+    nm.className = "nm";
+    const nmZh = zhLine(zhSkill(s.n));
+    nm.innerHTML = (nmZh ? `<span class="cn">${esc(nmZh)}</span>` : "") + `${esc(s.n)}<small>${esc(s.d || "")}</small>`;
+    top.appendChild(nm);
+
+    const sel = document.createElement("select");
+    sel.style.minWidth = "220px";
+    fillSelect(sel, D.skills, x => { const z = zhLine(zhSkill(x.n)); return (z ? z + " · " : "") + `${x.n}${x.l > 1 ? " (Lv" + x.l + ")" : ""}`; });
+    sel.value = String(entry.skill);
+    sel.onchange = () => {
+      entry.skill = +sel.value;
+      entry.supports = entry.supports.filter(x => (sk(entry.skill).p || []).includes(x));
+      renderSkills(); update();
+    };
+    top.appendChild(sel);
+
+    const del = document.createElement("button");
+    del.textContent = "×";
+    del.title = "remove";
+    del.onclick = () => { state.skills.splice(idx, 1); renderSkills(); update(); };
+    top.appendChild(del);
+
+    box.appendChild(top);
+
+    const supHost = document.createElement("div");
+    supHost.className = "sup";
+    const possible = s.p || [];
+    if (possible.length === 0) {
+      const none = document.createElement("span");
+      none.className = "hint";
+      none.textContent = t("noSup");
+      supHost.appendChild(none);
+    } else {
+      possible.forEach(si => {
+        const x = sup(si);
+        const stem = stemOf(x.i || x.n);
+        const same = entry.supports.filter(q => stemOf(sup(q).i || sup(q).n) === stem);
+        const on = same.includes(si);
+        const chip = document.createElement("span");
+        chip.className = "chip" + (on ? " on" : "");
+        // the bare support name, with the tier the id already carries taken out so the badge says it once
+        const chipZh = zhLine(zhSupport(x.n));
+        const chipEn = x.n.replace(/\s*(Low|Mid|High)$/, "") || x.n;   // the badge already carries the tier
+        chip.innerHTML = `${esc(chipEn)}<span class="t">T${x.t}</span>` + (chipZh ? `<span class="cn">${esc(chipZh)}</span>` : "");
+        chip.title = x.i + " (tier " + x.t + ")";
+        chip.onclick = () => {
+          if (on) entry.supports = entry.supports.filter(q => q !== si);
+          else {
+            // one tier per support, and five at most
+            entry.supports = entry.supports.filter(q => !same.includes(q));
+            if (entry.supports.length >= 5) { toast("5 max"); return; }
+            entry.supports.push(si);
+          }
+          renderSkills(); update();
+        };
+        supHost.appendChild(chip);
+      });
+    }
+    box.appendChild(supHost);
+    host.appendChild(box);
+  });
+}
+
+function addSkill(row) {
+  if (state.skills.length >= 12) { toast(t("maxSkills")); return; }
+  if (state.skills.some(e => e.skill === row)) { toast(t("already")); return; }
+  state.skills.push({ skill: row, supports: [] });
+  renderSkills(); update(); renderPool();
+}
+
+/* ------------------------------------------------------------------ 技能搜索
+   The skill row's own id goes into the index too, because a skill the client names "[DNT]"
+   only has a name in its data row and people search for what the row is. */
+function skillKey(i) {
+  const s = sk(i);
+  return [String(i), s.n || "", s.d || "", ZH.s[s.n] || "", s.i || ""].join(" ").toLowerCase();
+}
+
+let SKILL_KEYS = null;
+function poolRows(q) {
+  if (!SKILL_KEYS) SKILL_KEYS = D.skills.map((_, i) => skillKey(i));
+  if (!q) return [];
+  return SKILL_KEYS.map((k, i) => (k.includes(q) ? i : -1)).filter(i => i >= 0);
+}
+
+function renderPool() {
+  const host = $("pool");
+  const q = $("q-skill").value.trim().toLowerCase();
+  host.innerHTML = "";
+  if (!q) { $("qcount").textContent = ""; return; }
+  const hits = poolRows(q);
+  $("qcount").textContent = hits.length ? t("qCount")(hits.length, D.skills.length) : t("qNone");
+  hits.slice(0, 60).forEach(i => {
+    const s = sk(i);
+    const has = state.skills.some(e => e.skill === i);
+    const chip = document.createElement("span");
+    chip.className = "chip" + (has ? " added" : "");
+    const z = zhLine(zhSkill(s.n));
+    chip.innerHTML = (z ? `<span class="cn">${esc(z)}</span>` : "") +
+      `${esc(s.n)}${s.l > 1 ? ` <span class="t">Lv${s.l}</span>` : ""}`;
+    chip.title = has ? t("already") : `#${i}`;
+    if (!has) chip.onclick = () => addSkill(i);
+    host.appendChild(chip);
+  });
+}
+
+function firstPoolHit() {
+  const q = $("q-skill").value.trim().toLowerCase();
+  if (!q) return -1;
+  const free = poolRows(q).find(i => !state.skills.some(e => e.skill === i));
+  return free == null ? -1 : free;
+}
+
+function loadFromBuild() {
+  const b = D.builds[state.build];
+  if (!b) return;
+  // the pools the build draws its random picks from, so the panel opens on a full, legal set;
+  // rows the client marks [DNT] are placeholders with no real skill behind them, so they never load
+  const usable = r => !/\[DNT\]/i.test(sk(r).n);
+  const rows = b.s1.filter(usable);
+  b.s2.slice(0, b.n2).forEach(r => { if (usable(r) && !rows.includes(r)) rows.push(r); });
+  b.s3.slice(0, b.n3).forEach(r => { if (usable(r) && !rows.includes(r)) rows.push(r); });
+  state.skills = rows.slice(0, 12).map(r => ({
+    skill: r,
+    supports: rollSupports(r, state.level, recoCount(sk(r).m, state.level)),
+  }));
+  renderSkills(); update();
+}
+
+/* ------------------------------------------------------------------ 命令 */
+function command() {
+  const b = D.builds[state.build];
+  if (!b) return "";
+  if (state.skills.length === 0) return "";
+  const parts = state.skills.map(e => e.supports.length ? `${e.skill}:${e.supports.join(",")}` : String(e.skill));
+  return `/warrant ${state.build} ${state.level} ${state.first} ${state.epithet} ${state.flavour} ${parts.join(" ")}`;
+}
+
+function update() {
+  const cmd = command();
+  $("preview").textContent = cmd || `/warrant …  (${t("needSkill")})`;
+  const supCount = state.skills.reduce((n, e) => n + e.supports.length, 0);
+  $("summary").innerHTML = `<span>${t("summary")(state.skills.length, supCount)}</span>`;
+  $("btn-send").disabled = !cmd;
+  $("btn-copy").disabled = !cmd;
+  buildHint();
+}
+
+/* ------------------------------------------------------------------ 语言 */
+function applyLang() {
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+  const titles = [t("identity"), t("skills"), t("send")];
+  document.querySelectorAll("main .card > h2 .ht").forEach((el, i) => { if (titles[i]) el.textContent = titles[i]; });
+  const labels = document.querySelectorAll("label.f");
+  const map = [t("build"), t("level"), t("first"), t("epithet"), t("flavour")];
+  // the build label wraps its search box and select, so it carries a span instead of bare text
+  labels.forEach((l, i) => {
+    if (!map[i]) return;
+    const blab = l.querySelector(".blab");
+    if (blab) blab.textContent = map[i];
+    else l.childNodes[0].textContent = map[i] + " ";
+  });
+  $("q-build").placeholder = t("qBuild");
+  $("btn-randname").textContent = t("rnd");
+  $("btn-add-skill").textContent = t("addSkill");
+  $("btn-load-build").textContent = t("loadBuild");
+  $("btn-clear").textContent = t("clear");
+  $("btn-send").textContent = t("send");
+  $("btn-copy").textContent = t("copy");
+  $("skill-hint").textContent = t("skillHint");
+  $("q-skill").placeholder = t("qSkill");
+  $("q-skill").title = t("qHit");
+  $("btn-qclear").textContent = t("qClear");
+  $("foot-hint").innerHTML = t("foot");
+  $("title").textContent = t("title");
+  document.title = t("title");
+  $("btn-zh").style.opacity = LANG === "zh" ? 1 : .45;
+  $("btn-en").style.opacity = LANG === "en" ? 1 : .45;
+  try { localStorage.setItem("warrant-lang", LANG); } catch (e) {}
+  renderSkills(); renderSelects(); update(); renderPool();
+}
+
+/* ------------------------------------------------------------------ 网络 */
+const HOST = location.origin.startsWith("http") ? location.origin : "http://127.0.0.1:6120";
+
+async function ping() {
+  try {
+    const r = await fetch(HOST + "/ping", { cache: "no-store" });
+    const j = await r.json();
+    $("dot").className = "dot" + (j.inGame ? " on" : "");
+    $("statustext").textContent = j.inGame ? t("conn") : t("noGame");
+  } catch (e) {
+    $("dot").className = "dot";
+    $("statustext").textContent = t("disconn");
+  }
+}
+
+async function send() {
+  const cmd = command();
+  if (!cmd) return;
+  $("btn-send").disabled = true;
+  $("btn-send").textContent = t("sending");
+  try {
+    const r = await fetch(HOST + "/send?cmd=" + encodeURIComponent(cmd), { cache: "no-store" });
+    const j = await r.json();
+    toast(j.ok ? t("sent") : (j.error || "failed"));
+  } catch (e) { toast(String(e)); }
+  $("btn-send").textContent = t("send");
+  $("btn-send").disabled = false;
+}
+
+/* ------------------------------------------------------------------ 启动 */
+async function boot() {
+  // the mod injects its tables; a page opened off disk fetches them instead
+  if (!window.__WARRANT__) {
+    try {
+      const r = await fetch(HOST + "/data", { cache: "no-store" });
+      const j = await r.json();
+      Object.assign(D, j);
+    } catch (e) {
+      document.body.insertAdjacentHTML("afterbegin",
+        `<div style="padding:14px 18px;background:#3a1f1f;color:#f0c0c0;font-size:13px">
+           Cannot read the mercenary tables: ${esc(String(e))}. Open http://127.0.0.1:6120/ from the running game instead.
+         </div>`);
+      return;
+    }
+  }
+  renderSelects();
+  applyLang();
+  // open on the chosen build's own skills, so the page is usable without clicking anything first
+  if (state.skills.length === 0) loadFromBuild();
+  renderSkills();
+  update();
+  ping();
+  setInterval(ping, 6000);
+}
+
+$("q-build").addEventListener("input", renderBuildSelect);
+$("q-build").addEventListener("keydown", e => {
+  if (e.key === "Escape") { $("q-build").value = ""; renderBuildSelect(); $("q-build").blur(); return; }
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const hits = renderBuildSelect();
+  if (hits.length) { state.build = hits[0]; $("sel-build").value = String(state.build); buildHint(); update(); }
+});
+$("sel-build").onchange = e => { state.build = +e.target.value; buildHint(); update(); };
+$("in-level").oninput = e => { let v = +e.target.value; state.level = Math.max(1, Math.min(100, v || 1)); update(); };
+$("sel-first").onchange = e => { state.first = +e.target.value; update(); };
+$("sel-epithet").onchange = e => { state.epithet = +e.target.value; update(); };
+$("sel-flavour").onchange = e => { state.flavour = +e.target.value; update(); };
+$("btn-randname").onclick = () => {
+  state.first = Math.floor(Math.random() * D.first.length);
+  state.epithet = Math.floor(Math.random() * D.epithets.length);
+  state.flavour = Math.floor(Math.random() * D.flavour.length);
+  renderSelects(); update();
+};
+$("btn-add-skill").onclick = () => {
+  const used = new Set(state.skills.map(e => e.skill));
+  const free = D.skills.map((s, i) => i).filter(i => !used.has(i) && D.skills[i].m !== 3);
+  addSkill(free.length ? free[0] : 1);
+};
+$("q-skill").addEventListener("input", renderPool);
+$("btn-qclear").onclick = () => { $("q-skill").value = ""; renderPool(); $("q-skill").focus(); };
+$("q-skill").addEventListener("keydown", e => {
+  if (e.key === "Escape") { $("q-skill").value = ""; renderPool(); $("q-skill").blur(); return; }
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const i = firstPoolHit();
+  if (i >= 0) { addSkill(i); $("q-skill").value = ""; renderPool(); }
+  else if ($("q-skill").value.trim()) toast(t("qNone"));
+});
+// "/" jumps to the search box, the same habit the command panel has
+document.addEventListener("keydown", e => {
+  const tag = (document.activeElement || {}).tagName;
+  if (e.key === "/" && tag !== "INPUT" && tag !== "SELECT" && tag !== "TEXTAREA") {
+    e.preventDefault(); $("q-skill").focus();
+  }
+});
+$("btn-load-build").onclick = loadFromBuild;
+$("btn-clear").onclick = () => { state.skills = []; renderSkills(); update(); };
+$("btn-send").onclick = send;
+$("btn-copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(command()); toast(t("copied")); }
+  catch (e) { toast(String(e)); }
+};
+$("btn-zh").onclick = () => { LANG = "zh"; applyLang(); };
+$("btn-en").onclick = () => { LANG = "en"; applyLang(); };
+
+boot();
+</script>
+</body>
+</html>

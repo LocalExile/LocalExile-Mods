@@ -1,0 +1,15 @@
+{
+  "id": "warrant",
+  "name": "Mercenary Warrant",
+  "description": "Builds a Mercenary Warrant with the skills and supports you pick, from chat or from a page on http://127.0.0.1:6120/ (loopback only).",
+  "author": "jienile297-lang",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.1-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all"
+}
