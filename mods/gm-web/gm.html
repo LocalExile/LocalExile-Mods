@@ -304,9 +304,9 @@ function renderPanel(){
   document.getElementById('fpgroups').innerHTML=PANEL.map(([gz,ge,btns])=>
   `<div class="fpg"><h3>${esc(L(gz,ge))}</h3><div class="fpbtns">${btns.map(b=>
     `<button data-cmd="${esc(b[2])}" data-mode="${b[3]||'send'}" title="${esc(b[2])}">${esc(L(b[0],b[1]))}</button>`).join('')}</div></div>`).join('');}
-FAB.onclick=()=>{const on=FP.style.display!=='none';FP.style.display=on?'none':'block';FAB.textContent=on?'GM':'×';};
+FAB.onclick=()=>{const on=FP.style.display==='block';FP.style.display=on?'none':'block';FAB.textContent=on?'GM':'×';};
 document.addEventListener('click',e=>{
-  if(FP.style.display==='none')return;
+  if(FP.style.display!=='block')return;
   if(e.target.closest('#fpanel')||e.target.closest('#fab'))return;
   FP.style.display='none';FAB.textContent='GM';});
 document.getElementById('fpgroups').onclick=e=>{const b=e.target.closest('button');if(!b)return;
