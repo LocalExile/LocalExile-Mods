@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.3" GeneratePathProperty="true" ExcludeAssets="runtime" />
+    <None Include="$(PkgLib_Harmony)/lib/$(TargetFramework)/0Harmony.dll" Link="0Harmony.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Harmony-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

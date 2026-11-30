@@ -1,0 +1,12 @@
+{
+  "id": "stack9999",
+  "name": "Stack 65500",
+  "description": "Raises the inventory and stash stack limits for supported items to 65,500.",
+  "author": "cxy931029-art",
+  "version": "3.0.2",
+  "compatibleClientVersions": ["0.7.1-beta"],
+  "kind": "feature",
+  "depends": ["Game"],
+  "leagues": "all",
+  "enabled": false
+}
