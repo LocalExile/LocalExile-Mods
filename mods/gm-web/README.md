@@ -6,7 +6,8 @@ request body that is not a slash command is refused. A request from another site
 refused too, so a web page open in the browser cannot run commands in game.
 
 On the same port, `/trade` serves a trade house for the character in game — [its own section](#the-trade-house)
-below.
+below. The trade house needs LocalExile 0.7.1 (the item rolls' corrupted implicit pool, the forbidden jewels table);
+the command page works on every listed version.
 
 - The tabs search everything the commands resolve, with a button per row: the areas `/goto` finds, the monsters
   `/spawn_mob` can create, every base type and unique `/item` gives, every gem `/gem` takes with its level and quality
