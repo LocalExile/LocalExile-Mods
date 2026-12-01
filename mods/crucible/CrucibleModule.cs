@@ -80,8 +80,9 @@ public sealed class CrucibleModule : IModule
         // 8. C→S 0x0116 Orb of Scouring unallocation of deepest allocated weapon passive node.
         GameEvents.Packet(CrucibleProtocol.WeaponPassiveUnallocateId).Add(id, CrucibleItemActions.HandleUnallocate);
 
-        // 9. Forge of the Titans: Combining Bench (0x299 -> 0x29a).
+        // 9. Forge of the Titans: Combining Bench (0x299 -> 0x29a) and Antique/Scouring Furnace (0x29b -> 0x29c).
         GameEvents.Packet(CrucibleProtocol.CombineRequestId).Add(id, CrucibleForgeOfTheTitans.HandleCombine);
+        GameEvents.Packet(CrucibleProtocol.FurnaceCraftRequestId).Add(id, CrucibleForgeOfTheTitans.HandleFurnaceCraft);
 
         // 10. In-zone Crucible Forge: native CrucibleChannel skill (0x1f29) + Forge stats & proximity/waves.
         GameEvents.Stats.Add(id, CrucibleEncounter.OnStats);
