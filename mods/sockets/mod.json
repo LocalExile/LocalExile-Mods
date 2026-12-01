@@ -1,0 +1,12 @@
+{
+  "id": "sockets",
+  "name": "Socket Control",
+  "description": "Controls socket counts, link groups, and socket colours on dropped equipment, with configurable ranges, modes, and rarity filters.",
+  "author": "mingyue8621",
+  "version": "1.0.2",
+  "compatibleClientVersions": [
+    "0.7.1-beta"
+  ],
+  "kind": "feature",
+  "depends": []
+}
