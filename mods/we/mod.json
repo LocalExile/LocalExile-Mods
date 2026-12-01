@@ -1,0 +1,15 @@
+{
+  "id": "we",
+  "name": "Watcher's Eye & Sublime Vision",
+  "description": "Crafts a Watcher's Eye or Sublime Vision with the aura modifiers you choose, unique art and name, and max or custom rolls via /we and /sv.",
+  "author": "jienile297-lang",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.1-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all"
+}
