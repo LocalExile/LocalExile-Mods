@@ -58,8 +58,7 @@ None.
 
 ## Compatibility
 
-- Needs the LocalExile change that lets mods list a player's stolen modifiers (`StolenMods.Active`), linked from
-  this mod's pull request. Works on Path of Exile 3.29.3c / 3.29.3d clients.
+- Works with LocalExile as released, no server changes needed, on Path of Exile 3.29.3c / 3.29.3d clients.
 - The panel needs LECE (client SDK 1.2.3 or later); without it, use `/hh`.
 
 ## How it was tested

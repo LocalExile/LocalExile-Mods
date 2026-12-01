@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using GameServer.Core.Protocol.Instance;
@@ -111,7 +113,7 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     (int Count, double MaxRemaining) GetTrackedSummary(Player player)
     {
         double now = global::Game.AreaTime(player);
-        var active = player.StolenMods.Active(now);
+        var active = ActiveStolen(player.StolenMods, now);
         int count = active.Count;
         double maxRem = 0;
         foreach (var a in active)
@@ -320,10 +322,35 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
             state.Buffs.Remove(hash);
     }
 
+    // StolenMods only exposes a count and summed stats, so its private stacks are read here: this keeps the mod
+    // working on any released LocalExile without a core change. Takes the class's own lock, read-only.
+    static readonly FieldInfo? StacksField = typeof(StolenMods).GetField("_stacks", BindingFlags.NonPublic | BindingFlags.Instance);
+    static readonly FieldInfo? LockField = typeof(StolenMods).GetField("_lock", BindingFlags.NonPublic | BindingFlags.Instance);
+    static PropertyInfo? _beltEnd, _jewelEnd;
+
+    /// <summary>Each live stolen affix: its Mods.dat hash, seconds left on its later timer, and whether the belt's runs.</summary>
+    static List<(ushort Hash, double Remaining, bool Belt)> ActiveStolen(StolenMods stolen, double now)
+    {
+        var result = new List<(ushort, double, bool)>();
+        if (StacksField?.GetValue(stolen) is not IDictionary stacks || LockField?.GetValue(stolen) is not Lock gate)
+            return result; // the core's layout changed: show Replica steals only rather than fail
+        lock (gate)
+            foreach (DictionaryEntry e in stacks)
+            {
+                var type = e.Value!.GetType();
+                _beltEnd ??= type.GetProperty("BeltEnd");
+                _jewelEnd ??= type.GetProperty("JewelEnd");
+                double belt = (double)_beltEnd!.GetValue(e.Value)!, jewel = (double)_jewelEnd!.GetValue(e.Value)!;
+                double end = Math.Max(belt, jewel);
+                if (end > now) result.Add(((ushort)e.Key, end - now, belt > now));
+            }
+        return result;
+    }
+
     /// <summary>Everything stolen and active on the player: the core's live list plus Replica steals.</summary>
     static HeadhunterSnapshotNotification BuildSnapshotLocked(Player player, PlayerState state, double now)
     {
-        var active = player.StolenMods.Active(now);
+        var active = ActiveStolen(player.StolenMods, now);
         var list = new List<HeadhunterBuffEntry>(active.Count + state.Buffs.Count);
 
         var catalog = global::Game.ItemsFor(player).Mods;
