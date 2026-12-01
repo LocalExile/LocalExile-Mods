@@ -24,6 +24,7 @@ public sealed class CrucibleModule : IModule
             CrucibleNativeBridge.Clear();
             CrucibleForgeOfTheTitans.Clear();
             CrucibleEncounter.Clear();
+            CrucibleRemnants.Clear();
             CrucibleTreeStorage.Clear();
             CrucibleTables.Clear();
             CrucibleMonsters.Clear();
@@ -42,8 +43,29 @@ public sealed class CrucibleModule : IModule
         // 3. Inject map_crucible_league (1-based stat 17912) so ExtraTerrainFeatures rolls "Crucible" rooms.
         InstanceEvents.AreaStats.Add(id, _ => new Dictionary<uint, int> { [CrucibleTables.LeagueStat] = 1 });
 
-        // 4. Map Device: attach Remnant Domain 33 mods onto Forge of the Titans openings.
+        // 4. Map Device: attach Remnant Domain 33 mods onto Forge of the Titans openings, handle 3.29 scarab-slot
+        // activations without consuming any companion map, and provide /crucible open | device commands.
         GameEvents.MapOpening.Add(id, CrucibleRemnants.OnMapOpening);
+        GameEvents.InventoryChanged.Add(id, CrucibleRemnants.OnInventoryChanged);
+        GameEvents.Command(id, "crucible",
+            "/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)",
+            async (player, args) =>
+            {
+                string sub = args.Length > 0 ? args[0].ToLowerInvariant() : "";
+                switch (sub)
+                {
+                    case "open":
+                    case "remnant":
+                        await CrucibleRemnants.TryOpenFromCommand(player);
+                        break;
+                    case "device":
+                        await CrucibleRemnants.TryOpenClassicDevice(player);
+                        break;
+                    default:
+                        await PlayerOf(player).Tell("Usage: /crucible open (opens Forge of the Titans from a Primeval/Primordial Remnant in the Map Device or inventory) | /crucible device (opens the classic 6-slot Map Device window).");
+                        break;
+                }
+            });
 
         // 5. Right-click Geode -> Primeval/Primordial Remnant (C→S 0x58).
         GameEvents.ItemUse.Add(id, CrucibleRemnants.TryOpenGeode);
