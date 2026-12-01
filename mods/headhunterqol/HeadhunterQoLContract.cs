@@ -1,0 +1,42 @@
+namespace LocalExile.Mods.HeadhunterQoL;
+
+/// <summary>
+/// Shared constants and wire message contracts for <c>headhunterqol</c>.
+/// Compiled directly into both <c>headhunterqol.dll</c> and <c>headhunterqol.Client.dll</c>.
+/// </summary>
+public static class HeadhunterQoLProtocol
+{
+    public const string ModId = "headhunterqol";
+    public const string ChannelName = "headhunterqol";
+
+    public const string PanelUiPath = "Metadata/UI/Mods/HeadhunterQoL/HeadhunterPanel.ui";
+    public const string PanelWindowId = "headhunterqol_panel";
+    public const string ToggleKeybindId = "headhunterqol.toggle_panel";
+
+    public const int VisibleRows = 24;
+
+    public const string TabStateRequestType = nameof(HeadhunterTabStateRequest);
+    public const string SnapshotNotificationType = nameof(HeadhunterSnapshotNotification);
+}
+
+/// <summary>
+/// Client-to-server notification indicating whether the Headhunter QoL panel is currently open.
+/// The server only streams live snapshots while <see cref="Open"/> is <c>true</c>.
+/// </summary>
+public sealed record HeadhunterTabStateRequest(bool Open);
+
+/// <summary>
+/// One active stolen monster modifier entry with its remaining duration in seconds.
+/// </summary>
+public sealed record HeadhunterBuffEntry(
+    string Name,
+    string ModId,
+    double RemainingSeconds,
+    string Source);
+
+/// <summary>
+/// Server-to-client snapshot of all active stolen monster modifiers for the player.
+/// </summary>
+public sealed record HeadhunterSnapshotNotification(
+    int TotalCount,
+    IReadOnlyList<HeadhunterBuffEntry> Buffs);
