@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <None Include="gm.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="trade.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

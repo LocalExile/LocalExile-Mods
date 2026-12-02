@@ -5,6 +5,10 @@ runs in game, without typing it in the client's chat. One machine only — the p
 request body that is not a slash command is refused. A request from another site (another `Host` or `Origin`) is
 refused too, so a web page open in the browser cannot run commands in game.
 
+On the same port, `/trade` serves a trade house for the character in game — [its own section](#the-trade-house)
+below. The trade house needs LocalExile 0.7.1 (the item rolls' corrupted implicit pool, the forbidden jewels table);
+the command page works on every listed version.
+
 - The tabs search everything the commands resolve, with a button per row: the areas `/goto` finds, the monsters
   `/spawn_mob` can create, every base type and unique `/item` gives, every gem `/gem` takes with its level and quality
   boxes, and every jewel the jewel commands make — `/unique_jewel`, `/radius_jewel`, `/timeless`, and the three
@@ -42,6 +46,40 @@ To go back to a snapshot, stop every server (the Gateway and Auth both hold the 
 `auth.db` out of `data/gm-backups/<stamp>/` back into `data/`. Do not skip the delete: SQLite would replay an old `-wal`
 into the restored database and corrupt it. Snapshots are of the saves only — the client's own files are not touched.
 
+## The trade house
+
+`/trade` on the same loopback serves a trade house for the character in game, a page in Chinese like the command
+page's, in the shape of the real thing: your own listings that sell to buyers who take their time, a market of other
+players' items to search, and a bargain bin — everything paid in the character's own chaos.
+
+### Selling
+
+The bag lists the character's inventory (a currency held in the stash counts toward its balance). An item goes up
+for 1–9999 chaos or divine — the two currencies the trade house prices in, divine at its live rate from the
+Currency Exchange's own file — with at most 40 listings at once. A socketed gem has to come off first; a stack
+cannot be listed. Behind the price box sits a suggestion scored from the item itself — the tiers of its affixes,
+all affix slots filled, the item level — and a buyer's patience follows the asking price against it: near the
+suggestion one comes in 30 seconds to 3 minutes, twice it over in 2–12 minutes, four times over in 10–60 minutes,
+six times over in 1–4 hours, and past that nobody ever buys. The item leaves the bag when the listing is written;
+when the buyer's patience runs out, the next request settles the sale — the payment lands through the world's own
+currency pipeline, and the in-game chat reports the sale. A cancel takes the item back instead. The listings live in
+`data/trade-listings.json`, so a restart or a hot reload loses nothing.
+
+### The market
+
+The search is the official trade site in miniature: a class and base, an item level, rarity, quality, synthesised
+bases, corrupted items with a chosen corrupted implicit, and any number of affix lines with minimum rolls — rare
+prefixes and suffixes, a unique's affixes, veiled and essence specials, synthesis implicits. The market it searches
+is stocked from the seed in the page by a deterministic generator built on the game's own catalogs and rolls, so the
+same seed and filters always show the same items. Buying one charges chaos — bag and stash together — and pays and
+delivers in one commit under the frames gate, so a refused buy (not enough chaos, no room in the bag) changes
+nothing.
+
+### The bargain bin
+
+A seed's batch of twelve identified rares — four to six affixes, item level 60 to 100 — priced five to eight chaos
+by affix count. Cheap rolls for a new character; the next seed rolls the next batch.
+
 ## Endpoints
 
 | Request | Answer |
@@ -53,6 +91,15 @@ into the restored database and corrupt it. Snapshots are of the saves only — t
 | `GET /ping` | `{ok, version, port, mod, game, fuse:{on, strict, stamp, age, window, bytes, where}}` — `age` and `window` in seconds |
 | `POST /fuse` | takes a snapshot now: `{ok, stamp, bytes, seconds, where}` |
 | `POST /run` | runs the body as a slash command: `{ok, ran, fuse, fuseError, stamp, game}`, `fuse` one of `off`, `fresh`, `reused`, `failed` |
+| `GET /trade` | the trade page (`trade.html`) |
+| `GET /trade/state` | the character's balances, the currencies it prices in, and its listings |
+| `GET /trade/inventory` | the bag the trade page consigns from, each item with a suggested price |
+| `POST /trade/sell` / `POST /trade/cancel` | list an item in chaos or divine / take a listing back |
+| `GET /trade/classes`, `/trade/bases`, `/trade/lines`, `/trade/synthlines`, `/trade/corruptionlines`, `/trade/uniquelines` | the catalogs the market's filters are built from |
+| `POST /trade/search` | searches the seeded market with the page's filters |
+| `POST /trade/search/buy` | buys one of the results, charging chaos |
+| `GET /trade/bargain` | the bargain bin of a seed: twelve cheap rares |
+| `POST /trade/bargain/buy` | buys one of them, charging chaos |
 
 ## Settings
 
@@ -68,4 +115,5 @@ into the restored database and corrupt it. Snapshots are of the saves only — t
 ## The page
 
 `gm.html` ships with the mod. A `gm.html` in the LocalExile folder takes its place, so a server can carry its own
-page — another language, other buttons — without touching the mod.
+page — another language, other buttons — without touching the mod. The trade page (`trade.html`) works the same
+way.

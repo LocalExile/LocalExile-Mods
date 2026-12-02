@@ -1,13 +1,10 @@
 {
   "id": "gm-web",
   "name": "GM Web Tool",
-  "description": "Serves the GM commands page at http://127.0.0.1:6111/ (loopback only): pick a command in the browser and it runs in game. Snapshots the saves before the first command of a window, and the page searches gems and jewels as well as areas, monsters and items.",
+  "description": "Serves the GM commands page at http://127.0.0.1:6111/ (loopback only): pick a command in the browser and it runs in game. Snapshots the saves before the first command of a window, and the page searches gems and jewels as well as areas, monsters and items. At /trade it serves a trade house: list items for sale in chaos or divine, and search a seeded market of other players' items (rare affixes, uniques, synthesized bases, veiled and essence specials, corrupted implicits).",
   "author": "cjjlovedsn",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "compatibleClientVersions": [
-    "0.6.0-beta",
-    "0.6.1-beta",
-    "0.7.0-beta",
     "0.7.1-beta"
   ],
   "kind": "feature",

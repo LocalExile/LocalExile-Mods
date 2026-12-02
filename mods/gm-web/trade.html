@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LocalExile 交易行</title>
+<style>
+:root{color-scheme:dark;--gold:#c9a55c;--cell:46px}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Microsoft JhengHei","Microsoft YaHei",system-ui,sans-serif;background:#0c0e12;color:#d8d4c8}
+header{padding:14px 18px 6px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+h1{margin:0;font-size:20px;color:var(--gold)}
+h1 a{color:#8a8578;font-size:13px;text-decoration:none;margin-left:10px}
+h1 a:hover{color:var(--gold)}
+#headinfo{font-size:13px;color:#b6b0a2}
+#headinfo b{color:#eee;font-weight:600}
+#chaos{color:var(--gold);font-weight:700}
+#banner{display:none;margin:0 18px 8px;padding:6px 12px;border:1px solid #6e5a24;border-radius:6px;background:#2c2415;color:#eed799;font-size:13px}
+#tabs{position:sticky;top:0;z-index:30;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 18px;background:#0c0e12ee;border-bottom:1px solid #2a2d33;backdrop-filter:blur(4px)}
+.chip{padding:4px 12px;border-radius:14px;border:1px solid #3a3e46;background:#1a1d22;color:#b6b0a2;cursor:pointer;font-size:13px}
+.chip.on{background:var(--gold);color:#1b1408;border-color:var(--gold);font-weight:600}
+#msg{flex:1;min-width:160px;font-size:12px;color:#8a8578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+#msg.err{color:#ee9c9c}
+#msg.ok{color:#b6e29c}
+main{padding:6px 18px 30px}
+section{display:none}
+section.on{display:block}
+h2{font-size:15px;margin:14px 0 6px;color:var(--gold)}
+.sub{color:#8a8578;font-size:12px}
+.empty{color:#8a8578;padding:12px 4px}
+button{padding:5px 10px;font-size:13px;background:#2a2d33;color:#d8d4c8;border:1px solid #3a3e46;border-radius:5px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--gold);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+button.send{background:#3f5e2f;color:#dff0d0;border-color:#3f5e2f;font-weight:600}
+button.send:hover{border-color:var(--gold);color:#fff}
+input[type=text],input[type=search],input[type=number],select{padding:6px 9px;font-size:13px;background:#1a1d22;color:#eee;border:1px solid #3a3e46;border-radius:6px;outline:none}
+input:focus,select:focus{border-color:var(--gold)}
+.rqty{width:70px;text-align:right}
+.tool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.paneltitle{font-size:13px;color:#b6b0a2;margin:10px 0 6px;display:flex;gap:10px;align-items:center}
+.paneltitle button{padding:2px 8px;font-size:12px}
+
+/* ---------- 背包/仓库网格 ---------- */
+.gridbox{position:relative;border:2px solid #3a3325;border-radius:4px;padding:2px;background-color:#101318;
+ background-image:linear-gradient(90deg,#26292f 1px,transparent 1px),linear-gradient(#26292f 1px,transparent 1px);
+ background-size:var(--cell) var(--cell)}
+#inv{width:calc(var(--cell)*12 + 4px);height:calc(var(--cell)*5 + 4px)}
+#stash{width:calc(var(--cell)*12 + 4px)}
+.ib{position:absolute;border:1px solid var(--rc,#c8c8c8);border-radius:2px;overflow:hidden;cursor:pointer;
+ background:#0d1014;box-shadow:inset 0 0 6px rgba(0,0,0,.6)}
+.ib:hover{filter:brightness(1.25)}
+.ib.sel{outline:2px solid var(--gold);outline-offset:-1px;box-shadow:0 0 10px var(--gold)}
+.ib.nosell{opacity:.62;cursor:default}
+.ib .ibnm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+ font-size:10.5px;line-height:1.25;color:#e8e4d8;padding:2px 3px;word-break:break-all;overflow:hidden;
+ text-shadow:0 1px 2px #000}
+.ib .ibst{position:absolute;right:1px;bottom:0;font-size:11px;color:#fff;text-shadow:0 0 3px #000}
+.ib .ibpr{position:absolute;left:1px;top:0;font-size:10px;color:var(--gold);text-shadow:0 0 3px #000}
+.sellwrap{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.listside{flex:1;min-width:300px}
+#listings{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.ltile{border:1px solid #2a2d33;border-radius:6px;padding:8px;background:#12141a;cursor:default}
+.ltile .lt{display:flex;gap:10px;align-items:center}
+.ltile .nm{font-size:13px}
+.ltile .cd{font-size:12px;color:#8a8578;margin-top:2px}
+.ltile .pr{color:var(--gold);font-weight:700;font-size:13px;margin-top:2px}
+.ltile.sold{border-color:#3f5e2f}
+.ltile .mini{position:relative;border-radius:2px}
+.ltile .mini .ibnm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8px;color:#e8e4d8;word-break:break-all;overflow:hidden;text-align:center;padding:1px}
+#sellbar,#buybar{margin-top:12px;display:none;border:1px solid #3a3325;border-radius:8px;padding:10px;background:#12141a;max-width:560px}
+
+/* ---------- 市场搜索 ---------- */
+#mfilters{border:1px solid #2a2d33;border-radius:8px;padding:6px 10px;margin:8px 0;max-width:780px}
+.mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid #22252b}
+.mrow:last-child{border-bottom:none}
+.mrow .fl{flex:1;min-width:260px;max-width:540px}
+.mrow input{width:80px;text-align:right;padding:5px 7px;font-size:12.5px}
+.mrow .rm{color:#ee9c9c;cursor:pointer;padding:0 5px}
+.mrow .rng{color:#707682;font-size:11.5px}
+.fpickwrap{position:relative;flex:1;min-width:260px;max-width:540px}
+.mrow .fpick{width:100%;text-align:left}
+.fsug{display:none;position:absolute;top:calc(100% + 2px);left:0;width:min(560px,92vw);max-height:300px;overflow:auto;z-index:40;
+ background:#171a20;border:1px solid #3a3e45;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.7);padding:4px 0}
+.fsug .kbar{display:flex;gap:4px;flex-wrap:wrap;padding:2px 8px 6px;border-bottom:1px solid #22252b;margin-bottom:2px}
+.kchip{font-size:11px;padding:1px 8px;border:1px solid #3a3e45;border-radius:10px;cursor:pointer;color:#b6b0a2}
+.kchip.on{border-color:var(--gold);color:var(--gold)}
+.fsug .opt{padding:5px 10px;cursor:pointer}
+.fsug .opt:hover{background:#232730}
+.fsug .opt .k{color:var(--gold);font-size:11px;margin-right:6px}
+.fsug .opt .e{display:block;color:#8a8578;font-size:11px}
+.fsug .nope,.fsug .more{padding:6px 10px;color:#707682;font-size:12px}
+#mlist{display:flex;flex-direction:column;gap:10px;max-width:920px}
+.mrow2{display:flex;gap:14px;border:1px solid #2a2d33;border-radius:6px;padding:10px 12px;background:#12141a}
+.mrow2:hover{border-color:#4a4e56}
+.mrow2.sel{outline:2px solid var(--gold);outline-offset:-1px}
+.mrow2 .mside{flex:0 0 112px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;justify-content:center}
+.mrow2 .mbody{flex:1;min-width:0}
+.mrow2 .ttname{font-size:14.5px}
+.lbtn{padding:2px 9px;font-size:12px}
+.ltile.never{border-color:#6e3a24}
+.ltile.never .cd{color:#ee9c9c}
+
+/* ---------- 悬浮提示（PoE 风） ---------- */
+#tt{position:fixed;z-index:99;display:none;pointer-events:none;max-width:340px}
+.tt{border:1px solid #666;border-radius:4px;background:rgba(5,5,8,.96);padding:10px 14px;font-size:13px;
+ box-shadow:0 4px 22px rgba(0,0,0,.75);min-width:200px}
+.ttname{font-size:15px;line-height:1.35;word-break:break-all}
+.ttbase{line-height:1.35;word-break:break-all}
+.tten{color:#8a8578;font-size:11.5px;margin-left:6px}
+.ttclass{color:#8a8578;font-size:11.5px}
+.tthr{border-top:1px solid #2e3138;margin:6px 0}
+.ttrow{color:#b6b0a2}
+.ttrow b{color:#e8e4d8}
+.ttsock{display:flex;gap:8px;align-items:center;margin-top:4px}
+.sg{display:inline-flex;gap:2px;align-items:center}
+.sg b{color:#555;font-weight:400;font-size:10px}
+.sc{width:11px;height:11px;border-radius:50%;display:inline-block;border:1px solid #000;box-shadow:0 0 3px #000 inset}
+.sc.R{background:#d22222}.sc.G{background:#37b13d}.sc.B{background:#4a63e8}.sc.W{background:#e4e4de}.sc.A{background:#151515}
+.tmod{margin:3px 0;position:relative;padding-right:44px}
+.tmod .cn{color:#9d9df0;line-height:1.4;word-break:break-all}
+.tmod.imp .cn{color:#e8e4d8}
+.tmod .en{color:#707682;font-size:11px;line-height:1.35;word-break:break-all}
+.tmod .ttr{position:absolute;right:0;top:1px;font-size:10.5px;color:#8a8578;border:1px solid #2e3138;border-radius:3px;padding:0 3px}
+.ttprice{color:var(--gold);font-weight:700}
+#help{margin:14px 18px 30px;border:1px solid #2a2d33;border-radius:8px;padding:10px 14px;font-size:13px;color:#8a8578}
+.previewbox{position:sticky;top:56px;border:1px solid #3a3325;border-radius:8px;padding:10px;background:#12141a}
+.previewbox .tt{border-color:#5a4d2a;background:transparent;box-shadow:none}
+</style></head><body>
+<header>
+  <h1>交易行<a href="/">← GM工具</a></h1>
+  <div id="headinfo">角色 <b id="char">-</b> ｜ <span id="currencies">-</span></div>
+</header>
+<div id="banner">游戏里没有人：登录进游戏后这里会自动恢复。</div>
+<div id="tabs">
+  <span class="chip on" data-tab="sell">寄售 / 背包</span>
+  <span class="chip" data-tab="market">市场搜索</span>
+  <span class="chip" data-tab="bargain">淘货</span>
+  <span id="msg"></span>
+</div>
+<main>
+<section id="tab-sell" class="on">
+  <div class="sellwrap">
+    <div>
+      <div class="paneltitle">背包（点装备挂单；灰色=通货/宝石等不可挂）<button id="bagrefresh">刷新</button></div>
+      <div id="inv" class="gridbox"></div>
+      <div id="sellbar"></div>
+    </div>
+    <div class="listside">
+      <div class="paneltitle">我的挂单（挂单后装备先离开背包，成交自动入账）</div>
+      <div id="listings"><div class="empty">…</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-market">
+  <div class="tool">
+    <span class="sub">品质</span>
+    <select id="mrarity"><option value="rare">黄装</option><option value="unique">传奇</option></select>
+    <label style="cursor:pointer;user-select:none"><input type="checkbox" id="msynth"> 忆境基底</label>
+    <span class="sub">类别</span>
+    <select id="mclass"><option value="">全部</option></select>
+    <span id="mqlot"></span>
+    <span class="sub">物品等级 ≥</span>
+    <input type="number" id="milvl" class="rqty" value="80" min="1" max="100">
+    <span class="sub">品质 ≥</span>
+    <input type="number" id="mquality" class="rqty" placeholder="0" min="0" max="20"
+      title="0 或留空=不限。填 20 直接出满品质的货（品质是腐化前上的，已腐化的不能再改品质——传奇黄装都行）">
+    <button id="msearch" class="send">搜索</button>
+    <span style="position:relative"><button id="mhist">历史</button><div id="mhistbox" class="fsug" style="width:min(430px,92vw)"></div></span>
+  </div>
+  <div class="paneltitle">词缀条件（显式最多 6 条 = 3 前 + 3 后，精华/深掘/隐匿线也占格；忆境隐式另算 3 条不占格；腐化隐式不占格：黄装最多 1 条、传奇最多 5 条，都要先选基底；传奇另有文字最多 4 条）<button id="madd">+ 加一条</button><button id="maddtext" style="display:none">+ 加文字</button><button id="maddcorrupt">+ 加腐化隐式</button></div>
+  <div id="mfilters"><div class="empty" style="padding:6px 4px">不加条件就是「这个类别里随机一批黄装」；带词缀条件要先选类别</div></div>
+  <div class="paneltitle">在卖（<span id="mcount">-</span> 件 · 每搜一次出一批新货）<button id="mreroll">换一批</button></div>
+  <div id="mlist"></div>
+</section>
+
+<section id="tab-bargain">
+  <div class="tool">
+    <button id="reroll">换一批</button>
+    <span class="sub">种子</span>
+    <input type="number" id="seedbox" class="rqty" style="width:120px">
+    <button id="seedgo">看这批</button>
+    <span class="sub">同一批货永远是同样的 12 件；点一件选中后买入，买入后自动换下一批</span>
+  </div>
+  <div id="stash" class="gridbox"></div>
+  <div id="buybar"></div>
+</section>
+</main>
+<div id="help">说明：挂单后装备立刻离开背包（买家是模拟的），成交按挂单的通货入账并聊天提示，离线时的成交下次打开页面补结算。要价不超过建议价 1.5 倍时买家最快上门（约半分钟～3 分钟），越离谱等得越久，超过 6 倍永远没人买。市场搜索像官方交易网：黄装选类别/物等/词缀最小值，每搜一次随机出一批「有人在卖」的匹配货；传奇（品质选「传奇」）选类别后也能像黄装一样挑词缀线——下拉列出这个类别所有传奇实际带的词缀，还能填数值下限（传奇每件只重滚数值，不换词缀），换基底就只列那个基底上的传奇的词缀；名字还是打名字的一部分（英文），选了类别还能再挑基底（只列有传奇的基底）；随机内容（Impossible Escape 的随机核心天赋、禁忌之焰/禁忌血肉的随机升华天赋）用「+ 加文字」条件按整行词缀原文（中/英）筛；Impossible Escape 这类生成传奇也在池子里（每件随机核心天赋，换一批就换；要指定核心天赋用游戏内命令 /impossible_escape 核心天赋名，/impossible_escape list 看全部），越稀有的传奇越贵。大部分装备都能被瓦尔宝珠腐化出一条特殊隐式（替换基底隐式）——传奇和黄装模式都能用「+ 加腐化隐式」指定想要的腐化隐式（都要先选基底；黄装最多 1 条且不能和忆境一起勾；传奇最多 5 条，但能同时带多条的只有可反复腐化的传奇如手套 Hands of the High Templar；可填数值下限）；不加腐化条件时，传奇和黄装也都约有一半是卖家自腐过的已腐化版（可反复腐化的传奇能叠随机 1~5 条，其余装备 1 条，条数越多越少见；腐化隐式加在基底隐式后面、不顶掉基底自带的），约两成是「数值溢出+腐化隐式」双中：随机一条词缀滚破正常上限（最高超出五成——The Gull 的神殿效果 50% 能到 75%）外加一条随机腐化隐式，可反复腐化的传奇不走这个结局，没腐化的留给你自己点瓦尔宝珠；「品质 ≥」填 1~20 直接搜出上好品质的货（品质是腐化前上的，20 品质的已腐化货也搜得到，品质越高略贵）；游戏里它也吃瓦尔宝珠反复腐化——每次 1/4 概率加一条腐化隐式（满 5 条后变成随机替换一条），1/4 概率白孔变色、1/4 概率变黄装（特殊词缀没了就不可再腐化）。词缀条件不是翻列表：在词缀框里直接打关键词（中文或英文，如「猛攻」「抗性」mana），下拉会即时过滤，点一条或按 Enter 选第一条，顶部小标签还能按 前缀/后缀/深掘/隐匿/忆境 分类收窄。勾「忆境基底」后词缀会多出忆境隐式（标「忆境」），出的货就是带 1~3 条忆境隐式的合成基底（比普通货贵）；深掘（标「深掘」）、隐匿解密（标「隐匿」）和精华（标「精华」，只能靠对应精华点出来的那些）的特殊词缀——正常做装点不出来的那些——也在里面，按基底种类能带哪些就出哪些。数值下限按显示的数字填（比如「减少承受 13% 反射伤害」就填 13，不用管负号）；「历史」按钮存着最近 20 次搜索（本机浏览器），点一条一键恢复条件重搜。淘货是便宜赌运气。买入都用混沌石结算，直接进背包。词缀第一行是繁中（与游戏内一致）、下面灰字是英文原文。</div>
+<div id="tt"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RARITY = {Normal:'#c8c8c8', Magic:'#8888ff', Rare:'#ffff66', Unique:'#af6025'};
+const CELL = 46, MINI = 20;
+let msgTimer = 0;
+function msg(t, cls) {
+  const m = $('#msg');
+  m.textContent = t; m.className = cls || '';
+  clearTimeout(msgTimer);
+  if (t) msgTimer = setTimeout(() => { m.textContent = ''; m.className = ''; }, 5000);
+}
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let data = {};
+  try { data = await r.json(); } catch {}
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+
+// ---------- 悬浮提示 ----------
+const ttEl = $('#tt');
+function modLine(m, cls) {
+  const tier = m.tier ? `<span class="ttr">T${m.tier}/${m.tiers}</span>` : '';
+  return `<div class="tmod ${cls}">${tier}<div class="cn">${esc(m.cn)}</div><div class="en">${esc(m.en)}</div></div>`;
+}
+function sockHTML(s) {
+  return s.split(' ').map(g => `<span class="sg">${[...g].map(c => `<i class="sc ${c}"></i>`).join('<b>—</b>')}</span>`).join(' ');
+}
+function itemBodyHTML(it) {
+  const rc = RARITY[it.rarity] || '#c8c8c8';
+  let h = '';
+  if (it.name) h += `<div class="ttname" style="color:${rc}">${esc(it.name)}</div>`;
+  h += `<div class="ttbase" style="color:${rc}">${esc(it.cn)}<span class="tten">${esc(it.baseName)}</span></div>`;
+  if (it.synth) h += '<div style="color:#7aa7ff">忆境 Synthesised</div>';
+  if (it.quality) h += `<div style="color:#88bbff">品质：+${it.quality}%</div>`;
+  if (it.corrupted) h += '<div style="color:#ff4444">已腐化 Corrupted</div>';
+  if (it.class) h += `<div class="ttclass">${esc(it.class)}</div>`;
+  h += `<div class="tthr"></div><div class="ttrow">物品等级 <b>${it.itemLevel}</b> · ${esc(it.rarity)}${it.w ? ` · ${it.w}×${it.h}格` : ''}</div>`;
+  if (it.sockets && it.sockets !== 'none') h += `<div class="ttsock">${sockHTML(it.sockets)}</div>`;
+  const impl = (it.mods || []).filter(m => m.kind === '隐式' || m.kind === '忆境');
+  const expl = (it.mods || []).filter(m => m.kind !== '隐式' && m.kind !== '忆境');
+  if (impl.length) { h += '<div class="tthr"></div>'; impl.forEach(m => h += modLine(m, 'imp')); }
+  if (expl.length) { h += '<div class="tthr"></div>'; expl.forEach(m => h += modLine(m, 'exp')); }
+  return h;
+}
+function tooltipHTML(it, opts = {}) {
+  const rc = RARITY[it.rarity] || '#c8c8c8';
+  let h = `<div class="tt" style="border-color:${rc}">` + itemBodyHTML(it);
+  if (opts.price != null)
+    h += `<div class="tthr"></div><div class="ttprice">${opts.price} 混沌石${opts.label ? `<span class="sub"> · ${esc(opts.label)}</span>` : ''}</div>`;
+  return h + '</div>';
+}
+function bindTip(el, it, opts) {
+  el.addEventListener('mouseenter', e => { ttEl.innerHTML = tooltipHTML(it, opts); ttEl.style.display = 'block'; moveTip(e); });
+  el.addEventListener('mousemove', moveTip);
+  el.addEventListener('mouseleave', () => { ttEl.style.display = 'none'; });
+}
+function moveTip(e) {
+  const pad = 14, w = ttEl.offsetWidth, h = ttEl.offsetHeight;
+  let x = e.clientX + pad, y = e.clientY + pad;
+  if (x + w > innerWidth - 6) x = Math.max(6, e.clientX - w - pad);
+  if (y + h > innerHeight - 6) y = Math.max(6, e.clientY - h - pad);
+  ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+}
+function itemName(it) { return it.name ? it.name : it.cn; }
+function blockHTML(it, x, y, cell, extra = '', bidx = '') {
+  const rc = RARITY[it.rarity] || '#c8c8c8';
+  return `<div class="ib ${extra}" ${bidx ? `data-bidx="${bidx}"` : ''} style="--rc:${rc};left:${x * cell}px;top:${y * cell}px;width:${it.w * cell - 2}px;height:${it.h * cell - 2}px;background:linear-gradient(155deg,${rc}26,#0d1014 75%)">
+    <span class="ibnm">${esc(itemName(it))}</span>${it.stack > 1 ? `<span class="ibst">${it.stack}</span>` : ''}</div>`;
+}
+
+// ---------- 头部 / 挂单 ----------
+let state = null, stateAt = 0;
+function renderHead() {
+  if (!state) return;
+  $('#char').textContent = state.character || '-';
+  const curs = state.currencies || [];
+  $('#currencies').innerHTML = curs.map((c, i) =>
+    `${esc(c.cn)} <b style="color:${i === 0 ? 'var(--gold)' : '#e8e4d8'}">${c.balance}</b>`).join(' ｜ ') || '-';
+}
+function mmss(s) { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function renderListings() {
+  const box = $('#listings');
+  if (!state) return;
+  if (!state.listings.length) { box.innerHTML = '<div class="empty">还没有挂单：从背包里点一件挂上来</div>'; return; }
+  const now = Math.floor(Date.now() / 1000);
+  box.innerHTML = state.listings.map(l => {
+    if (!l.item) return `<div class="ltile"><div class="nm">（物品数据缺失）</div>
+      <div style="margin-top:4px"><button class="lbtn" data-cancel="${l.id}">取消</button></div></div>`;
+    const it = l.item;
+    const rc = RARITY[it.rarity] || '#c8c8c8';
+    const left = l.secondsLeft - (now - stateAt);
+    const st = l.state === 'sold' ? (l.paid < l.price ? '成交，入账中…' : '已成交')
+      : l.never ? '这个价没人买（离谱价）'
+      : `买家凑钱中 ${mmss(left)}`;
+    const suggest = l.suggest > 0 ? `<span class="sub"> 建议 ≈${l.rate > 0 ? Math.round(l.suggest / l.rate) : l.suggest}</span>` : '';
+    return `<div class="ltile ${l.state === 'sold' ? 'sold' : ''}${l.never ? ' never' : ''}">
+      <div class="lt"><div class="mini" style="position:relative;width:${it.w * MINI}px;height:${it.h * MINI}px;border:1px solid ${rc};background:linear-gradient(155deg,${rc}22,#0d1014)"><span class="ibnm">${esc(itemName(it))}</span></div>
+      <div><div class="nm">${esc(itemName(it))}<span class="sub"> ${esc(it.cn)}</span></div>
+      <div class="cd">${st}</div><div class="pr">${l.price} ${esc(l.currencyCn)}${suggest}</div>
+      ${l.state === 'listed' ? `<div style="margin-top:4px"><button class="lbtn" data-cancel="${l.id}">取消</button></div>` : ''}</div></div></div>`;
+  }).join('');
+  state.listings.forEach((l, i) => {
+    if (l.item) bindTip(box.children[i], l.item, { price: l.price, label: `挂单价 · ${l.currencyCn}` });
+  });
+}
+$('#listings').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cancel]');
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const r = await api('/trade/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: +b.dataset.cancel }) });
+    msg(r.hint || '已取消挂单，物品回到背包', 'ok');
+    await Promise.all([loadBag(), poll()]);
+  } catch (err) { msg(err.message, 'err'); b.disabled = false; }
+});
+async function poll() {
+  if (document.visibilityState !== 'visible') return;
+  try {
+    state = await api('/trade/state');
+    stateAt = Math.floor(Date.now() / 1000);
+    $('#banner').style.display = 'none';
+    renderHead(); renderListings();
+  } catch (e) {
+    if (String(e.message).includes('游戏里没有人')) $('#banner').style.display = 'block';
+    else msg(e.message, 'err');
+  }
+}
+
+// ---------- 背包 ----------
+let bag = [], selBagId = 0;
+async function loadBag() {
+  try {
+    const data = await api('/trade/inventory');
+    bag = data.items || [];
+    renderBag();
+  } catch (e) { msg(e.message, 'err'); }
+}
+function renderBag() {
+  const box = $('#inv');
+  box.querySelectorAll('.ib').forEach(el => el.remove());
+  for (const b of bag) {
+    const div = document.createElement('div');
+    div.innerHTML = blockHTML(b.item, b.x, b.y, CELL, b.sellable ? '' : 'nosell');
+    const el = div.firstChild;
+    if (b.itemId === selBagId) el.classList.add('sel');
+    bindTip(el, b.item, b.sellable ? { price: b.price, label: '建议价' } : { label: '不可挂单' });
+    if (b.sellable) el.addEventListener('click', () => selectBag(b));
+    box.appendChild(el);
+  }
+}
+function selectBag(b) {
+  selBagId = b.itemId;
+  renderBag();
+  const bar = $('#sellbar');
+  bar.style.display = 'block';
+  const curs = (state && state.currencies && state.currencies.length)
+    ? state.currencies : [{ id: '', cn: '混沌石', rate: 1 }];
+  bar.innerHTML = tooltipHTML(b.item, { price: b.price, label: '建议价' }) +
+    `<div class="tool" style="margin:8px 0 0">要价 <input type="number" class="rqty" id="sellprice" value="${b.price}" min="1" max="9999">
+     <select id="sellcur">${curs.map(c => `<option value="${esc(c.id)}">${esc(c.cn)}</option>`).join('')}</select>
+     <span class="sub" id="sellhint"></span></div>
+     <div class="tool" style="margin:6px 0 0"><button class="send" id="sellgo">挂单</button> <button id="sellcancel">取消</button>
+     <span class="sub">挂单后装备先离开背包，成交自动入账</span></div>`;
+  const price = $('#sellprice'), cur = $('#sellcur'), hint = $('#sellhint');
+  function curOf(v) { return curs.find(c => c.id === v) || curs[0]; }
+  function ratioHint() {
+    const c = curOf(cur.value);
+    const p = Math.max(0, Math.round(+price.value) || 0);
+    const ratio = p * c.rate / Math.max(1, b.price);
+    const wait = ratio <= 1.5 ? '买家很快上门（约 0.5~3 分钟）'
+      : ratio <= 2.5 ? '能卖掉，但要等几分钟（2~12 分钟）'
+      : ratio <= 4 ? '要等一阵子（10~60 分钟）'
+      : ratio <= 6 ? '挂很久才有人买（1~4 小时）'
+      : '这个价没人买（建议价 6 倍以上）';
+    hint.textContent = `≈ ${(p * c.rate).toFixed(1)} 混沌 · ${wait}`;
+    hint.style.color = ratio > 6 ? '#ee9c9c' : ratio > 2.5 ? '#eed799' : '#b6e29c';
+  }
+  cur.addEventListener('change', () => {
+    // 换币种时保持混沌价值不变，顺手把要价换算过去
+    const prev = cur.dataset.prev, now = cur.value;
+    const p = Math.round((+price.value || 0) * curOf(prev).rate / Math.max(0.01, curOf(now).rate)) || 1;
+    price.value = Math.min(9999, Math.max(1, p));
+    cur.dataset.prev = now;
+    ratioHint();
+  });
+  cur.dataset.prev = cur.value;
+  price.addEventListener('input', ratioHint);
+  ratioHint();
+  $('#sellgo').onclick = async () => {
+    const btn = $('#sellgo');
+    btn.disabled = true;
+    const p = Math.min(9999, Math.max(1, Math.round(+price.value) || 1));
+    const c = curOf(cur.value);
+    try {
+      const r = await api('/trade/sell', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId: b.itemId, price: p, currency: c.id || null }) });
+      msg(r.hint || '已挂单，等买家来', 'ok');
+      selBagId = 0; $('#sellbar').style.display = 'none';
+      await Promise.all([loadBag(), poll()]);
+    } catch (err) { msg(err.message, 'err'); btn.disabled = false; }
+  };
+  $('#sellcancel').onclick = () => { selBagId = 0; $('#sellbar').style.display = 'none'; renderBag(); };
+}
+$('#bagrefresh').onclick = () => { loadBag(); poll(); };
+
+// ---------- 市场搜索：想要啥都有人在卖 ----------
+const market = { classes: [], lines: [], synth: [], ulines: [], clines: [], filters: [], query: null, seed: 0, batch: [] };
+async function loadClasses() {
+  try {
+    const data = await api('/trade/classes');
+    market.classes = data.classes || [];
+    $('#mclass').innerHTML = '<option value="">全部</option>' + market.classes.map(c =>
+      `<option value="${esc(c.en)}">${esc(c.cn)}（${c.bases} 个基底）</option>`).join('');
+    renderBaseControl();
+  } catch (e) { msg(e.message, 'err'); }
+}
+async function loadLines(preserve) {
+  // A unique's text conditions do not come from any class's mod pool: changing the class must not drop them.
+  if (isUniqueMode()) return;
+  const cls = $('#mclass').value;
+  // Changing the class empties the filters (the lines may not exist there); changing only the
+  // item level keeps them — the tier ranges just shift, so refresh ranges and drop vanished lines.
+  const kept = preserve ? market.filters.filter(f => f.line) : [];
+  market.lines = []; market.synth = [];
+  if (!preserve) { market.filters = []; market.clines = []; }
+  renderFilters();
+  if (!cls) return;
+  try {
+    const lv = +$('#milvl').value || 100;
+    // The synth lines are a global pool (any class can carry them), fetched alongside the class's own.
+    const [data, syn] = await Promise.all([
+      api(`/trade/lines?class=${encodeURIComponent(cls)}&itemLevel=${lv}`),
+      api(`/trade/synthlines?itemLevel=${lv}`)]);
+    market.lines = data.lines || [];
+    market.synth = syn.lines || [];
+    if (preserve) {
+      market.filters = kept.filter(f => {
+        const l = linePool().find(x => x.line === f.line);
+        if (!l) return false;
+        f.ranges = l.ranges;
+        f.mins = f.ranges.map((_, i) => f.mins[i] ?? '');
+        return true;
+      });
+    }
+    renderFilters();
+  } catch (e) { msg(e.message, 'err'); }
+}
+async function loadULines(preserve) {
+  if (!isUniqueMode()) return;
+  const cls = $('#mclass').value;
+  const base = $('#mbase') ? $('#mbase').value : '';
+  if (!preserve) market.filters = market.filters.filter(f => f.text);
+  market.ulines = [];
+  market.clines = [];
+  renderFilters();
+  if (!cls) return;
+  try {
+    const data = await api(`/trade/uniquelines?class=${encodeURIComponent(cls)}`
+      + (base ? `&base=${encodeURIComponent(base)}` : ''));
+    market.ulines = data.lines || [];
+    // The corrupted implicit lines come from the base's own Vaal corruption pool, so they need the base picked
+    // (a repeat-corruption unique like Hands of the High Templar stacks up to five of them).
+    if (base) {
+      try {
+        const cor = await api(`/trade/corruptionlines?base=${encodeURIComponent(base)}&itemLevel=100`);
+        market.clines = cor.lines || [];
+      } catch { market.clines = []; }
+    }
+    // A line the narrowed pool (another base) no longer carries is silently dropped, like the rare mode's class hop.
+    market.filters = market.filters.map(f => {
+      if (f.text) return f;
+      if (f.corrupted) {
+        const c = market.clines.find(x => x.line === f.line);
+        if (!c) return null;
+        return { corrupted: true, line: f.line, ranges: c.ranges, mins: c.ranges.map((_, i) => f.mins[i] ?? '') };
+      }
+      const l = market.ulines.find(x => x.line === f.line);
+      if (!l) return null;
+      return { line: f.line, ranges: l.ranges, mins: l.ranges.map((_, i) => f.mins[i] ?? '') };
+    }).filter(Boolean);
+    renderFilters();
+  } catch (e) { msg(e.message, 'err'); }
+}
+// The corrupted implicit lines belong to one base's own Vaal pool — in the rare mode the picked base is #mq,
+// and hopping it drops the corrupted lines that base cannot roll (the unique mode shares this via loadULines).
+async function loadCLines(preserve) {
+  const base = $('#mq') ? $('#mq').value : '';
+  market.clines = [];
+  if (base) {
+    try {
+      const cor = await api(`/trade/corruptionlines?base=${encodeURIComponent(base)}&itemLevel=100`);
+      market.clines = cor.lines || [];
+    } catch {}
+  }
+  if (preserve) market.filters = market.filters.map(f => {
+    if (!f.corrupted) return f;
+    const c = market.clines.find(x => x.line === f.line);
+    return c ? { corrupted: true, line: f.line, ranges: c.ranges, mins: c.ranges.map((_, i) => f.mins[i] ?? '') } : null;
+  }).filter(Boolean);
+  renderFilters();
+}
+async function loadBases() {
+  const cls = $('#mclass').value;
+  market.bases = []; market.ubases = [];
+  if (cls) {
+    try {
+      const [a, u] = await Promise.all([
+        api(`/trade/bases?class=${encodeURIComponent(cls)}`),
+        api(`/trade/bases?class=${encodeURIComponent(cls)}&unique=1`),
+      ]);
+      market.bases = a.bases || [];
+      market.ubases = u.bases || [];
+    } catch (e) { msg(e.message, 'err'); }
+  }
+  renderBaseControl();
+}
+function renderBaseControl() {
+  const holder = $('#mqlot');
+  const prevName = $('#mq') && $('#mq').tagName === 'INPUT' ? $('#mq').value : '';
+  const prevBase = $('#mbase') ? $('#mbase').value : '';
+  if (isUniqueMode()) {
+    const cls = $('#mclass').value;
+    const ub = cls ? (market.ubases || []) : [];
+    holder.innerHTML = '<input type="search" id="mq" placeholder="传奇名的一部分（英文，如 mage）" style="width:190px">'
+      + (cls ? ' <select id="mbase" style="max-width:200px"><option value="">不限基底</option>'
+          + ub.map(b => `<option value="${esc(b.en)}">${esc(b.cn)}</option>`).join('') + '</select>' : '');
+    if (prevName) $('#mq').value = prevName;
+    if (prevBase && $('#mbase') && ub.some(b => b.en === prevBase)) $('#mbase').value = prevBase;
+    return;
+  }
+  const cls = $('#mclass').value;
+  if (!cls) {
+    holder.innerHTML = '<select id="mq" style="max-width:300px"><option value="">不限基底（选类别后可选具体基底）</option></select>';
+    return;
+  }
+  holder.innerHTML = '<select id="mq" style="max-width:300px"><option value="">不限基底</option>' +
+    market.bases.map(b => `<option value="${esc(b.en)}">${esc(b.cn)}（lv ${b.level}）</option>`).join('') + '</select>';
+  // 罕见模式里 #mq 是下拉：从传奇模式切回来时，名字框里的字不是基底名，不能带过去。
+  const cur = prevName && market.bases.some(b => b.en === prevName) ? prevName : '';
+  if (cur) $('#mq').value = cur;
+}
+function renderFilters() {
+  const box = $('#mfilters');
+  if (isUniqueMode()) {
+    // A unique's conditions come in three kinds: mod lines its definitions actually carry (dropdown + rolled-value
+    // minimums, exactly like the rare mode), free text matched against the rendered lines — the way to hunt
+    // random content like Impossible Escape's keystone or the Forbidden jewels' ascendancy notable — and the
+    // corrupted implicits a repeat-corruption unique stacks (Hands of the High Templar, base picked first).
+    if (!market.filters.length) {
+      box.innerHTML = '<div class="empty" style="padding:6px 4px">传奇词缀列表固定，可以直接挑「词缀线」（选类别后下拉这个类别所有传奇实际带的词缀，还能填数值下限）；随机内容（Impossible Escape 的核心天赋、禁忌之焰/血肉的升华天赋）用「加文字」条件按整行词缀原文（中/英）包含匹配。能反复腐化的传奇（Hands of the High Templar）选了基底后用「+ 加腐化隐式」挑腐化出来的隐式词缀（最多 5 条）。名字还是英文（游戏内就是英文）</div>';
+      return;
+    }
+    box.innerHTML = market.filters.map((f, i) => {
+      if (f.text)
+        return `<div class="mrow"><input class="fl" data-utext="${i}" value="${esc(f.line)}"
+          placeholder="词缀文字（中/英），如：未連結 / Profane Bloom / 猛攻" autocomplete="off">
+          <span class="rm" data-frm="${i}">✕</span></div>`;
+      const chosen = filterPool(f).find(l => l.line === f.line);
+      const mins = f.line
+        ? f.ranges.map((r, si) => `<input type="number" data-fi="${i}" data-si="${si}" min="${r.min}" max="${r.max}"
+            placeholder="${r.min}~${r.max}" value="${f.mins[si] ?? ''}" title="${f.corrupted ? '这条腐化隐式能滚' : '传奇上这条词缀能滚'} ${r.min} ~ ${r.max}，填了就只出不低于它的货">`).join(' ')
+        : '<span class="rng">数值下限（≥）：先在左边选词缀线</span>';
+      return `<div class="mrow"><div class="fpickwrap">
+        <input class="fl fpick" data-fpick="${i}" autocomplete="off" value="${esc(chosen ? lineLabel(chosen) : '')}"
+          placeholder="${f.corrupted ? '打关键词筛腐化隐式（中/英）' : '打关键词筛词缀（中/英），如：猛攻 / 抗性 / mana'}">
+        <div class="fsug" data-fsug="${i}"></div></div>
+        <span class="sub">最小值</span> ${mins}<span class="rm" data-frm="${i}">✕</span></div>`;
+    }).join('');
+    return;
+  }
+  if (!market.filters.length) {
+    box.innerHTML = '<div class="empty" style="padding:6px 4px">不加条件就是「这个类别里随机一批黄装」；带词缀条件要先选类别；腐化隐式（最多 1 条）要先选具体基底</div>';
+    return;
+  }
+  box.innerHTML = market.filters.map((f, i) => {
+    const chosen = filterPool(f).find(l => l.line === f.line);
+    const mins = f.line
+      ? f.ranges.map((r, si) => `<input type="number" data-fi="${i}" data-si="${si}" min="${r.min}" max="${r.max}"
+          placeholder="${r.min}~${r.max}" value="${f.mins[si] ?? ''}" title="这条词缀线能滚 ${r.min} ~ ${r.max}（所有阶级合起来），填了就只出不低于它的货">`).join(' ')
+      : '<span class="rng">数值下限（≥）：先在左边选词缀线</span>';
+    return `<div class="mrow"><div class="fpickwrap">
+      <input class="fl fpick" data-fpick="${i}" autocomplete="off" value="${esc(chosen ? lineLabel(chosen) : '')}"
+        placeholder="${f.corrupted ? '打关键词筛腐化隐式（中/英）' : '打关键词筛词缀（中/英），如：猛攻 / 抗性 / mana'}">
+      <div class="fsug" data-fsug="${i}"></div></div>
+      <span class="sub">最小值</span> ${mins}<span class="rm" data-frm="${i}">✕</span></div>`;
+  }).join('');
+}
+function linePool() {
+  return isUniqueMode() ? market.ulines : ($('#msynth').checked ? market.lines.concat(market.synth) : market.lines);
+}
+// A corrupted-implicit row picks from the base's own Vaal corruption pool, not the unique line list.
+function filterPool(f) { return f && f.corrupted ? market.clines : linePool(); }
+function lineLabel(l) { return l.kind + ' · ' + l.cn; }
+function matchLine(l, q) {
+  return l.cn.toLowerCase().includes(q) || l.en.toLowerCase().includes(q) || l.line.toLowerCase().includes(q);
+}
+function pickLine(i, key) {
+  const l = filterPool(market.filters[i]).find(x => x.line === key);
+  const f = market.filters[i];
+  f.line = key;
+  f.ranges = l ? l.ranges : [];
+  f.mins = f.ranges.map(() => '');
+  renderFilters();
+}
+function openSug(inp) {
+  const i = +inp.dataset.fpick;
+  const sug = inp.parentElement.querySelector('[data-fsug]');
+  const pool = filterPool(market.filters[i]);
+  const used = new Set(market.filters.map((x, xi) => xi !== i ? x.line : '').filter(Boolean));
+  // The untouched label of the chosen line is not a search: focus on a picked row shows the whole list.
+  const picked = pool.find(l => l.line === market.filters[i].line);
+  const typed = inp.value.trim();
+  const q = (picked && typed === lineLabel(picked) ? '' : typed).toLowerCase();
+  let list = pool.filter(l => !used.has(l.line));
+  if (q) list = list.filter(l => matchLine(l, q));
+  const kind = sug.dataset.kind || '';
+  const kinds = [...new Set(list.map(l => l.kind))];
+  if (kind && kinds.includes(kind)) list = list.filter(l => l.kind === kind);
+  const cap = 80;
+  sug.innerHTML = `<div class="kbar"><span class="kchip${kind ? '' : ' on'}" data-kind="">全部</span>` +
+    kinds.map(k => `<span class="kchip${k === kind ? ' on' : ''}" data-kind="${esc(k)}">${esc(k)}</span>`).join('') + '</div>' +
+    (list.slice(0, cap).map(l =>
+      `<div class="opt" data-pick="${esc(l.line)}"><span class="k">${esc(l.kind)}</span>${esc(l.cn)}<span class="e">${esc(l.en)}</span></div>`).join('')
+      || '<div class="nope">没有匹配的词缀线（试试更短的词）</div>') +
+    (list.length > cap ? `<div class="more">…还有 ${list.length - cap} 条没显示，输入更精确的词</div>` : '');
+  sug.style.display = 'block';
+}
+function closeSug(restore) {
+  document.querySelectorAll('.fsug').forEach(s => {
+    s.style.display = 'none';
+    if (restore) {
+      const inp = s.parentElement.querySelector('[data-fpick]');
+      const chosen = filterPool(market.filters[+s.dataset.fsug]).find(l => l.line === market.filters[+s.dataset.fsug].line);
+      if (inp) inp.value = chosen ? lineLabel(chosen) : '';
+    }
+  });
+}
+function isUniqueMode() { return $('#mrarity').value === 'unique'; }
+$('#mrarity').addEventListener('change', () => {
+  market.filters = []; market.lines = []; market.ulines = []; market.clines = [];
+  if (isUniqueMode()) $('#msynth').checked = false;
+  $('#milvl').disabled = isUniqueMode();
+  $('#maddtext').style.display = isUniqueMode() ? '' : 'none';
+  renderFilters();
+  renderBaseControl();
+  if (isUniqueMode()) loadULines(false);
+});
+$('#msynth').addEventListener('change', () => {
+  // Turning the synth bases off drops the synth implicit filters with them (the server would refuse them).
+  if (!$('#msynth').checked)
+    market.filters = market.filters.filter(f => !String(f.line).startsWith('SynthesisImplicit'));
+  renderFilters();
+});
+$('#madd').onclick = () => {
+  if (isUniqueMode()) {
+    if (!market.ulines.length) { msg('先选一个类别，才能挑传奇的词缀线', 'err'); return; }
+    if (market.filters.filter(f => !f.text && !f.corrupted).length >= 6) { msg('传奇最多 6 条词缀线条件', 'err'); return; }
+    market.filters.push({ line: '', ranges: [], mins: [] });
+    renderFilters();
+    return;
+  }
+  if (!market.lines.length) { msg('先选一个类别，才能挑词缀条件', 'err'); return; }
+  // Synthesis implicit lines sit in the base's implicit section, so six explicit lines and three synth lines
+  // can coexist — cap them separately (a fresh row counts as explicit until a synth line is picked on it).
+  const isImpl = f => String(f.line).startsWith('SynthesisImplicit');
+  // The corrupted implicit displaces the base's own — it takes neither an explicit nor a synth slot.
+  const expl = market.filters.filter(f => f.line && !isImpl(f) && !f.corrupted).length;
+  const impl = market.filters.filter(isImpl).length;
+  if (market.filters.filter(f => !f.corrupted).length >= 9 || (expl >= 6 && impl >= 3)) { msg('显式词缀最多 6 条，忆境隐式最多 3 条', 'err'); return; }
+  market.filters.push({ line: '', ranges: [], mins: [] });
+  renderFilters();
+};
+$('#maddtext').onclick = () => {
+  if (!isUniqueMode()) return;
+  if (market.filters.filter(f => f.text).length >= 4) { msg('传奇最多 4 条词缀文字条件', 'err'); return; }
+  market.filters.push({ line: '', text: true, ranges: [], mins: [] });
+  renderFilters();
+};
+$('#maddcorrupt').onclick = () => {
+  const unique = isUniqueMode();
+  const base = unique ? ($('#mbase') ? $('#mbase').value : '') : ($('#mq') ? $('#mq').value : '');
+  if (!base) { msg(unique ? '腐化隐式要先选基底（点基底下拉挑一个，如手套里的 Crusader Gloves）'
+    : '腐化隐式要先选具体基底（基底下拉挑一个，不能「不限基底」）', 'err'); return; }
+  if (!unique && $('#msynth').checked) { msg('忆境基底和腐化隐式不能一起筛（先取消勾选忆境）', 'err'); return; }
+  if (!market.clines.length) { msg('这个基底没有能腐化出的隐式词缀（或还没加载好）', 'err'); return; }
+  const cap = unique ? 5 : 1;
+  if (market.filters.filter(f => f.corrupted).length >= cap) { msg(unique ? '腐化隐式最多 5 条'
+    : '黄装最多 1 条腐化隐式（能叠 5 条的只有可反复腐化的传奇）', 'err'); return; }
+  market.filters.push({ line: '', corrupted: true, ranges: [], mins: [] });
+  renderFilters();
+};
+$('#mfilters').addEventListener('change', e => {
+  const inp = e.target.closest('[data-fi]');
+  if (inp) market.filters[+inp.dataset.fi].mins[+inp.dataset.si] = inp.value;
+});
+$('#mfilters').addEventListener('input', e => {
+  if (e.target.closest('[data-fpick]')) openSug(e.target);
+  const utext = e.target.closest('[data-utext]');
+  if (utext) market.filters[+utext.dataset.utext].line = utext.value;
+});
+$('#mfilters').addEventListener('focusin', e => {
+  const inp = e.target.closest('[data-fpick]');
+  if (inp) { closeSug(false); openSug(inp); inp.select(); }
+});
+$('#mfilters').addEventListener('keydown', e => {
+  const inp = e.target.closest('[data-fpick]');
+  if (!inp) return;
+  if (e.key === 'Enter') {
+    const first = inp.parentElement.querySelector('[data-fsug] .opt');
+    if (first) { e.preventDefault(); pickLine(+inp.dataset.fpick, first.dataset.pick); }
+  } else if (e.key === 'Escape') { closeSug(true); }
+});
+$('#mfilters').addEventListener('mousedown', e => {
+  const opt = e.target.closest('.opt');
+  if (opt) {
+    e.preventDefault();
+    pickLine(+opt.closest('[data-fsug]').dataset.fsug, opt.dataset.pick);
+    return;
+  }
+  const chip = e.target.closest('.kchip');
+  if (chip) {
+    e.preventDefault(); // keeps the caret in the picker input
+    const sug = chip.closest('[data-fsug]');
+    sug.dataset.kind = chip.dataset.kind || '';
+    openSug(sug.parentElement.querySelector('[data-fpick]'));
+  }
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('.fsug') || e.target.closest('[data-fpick]')) return;
+  closeSug(false);
+});
+$('#mfilters').addEventListener('click', e => {
+  const rm = e.target.closest('[data-frm]');
+  if (rm) { market.filters.splice(+rm.dataset.frm, 1); renderFilters(); }
+});
+$('#mclass').addEventListener('change', () => {
+  if (isUniqueMode()) {
+    if (market.filters.some(f => !f.text)) msg('换了类别，传奇词缀线条件已清空（文字条件保留）');
+  } else if (market.filters.length) msg('换了类别，词缀条件已清空');
+  loadLines(false);
+  // The base dropdown is rebuilt by loadBases; a unique class hop must not read the old base on the way.
+  loadBases().then(() => { if (isUniqueMode()) loadULines(false); else loadCLines(false); });
+});
+$('#milvl').addEventListener('change', () => loadLines(true));
+document.addEventListener('change', e => {
+  // #mbase only exists in unique mode and is rebuilt by renderBaseControl, so the listener lives here.
+  if (e.target.id === 'mbase' && isUniqueMode()) loadULines(true);
+  // In the rare mode the base dropdown is #mq — its Vaal pool feeds the corrupted-implicit picker.
+  if (e.target.id === 'mq' && !isUniqueMode()) loadCLines(true);
+});
+function marketBody() {
+  return {
+    class: $('#mclass').value || null,
+    q: ($('#mq') ? $('#mq').value : '').trim() || null,
+    base: isUniqueMode() && $('#mbase') ? ($('#mbase').value || null) : null,
+    itemLevel: Math.min(100, Math.max(1, Math.round(+$('#milvl').value) || 80)),
+    quality: Math.max(0, Math.min(20, Math.round(+$('#mquality').value) || 0)),
+    rarity: $('#mrarity').value || 'rare',
+    synthesised: $('#msynth').checked,
+    filters: market.filters.filter(f => f.line).map(f => f.text
+      ? { line: f.line, text: true }
+      : f.corrupted
+        ? { line: f.line, mins: f.ranges.map((_, i) => Math.round(+f.mins[i]) || 0), corrupted: true }
+        : { line: f.line, mins: f.ranges.map((_, i) => Math.round(+f.mins[i]) || 0) }),
+  };
+}
+// ---------- 搜索历史（留在本机浏览器里，一键恢复） ----------
+const HKEY = 'tradeSearchHistory';
+function histAll() { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch { return []; } }
+function histSave(label, body) {
+  if (!label) return;
+  const text = JSON.stringify(body);
+  const all = histAll().filter(h => JSON.stringify(h.body) !== text);
+  all.unshift({ label, body, at: Date.now() });
+  try { localStorage.setItem(HKEY, JSON.stringify(all.slice(0, 20))); } catch {}
+}
+function searchLabel(b) {
+  const parts = [];
+  const cls = (market.classes || []).find(c => c.en === b.class);
+  if (cls) parts.push(cls.cn); else if (b.class) parts.push(b.class);
+  if (b.q) parts.push(((market.bases || []).find(x => x.en === b.q) || {}).cn || b.q);
+  if (b.base) parts.push(((market.ubases || []).find(x => x.en === b.base) || {}).cn || b.base);
+  if (b.rarity === 'unique') parts.push('传奇');
+  if (b.synthesised) parts.push('忆境');
+  if (b.quality) parts.push('品质≥' + b.quality);
+  parts.push('等级≥' + (b.itemLevel || 80));
+  for (const f of b.filters || []) {
+    if (f.text) { parts.push('文字:' + f.line); continue; }
+    const l = f.corrupted ? (market.clines || []).find(x => x.line === f.line)
+      : (market.lines || []).concat(market.synth || []).concat(market.ulines || []).find(x => x.line === f.line);
+    const mins = (f.mins || []).filter(v => v > 0);
+    parts.push((f.corrupted ? '腐化:' : '') + (l ? l.cn : f.line) + (mins.length ? ' ≥' + mins.join('/') : ''));
+  }
+  return parts.join(' · ');
+}
+function renderHist() {
+  const box = $('#mhistbox');
+  const all = histAll();
+  box.innerHTML = all.length
+    ? all.map((h, i) => `<div class="opt" data-hgo="${i}" title="点这条恢复搜索条件">
+        <span class="e" style="display:inline;margin-right:8px">${new Date(h.at).toLocaleString()}</span>
+        ${esc(h.label)}<span class="rm" data-hrm="${i}" style="margin-left:10px">✕</span></div>`).join('') +
+      '<div style="padding:6px 10px"><span class="kchip" data-hclr>清空历史</span></div>'
+    : '<div class="nope">还没搜过东西（历史只留在本机浏览器里，换电脑/清缓存就没了）</div>';
+  box.style.display = 'block';
+}
+async function restoreSearch(b) {
+  const unique = b.rarity === 'unique';
+  $('#mrarity').value = unique ? 'unique' : 'rare';
+  $('#msynth').checked = !!b.synthesised && !unique;
+  $('#milvl').disabled = unique;
+  // Setting the select programmatically fires no change event, so the unique-only buttons need the same toggle.
+  $('#maddtext').style.display = unique ? '' : 'none';
+  $('#milvl').value = b.itemLevel || 80;
+  $('#mquality').value = b.quality || '';
+  $('#mclass').value = b.class || '';
+  await Promise.all([loadLines(false), loadBases()]);
+  const sel = $('#mq');
+  if (sel && typeof sel.value === 'string') sel.value = b.q || '';
+  if ($('#mbase')) $('#mbase').value = b.base || '';
+  if (unique) await loadULines(true); else await loadCLines(true);
+  market.filters = unique ? (b.filters || []).map(f => {
+    if (f.text) return { line: f.line || '', text: true, ranges: [], mins: [] };
+    if (f.corrupted) {
+      const c = market.clines.find(x => x.line === f.line);
+      return c ? { corrupted: true, line: f.line, ranges: c.ranges, mins: c.ranges.map((_, i) => ((f.mins || [])[i] > 0 ? f.mins[i] : '')) } : null;
+    }
+    const l = market.ulines.find(x => x.line === f.line);
+    return l ? { line: f.line, ranges: l.ranges, mins: l.ranges.map((_, i) => ((f.mins || [])[i] > 0 ? f.mins[i] : '')) } : null;
+  }).filter(Boolean).filter(f => f.line)
+    : (b.filters || []).map(f => {
+    if (f.corrupted) {
+      const c = (market.clines || []).find(x => x.line === f.line);
+      return c ? { corrupted: true, line: f.line, ranges: c.ranges, mins: c.ranges.map((_, i) => ((f.mins || [])[i] > 0 ? f.mins[i] : '')) } : null;
+    }
+    if (!market.lines.length) return null;
+    const l = linePool().find(x => x.line === f.line);
+    return l ? { line: f.line, ranges: l.ranges, mins: l.ranges.map((_, i) => ((f.mins || [])[i] > 0 ? f.mins[i] : '')) } : null;
+  }).filter(Boolean).filter(f => f.line);
+  renderFilters();
+  doSearch();
+}
+$('#mhist').addEventListener('click', e => {
+  e.stopPropagation();
+  const box = $('#mhistbox');
+  if (box.style.display === 'block') { box.style.display = 'none'; return; }
+  closeSug(false);
+  renderHist();
+});
+$('#mhistbox').addEventListener('mousedown', async e => {
+  const rm = e.target.closest('[data-hrm]');
+  if (rm) {
+    e.preventDefault(); e.stopPropagation();
+    const all = histAll(); all.splice(+rm.dataset.hrm, 1);
+    try { localStorage.setItem(HKEY, JSON.stringify(all)); } catch {}
+    renderHist();
+    return;
+  }
+  if (e.target.closest('[data-hclr]')) {
+    e.preventDefault(); e.stopPropagation();
+    try { localStorage.removeItem(HKEY); } catch {}
+    renderHist();
+    return;
+  }
+  const go = e.target.closest('[data-hgo]');
+  if (!go) return;
+  e.preventDefault();
+  const h = histAll()[+go.dataset.hgo];
+  $('#mhistbox').style.display = 'none';
+  if (h) await restoreSearch(h.body);
+});
+
+async function doSearch() {
+  clampMins();
+  market.query = marketBody();
+  $('#msearch').disabled = $('#mreroll').disabled = true;
+  try {
+    const data = await api('/trade/search', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(market.query) });
+    market.seed = data.seed;
+    market.batch = data.items || [];
+    $('#mcount').textContent = market.batch.length;
+    renderMarket();
+    histSave(searchLabel(market.query), market.query);
+    if (data.note) msg(data.note, 'err');
+  } catch (e) { msg(e.message, 'err'); }
+  $('#msearch').disabled = $('#mreroll').disabled = false;
+}
+// Typed minimums above what the line can ever roll are clamped down — they would silently return nothing.
+function clampMins() {
+  let clamped = false;
+  for (const f of market.filters) {
+    if (!f.line) continue;
+    f.ranges.forEach((r, si) => {
+      const v = Math.round(+f.mins[si]) || 0;
+      if (v > r.max) { f.mins[si] = r.max; clamped = true; }
+      else f.mins[si] = v || '';
+    });
+  }
+  if (clamped) { renderFilters(); msg('有最小值超出了词缀能滚的上限，已按上限搜（每格输入框的提示就是范围）', 'err'); }
+}
+function renderMarket() {
+  const box = $('#mlist');
+  if (!market.batch.length) {
+    box.innerHTML = '<div class="empty">这批没货：放宽一点条件（或把数值下限降一降）再搜</div>';
+    return;
+  }
+  box.innerHTML = market.batch.map(e => `<div class="mrow2" data-idx="${e.index}">
+    <div class="mside"><div class="ttprice" style="font-size:16px">${e.price} <span style="font-size:12px">混沌石</span></div>
+      <button class="send" data-buy="${e.index}">买入</button></div>
+    <div class="mbody">${itemBodyHTML(e.item)}</div></div>`).join('');
+}
+$('#mlist').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-buy]');
+  if (btn) {
+    btn.disabled = true;
+    try {
+      const r = await api('/trade/search/buy', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...market.query, seed: market.seed, index: +btn.dataset.buy }) });
+      msg(`买到啦，花了 ${r.price} 混沌石`, 'ok');
+      await doSearch();
+      await poll();
+    } catch (err) { msg(err.message, 'err'); btn.disabled = false; }
+    return;
+  }
+  const row = e.target.closest('.mrow2');
+  if (row) {
+    const on = row.classList.toggle('sel');
+    document.querySelectorAll('#mlist .mrow2').forEach(el => { if (el !== row) el.classList.remove('sel'); });
+    if (!on) row = null;
+  }
+});
+$('#msearch').onclick = doSearch;
+$('#mreroll').onclick = doSearch;
+
+// ---------- 淘货 ----------
+let seed = Math.floor(Math.random() * 2 ** 30), batch = [], selIdx = -1;
+$('#seedbox').value = seed;
+function packGrid(entries, cols) {
+  const out = [];
+  let x = 0, y = 0, rowH = 0;
+  for (const e of entries.slice().sort((a, b) => b.item.h - a.item.h || b.item.w - a.item.w)) {
+    if (x + e.item.w > cols) { x = 0; y += rowH; rowH = 0; }
+    out.push({ ...e, x, y });
+    x += e.item.w;
+    rowH = Math.max(rowH, e.item.h);
+  }
+  return { out, rows: y + rowH };
+}
+async function loadBatch() {
+  $('#seedbox').value = seed;
+  const box = $('#stash');
+  box.innerHTML = '<div class="empty">…</div>';
+  selIdx = -1;
+  $('#buybar').style.display = 'none';
+  try {
+    const data = await api('/trade/bargain?seed=' + seed);
+    batch = data.items || [];
+    if (!batch.length) { box.innerHTML = '<div class="empty">这批没出货（服务器基底表是空的？）</div>'; return; }
+    const { out, rows } = packGrid(batch, 12);
+    box.style.height = `calc(var(--cell)*${rows} + 4px)`;
+    box.innerHTML = '';
+    for (const e of out) {
+      const div = document.createElement('div');
+      div.innerHTML = blockHTML(e.item, e.x, e.y, CELL, '', String(e.index));
+      const el = div.firstChild;
+      const pr = document.createElement('span');
+      pr.className = 'ibpr'; pr.textContent = e.price;
+      el.appendChild(pr);
+      bindTip(el, e.item, { price: e.price, label: '淘货价' });
+      el.addEventListener('click', () => selectBargain(e.index));
+      box.appendChild(el);
+    }
+  } catch (e) { msg(e.message, 'err'); }
+}
+function selectBargain(idx) {
+  selIdx = idx;
+  const e = batch.find(b => b.index === idx);
+  if (!e) return;
+  $('#stash').querySelectorAll('.ib').forEach(el => el.classList.toggle('sel', +el.dataset.bidx === idx));
+  renderBatchSel();
+}
+function renderBatchSel() {
+  const e = batch.find(b => b.index === selIdx);
+  const bar = $('#buybar');
+  if (!e) { bar.style.display = 'none'; return; }
+  bar.style.display = 'block';
+  bar.innerHTML = `<div style="font-size:15px">选中：${esc(itemName(e.item))}<span class="sub"> ${esc(e.item.cn)} · 物等${e.item.itemLevel}</span>
+    <span class="ttprice" style="margin-left:10px">${e.price} 混沌石</span></div>
+    <div class="tool" style="margin:8px 0 0"><button class="send" id="buygo">买入</button> <button id="buycancel">取消</button>
+    <span class="sub">买入后自动换下一批</span></div>`;
+  $('#buygo').onclick = async () => {
+    const btn = $('#buygo');
+    btn.disabled = true;
+    try {
+      const r = await api('/trade/bargain/buy', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seed, index: selIdx }) });
+      msg(`淘到啦，花了 ${r.price} 混沌石`, 'ok');
+      seed++;
+      await Promise.all([loadBatch(), poll()]);
+    } catch (err) { msg(err.message, 'err'); btn.disabled = false; }
+  };
+  $('#buycancel').onclick = () => { selIdx = -1; bar.style.display = 'none'; $('#stash').querySelectorAll('.ib').forEach(el => el.classList.remove('sel')); };
+}
+$('#reroll').onclick = () => { seed++; loadBatch(); };
+$('#seedgo').onclick = () => { seed = Math.round(+$('#seedbox').value) || seed; loadBatch(); };
+
+// ---------- 页签 ----------
+document.querySelectorAll('#tabs .chip').forEach(chip => {
+  chip.onclick = () => {
+    document.querySelectorAll('#tabs .chip').forEach(c => c.classList.toggle('on', c === chip));
+    document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + chip.dataset.tab));
+    ttEl.style.display = 'none';
+    if (chip.dataset.tab === 'sell') { loadBag(); poll(); }
+    if (chip.dataset.tab === 'market' && !market.classes.length) loadClasses();
+    if (chip.dataset.tab === 'bargain' && !$('#stash').querySelector('.ib')) loadBatch();
+  };
+});
+
+poll(); loadBag(); setInterval(() => { poll(); renderListings(); }, 5000);
+</script>
+</body></html>

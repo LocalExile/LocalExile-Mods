@@ -13,10 +13,15 @@ namespace LocalExile.Mods.GmWeb;
 /// Before the first command of a window is run, the saves are snapshotted (Backup.cs), so a command that goes wrong
 /// can be undone: the fuse. <c>GET /ping</c> reports the fuse's state for the page's header, and <c>POST /fuse</c>
 /// takes a snapshot on demand.
+///
+/// Beside the command page it serves the trade house at <c>/trade</c> (trade.html): list the inventory for sale in
+/// chaos or divine, cancel a listing, and search a market of other players' items (rare affixes, uniques,
+/// synthesized bases, veiled and essence specials, corrupted implicits) that a deterministic, seeded generator
+/// stocks from the game's own catalogs (TradeApi.cs, TradeGen.cs, TradeState.cs).
 /// </summary>
 public sealed class GmWebMod : IMod, IDisposable
 {
-    const string Version = "1.0.1";
+    const string Version = "1.1.0";
 
     /// <summary>Settings (settings.json). The port is a setting so a second page can run beside this one.</summary>
     sealed record Choices(int Port, bool Fuse, int FuseMinutes, int Keep);
@@ -98,7 +103,7 @@ public sealed class GmWebMod : IMod, IDisposable
             string[] head = request.Split("\r\n");
             string[] requestLine = head[0].Split(' ');
             if (requestLine.Length < 2) { await Write(stream, 400, "text/plain", "bad request"u8.ToArray()); return; }
-            string method = requestLine[0], path = requestLine[1].Split('?')[0];
+            string method = requestLine[0], target = requestLine[1], path = target.Split('?')[0];
             // Only this page may call in: a Host other than our own is a DNS-rebinding page, and a browser marks a POST
             // from another site with its Origin, so a site the player visits cannot run commands in game.
             string? host = Header(head, "Host"), origin = Header(head, "Origin");
@@ -126,6 +131,19 @@ public sealed class GmWebMod : IMod, IDisposable
                 await Write(stream, 200, "application/json; charset=utf-8", PingJson());
             else if (method == "POST" && path == "/fuse")
                 await Write(stream, 200, "application/json; charset=utf-8", FuseNow());
+            else if (method == "GET" && path is "/trade" or "/trade/")
+            {
+                // The trade house page this mod ships, or a trade.html dropped into the server folder in its place.
+                string own = Path.Combine(_folder ?? "", "trade.html");
+                string serverFolder = Path.Combine(Environment.CurrentDirectory, "trade.html");
+                string page = File.Exists(serverFolder) ? serverFolder : own;
+                if (!File.Exists(page)) { await Write(stream, 404, "text/plain; charset=utf-8", "trade.html is missing"u8.ToArray()); return; }
+                await Write(stream, 200, "text/html; charset=utf-8", await File.ReadAllBytesAsync(page));
+            }
+            // The trade house's API: the whole target with its query goes through, for TradeApi reads its GET
+            // parameters from it.
+            else if (path.StartsWith("/trade/"))
+                await TradeApi.Handle(stream, method, target, body);
             else if (method == "GET" && path is "/tp" or "/tp/")
                 await TpApi.Handle(stream, method);
             else if (method == "GET" && path is "/names" or "/names/")
