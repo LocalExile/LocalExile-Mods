@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Modding;
 
@@ -9,6 +11,25 @@ namespace GameServer.Modules.Crucible;
 /// </summary>
 public static class CrucibleRemnants
 {
+    static readonly ConditionalWeakTable<Player, StrongBox<long>> MapDeviceHintSent = new();
+
+    public static void Clear() => MapDeviceHintSent.Clear();
+
+    static bool IsRemnantId(string? id, out bool uber)
+    {
+        if (string.Equals(id, CrucibleTables.PrimevalRemnantId, StringComparison.OrdinalIgnoreCase))
+        {
+            uber = false;
+            return true;
+        }
+        if (string.Equals(id, CrucibleTables.PrimordialRemnantId, StringComparison.OrdinalIgnoreCase))
+        {
+            uber = true;
+            return true;
+        }
+        uber = false;
+        return false;
+    }
     /// <summary>Handles C→S 0x58 right-click on an Igneous Geode or Crystalline Geode.</summary>
     public static async Task<bool> TryOpenGeode(Player player, byte row, InventoryItem item, ItemCatalog.BaseType type)
     {
@@ -94,26 +115,57 @@ public static class CrucibleRemnants
     }
 
     /// <summary>
-    /// <see cref="GameEvents.MapOpening"/> handler: when the Map Device opens Forge of the Titans via
-    /// <c>MapDeviceRecipes</c> 52/53, propagate the Remnant's rolled Domain 33 mods onto <see cref="MapOpening.Opening"/>
-    /// (since <see cref="MapRunCatalog.OfRecipe"/> only reads recipe-level mods).
+    /// <see cref="GameEvents.MapOpening"/> handler: opens Forge of the Titans whenever a Primeval or Primordial Remnant
+    /// is placed in the Map Device (either standalone via the classic Map Device / <c>MapDeviceRecipes</c> 52/53, or in
+    /// a scarab/fragment slot alongside any map in 3.29's Atlas Map Device — in which case only the Remnant is consumed
+    /// and the map is preserved), and propagates the Remnant's rolled Domain 33 mods onto <see cref="MapOpening.Opening"/>.
     /// </summary>
     public static void OnMapOpening(MapOpening request)
     {
-        if (request.Campaign || request.Opening is not { } opening) return;
-        if (!CrucibleTables.IsForgeArea(opening.Area.Id)) return;
+        if (request.Campaign) return;
 
-        var remnantSlot = request.Slots.FirstOrDefault(s =>
-            s.BaseId.Equals(CrucibleTables.PrimevalRemnantId, StringComparison.OrdinalIgnoreCase)
-            || s.BaseId.Equals(CrucibleTables.PrimordialRemnantId, StringComparison.OrdinalIgnoreCase));
-        if (remnantSlot.TypeHash == 0) return;
+        int remnantIndex = -1;
+        bool uber = false;
+        for (int i = 0; i < request.Slots.Count; i++)
+        {
+            if (IsRemnantId(request.Slots[i].BaseId, out uber))
+            {
+                remnantIndex = i;
+                break;
+            }
+        }
+        if (remnantIndex < 0) return;
+
+        var remnantSlot = request.Slots[remnantIndex];
+        bool alreadyForge = request.Opening is { } existing && CrucibleTables.IsForgeArea(existing.Area.Id);
+        MapDevice.Opening? opening = request.Opening;
+        if (!alreadyForge)
+        {
+            if (ResolveForgeArea(uber) is not { } forgeArea) return;
+            opening = new MapDevice.Opening(forgeArea, MapMods.None, remnantSlot.BaseRow);
+            // 3.29's Atlas Map Device requires a map in slot (0,0) to enable Activate when no AtlasNode exists for
+            // Crucible; consume only the Remnant so the map (and any other slots) stay untouched in the device.
+            request.ConsumeSlots = [remnantIndex];
+        }
+        if (opening is null) return;
 
         var modCatalog = ItemsFor(request.Player).Mods;
+        var updatedMods = BuildRemnantMods(
+            remnantSlot.Mods, remnantSlot.Quality, remnantSlot.Rarity, remnantSlot.Corrupted,
+            modCatalog, alreadyForge ? opening.Mods : null);
+        request.Opening = opening with { Mods = updatedMods };
+        request.ReturnToSource = true;
+    }
+
+    /// <summary>Builds <see cref="MapMods"/> from a Remnant's rolled Domain 33 mods.</summary>
+    public static MapMods BuildRemnantMods(IReadOnlyList<ItemMod> itemMods, byte quality, ItemRarity rarity,
+        bool corrupted, ModCatalog modCatalog, MapMods? baseMods = null)
+    {
         var explicitMods = new List<IReadOnlyDictionary<uint, int>>();
         var implicitStats = new Dictionary<uint, int>();
         var sum = new Dictionary<uint, int>();
 
-        foreach (var itemMod in remnantSlot.Mods)
+        foreach (var itemMod in itemMods)
         {
             if (modCatalog.ByHash(itemMod.Hash) is not { } mod) continue;
             var target = itemMod.Section == ModSection.Explicit ? new Dictionary<uint, int>() : implicitStats;
@@ -128,23 +180,142 @@ public static class CrucibleRemnants
                 explicitMods.Add(target);
         }
 
-        // Preserve any existing mods already placed on opening.Mods (e.g., from Idols or other modules).
-        foreach (var (k, v) in opening.Mods.Stats)
-            if (!sum.ContainsKey(k)) sum[k] = v;
+        if (baseMods is not null)
+            foreach (var (k, v) in baseMods.Stats)
+                if (!sum.ContainsKey(k)) sum[k] = v;
 
-        var updatedMods = new MapMods(sum, remnantSlot.Quality)
+        return new MapMods(sum, quality)
         {
             ExplicitMods = explicitMods,
             Implicit = implicitStats,
-            Fragments = opening.Mods.Fragments,
-            FragmentCount = opening.Mods.FragmentCount,
-            ScarabCount = opening.Mods.ScarabCount,
-            ScarabKinds = opening.Mods.ScarabKinds,
-            MapRarity = remnantSlot.Rarity,
-            Corrupted = remnantSlot.Corrupted,
+            Fragments = baseMods?.Fragments ?? new Dictionary<uint, int>(),
+            FragmentCount = baseMods?.FragmentCount ?? 0,
+            ScarabCount = baseMods?.ScarabCount ?? 0,
+            ScarabKinds = baseMods?.ScarabKinds ?? new Dictionary<string, int>(),
+            MapRarity = rarity,
+            Corrupted = corrupted,
         };
-        request.Opening = opening with { Mods = updatedMods };
-        request.ReturnToSource = true;
+    }
+
+    /// <summary>Resolves the Forge of the Titans <see cref="MapDevice.MapArea"/> from <c>WorldAreas</c>.</summary>
+    public static MapDevice.MapArea? ResolveForgeArea(bool uber)
+    {
+        string areaId = uber ? CrucibleTables.ForgeUberAreaId : CrucibleTables.ForgeAreaId;
+        if (!ClientTables.Has("WorldAreas")) return null;
+        foreach (var wa in ClientTables.Table("WorldAreas"))
+        {
+            if (!string.Equals(wa.Text("Id"), areaId, StringComparison.Ordinal)) continue;
+            if (wa.IntOrNull("HASH16") is not int hash) return null;
+            int level = wa.IntOrNull("AreaLevel") ?? (uber ? 84 : 80);
+            return new MapDevice.MapArea((ushort)hash, areaId, wa.Text("Name") ?? "Forge of the Titans", 0)
+            {
+                Level = level,
+                UsesAtlas = false,
+                IsMapArea = wa.BoolOrNull("IsMapArea") == true,
+            };
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// <c>/crucible open</c>: opens Forge of the Titans directly from a Primeval or Primordial Remnant placed in the
+    /// Map Device (checked first) or in main inventory, spawning six portals around the hideout / Karui Shores Map Device.
+    /// </summary>
+    public static async Task TryOpenFromCommand(Player player)
+    {
+        if (MapDeviceHere(player) is not { Campaign: false } || MapDevice.OpenPortalsFromDevice is not { } opener)
+        {
+            await PlayerOf(player).Tell("Crucible: stand in your hideout (or Karui Shores) near a Map Device to open Forge of the Titans.");
+            return;
+        }
+
+        var catalog = ItemsFor(player);
+        var items = ItemsOf(player);
+        byte foundRow = 0;
+        InventoryItem? found = null;
+        ItemCatalog.BaseType? foundType = null;
+        bool uber = false;
+
+        foreach (byte row in new[] { PlayerInventories.MapDevice, PlayerInventories.MainInventory })
+        {
+            foreach (var invItem in items.Items(row))
+            {
+                if (catalog.ByHash(invItem.Item.TypeHash) is { } type && IsRemnantId(type.Id, out uber))
+                {
+                    foundRow = row;
+                    found = invItem;
+                    foundType = type;
+                    break;
+                }
+            }
+            if (found is not null) break;
+        }
+
+        if (found is null || foundType is null)
+        {
+            await PlayerOf(player).Tell("Crucible: no Primeval Remnant or Primordial Remnant found in your Map Device or inventory.");
+            return;
+        }
+
+        if (ResolveForgeArea(uber) is not { } forgeArea)
+        {
+            await PlayerOf(player).Tell("Crucible: Forge of the Titans area data is unavailable.");
+            return;
+        }
+
+        var mods = BuildRemnantMods(found.Item.Mods, found.Item.Quality, found.Item.Rarity, found.Item.Corrupted, catalog.Mods);
+        var opened = await opener(player, forgeArea, mods, null, MapDevice.PortalCount);
+        if (opened is null)
+        {
+            await PlayerOf(player).Tell("Crucible: only the hideout owner can open Forge of the Titans at this Map Device.");
+            return;
+        }
+
+        var consumed = Saves.Atomically(() => items.ConsumeOne(foundRow, found.Id));
+        if (consumed is not null)
+        {
+            await Send(player,
+                InstanceItems.InventoryChange(PlayerInventories.InventoryId(foundRow), items.NextRevision(foundRow),
+                    [found.Id], consumed.Left is { } left ? [left] : []),
+                $"0x00bf inventory {foundRow}: consumed {foundType.Name} for Forge of the Titans");
+        }
+
+        Console.WriteLine($"[crucible] {CharacterName(player)} opened {forgeArea.Id} (lvl {forgeArea.Level}) from {foundType.Name} via /crucible open");
+        await PlayerOf(player).Tell($"Crucible: opened {forgeArea.Name} (Area Level {forgeArea.Level}) from {foundType.Name}.");
+    }
+
+    /// <summary><c>/crucible device</c>: opens the classic 6-slot Map Device window (kind 5) without 3.29 Atlas node gating.</summary>
+    public static async Task TryOpenClassicDevice(Player player)
+    {
+        if (MapDeviceHere(player) is not { Campaign: false } device)
+        {
+            await PlayerOf(player).Tell("Crucible: stand in your hideout (or Karui Shores) near a Map Device.");
+            return;
+        }
+        await Send(player, InstanceWaypoints.OpenUi(InstanceWaypoints.MapDeviceUi, device.Id),
+            "0x007b open classic Map Device window for Crucible Remnants");
+    }
+
+    /// <summary>When a Remnant is placed into the Map Device, prints a brief one-time tip on how to activate it in 3.29.</summary>
+    public static async Task OnInventoryChanged(Player player, byte row)
+    {
+        if (row != PlayerInventories.MapDevice || MapDeviceHere(player) is not { Campaign: false }) return;
+        var catalog = ItemsFor(player);
+        bool hasRemnant = ItemsOf(player).Items(row)
+            .Any(i => catalog.ByHash(i.Item.TypeHash) is { } t && IsRemnantId(t.Id, out _));
+        if (!hasRemnant) return;
+
+        var stamp = MapDeviceHintSent.GetOrCreateValue(player);
+        long now = Environment.TickCount64;
+        lock (stamp)
+        {
+            if (stamp.Value != 0 && now - stamp.Value < 15_000) return;
+            stamp.Value = now;
+        }
+
+        await PlayerOf(player).Tell(
+            "Crucible: 3.29's Atlas Map Device greys out Activate for standalone Remnants — type /crucible open, " +
+            "use /crucible device for the classic Map Device, or put any map in the center slot and click Activate (only the Remnant is consumed).");
     }
 
     // Our own numbers: GGG never published the geodes' drop rate or levels.
