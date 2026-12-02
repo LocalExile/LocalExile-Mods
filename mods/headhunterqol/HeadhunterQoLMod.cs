@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -41,10 +42,40 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     // While the panel is open, push on any count change, and at least this often so refreshed timers show.
     const double PushIntervalSeconds = 2;
 
+    readonly record struct CharacterOptions(bool BlockShroudWalker, bool HideVisualClutter, bool DisableGiantSize);
+
+    // Visual-clutter buff rows published by UniqueBeltsFeature for stolen auras/domes/rings/crystals.
+    // Clearing these hides the on-character visual clutter while keeping 100% of the stolen stats & combat effects.
+    static readonly ushort[] VisualClutterBuffRows =
+    [
+        88,   // PhysicalDamageAura
+        89,   // SpeedAura
+        90,   // LifeRegenAura
+        92,   // EnergyShieldAura
+        93,   // EnergyShieldBubble (Arcane Buffer dome)
+        94,   // AccuracyCritAura
+        135,  // BenevolentAura dome
+        1521, // HinderAura ring
+        1995, // Executioner red ring
+        2004, // LivingCrystals
+        2006, // DroughtAura ring
+        2007, // ManaDonut
+        2008, // TemporalBubble giant dome
+        2022, 2023, 2024, 2025, 2026, // CycleBuffRows (elemental/phys/chaos empowerment)
+    ];
+
     readonly NativeBridgeProtocol _bridge = new();
     readonly ConditionalWeakTable<Player, PlayerState> _states = new();
+    readonly ConcurrentDictionary<string, CharacterOptions> _optionsByChar = new(StringComparer.OrdinalIgnoreCase);
     readonly List<IDisposable> _subscriptions = [];
     bool _disposed;
+
+    CharacterOptions OptionsFor(Player player) =>
+        !string.IsNullOrEmpty(player.Character?.Name) && _optionsByChar.TryGetValue(player.Character.Name, out var opts)
+            ? opts
+            : default;
+
+    bool IsShroudBlocked(Player player) => OptionsFor(player).BlockShroudWalker;
 
     public void Load(IModContext mod)
     {
@@ -55,7 +86,9 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         _subscriptions.Add(GameEvents.Kill.Add(id, OnKill));
         _subscriptions.Add(GameEvents.PlayerDeath.Add(id, OnPlayerDeath));
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, OnPlayerLeaving));
+        _subscriptions.Add(GameEvents.Stats.Add(id, OnStats));
         _subscriptions.Add(GameEvents.Packet(InstanceRulesets.ActionId).Add(id, HandleRulesetAction));
+        _subscriptions.Add(GameEvents.Packet(InstancePause.RequestId).Add(id, HandlePauseRequest));
         _subscriptions.Add(GameEvents.Command(id, "hh", CommandUsage, HandleCommand));
 
         mod.Log("Loaded Headhunter QoL (pinned Headhunter buff, Alt+H panel, /hh).");
@@ -79,6 +112,12 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         // Runs after UniqueBeltsFeature.StepUniqueBeltEffects and before AreaBuffs.Publish():
         // Maintains the mod's persistent leftmost Headhunter buff (adds no stats of its own, hidden from the
         // Headhunter Buffs panel list) and displays the live sum of all active stolen monster modifiers as its stack count.
+        var opts = OptionsFor(player);
+        if (opts.BlockShroudWalker)
+            StripShroudWalker(player);
+        if (opts.HideVisualClutter)
+            ClearVisualClutterBuffs(player);
+
         PushIfOpen(player);
 
         (int trackedCount, double maxRemaining) = GetTrackedSummary(player);
@@ -178,6 +217,9 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         var player = kill.Player;
         var monster = kill.Monster;
         if (player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+        if (IsShroudBlocked(player))
+            StripShroudWalker(player);
+
         // Rares (Headhunter / Inspired Learning) land in player.StolenMods via the core; only Replica's
         // magic-monster steals need tracking here.
         if (monster.Rarity != MonsterRarity.Magic) return;
@@ -199,6 +241,8 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
             foreach (var affix in StolenMods.EligibleAffixes(monster.Mods, catalog))
             {
                 if (catalog.ByHash(affix.Hash) is not { } row) continue;
+                if (IsShroudBlocked(player) && string.Equals(row.Id, ShroudWalkerModId, StringComparison.Ordinal))
+                    continue;
                 if (state.Buffs.TryGetValue(affix.Hash, out var existing))
                 {
                     existing.Until = Math.Max(existing.Until, until);
@@ -234,7 +278,148 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     Task<bool> HandleRulesetAction(Player player, byte[] message)
     {
         if (_disposed) return Task.FromResult(false);
-        return _bridge.TryHandleRulesetActionAsync(player, message, HandleTabStateAsync);
+        return _bridge.TryHandleRulesetActionAsync(player, message, HandleTabStateAsync, HandleOptionsAsync, HandleClearBuffsAsync);
+    }
+
+    async Task HandleOptionsAsync(Player player, HeadhunterOptionsRequest req)
+    {
+        if (_disposed || player.Closed || player.LeavingArea) return;
+        var prev = OptionsFor(player);
+        var next = new CharacterOptions(req.BlockShroudWalker, req.HideVisualClutter, req.DisableGiantSize);
+        if (!string.IsNullOrEmpty(player.Character?.Name))
+            _optionsByChar[player.Character.Name] = next;
+
+        if (next.BlockShroudWalker)
+            StripShroudWalker(player);
+
+        if (next.HideVisualClutter)
+        {
+            ClearVisualClutterBuffs(player);
+        }
+        else if (prev.HideVisualClutter)
+        {
+            // Light-switch OFF: reset UniqueBeltsFeature's Shown* timers so active visuals re-appear on next tick.
+            ResetVisualShownTimers(player);
+        }
+
+        if (next.DisableGiantSize != prev.DisableGiantSize)
+            player.MarkStatsDirty(StatInput.Items);
+
+        if (_states.TryGetValue(player, out var state))
+        {
+            double now = global::Game.AreaTime(player);
+            HeadhunterSnapshotNotification? snapshot = null;
+            lock (state.Gate)
+            {
+                if (state.TabOpen)
+                {
+                    PruneLocked(state, now);
+                    snapshot = BuildSnapshotLocked(player, state, now);
+                    state.LastPushedCount = snapshot.TotalCount;
+                    state.LastPushedAt = now;
+                }
+            }
+            if (snapshot is not null)
+                await _bridge.SendSnapshotAsync(player, snapshot).ConfigureAwait(false);
+        }
+    }
+
+    void OnStats(StatSheet sheet)
+    {
+        if (_disposed || !OptionsFor(sheet.Player).DisableGiantSize) return;
+        if (sheet.Player.StolenMods.Count == 0) return;
+
+        // Cancel only the stolen character-size growth (zero-allocation scan over _stacks) while keeping
+        // 100% of Berserker / Soul Eater / Union of Souls damage, speed, and damage reduction.
+        (int baseScale, int scale, int capScale) = SumStolenScaleStats(sheet.Player.StolenMods);
+        if (baseScale > 0) sheet.Add(Stat.BaseActorScalePlusPct, -baseScale);
+        if (scale > 0) sheet.Add(Stat.ActorScalePlusPct, -scale);
+        if (capScale > 0) sheet.Add(Stat.CappedActorScalePlusPct, -capScale);
+    }
+
+    static void ClearVisualClutterBuffs(Player player)
+    {
+        var buffs = player.Area.Buffs;
+        uint id = player.Id;
+        for (int i = 0; i < VisualClutterBuffRows.Length; i++)
+        {
+            ushort row = VisualClutterBuffRows[i];
+            buffs.Clear(id, row, id, auraSource: true);
+            buffs.Clear(id, row, id, auraSource: false);
+        }
+    }
+
+    static void ResetVisualShownTimers(Player player)
+    {
+        EnsureBeltReflection();
+        try
+        {
+            if (_specialsTable is null || _specialsTryGet is null) return;
+            object?[] args = [player, null];
+            if (_specialsTryGet.Invoke(_specialsTable, args) is not true || args[1] is not { } specialState) return;
+            foreach (var f in specialState.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (f.Name.StartsWith("Shown", StringComparison.Ordinal))
+                {
+                    if (f.FieldType == typeof(double)) f.SetValue(specialState, 0.0);
+                    else if (f.FieldType == typeof(int)) f.SetValue(specialState, -1);
+                }
+            }
+        }
+        catch (Exception) { }
+    }
+
+    async Task HandleClearBuffsAsync(Player player, HeadhunterClearBuffsRequest _)
+    {
+        if (_disposed || player.Closed || player.LeavingArea) return;
+        ClearAllStolenBuffs(player);
+
+        if (_states.TryGetValue(player, out var state))
+        {
+            double now = global::Game.AreaTime(player);
+            HeadhunterSnapshotNotification? snapshot = null;
+            lock (state.Gate)
+            {
+                state.Buffs.Clear();
+                if (state.TabOpen)
+                {
+                    snapshot = BuildSnapshotLocked(player, state, now);
+                    state.LastPushedCount = snapshot.TotalCount;
+                    state.LastPushedAt = now;
+                }
+            }
+            if (snapshot is not null)
+                await _bridge.SendSnapshotAsync(player, snapshot).ConfigureAwait(false);
+        }
+    }
+
+    Task<bool> HandlePauseRequest(Player player, byte[] message)
+    {
+        // Observe C->S 0x1d4 (Escape / pause menu) and push the new pause state to the client HUD immediately,
+        // while always returning false so the Gateway's own pause handler runs normally.
+        if (_disposed || player.Closed || player.LeavingArea || message.Length < 3)
+            return Task.FromResult(false);
+
+        bool paused = message[2] != 0;
+        if (_bridge.IsPluginReady(player) && _states.TryGetValue(player, out var state))
+        {
+            double now = global::Game.AreaTime(player);
+            HeadhunterSnapshotNotification? snapshot = null;
+            lock (state.Gate)
+            {
+                if (state.TabOpen)
+                {
+                    PruneLocked(state, now);
+                    snapshot = BuildSnapshotLocked(player, state, now, pausedOverride: paused);
+                    state.LastPushedCount = snapshot.TotalCount;
+                    state.LastPushedAt = now;
+                }
+            }
+            if (snapshot is not null)
+                _ = _bridge.SendSnapshotAsync(player, snapshot);
+        }
+
+        return Task.FromResult(false);
     }
 
     async Task HandleTabStateAsync(Player player, HeadhunterTabStateRequest req)
@@ -324,9 +509,171 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
 
     // StolenMods only exposes a count and summed stats, so its private stacks are read here: this keeps the mod
     // working on any released LocalExile without a core change. Takes the class's own lock, read-only.
+    const string ShroudWalkerModId = "MonsterModShroudWalker";
     static readonly FieldInfo? StacksField = typeof(StolenMods).GetField("_stacks", BindingFlags.NonPublic | BindingFlags.Instance);
     static readonly FieldInfo? LockField = typeof(StolenMods).GetField("_lock", BindingFlags.NonPublic | BindingFlags.Instance);
-    static PropertyInfo? _beltEnd, _jewelEnd;
+    static readonly FieldInfo? ChangedField = typeof(StolenMods).GetField("_changed", BindingFlags.NonPublic | BindingFlags.Instance);
+    static PropertyInfo? _beltEnd, _jewelEnd, _stackStats;
+    static ushort _shroudWalkerHash;
+
+    static (int BaseScale, int Scale, int CapScale) SumStolenScaleStats(StolenMods stolen)
+    {
+        if (StacksField?.GetValue(stolen) is not IDictionary stacks || LockField?.GetValue(stolen) is not Lock gate)
+            return default;
+        int baseScale = 0, scale = 0, capScale = 0;
+        lock (gate)
+        {
+            foreach (DictionaryEntry e in stacks)
+            {
+                var val = e.Value!;
+                _stackStats ??= val.GetType().GetProperty("Stats");
+                if (_stackStats?.GetValue(val) is not IReadOnlyList<(uint Stat, int Value)> list) continue;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var (stat, v) = list[i];
+                    if (stat == Stat.BaseActorScalePlusPct) baseScale += v;
+                    else if (stat == Stat.ActorScalePlusPct) scale += v;
+                    else if (stat == Stat.CappedActorScalePlusPct) capScale += v;
+                }
+            }
+        }
+        return (baseScale, scale, capScale);
+    }
+
+    // Reflection hooks into UniqueBeltsFeature (private static Specials / Magic RuleTables) so "Remove Annoying Teleporting"
+    // and "Clear All Stolen Buffs" work with zero main LocalExile file changes.
+    static bool _beltReflectionResolved;
+    static object? _specialsTable, _magicTable;
+    static MethodInfo? _specialsTryGet, _magicTryGet, _clearAllTimersMethod;
+    static FieldInfo? _shroudWalkerUntilField, _magicModsField;
+
+    static void EnsureBeltReflection()
+    {
+        if (_beltReflectionResolved) return;
+        _beltReflectionResolved = true;
+        try
+        {
+            Type? beltType = null;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                beltType = asm.GetType("UniqueBeltsFeature") ?? asm.GetTypes().FirstOrDefault(t => t.Name == "UniqueBeltsFeature");
+                if (beltType is not null) break;
+            }
+            if (beltType is null) return;
+
+            var specialsField = beltType.GetField("Specials", BindingFlags.NonPublic | BindingFlags.Static);
+            _specialsTable = specialsField?.GetValue(null);
+            if (_specialsTable is not null)
+            {
+                _specialsTryGet = _specialsTable.GetType().GetMethod("TryGetValue", [typeof(Player), _specialsTable.GetType().GetGenericArguments()[1].MakeByRefType()]);
+                var stateType = _specialsTable.GetType().GetGenericArguments()[1];
+                _shroudWalkerUntilField = stateType.GetField("ShroudWalkerUntil", BindingFlags.Public | BindingFlags.Instance);
+                _clearAllTimersMethod = stateType.GetMethod("ClearAllTimers", BindingFlags.Public | BindingFlags.Instance);
+            }
+
+            var magicField = beltType.GetField("Magic", BindingFlags.NonPublic | BindingFlags.Static);
+            _magicTable = magicField?.GetValue(null);
+            if (_magicTable is not null)
+            {
+                var magicStateType = _magicTable.GetType().GetGenericArguments()[1];
+                _magicTryGet = _magicTable.GetType().GetMethod("TryGetValue", [typeof(Player), magicStateType.MakeByRefType()]);
+                _magicModsField = magicStateType.GetField("Mods", BindingFlags.Public | BindingFlags.Instance);
+            }
+        }
+        catch (Exception) { }
+    }
+
+    static bool RemoveModFromStolen(StolenMods stolen, ushort hash)
+    {
+        if (StacksField?.GetValue(stolen) is not IDictionary stacks || LockField?.GetValue(stolen) is not Lock gate)
+            return false;
+        lock (gate)
+        {
+            if (!stacks.Contains(hash)) return false;
+            stacks.Remove(hash);
+            ChangedField?.SetValue(stolen, true);
+            return true;
+        }
+    }
+
+    static void ClearStolen(StolenMods stolen)
+    {
+        if (StacksField?.GetValue(stolen) is not IDictionary stacks || LockField?.GetValue(stolen) is not Lock gate)
+            return;
+        lock (gate)
+        {
+            if (stacks.Count == 0) return;
+            stacks.Clear();
+            ChangedField?.SetValue(stolen, true);
+        }
+    }
+
+    void StripShroudWalker(Player player)
+    {
+        ushort hash = _shroudWalkerHash;
+        if (hash == 0)
+        {
+            var catalog = global::Game.ItemsFor(player).Mods;
+            if (catalog.ById(ShroudWalkerModId) is { } shroudRow)
+                _shroudWalkerHash = hash = shroudRow.Hash;
+        }
+        if (hash == 0) return;
+
+        bool removed = RemoveModFromStolen(player.StolenMods, hash);
+        if (_states.TryGetValue(player, out var state))
+        {
+            lock (state.Gate) removed |= state.Buffs.Remove(hash);
+        }
+
+        EnsureBeltReflection();
+        try
+        {
+            if (_specialsTable is not null && _specialsTryGet is not null && _shroudWalkerUntilField is not null)
+            {
+                object?[] args = [player, null];
+                if (_specialsTryGet.Invoke(_specialsTable, args) is true && args[1] is { } specialState
+                    && _shroudWalkerUntilField.GetValue(specialState) is double until && until > 0.0)
+                {
+                    _shroudWalkerUntilField.SetValue(specialState, 0.0);
+                }
+            }
+            if (removed && _magicTable is not null && _magicTryGet is not null && _magicModsField is not null)
+            {
+                object?[] args = [player, null];
+                if (_magicTryGet.Invoke(_magicTable, args) is true && args[1] is { } magicState
+                    && _magicModsField.GetValue(magicState) is StolenMods magicMods)
+                {
+                    RemoveModFromStolen(magicMods, hash);
+                }
+            }
+        }
+        catch (Exception) { }
+    }
+
+    void ClearAllStolenBuffs(Player player)
+    {
+        ClearStolen(player.StolenMods);
+        EnsureBeltReflection();
+        try
+        {
+            if (_specialsTable is not null && _specialsTryGet is not null && _clearAllTimersMethod is not null)
+            {
+                object?[] args = [player, null];
+                if (_specialsTryGet.Invoke(_specialsTable, args) is true && args[1] is { } specialState)
+                    _clearAllTimersMethod.Invoke(specialState, null);
+            }
+            if (_magicTable is not null && _magicTryGet is not null && _magicModsField is not null)
+            {
+                object?[] args = [player, null];
+                if (_magicTryGet.Invoke(_magicTable, args) is true && args[1] is { } magicState
+                    && _magicModsField.GetValue(magicState) is StolenMods magicMods)
+                {
+                    ClearStolen(magicMods);
+                }
+            }
+        }
+        catch (Exception) { }
+    }
 
     /// <summary>Each live stolen affix: its Mods.dat hash, seconds left on its later timer, and whether the belt's runs.</summary>
     static List<(ushort Hash, double Remaining, bool Belt)> ActiveStolen(StolenMods stolen, double now)
@@ -348,7 +695,7 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     }
 
     /// <summary>Everything stolen and active on the player: the core's live list plus Replica steals.</summary>
-    static HeadhunterSnapshotNotification BuildSnapshotLocked(Player player, PlayerState state, double now)
+    static HeadhunterSnapshotNotification BuildSnapshotLocked(Player player, PlayerState state, double now, bool? pausedOverride = null)
     {
         var active = ActiveStolen(player.StolenMods, now);
         var list = new List<HeadhunterBuffEntry>(active.Count + state.Buffs.Count);
@@ -373,7 +720,7 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
             return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
         });
 
-        return new HeadhunterSnapshotNotification(list.Count, list);
+        return new HeadhunterSnapshotNotification(list.Count, list, pausedOverride ?? player.Paused);
     }
 
     /// <summary>Plain-language labels for monster affixes whose Mods.dat name ("of Venom", "Fecund") says nothing

@@ -11,11 +11,15 @@ public static class HeadhunterQoLProtocol
 
     public const string PanelUiPath = "Metadata/UI/Mods/HeadhunterQoL/HeadhunterPanel.ui";
     public const string PanelWindowId = "headhunterqol_panel";
+    public const string SettingsUiPath = "Metadata/UI/Mods/HeadhunterQoL/HeadhunterAdvancedOptions.ui";
+    public const string SettingsWindowId = "headhunterqol_adv_options";
     public const string ToggleKeybindId = "headhunterqol.toggle_panel";
 
     public const int VisibleRows = 24;
 
     public const string TabStateRequestType = nameof(HeadhunterTabStateRequest);
+    public const string OptionsRequestType = nameof(HeadhunterOptionsRequest);
+    public const string ClearBuffsRequestType = nameof(HeadhunterClearBuffsRequest);
     public const string SnapshotNotificationType = nameof(HeadhunterSnapshotNotification);
 }
 
@@ -24,6 +28,15 @@ public static class HeadhunterQoLProtocol
 /// The server only streams live snapshots while <see cref="Open"/> is <c>true</c>.
 /// </summary>
 public sealed record HeadhunterTabStateRequest(bool Open);
+
+/// <summary>Client-to-server character options (all lightweight on-the-fly light switches).</summary>
+public sealed record HeadhunterOptionsRequest(
+    bool BlockShroudWalker,
+    bool HideVisualClutter,
+    bool DisableGiantSize);
+
+/// <summary>Client-to-server request to immediately clear all active stolen monster modifiers.</summary>
+public sealed record HeadhunterClearBuffsRequest(bool Clear);
 
 /// <summary>
 /// One active stolen monster modifier entry with its remaining duration in seconds.
@@ -39,4 +52,5 @@ public sealed record HeadhunterBuffEntry(
 /// </summary>
 public sealed record HeadhunterSnapshotNotification(
     int TotalCount,
-    IReadOnlyList<HeadhunterBuffEntry> Buffs);
+    IReadOnlyList<HeadhunterBuffEntry> Buffs,
+    bool Paused = false);

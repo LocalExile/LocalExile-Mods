@@ -41,7 +41,9 @@ internal sealed class NativeBridgeProtocol
     public async Task<bool> TryHandleRulesetActionAsync(
         Player player,
         byte[] message,
-        Func<Player, HeadhunterTabStateRequest, Task> onTabState)
+        Func<Player, HeadhunterTabStateRequest, Task> onTabState,
+        Func<Player, HeadhunterOptionsRequest, Task> onOptions,
+        Func<Player, HeadhunterClearBuffsRequest, Task> onClearBuffs)
     {
         byte row;
         byte[] payload;
@@ -79,6 +81,16 @@ internal sealed class NativeBridgeProtocol
             if (req is not null)
                 await onTabState(player, req).ConfigureAwait(false);
         }
+        else if (string.Equals(messageType, HeadhunterQoLProtocol.OptionsRequestType, StringComparison.Ordinal))
+        {
+            var req = ReadOptionsRequest(payloadJson);
+            if (req is not null)
+                await onOptions(player, req).ConfigureAwait(false);
+        }
+        else if (string.Equals(messageType, HeadhunterQoLProtocol.ClearBuffsRequestType, StringComparison.Ordinal))
+        {
+            await onClearBuffs(player, new HeadhunterClearBuffsRequest(true)).ConfigureAwait(false);
+        }
 
         return true;
     }
@@ -92,6 +104,7 @@ internal sealed class NativeBridgeProtocol
         {
             writer.WriteStartObject();
             writer.WriteNumber("totalCount", snapshot.TotalCount);
+            writer.WriteBoolean("paused", snapshot.Paused);
             writer.WriteStartArray("buffs");
             for (int i = 0; i < snapshot.Buffs.Count; i++)
             {
@@ -124,6 +137,23 @@ internal sealed class NativeBridgeProtocol
                 return new HeadhunterTabStateRequest(openProp.GetBoolean());
             }
             return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    static HeadhunterOptionsRequest? ReadOptionsRequest(string payloadJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(payloadJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            bool blockShroud = TryGetPropertyIgnoreCase(doc.RootElement, "blockShroudWalker", out var p1) && p1.ValueKind == JsonValueKind.True;
+            bool hideClutter = TryGetPropertyIgnoreCase(doc.RootElement, "hideVisualClutter", out var p2) && p2.ValueKind == JsonValueKind.True;
+            bool noGiantSize = TryGetPropertyIgnoreCase(doc.RootElement, "disableGiantSize", out var p3) && p3.ValueKind == JsonValueKind.True;
+            return new HeadhunterOptionsRequest(blockShroud, hideClutter, noGiantSize);
         }
         catch (JsonException)
         {

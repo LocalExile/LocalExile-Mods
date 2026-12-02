@@ -1,9 +1,9 @@
 {
   "id": "headhunterqol",
   "name": "Headhunter QoL",
-  "description": "Lists every stolen Headhunter modifier with its timer and a plain description in an Alt+H panel beside the minimap, with a /hh chat fallback.",
+  "description": "Lightweight Headhunter QoL: keeps the Headhunter buff icon permanently leftmost with summed stacks. Press Alt+H to open a scrollable list of your stolen Headhunter buffs, with timers and hover descriptions; /hh lists them in chat as a fallback.",
   "author": "shefskii",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "tags": [
     "Quality of Life",
     "Statistics",
@@ -29,7 +29,10 @@
     ],
     "assembly": "headhunterqol.Client.dll",
     "overlays": [],
-    "replaces": [],
+    "replaces": [
+      "Art/2DArt/BuffIcons/stolenmod.dds",
+      "Art/2DArt/BuffIcons/stolenmod.dds.header"
+    ],
     "rawAccess": false,
     "customOpcodes": [],
     "gealBuiltins": [],
