@@ -554,11 +554,9 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         try
         {
             Type? beltType = null;
+            // A hot reload leaves older UniqueBelts copies loaded: the last one loaded is the live module.
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                beltType = asm.GetType("UniqueBeltsFeature") ?? asm.GetTypes().FirstOrDefault(t => t.Name == "UniqueBeltsFeature");
-                if (beltType is not null) break;
-            }
+                beltType = asm.GetType("UniqueBeltsFeature") ?? beltType;
             if (beltType is null) return;
 
             var specialsField = beltType.GetField("Specials", BindingFlags.NonPublic | BindingFlags.Static);
