@@ -1,0 +1,42 @@
+{
+  "id": "dpsmeter",
+  "name": "DPS Meter",
+  "description": "A WoW-style damage meter: a small movable, resizable window showing damage done by skill (in the gem's colour), damage taken by type with what was mitigated, and healing by source, for the current fight or in total, with DPS. /dps opens it.",
+  "author": "Friitche",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.1-beta"
+  ],
+  "tags": [
+    "Statistics",
+    "UI"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.2.3 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "dpsmeter.Client.dll",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "dpsmeter",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "dpsmeter"
+    }
+  }
+}
