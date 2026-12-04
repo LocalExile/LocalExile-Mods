@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "settings": {
+    "port": {
+      "type": "integer",
+      "default": 6113,
+      "min": 1024,
+      "max": 65535,
+      "label": "Port",
+      "description": "The editor page is served on this loopback port."
+    }
+  }
+}

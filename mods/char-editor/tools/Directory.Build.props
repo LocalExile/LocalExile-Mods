@@ -1,0 +1,3 @@
+<Project>
+  <!-- Empty: stops the checkout's Directory.Build.props, which would make these tools mods (Mod.props). -->
+</Project>

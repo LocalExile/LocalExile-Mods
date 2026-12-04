@@ -1,0 +1,3 @@
+<Project>
+  <!-- Empty: stops the checkout's Directory.Build.targets (precompilation of the servers). -->
+</Project>

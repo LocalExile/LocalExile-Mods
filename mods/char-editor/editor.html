@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Editor</title>
+<style>
+  :root {
+    --bg: #0d0c0a; --panel: #1a1712; --panel2: #221e17; --line: #3d3527; --gold: #e6c15a; --gold2: #c8b07a; --text: #ddd6c8;
+    --dim: #8a8172; --normal: #c8c8c8; --magic: #8888ff; --rare: #ffff77; --unique: #af6025; --gem: #1ba29b; --currency: #aa9e82;
+    --crafted: #b4b4ff; --enchant: #b8daf2; --implicit: #8888ff; --bad: #e05050; --ok: #6ccf6c; --cell: 46px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.35 system-ui, Segoe UI, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 16px; color: var(--gold); font-weight: 600; }
+  header .who { color: var(--gold2); }
+  header .status { color: var(--dim); flex: 1; }
+  button { background: #2b251c; color: var(--gold); border: 1px solid #6a5a3a; border-radius: 3px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  button:hover { background: #3a3122; }
+  button.primary { background: #6a5a3a; color: #fff; }
+  button.danger { color: var(--bad); border-color: #6a3030; }
+  button:disabled { opacity: .45; cursor: default; }
+  input, select { background: #0f0e0b; color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font: inherit; }
+  input[type=number] { width: 64px; }
+  main { display: flex; min-height: calc(100vh - 47px); }
+  #char { flex: 1; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 16px; overflow: auto; }
+  .area { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .area-title { position: absolute; top: -9px; left: 10px; background: var(--bg); padding: 0 6px; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .slot, .cell { position: absolute; border: 1px solid #3a342a; background: #15130f; }
+  .slot { border-radius: 3px; display: flex; align-items: center; justify-content: center; color: #4d4535; font-size: 10px; text-transform: uppercase; cursor: pointer; }
+  .slot:hover, .cell:hover { border-color: var(--gold2); }
+  .cell { cursor: pointer; }
+  .tile { position: absolute; border: 1px solid #5a4d36; border-radius: 3px; background: linear-gradient(#2a2620, #1d1a15); cursor: pointer;
+          display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2px; overflow: hidden; font-size: 10.5px; line-height: 1.15; }
+  .tile:hover { border-color: var(--gold); z-index: 2; }
+  .tile.sel { outline: 2px solid var(--gold); z-index: 3; }
+  .tile .nm { font-weight: 600; }
+  .tile .bs { color: var(--dim); font-size: 9.5px; }
+  .tile .stack { position: absolute; top: 1px; left: 3px; font-size: 10px; color: #fff; z-index: 1; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+  .tile.art { background: radial-gradient(#2a2620, #15130f); }
+  .tile.art.b-magic { border-color: #4a4a9a; } .tile.art.b-rare { border-color: #8a8a3a; } .tile.art.b-unique { border-color: #8a4a1d; } .tile.art.b-gem { border-color: #1b6a65; }
+  .tile img.icon { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: contain; image-rendering: auto; }
+  .tile.art .socks { position: absolute; bottom: 2px; left: 0; right: 0; margin: 0; }
+  .ph img.big { width: 64px; height: 64px; object-fit: contain; background: radial-gradient(#2a2620, #15130f); border: 1px solid #3a342a; border-radius: 4px; }
+  img.mini { width: 28px; height: 28px; object-fit: contain; flex: none; align-self: center; }
+  #tip img.big { display: block; margin: 0 auto 6px; max-width: 160px; max-height: 160px; }
+  .r-normal { color: var(--normal); } .r-magic { color: var(--magic); } .r-rare { color: var(--rare); } .r-unique { color: var(--unique); }
+  .r-gem { color: var(--gem); } .r-currency { color: var(--currency); }
+  .socks { display: flex; gap: 2px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+  .sk { width: 8px; height: 8px; border-radius: 50%; display: inline-block; border: 1px solid #000; }
+  .c-Red { background: #c33; } .c-Green { background: #3a3; } .c-Blue { background: #36c; } .c-White { background: #eee; } .c-Abyss { background: #333; border-color: #888; } .c-Delve { background: #777; }
+
+  #panel { width: 0; overflow: hidden; transition: width .18s; background: var(--panel); border-left: 3px solid var(--gold); }
+  #panel.open { width: 500px; overflow-y: auto; }
+  #panel .in { width: 497px; padding: 14px 16px 30px; }
+  .ph { display: flex; align-items: flex-start; gap: 8px; }
+  .ph .titles { flex: 1; }
+  .ph .t1 { font-size: 16px; font-weight: 600; }
+  .ph .t2 { font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .lbl { color: var(--dim); min-width: 70px; }
+  .chip { padding: 1px 8px; border: 1px solid #5a4d36; border-radius: 10px; color: var(--gold2); cursor: pointer; user-select: none; font-size: 12px; }
+  .chip.on { background: #5a4d36; color: #fff; }
+  .chip.dis { opacity: .4; cursor: default; }
+  .sec { display: flex; justify-content: space-between; align-items: center; color: var(--dim); margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .sec b { font-weight: 500; color: var(--gold2); }
+  .sec .over { color: var(--bad); }
+  .mod { background: var(--panel2); border: 1px solid #2f291f; border-radius: 4px; padding: 5px 7px; margin: 4px 0; }
+  .mod .mt { display: flex; gap: 6px; align-items: flex-start; }
+  .mod .mt .tx { flex: 1; }
+  .mod .meta { color: var(--dim); font-size: 11px; }
+  .mod .x { color: var(--bad); cursor: pointer; padding: 0 3px; }
+  .mod .vals { display: grid; grid-template-columns: 1fr 64px; gap: 4px 8px; align-items: center; margin-top: 4px; }
+  .mod input[type=range] { width: 100%; accent-color: #8a7340; }
+  .s-implicit { color: var(--implicit); } .s-enchant { color: var(--enchant); } .s-crafted { color: var(--crafted); } .s-explicit { color: var(--magic); }
+  .sockets-ed { display: flex; align-items: center; gap: 0; flex-wrap: wrap; margin: 6px 0; }
+  .sock { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #111; cursor: pointer; display: inline-block; }
+  .lnk { width: 14px; height: 6px; background: #2a251c; cursor: pointer; display: inline-block; border: 1px dashed #5a4d36; }
+  .lnk.on { background: var(--gold2); border-style: solid; }
+  .gems { margin-top: 4px; }
+  .gemrow { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+  .gemrow .n { flex: 1; color: var(--gem); cursor: pointer; }
+  .gemrow .n.empty { color: var(--dim); }
+  .err { color: var(--bad); margin: 8px 0; white-space: pre-wrap; }
+  .warn { color: #e0b050; margin: 8px 0; }
+  .okmsg { color: var(--ok); margin: 8px 0; }
+  .foot { display: flex; gap: 8px; align-items: center; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .foot .sp { flex: 1; }
+  .toggle { color: #e88; border: 1px solid #a55; border-radius: 3px; padding: 2px 8px; cursor: pointer; user-select: none; }
+  .toggle.on { background: #a55; color: #fff; }
+
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  #modal.hidden { display: none; }
+  #modal .box { width: min(760px, 94vw); max-height: 86vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid #6a5a3a; border-radius: 6px; padding: 14px; }
+  #modal h2 { margin: 0 0 8px; font-size: 15px; color: var(--gold); }
+  #modal .list { overflow-y: auto; flex: 1; margin-top: 8px; border-top: 1px solid var(--line); }
+  #modal .li { padding: 5px 6px; border-bottom: 1px solid #262119; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  #modal .li:hover { background: #2a2519; }
+  #modal .li .d { color: var(--dim); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+  #modal .li.blocked { opacity: .45; }
+  #modal .tier { color: var(--gold2); min-width: 28px; font-weight: 600; }
+  #modal textarea { width: 100%; height: 150px; background: #0f0e0b; color: var(--text); border: 1px solid var(--line); border-radius: 3px; font: 12px/1.35 Consolas, monospace; padding: 6px; }
+  .rep { font-size: 12px; padding: 3px 6px; border-bottom: 1px solid #262119; display: flex; gap: 8px; }
+  .rep .l { flex: 1; white-space: pre-wrap; } .rep .n { color: var(--dim); max-width: 45%; text-align: right; }
+  .rep.ok .l { color: var(--ok); } .rep.bad .l { color: var(--bad); } .rep.skip .l { color: var(--dim); }
+  #tip { position: fixed; pointer-events: none; z-index: 60; max-width: 420px; background: #0b0a08f2; border: 1px solid #6a5a3a; border-radius: 4px; padding: 8px 10px; display: none; text-align: center; }
+  #tip .tn { font-weight: 600; font-size: 14px; }
+  #tip .sep { border-top: 1px solid #4a4030; margin: 5px 0; }
+  #tip .ln { font-size: 12.5px; }
+  .muted { color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Character Editor</h1>
+  <span class="who" id="who"></span>
+  <span class="status" id="status">Loading…</span>
+  <button id="extractIcons" title="Read the item art from your own game client (once; about a minute and a half). Needs Node and Tools/ooz, as the game data extraction does.">Extract icons</button>
+  <button id="pasteItem" title="Paste an item copied in game with Ctrl+C or Ctrl+Alt+C (or press Ctrl+V on this page)">Paste item</button>
+  <button id="newItem">+ New item</button>
+  <button id="reload">Reload</button>
+</header>
+<main>
+  <section id="char">
+    <div class="area" id="doll"><span class="area-title">Equipment</span></div>
+    <div class="area" id="flasks"><span class="area-title">Flasks</span></div>
+    <div class="area" id="inv"><span class="area-title">Inventory</span></div>
+  </section>
+  <aside id="panel"><div class="in" id="panelIn"></div></aside>
+</main>
+<div id="tip"></div>
+<div id="modal" class="hidden"><div class="box" id="modalBox"></div></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const CELL = 46;
+
+// ---------------------------------------------------------------- state
+let character = null;        // GET /character
+let C = null;                // indexed catalog
+let catalogPromise = null;
+let selected = null;         // { row, id } of the item in the panel, or null
+let draft = null;            // the panel's edit
+let dirty = false;
+let icons = false;            // data/char-editor/icons exists (tools/IconExtractor ran)
+
+const ROWS = { main: 0, body: 1, weapon: 2, offhand: 3, helmet: 4, amulet: 5, ring1: 6, ring2: 7, gloves: 8, boots: 9, belt: 10, flask: 11, weapon2: 14, offhand2: 15, ring3: 102 };
+// The equipment layout, in cells: [row, x, y, w, h, label]
+const DOLL = [
+  [ROWS.weapon, 0, 0, 2, 4, 'Weapon'], [ROWS.helmet, 3, 0, 2, 2, 'Helmet'], [ROWS.offhand, 6, 0, 2, 4, 'Offhand'],
+  [ROWS.amulet, 5, 2, 1, 1, 'Amulet'], [ROWS.ring1, 2, 3, 1, 1, 'Ring'], [ROWS.body, 3, 2, 2, 3, 'Body'], [ROWS.ring2, 5, 3, 1, 1, 'Ring'],
+  [ROWS.gloves, 0, 4, 2, 2, 'Gloves'], [ROWS.belt, 3, 5, 2, 1, 'Belt'], [ROWS.boots, 6, 4, 2, 2, 'Boots'],
+  [ROWS.ring3, 2, 4, 1, 1, 'Ring 3'],
+  [ROWS.weapon2, 0, 6.3, 2, 1, 'Swap'], [ROWS.offhand2, 6, 6.3, 2, 1, 'Swap'],
+];
+const INFLUENCES = ['shaper', 'elder', 'crusader', 'redeemer', 'hunter', 'warlord'];
+const STATES = ['corrupted', 'mirrored', 'split', 'synthesised'];
+
+function setStatus(text) { $('#status').textContent = text; }
+
+// ---------------------------------------------------------------- data
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const text = await r.text();
+  try { return JSON.parse(text); } catch { return { ok: false, error: text || r.statusText }; }
+}
+
+async function loadCharacter() {
+  const c = await api('GET', '/character');
+  character = c;
+  renderCharacter();
+  if (selected && !dirty) {
+    const it = findItem(selected.row, selected.id);
+    if (it) openItem(selected.row, it, true); else if (!draft?.isNew) closePanel();
+  }
+}
+
+function findItem(row, id) {
+  const r = character?.rows?.find(r => r.row === row);
+  return r?.items.find(i => i.id === id) || null;
+}
+
+function loadCatalog() {
+  if (catalogPromise) return catalogPromise;
+  setStatus('Loading the item catalog… (the first time takes about 10 s)');
+  catalogPromise = api('GET', '/catalog').then(raw => {
+    const cat = { mods: {}, pools: {}, bases: {}, classes: [], desc: {}, words: { 1: [], 2: [] }, uniques: raw.uniques || [], gems: raw.gems || [], gemById: {}, slots: raw.slots || {},
+      mapQualities: raw.mapQualities || [], delirium: raw.delirium || null };
+    for (const l of raw.lines || []) {
+      switch (l.type) {
+        case 'mod': cat.mods[l.id] = l; break;
+        case 'pool': cat.pools[l.id] = l.mods; break;
+        case 'base': cat.bases[l.id] = l; break;
+        case 'class': cat.classes.push(l); break;
+        case 'desc': for (const s of l.stats) if (!cat.desc[s]) cat.desc[s] = l; break;
+        case 'word': (cat.words[l.list] ||= []).push(l); break;
+      }
+    }
+    for (const g of cat.gems) cat.gemById[g.id] = g;
+    cat.baseList = Object.values(cat.bases).sort((a, b) => a.name.localeCompare(b.name));
+    C = cat;
+    setStatus('');
+    renderCharacter();
+    if (draft) renderPanel();
+    return cat;
+  }).catch(e => { catalogPromise = null; setStatus('The catalog failed to load: ' + e); });
+  return catalogPromise;
+}
+
+// ---------------------------------------------------------------- mod wording (stat descriptions)
+function cond(c, v) {
+  if (c === '#') return true;
+  if (c.startsWith('!')) return v !== +c.slice(1);
+  if (c.includes('|')) { const [a, b] = c.split('|'); return (a === '#' || v >= +a) && (b === '#' || v <= +b); }
+  return v === +c;
+}
+function handle(name, x) {
+  switch (name) {
+    case 'negate': return -x;
+    case 'divide_by_one_hundred': case 'divide_by_one_hundred_2dp': case 'divide_by_one_hundred_2dp_if_required': return x / 100;
+    case 'per_minute_to_per_second': case 'per_minute_to_per_second_0dp': case 'per_minute_to_per_second_1dp': case 'per_minute_to_per_second_2dp': case 'per_minute_to_per_second_2dp_if_required': return x / 60;
+    case 'milliseconds_to_seconds': case 'milliseconds_to_seconds_0dp': case 'milliseconds_to_seconds_1dp': case 'milliseconds_to_seconds_2dp': case 'milliseconds_to_seconds_2dp_if_required': return x / 1000;
+    case 'deciseconds_to_seconds': case 'divide_by_ten_0dp': case 'divide_by_ten_1dp': case 'divide_by_ten_1dp_if_required': case 'locations_to_metres': return x / 10;
+    case 'divide_by_two_0dp': return x / 2;
+    case 'divide_by_three': return x / 3;
+    case 'divide_by_four': return x / 4;
+    case 'divide_by_five': return x / 5;
+    case 'divide_by_six': return x / 6;
+    case 'divide_by_twelve': return x / 12;
+    case 'divide_by_fifteen_0dp': return x / 15;
+    case 'divide_by_twenty_then_double_0dp': return Math.floor(x / 20) * 2;
+    case 'double': return x * 2;
+    case 'times_twenty': return x * 20;
+    case 'times_one_point_five': return x * 1.5;
+    case 'plus_two_hundred': return x + 200;
+    case 'negate_and_double': return -x * 2;
+    case 'multiplicative_damage_modifier': case 'multiplicative_permyriad_damage_modifier': return x;
+    // A Delirium reward slot's value is its reward type + 1, which the game words by name.
+    case 'affliction_reward_type': return C?.delirium?.names?.[String(x)] ?? x;
+    default: return x;
+  }
+}
+const fmtNum = x => typeof x === 'string' ? x : Number.isInteger(x) ? String(x) : String(+x.toFixed(2));
+function formatVariant(v, vals) {
+  const out = vals.slice();
+  for (const [h, s] of v.handlers || []) if (s - 1 < out.length) out[s - 1] = handle(h, out[s - 1]);
+  let next = 0;
+  return v.text.replace(/\{(\d*)(?::([^}]*))?\}/g, (_, idx, fmt) => {
+    const i = idx === '' ? next++ : +idx;
+    const x = out[i] ?? 0;
+    let s = fmtNum(x);
+    if (fmt && fmt.includes('+') && typeof x === 'number' && x >= 0) s = '+' + s;
+    return s;
+  });
+}
+// A map affix's bonuses the game sums into the map's own properties instead of wording them as lines.
+const MAP_PROPERTIES = {
+  'map_item_drop_quantity_+%': v => `+${v}% Item Quantity`,
+  'map_item_drop_rarity_+%': v => `+${v}% Item Rarity`,
+  'map_pack_size_+%': v => `+${v}% Monster Pack Size`,
+  'map_zana_influence_doodad_density': v => `Originator's Memories density ${v}`,
+  // Rules the game reads and never shows.
+  'map_magic_pack_mod_rules': () => null,
+  'map_extra_content_weighting': () => null,
+};
+function renderStats(stats, values) {
+  const lines = [], used = new Set();
+  stats.forEach((st, i) => {
+    if (used.has(i)) return;
+    const d = C?.desc[st];
+    if (!d) {
+      used.add(i);
+      const shown = MAP_PROPERTIES[st] ? MAP_PROPERTIES[st](values[i]) : `${st} ${values[i]}`;
+      if (values[i] && shown !== null) lines.push(shown);
+      return;
+    }
+    const vals = d.stats.map(s => { const j = stats.indexOf(s); if (j >= 0) { used.add(j); return values[j] ?? 0; } return 0; });
+    const v = d.variants.find(v => v.when.every((c, k) => cond(c, vals[k] ?? 0)));
+    if (v) lines.push(...formatVariant(v, vals).split('\n'));
+  });
+  return lines;
+}
+function modLines(id, values) {
+  const m = C?.mods[id];
+  if (!m) return [`${id} (${values.join(', ')})`];
+  const lines = renderStats(m.stats.map(s => s.id), values);
+  return lines.length ? lines : [`${m.name || id} (hidden)`];
+}
+function modRangeText(id, ranges) {
+  const lo = modLines(id, ranges.map(r => r[0])), hi = modLines(id, ranges.map(r => r[1]));
+  return lo.map((line, i) => {
+    const a = line.split(/(-?\d+(?:\.\d+)?)/), b = (hi[i] || '').split(/(-?\d+(?:\.\d+)?)/);
+    if (a.length !== b.length) return line;
+    return a.map((t, k) => (k % 2 === 1 && t !== b[k]) ? `(${t}–${b[k]})` : t).join('');
+  }).join(' / ');
+}
+function rangesOf(id) { const m = C?.mods[id]; return m ? m.stats.map(s => [Math.min(s.min, s.max), Math.max(s.min, s.max)]) : []; }
+
+// ---------------------------------------------------------------- item import (the game's Ctrl+C / Ctrl+Alt+C text)
+// A stat description variant as a pattern: its numbers become captures, so a line of the game's text gives the values back
+// through the variant's handlers turned around. The same descriptions word the editor's own mods, so what matches is
+// exactly what the game shows.
+const NUM = '([+-]?\\d+(?:\\.\\d+)?)';
+const variantPatterns = new Map();
+function variantPattern(v) {
+  let p = variantPatterns.get(v);
+  if (p) return p;
+  const slots = [];
+  let next = 0, src = '';
+  const re = /\{(\d*)(?::([^}]*))?\}/g;
+  let at = 0, m;
+  while ((m = re.exec(v.text))) {
+    src += v.text.slice(at, m.index).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stat = m[1] === '' ? next++ : +m[1];
+    slots.push(stat);
+    // A value worded by name (a Delirium reward type) is a word, not a number.
+    src += (v.handlers || []).some(([h, k]) => h === 'affliction_reward_type' && k - 1 === stat) ? '(.+?)' : NUM;
+    at = re.lastIndex;
+  }
+  src += v.text.slice(at).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  p = { re: new RegExp('^' + src.replace(/\s+/g, '\\s+') + '$', 'i'), slots };
+  variantPatterns.set(v, p);
+  return p;
+}
+function unhandle(name, x) {
+  switch (name) {
+    case 'negate': return -x;
+    case 'divide_by_one_hundred': case 'divide_by_one_hundred_2dp': case 'divide_by_one_hundred_2dp_if_required': return x * 100;
+    case 'per_minute_to_per_second': case 'per_minute_to_per_second_0dp': case 'per_minute_to_per_second_1dp': case 'per_minute_to_per_second_2dp': case 'per_minute_to_per_second_2dp_if_required': return x * 60;
+    case 'milliseconds_to_seconds': case 'milliseconds_to_seconds_0dp': case 'milliseconds_to_seconds_1dp': case 'milliseconds_to_seconds_2dp': case 'milliseconds_to_seconds_2dp_if_required': return x * 1000;
+    case 'deciseconds_to_seconds': case 'divide_by_ten_0dp': case 'divide_by_ten_1dp': case 'divide_by_ten_1dp_if_required': case 'locations_to_metres': return x * 10;
+    case 'divide_by_two_0dp': return x * 2;
+    case 'divide_by_three': return x * 3;
+    case 'divide_by_four': return x * 4;
+    case 'divide_by_five': return x * 5;
+    case 'divide_by_six': return x * 6;
+    case 'divide_by_twelve': return x * 12;
+    case 'divide_by_fifteen_0dp': return x * 15;
+    case 'double': return x / 2;
+    case 'times_twenty': return x / 20;
+    case 'times_one_point_five': return x / 1.5;
+    case 'plus_two_hundred': return x - 200;
+    case 'negate_and_double': return -x / 2;
+    default: return x;
+  }
+}
+// The value a condition alone says, for a stat its line shows no number of ("Cannot roll Caster Modifiers").
+function conditionValue(c, fallback) {
+  if (c === '#') return fallback;
+  if (c.startsWith('!')) return +c.slice(1) === 0 ? (fallback || 1) : 0;
+  if (c.includes('|')) { const [a, b] = c.split('|'); return a !== '#' ? +a : +b; }
+  return +c;
+}
+// One description against one line: the values of the description's stats, or null.
+function matchDesc(d, line) {
+  for (const v of d.variants) {
+    const p = variantPattern(v);
+    const m = p.re.exec(line);
+    if (!m) continue;
+    const vals = d.stats.map(() => undefined);
+    const named = new Set();
+    p.slots.forEach((stat, k) => {
+      if (stat >= vals.length) return;
+      if ((v.handlers || []).some(([h, s]) => h === 'affliction_reward_type' && s - 1 === stat)) {
+        const hit = Object.entries(C.delirium?.names || {}).find(([, n]) => n.toLowerCase() === m[k + 1].toLowerCase());
+        vals[stat] = hit ? +hit[0] : NaN; named.add(stat);
+      } else vals[stat] = Math.abs(parseFloat(m[k + 1])) * (m[k + 1].startsWith('-') ? -1 : 1);
+    });
+    if ([...named].some(k => Number.isNaN(vals[k]))) continue;
+    for (const [h, s] of v.handlers || []) if (vals[s - 1] !== undefined && !named.has(s - 1)) vals[s - 1] = unhandle(h, vals[s - 1]);
+    const out = vals.map((x, i) => x === undefined ? conditionValue(v.when[i] ?? '#', undefined) : Math.round(x));
+    if (out.every((x, i) => x === undefined || cond(v.when[i] ?? '#', x))) return out;
+  }
+  return null;
+}
+// A mod against the lines left: the lines it takes and its values, or null. Each description of its stats must match a
+// line of its own; stats with no description (hidden) take the top of their range.
+function matchMod(id, lines, used) {
+  const m = C.mods[id];
+  if (!m) return null;
+  const stats = m.stats.map(s => s.id);
+  const values = m.stats.map(s => Math.max(s.min, s.max));
+  const taken = [], done = new Set();
+  for (let i = 0; i < stats.length; i++) {
+    if (done.has(i)) continue;
+    const d = C.desc[stats[i]];
+    if (!d) { done.add(i); continue; }
+    const own = d.stats.map(s => stats.indexOf(s));
+    own.forEach(j => j >= 0 && done.add(j));
+    let found = false;
+    for (let l = 0; l < lines.length && !found; l++) {
+      if (used.has(l) || taken.includes(l)) continue;
+      const vals = matchDesc(d, lines[l]);
+      if (!vals) continue;
+      // A stat of the description the mod does not have must be 0 for the line to be this mod's.
+      if (d.stats.some((s, k) => own[k] < 0 && vals[k] !== undefined && vals[k] !== 0)) continue;
+      own.forEach((j, k) => { if (j >= 0 && vals[k] !== undefined) values[j] = vals[k]; });
+      taken.push(l); found = true;
+    }
+    if (!found) {
+      // A description whose every variant shows nothing at these stats' 0 (a stat that is off) is not required.
+      const silent = d.variants.every(v => !v.when.every(c => cond(c, 0)));
+      if (!silent) return null;
+    }
+  }
+  return taken.length ? { id, values, lines: taken } : null;
+}
+function inRange(id, values) {
+  const m = C.mods[id];
+  return m.stats.every((s, i) => values[i] >= Math.min(s.min, s.max) && values[i] <= Math.max(s.min, s.max));
+}
+
+const IMPORT_ANNOTATIONS = /\s*\((augmented|implicit|crafted|enchant|fractured|unmet|scourge)\)\s*$/i;
+function cleanLine(line) {
+  return line.replace(/\s+—\s+Unscalable Value\s*$/i, '')
+    .replace(/(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)[-–](-?\d+(?:\.\d+)?)\)/g, '$1')
+    .replace(IMPORT_ANNOTATIONS, '').replace(/\s+/g, ' ').trim();
+}
+
+// The game's text of an item, read: its header, properties and mod sections (with Ctrl+Alt+C's per-mod headers).
+function parseItemText(text) {
+  const blocks = text.replace(/\r/g, '').split(/\n-{4,}\n?/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean));
+  const item = { cls: null, rarity: 'normal', name: null, baseLine: null, quality: 0, itemLevel: null, sockets: null,
+    states: [], influences: [], sections: [], ignored: [], flavour: [] };
+  const head = blocks.shift() || [];
+  const nameLines = [];
+  for (const l of head) {
+    let m;
+    if ((m = /^Item Class:\s*(.+)$/i.exec(l))) item.cls = m[1];
+    else if ((m = /^Rarity:\s*(.+)$/i.exec(l))) item.rarity = m[1].toLowerCase();
+    else nameLines.push(l);
+  }
+  if (nameLines.length >= 2) { item.name = nameLines[0]; item.baseLine = nameLines[1]; }
+  else item.baseLine = nameLines[0] || null;
+  const flags = { 'shaper item': 'shaper', 'elder item': 'elder', 'crusader item': 'crusader', 'redeemer item': 'redeemer', 'hunter item': 'hunter', 'warlord item': 'warlord' };
+  const states = { corrupted: 'corrupted', mirrored: 'mirrored', split: 'split', 'synthesised item': 'synthesised', 'fractured item': 'fractured' };
+  for (const block of blocks) {
+    let m;
+    if (block.some(l => /^\{ .*\}$/.test(l))) {
+      // Ctrl+Alt+C: every mod under its header.
+      let cur = null;
+      for (const l of block) {
+        if ((m = /^\{ (.+?) \}$/.exec(l))) {
+          const h = m[1];
+          const kind = /Unique Modifier/i.test(h) ? 'unique' : /Prefix Modifier/i.test(h) ? 'prefix' : /Suffix Modifier/i.test(h) ? 'suffix'
+            : /Enchant/i.test(h) ? 'enchant' : /Implicit Modifier/i.test(h) ? 'implicit' : 'other';
+          cur = { kind, affix: (/"([^"]+)"/.exec(h) || [])[1] || null, tier: +((/Tier: (\d+)/.exec(h) || [])[1] || 0) || null,
+            crafted: /Master Crafted/i.test(h), fractured: /Fractured/i.test(h), lines: [], raw: [] };
+          item.sections.push(cur);
+        } else if (cur) { cur.lines.push(cleanLine(l)); cur.raw.push(l); }
+      }
+      continue;
+    }
+    const first = block[0];
+    if (block.every(l => flags[l.toLowerCase()] || states[l.toLowerCase()])) {
+      for (const l of block) { const k = l.toLowerCase(); if (flags[k]) item.influences.push(flags[k]); else item.states.push(states[k]); }
+      continue;
+    }
+    if ((m = /^Item Level:\s*(\d+)/i.exec(first))) { item.itemLevel = +m[1]; continue; }
+    // A unique's flavour text: a quotation, perhaps with its author.
+    if (/^["“]/.test(first)) { item.flavour.push(...block); continue; }
+    if ((m = /^Sockets:\s*(.+)$/i.exec(first))) { item.sockets = m[1].trim(); continue; }
+    if (/^Requirements:/i.test(first) || /^(Level|Str|Dex|Int):/i.test(first)) { item.ignored.push(...block); continue; }
+    if (block.some(l => /^Quality:/i.test(l)) || block.some(l => /^(Physical Damage|Critical Strike Chance|Attacks per Second|Armour|Evasion Rating|Energy Shield|Chance to Block|Ward|Weapon Range|Elemental Damage|Chaos Damage|Stack Size|Map Tier|Level|Experience|Intangibility|Recovers|Consumes|Currently has|Lasts)\b/i.test(l))) {
+      for (const l of block) {
+        if ((m = /^Quality[^:]*:\s*\+?(\d+)%/i.exec(l))) item.quality = +m[1];
+        else item.ignored.push(l);
+      }
+      continue;
+    }
+    if (/^(Note|Price):/i.test(first) || /^(Place into|Right click|Travel to|Can be used|Unidentified)/i.test(first)) { item.ignored.push(...block); continue; }
+    // Ctrl+C: a section of mod lines, its kind told by each line's ending.
+    const lines = block.map(l => ({ kind: /\(implicit\)\s*$/i.test(l) ? 'implicit' : /\(enchant\)\s*$/i.test(l) ? 'enchant'
+      : /\(crafted\)\s*$/i.test(l) ? 'crafted' : /\(fractured\)\s*$/i.test(l) ? 'fractured' : 'explicit', line: cleanLine(l), raw: l }));
+    const kinds = [...new Set(lines.map(x => x.kind))];
+    for (const k of kinds) {
+      const part = lines.filter(x => x.kind === k);
+      item.sections.push({ kind: k === 'crafted' || k === 'fractured' ? 'explicit' : k, affix: null, tier: null, crafted: k === 'crafted',
+        fractured: k === 'fractured', lines: part.map(x => x.line), raw: part.map(x => x.raw), loose: true });
+    }
+  }
+  return item;
+}
+
+function findBase(item) {
+  const byName = name => C.baseList.find(b => b.name.toLowerCase() === (name || '').toLowerCase());
+  if (item.rarity === 'unique') {
+    const u = C.uniques.find(u => u.name.toLowerCase() === (item.name || '').toLowerCase());
+    return { unique: u || null, base: u ? C.bases[u.base] : byName(item.baseLine) };
+  }
+  let base = byName(item.baseLine);
+  if (!base && item.baseLine) {
+    // A magic item's one line holds its affix names around the base: the longest base name inside it.
+    const low = item.baseLine.toLowerCase();
+    base = C.baseList.filter(b => low.includes(b.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
+  }
+  return { unique: null, base };
+}
+
+// The mods an item's section can hold: the base's pools for its kind; with nothing found there, any mod of the game.
+function candidatesFor(base, section, influences) {
+  const pool = id => (id === undefined || id === null) ? [] : (C.pools[id] || []);
+  if (!base) return [];
+  switch (section.kind) {
+    case 'implicit': return [...(base.implicits || []), ...pool(base.corrupted), ...pool(base.eldritch)];
+    // A map's enchantments are the Delirium Orbs' layer and reward slots.
+    case 'enchant': return [...pool(base.enchant), ...(base.class === 'MapKey' && C.delirium ? [C.delirium.stacks, ...C.delirium.rewards] : [])];
+    case 'prefix': case 'suffix': case 'explicit': {
+      const ids = [...pool(base.pool), ...pool(base.crafted)];
+      // Every influence's pool: an Awakener's or Elevated item can carry an influence mod its own influences do not name.
+      for (const p of Object.values(base.influence || {})) ids.push(...pool(p));
+      return ids;
+    }
+    default: return [];
+  }
+}
+function allModsOf(kind) {
+  return Object.values(C.mods).filter(m => kind === 'implicit' ? ![1, 2].includes(m.generation) && ![10, 21, 22].includes(m.generation)
+    : kind === 'enchant' ? [10, 21, 22].includes(m.generation) : kind === 'prefix' ? m.generation === 1 : kind === 'suffix' ? m.generation === 2 : true).map(m => m.id);
+}
+
+// The best mod for a section's lines among candidates: all its lines taken, values in its range, the tier the header
+// names, more lines first.
+function bestMod(candidates, lines, used, section) {
+  let best = null;
+  for (const id of new Set(candidates)) {
+    const m = C.mods[id];
+    if (!m) continue;
+    if (section.affix && m.name && m.name !== section.affix) continue;
+    if (section.kind === 'prefix' && m.generation !== 1 || section.kind === 'suffix' && m.generation !== 2) continue;
+    const r = matchMod(id, lines, used);
+    if (!r) continue;
+    const score = r.lines.length * 100 + (inRange(id, r.values) ? 50 : 0) + (section.crafted === (m.domain === 9) ? 5 : 0) + m.level / 1000;
+    if (!best || score > best.score) best = { ...r, score };
+  }
+  return best;
+}
+
+// The game's text to an editor edit: the spec, the unique's name, and a report of every line.
+function importItem(text) {
+  const item = parseItemText(text);
+  const report = [];
+  const { unique, base } = findBase(item);
+  if (!base) return { error: `Unknown base "${item.baseLine || '?'}"`, item, report };
+  const mods = [];
+  for (const section of item.sections) {
+    const used = new Set();
+    const lines = section.lines;
+    const sectionKind = section.kind === 'unique' ? 'explicit' : section.kind;
+    const pool = candidatesFor(base, section, item.influences);
+    const tryPick = cands => {
+      if (section.loose) {
+        // Ctrl+C: as many mods as it takes to cover the lines.
+        let picked;
+        while ((picked = bestMod(cands, lines, used, section))) {
+          picked.lines.forEach(l => used.add(l));
+          mods.push({ id: picked.id, section: sectionKind === 'explicit' || sectionKind === 'prefix' || sectionKind === 'suffix' ? 'explicit' : sectionKind, values: picked.values, fractured: section.fractured, lines: picked.lines.map(l => section.raw[l]) });
+        }
+      } else {
+        const picked = bestMod(cands, lines, used, section);
+        if (picked && picked.lines.length === lines.length) {
+          picked.lines.forEach(l => used.add(l));
+          mods.push({ id: picked.id, section: ['prefix', 'suffix', 'explicit', 'other', 'unique'].includes(section.kind) ? 'explicit' : section.kind, values: picked.values, fractured: section.fractured, lines: section.raw });
+        }
+      }
+    };
+    if (section.kind !== 'unique') tryPick(pool);
+    if (used.size < lines.length && section.kind !== 'unique') tryPick(allModsOf(section.kind === 'explicit' ? 'any' : section.kind));
+    lines.forEach((l, i) => { if (!used.has(i) && section.kind !== 'unique') report.push({ line: section.raw[i], ok: false, note: 'no modifier words it this way' }); });
+    if (section.kind === 'unique') section.raw.forEach(l => report.push({ line: l, ok: true, note: 'unique modifier (values set after creation)' }));
+  }
+  for (const m of mods) report.push({ line: m.lines.join(' / '), ok: true, note: `${C.mods[m.id]?.name ? '“' + C.mods[m.id].name + '” ' : ''}${m.id} = ${m.values.join(', ')}` });
+  for (const l of item.ignored) report.push({ line: l, ok: null, note: 'worked out by the game' });
+  for (const l of item.flavour) report.push({ line: l, ok: null, note: 'flavour text' });
+
+  const words = n => { const ws = (n || '').split(' '); if (ws.length !== 2) return null;
+    const a = (C.words[1] || []).find(w => w.text === ws[0]), b = (C.words[2] || []).find(w => w.text === ws[1]); return a && b ? [a.key, b.key] : null; };
+  const rareName = item.rarity === 'rare' ? words(item.name) : null;
+  if (item.rarity === 'rare' && item.name && !rareName) report.unshift({ line: item.name, ok: false, note: "name words not in the game's name lists here: the item gets a random rare name" });
+  // Delirium reward lines all read alike: they take the reward slots in order, one slot each.
+  if (C.delirium) {
+    let slot = 0;
+    for (const m of mods) if (C.delirium.rewards.includes(m.id)) m.id = C.delirium.rewards[slot++] ?? m.id;
+  }
+  // Fractured mods go first among the explicits: the item's fractured count marks the first ones.
+  const explicit = mods.filter(m => m.section === 'explicit');
+  const ordered = [...mods.filter(m => m.section !== 'explicit'), ...explicit.filter(m => m.fractured), ...explicit.filter(m => !m.fractured)];
+  const socketsText = item.sockets ? item.sockets.trim().split(/\s+/).map(g => g.replace(/-/g, '')).filter(g => /^[RGBW]+$/i.test(g)).join(' ') : null;
+  const spec = {
+    base: base.id, rarity: unique ? 'unique' : (['normal', 'magic', 'rare'].includes(item.rarity) ? item.rarity : 'rare'),
+    itemLevel: item.itemLevel ?? 84, quality: item.quality, identified: true,
+    states: [...item.states.filter(s => s !== 'fractured'), ...item.influences], fractured: explicit.filter(m => m.fractured).length,
+    name: item.rarity === 'rare' ? rareName : null,
+    sockets: socketsText ?? '', mods: ordered.map(m => ({ id: m.id, section: m.section, values: m.values })),
+  };
+  return { item, base, unique, spec, report };
+}
+// ---------------------------------------------------------------- item helpers
+function rarityClass(it) {
+  if (it.gem) return 'r-gem';
+  if (!it.editable && it.rarity === 'normal') return 'r-currency';
+  return 'r-' + it.rarity;
+}
+function itemTitle(it) { return it.gem ? it.gem.name : (it.name || it.baseName); }
+function sectionOf(m) {
+  if (m.section === 'enchant') return 'enchant';
+  if (m.section === 'implicit') return 'implicit';
+  const mod = C?.mods[m.id];
+  if (mod && mod.domain === 9) return 'crafted';
+  return 'explicit';
+}
+function tooltip(it) {
+  const parts = [icon(it.gem?.art ?? it.art, 'big'), el('div', { class: 'tn ' + rarityClass(it) }, itemTitle(it))].filter(Boolean);
+  if (it.name && !it.gem) parts.push(el('div', { class: rarityClass(it) }, it.baseName));
+  const info = [];
+  if (it.gem) info.push(`Level ${it.gem.level}`, `Quality ${it.gem.quality}%`);
+  else if (it.editable) { info.push(`Item level ${it.itemLevel}`); if (it.quality) info.push(`Quality +${it.quality}%`); }
+  if (it.stack > 1) info.push(`Stack ${it.stack}`);
+  if (info.length) parts.push(el('div', { class: 'muted ln' }, info.join(' · ')));
+  let last = null;
+  for (const m of it.mods) {
+    const s = sectionOf(m);
+    if (last !== null && s !== last && (last !== 'crafted' || s !== 'explicit')) parts.push(el('div', { class: 'sep' }));
+    last = s;
+    for (const line of modLines(m.id, m.values)) parts.push(el('div', { class: 'ln s-' + s }, line));
+  }
+  if (it.sockets.length) {
+    parts.push(el('div', { class: 'sep' }));
+    parts.push(el('div', { class: 'socks' }, it.sockets.map(s => el('span', { class: 'sk c-' + s.colour }))));
+    for (const s of it.sockets) if (s.gem) parts.push(el('div', { class: 'ln r-gem' }, `${s.gem.name} ${s.gem.level}/${s.gem.quality}`));
+  }
+  return parts;
+}
+function showTip(e, it) {
+  const tip = $('#tip');
+  tip.replaceChildren(...tooltip(it));
+  tip.style.display = 'block';
+  moveTip(e);
+}
+function moveTip(e) {
+  const tip = $('#tip');
+  const x = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { $('#tip').style.display = 'none'; }
+
+// The game's art for a visual identity, or null without icons; an icon that fails to load removes itself.
+function icon(art, cls) {
+  if (!icons || art === undefined || art === null) return null;
+  return el('img', { class: cls, src: `/icon/${art}.png`, alt: '', loading: 'lazy', onerror: e => e.target.remove() });
+}
+
+function tile(it, row, x, y, w, h) {
+  const t = el('div', {
+    class: 'tile' + (selected && selected.row === row && selected.id === it.id ? ' sel' : ''),
+    style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px`,
+    onclick: e => { e.stopPropagation(); openItem(row, it); },
+    onmouseenter: e => showTip(e, it), onmousemove: moveTip, onmouseleave: hideTip,
+  });
+  if (it.stack > 1) t.append(el('span', { class: 'stack' }, String(it.stack)));
+  const img = icon(it.art, 'icon');
+  if (img) {
+    // With the game's art the tile is the picture; the name is in the tooltip, as in game. A missing icon falls back.
+    t.classList.add('art', 'b-' + (it.gem ? 'gem' : it.rarity));
+    img.addEventListener('error', () => { t.classList.remove('art'); t.prepend(el('div', { class: 'nm ' + rarityClass(it) }, itemTitle(it))); });
+    t.append(img);
+  } else {
+    t.append(el('div', { class: 'nm ' + rarityClass(it) }, itemTitle(it)));
+    if (it.name && !it.gem && h > CELL) t.append(el('div', { class: 'bs' }, it.baseName));
+  }
+  if (it.sockets.length && h >= CELL) t.append(el('div', { class: 'socks' }, it.sockets.map(s => el('span', { class: 'sk c-' + s.colour }))));
+  return t;
+}
+
+// ---------------------------------------------------------------- character view
+function renderCharacter() {
+  const doll = $('#doll'), flasks = $('#flasks'), inv = $('#inv');
+  for (const a of [doll, flasks, inv]) a.querySelectorAll('.slot,.cell,.tile').forEach(n => n.remove());
+  if (!character || !character.online) {
+    $('#who').textContent = '';
+    setStatus(catalogPromise && !C ? 'Loading the item catalog…' : 'No character in game — enter the game and this page follows.');
+    return;
+  }
+  $('#who').textContent = `${character.name} · level ${character.level}`;
+  const rows = Object.fromEntries(character.rows.map(r => [r.row, r]));
+  const pad = 14;
+
+  doll.style.width = (8 * CELL + 2 * pad) + 'px';
+  doll.style.height = (7.3 * CELL + 2 * pad) + 'px';
+  for (const [row, x, y, w, h, label] of DOLL) {
+    const it = rows[row]?.items[0];
+    if (row === ROWS.ring3 && !it) continue;
+    const px = pad + x * CELL, py = pad + y * CELL, pw = w * CELL - 4, ph = h * CELL - 4;
+    if (it) doll.append(tile(it, row, px, py, pw, ph));
+    else doll.append(el('div', { class: 'slot', style: `left:${px}px;top:${py}px;width:${pw}px;height:${ph}px`, onclick: () => pickNew({ row, x: 0, y: 0 }) }, label));
+  }
+
+  flasks.style.width = (5 * CELL + 2 * pad) + 'px';
+  flasks.style.height = (2 * CELL + 2 * pad) + 'px';
+  for (let i = 0; i < 5; i++) {
+    const it = rows[ROWS.flask]?.items.find(f => f.x === i);
+    const px = pad + i * CELL, py = pad;
+    if (it) flasks.append(tile(it, ROWS.flask, px, py, CELL - 4, 2 * CELL - 4));
+    else flasks.append(el('div', { class: 'slot', style: `left:${px}px;top:${py}px;width:${CELL - 4}px;height:${2 * CELL - 4}px`, onclick: () => pickNew({ row: ROWS.flask, x: i, y: 0 }) }, 'Flask'));
+  }
+
+  inv.style.width = (12 * CELL + 2 * pad) + 'px';
+  inv.style.height = (5 * CELL + 2 * pad) + 'px';
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 12; x++)
+    inv.append(el('div', { class: 'cell', style: `left:${pad + x * CELL}px;top:${pad + y * CELL}px;width:${CELL}px;height:${CELL}px`, onclick: () => pickNew({ row: 0, x, y }) }));
+  for (const it of rows[0]?.items || [])
+    inv.append(tile(it, 0, pad + it.x * CELL + 1, pad + it.y * CELL + 1, it.w * CELL - 2, it.h * CELL - 2));
+  if (!catalogPromise || C) setStatus(dirty ? 'Unsaved changes in the panel' : '');
+}
+
+// ---------------------------------------------------------------- the panel
+function closePanel() {
+  selected = null; draft = null; dirty = false;
+  $('#panel').classList.remove('open');
+  renderCharacter();
+}
+function markDirty() { dirty = true; }
+
+function socketsFrom(it) {
+  const list = [];
+  const links = it.links || it.sockets.map(() => 1);
+  let i = 0;
+  for (const size of links) for (let k = 0; k < size; k++, i++) {
+    const s = it.sockets[i];
+    if (!s) break;
+    list.push({ c: s.colour[0], link: k < size - 1, gem: s.gem ? { keep: true, from: i, label: `${s.gem.name} ${s.gem.level}/${s.gem.quality}` } : null });
+  }
+  for (; i < it.sockets.length; i++) list.push({ c: it.sockets[i].colour[0], link: false, gem: null });
+  return list;
+}
+
+function openItem(row, it, refresh = false) {
+  selected = { row, id: it.id };
+  if (!refresh || !draft || draft.item?.id !== it.id || !dirty) {
+    draft = {
+      isNew: false, row, place: { row, x: it.x, y: it.y }, item: it, noRules: draft?.item?.id === it.id ? draft.noRules : false,
+      spec: it.spec ? structuredClone(it.spec) : null,
+      mods: it.mods.map(m => ({ id: m.id, section: m.section, values: [...m.values], ranges: m.ranges || null })),
+      sockets: it.spec && it.spec.sockets !== null ? socketsFrom(it) : null,
+      gem: it.gem ? { base: it.gem.base || it.base, level: it.gem.level, quality: it.gem.quality, variant: it.gem.variant } : null,
+      qualityType: it.qualityType ?? null,
+      error: null, message: refresh ? draft?.message : null,
+    };
+    dirty = false;
+  }
+  $('#panel').classList.add('open');
+  loadCatalog();
+  renderCharacter();
+  renderPanel();
+}
+
+function newDraft(place, base) {
+  const b = C.bases[base];
+  const [str, dex, int] = b.requirements || [0, 0, 0];
+  const colour = str >= dex && str >= int ? 'R' : dex >= int ? 'G' : 'B';
+  const n = Math.min(b.sockets || 0, 6);
+  draft = {
+    isNew: true, row: place.row, place, item: null, noRules: false,
+    spec: { base, rarity: 'rare', itemLevel: 86, quality: b.quality ? 20 : 0, identified: true, states: [], fractured: 0, name: null, sockets: '', mods: [] },
+    mods: (b.implicits || []).map(id => ({ id, section: 'implicit', values: rangesOf(id).map(r => r[1]), ranges: null })),
+    sockets: Array.from({ length: n }, (_, i) => ({ c: colour, link: i < n - 1, gem: null })),
+    gem: null, error: null, message: null, qualityType: null,
+  };
+  selected = null; dirty = true;
+  $('#panel').classList.add('open');
+  renderCharacter();
+  renderPanel();
+}
+
+function isUnique() { return draft.spec?.rarity === 'unique'; }
+function baseOf() { return C && draft.spec ? C.bases[draft.spec.base] : null; }
+function modInfo(m) { return C?.mods[m.id]; }
+function kindOf(m) {
+  const mod = modInfo(m);
+  if (m.section === 'enchant' || (!m.section && mod && [10, 21, 22].includes(mod.generation))) return 'enchant';
+  if (m.section === 'implicit' || (!m.section && mod && ![1, 2].includes(mod.generation))) return 'implicit';
+  if (mod?.generation === 1) return 'prefix';
+  if (mod?.generation === 2) return 'suffix';
+  return 'other';
+}
+function limits() {
+  const r = draft.spec.rarity;
+  // A corrupted rare map can be an 8-mod map: four prefixes and four suffixes.
+  if (r === 'rare' && isMap() && (draft.spec.states || []).includes('corrupted')) return 4;
+  return r === 'magic' ? 1 : r === 'rare' ? 3 : r === 'normal' ? 0 : 99;
+}
+function isMap() { return baseOf()?.class === 'MapKey'; }
+// The mods the map section manages itself: the Delirium Orbs' and the Originator's influence.
+function mapManaged(m) {
+  const d = C?.delirium;
+  return !!d && isMap() && (m.id === d.stacks || m.id === d.originator || d.rewards.includes(m.id));
+}
+
+// The tier list of a mod: the mods of its series (same generation, families and stats) in the base's pools.
+function seriesOf(id) {
+  const m = C?.mods[id], b = baseOf();
+  if (!m || !b) return [];
+  const poolIds = [b.pool, b.crafted, b.corrupted, b.eldritch, b.enchant, ...Object.values(b.influence || {})].filter(p => p !== undefined);
+  const key = x => `${x.generation}|${(x.families || []).join(',')}|${x.stats.map(s => s.id).join(',')}`;
+  const want = key(m), out = new Set();
+  for (const p of poolIds) for (const mid of C.pools[p] || []) { const o = C.mods[mid]; if (o && key(o) === want) out.add(mid); }
+  return [...out].map(i => C.mods[i]).sort((a, b) => b.level - a.level);
+}
+
+function renderPanel() {
+  const P = $('#panelIn');
+  if (!draft) { P.replaceChildren(); return; }
+  const it = draft.item;
+  const kids = [];
+
+  // Header
+  const title = draft.isNew ? (C?.bases[draft.spec.base]?.name || 'New item') : itemTitle(it);
+  const headArt = draft.isNew ? C?.bases[draft.spec.base]?.art : (it.gem?.art ?? it.art);
+  kids.push(el('div', { class: 'ph' },
+    icon(headArt, 'big'),
+    el('div', { class: 'titles' },
+      el('div', { class: 't1 ' + (draft.isNew ? 'r-' + draft.spec.rarity : rarityClass(it)) }, draft.isNew ? 'New ' + draft.spec.rarity + ' item' : title),
+      el('div', { class: 't2 muted' }, draft.isNew ? title : (it.name && !it.gem ? it.baseName : (it.class || '')))),
+    el('button', { onclick: closePanel, title: 'Close (Esc)' }, '✕')));
+
+  if (!C) { kids.push(el('p', { class: 'muted' }, 'Loading the item catalog…')); P.replaceChildren(...kids); return; }
+
+  if (draft.gem) kids.push(...gemEditor());
+  else if (!draft.spec || (!draft.isNew && !it.editable)) kids.push(el('p', { class: 'muted' }, 'This item has no properties the editor changes. You can delete it.'));
+  else kids.push(...itemEditor());
+
+  if (draft.error) kids.push(el('div', { class: 'err' }, draft.error));
+  if (draft.message) kids.push(el('div', { class: draft.message.startsWith('Backup') ? 'warn' : 'okmsg' }, draft.message));
+
+  const canSave = draft.gem || (draft.spec && (draft.isNew || it.editable));
+  kids.push(el('div', { class: 'foot' },
+    draft.spec && !draft.gem ? el('span', { class: 'toggle' + (draft.noRules ? ' on' : ''), title: 'Allow any modifier, any value and any count',
+      onclick: () => { draft.noRules = !draft.noRules; renderPanel(); } }, (draft.noRules ? '☑' : '☐') + ' No rules') : null,
+    el('span', { class: 'sp' }),
+    draft.isNew ? null : el('button', { class: 'danger', onclick: deleteItem }, 'Delete'),
+    canSave ? el('button', { class: 'primary', onclick: save }, draft.isNew ? 'Create' : 'Save') : null));
+  P.replaceChildren(...kids);
+}
+
+function chips(values, isOn, toggle, disabled = () => false) {
+  return values.map(v => el('span', { class: 'chip' + (isOn(v) ? ' on' : '') + (disabled(v) ? ' dis' : ''),
+    onclick: () => { if (!disabled(v)) { toggle(v); markDirty(); renderPanel(); } } }, v[0].toUpperCase() + v.slice(1)));
+}
+
+function itemEditor() {
+  const s = draft.spec, b = baseOf(), out = [];
+  const unique = isUnique();
+
+  // Base
+  if (!unique && b) {
+    const sameClass = C.baseList.filter(x => x.class === b.class);
+    out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Base'),
+      el('select', { onchange: e => { s.base = e.target.value; markDirty(); renderPanel(); } },
+        sameClass.map(x => el('option', { value: x.id, selected: x.id === s.base }, `${x.name} (lvl ${x.dropLevel})`)))));
+  }
+  // Rarity
+  if (!unique) out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Rarity'),
+    chips(['normal', 'magic', 'rare'], r => s.rarity === r, r => { s.rarity = r; if (r !== 'rare') s.name = null; })));
+  if (s.rarity === 'rare') out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Name'),
+    el('span', { class: 'r-rare' }, s.name ? nameOf(s.name) : 'random'),
+    el('button', { title: 'Another name', onclick: () => { s.name = randomName(); markDirty(); renderPanel(); } }, '↻')));
+  // Level and quality
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Item level'),
+    el('input', { type: 'number', min: 1, max: 100, value: s.itemLevel ?? 1, oninput: e => { s.itemLevel = +e.target.value; markDirty(); } }),
+    el('span', { class: 'lbl', style: 'min-width:0;margin-left:10px' }, 'Quality'),
+    el('input', { type: 'number', min: 0, max: draft.noRules ? 100 : 30, value: s.quality ?? 0, oninput: e => { s.quality = +e.target.value; markDirty(); } })));
+  // States and influences
+  const st = new Set(s.states || []);
+  const toggle = v => { st.has(v) ? st.delete(v) : st.add(v); s.states = [...st]; };
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'States'), chips(STATES, v => st.has(v), toggle)));
+  if (isMap()) out.push(...mapSection());
+  else out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Influences'), chips(INFLUENCES, v => st.has(v), toggle)));
+
+  // Mods by section
+  const groups = { enchant: [], implicit: [], prefix: [], suffix: [], other: [] };
+  draft.mods.forEach((m, i) => { if (!mapManaged(m)) groups[kindOf(m)].push([m, i]); });
+  const lim = limits();
+  const section = (key, label, addTab, count) => {
+    const over = count !== undefined && !draft.noRules && groups[key].length > lim;
+    out.push(el('div', { class: 'sec' },
+      el('span', {}, el('b', {}, label), count !== undefined ? el('span', { class: over ? 'over' : '' }, ` ${groups[key].length}/${lim}`) : ''),
+      addTab ? el('button', { onclick: () => pickMod(addTab) }, '+ Mod') : el('span')));
+    for (const [m, i] of groups[key]) out.push(modRow(m, i));
+  };
+  section('enchant', 'Enchantments', 'enchant');
+  section('implicit', 'Implicits', 'implicit');
+  if (unique) section('other', 'Unique modifiers', draft.noRules ? 'all' : null);
+  section('prefix', 'Prefixes', unique && !draft.noRules ? null : 'prefix', unique ? undefined : true);
+  section('suffix', 'Suffixes', unique && !draft.noRules ? null : 'suffix', unique ? undefined : true);
+  if (!unique && groups.other.length) section('other', 'Other modifiers', null);
+  if (unique) out.push(el('div', { class: 'row' },
+    el('button', { onclick: () => { for (const m of draft.mods) m.values = m.values.map((v, k) => rangeFor(m, k)[1]); markDirty(); renderPanel(); } }, 'Max all'),
+    el('button', { onclick: () => { for (const m of draft.mods) m.values = m.values.map((v, k) => { const [a, b] = rangeFor(m, k); return a + Math.floor(Math.random() * (b - a + 1)); }); markDirty(); renderPanel(); } }, 'Roll')));
+
+  // Sockets
+  out.push(...socketEditor());
+  return out;
+}
+
+function rangeFor(m, k) {
+  const r = (m.ranges && m.ranges[k]) || rangesOf(m.id)[k] || [m.values[k], m.values[k]];
+  return [Math.min(r[0], r[1]), Math.max(r[0], r[1])];
+}
+
+function modRow(m, i) {
+  const mod = modInfo(m);
+  const kind = sectionOf(m);
+  const series = !isUnique() ? seriesOf(m.id) : [];
+  const tierIdx = series.findIndex(x => x.id === m.id);
+  const meta = [];
+  if (mod?.name) meta.push(`“${mod.name}”`);
+  if (mod?.level) meta.push(`ilvl ${mod.level}`);
+  const head = el('div', { class: 'mt' },
+    el('div', { class: 'tx' }, modLines(m.id, m.values).map(l => el('div', { class: 's-' + kind }, l)), el('div', { class: 'meta' }, meta.join(' · '))),
+    series.length > 1 ? el('select', { title: 'Tier', onchange: e => {
+      const next = C.mods[e.target.value];
+      m.id = next.id; m.ranges = null;
+      m.values = next.stats.map((s, k) => Math.max(Math.min(s.min, s.max), Math.min(Math.max(s.min, s.max), m.values[k] ?? s.max)));
+      markDirty(); renderPanel();
+    } }, series.map((x, k) => el('option', { value: x.id, selected: x.id === m.id }, `T${k + 1}`))) : (tierIdx >= 0 ? el('span', { class: 'meta' }, `T${tierIdx + 1}`) : null),
+    el('span', { class: 'x', title: 'Remove', onclick: () => { draft.mods.splice(i, 1); markDirty(); renderPanel(); } }, '✕'));
+  const vals = el('div', { class: 'vals' });
+  m.values.forEach((v, k) => {
+    let [lo, hi] = rangeFor(m, k);
+    if (lo === hi && !draft.noRules) return;
+    if (draft.noRules) { const span = Math.max(10, hi - lo); lo -= span; hi += span; }
+    lo = Math.min(lo, v); hi = Math.max(hi, v);
+    const num = el('input', { type: 'number', value: v });
+    const rng = el('input', { type: 'range', min: lo, max: hi, value: v });
+    const setV = x => { m.values[k] = x; num.value = x; rng.value = x; markDirty(); head.querySelector('.tx').replaceChildren(...modLines(m.id, m.values).map(l => el('div', { class: 's-' + kind }, l)), el('div', { class: 'meta' }, meta.join(' · '))); };
+    rng.addEventListener('input', e => setV(+e.target.value));
+    num.addEventListener('change', e => setV(+e.target.value));
+    vals.append(rng, num);
+  });
+  return el('div', { class: 'mod' }, head, vals.childElementCount ? vals : null);
+}
+
+function nameOf(keys) {
+  const all = [...(C.words[1] || []), ...(C.words[2] || [])];
+  return keys.map(k => all.find(w => w.key === k)?.text || '?').join(' ');
+}
+function randomName() {
+  const a = C.words[1] || [], b = C.words[2] || [];
+  if (!a.length || !b.length) return null;
+  return [a[Math.floor(Math.random() * a.length)].key, b[Math.floor(Math.random() * b.length)].key];
+}
+
+// ---------------------------------------------------------------- sockets and gems
+function socketEditor() {
+  const out = [];
+  if (draft.sockets === null) {
+    if (draft.item?.sockets.length) {
+      out.push(el('div', { class: 'sec' }, el('b', {}, 'Sockets'), el('span', { class: 'muted' }, 'abyss/delve sockets stay as they are')));
+      out.push(el('div', { class: 'gems' }, draft.item.sockets.map(s => el('div', { class: 'gemrow' }, el('span', { class: 'sk c-' + s.colour }), el('span', { class: 'n' + (s.gem ? '' : ' empty') }, s.gem ? `${s.gem.name} ${s.gem.level}/${s.gem.quality}` : 'empty')))));
+    }
+    return out;
+  }
+  const b = baseOf();
+  const cap = draft.noRules ? 6 : Math.min(6, b?.sockets ?? 0);
+  if (cap === 0 && draft.sockets.length === 0) return out;
+  const S = draft.sockets;
+  out.push(el('div', { class: 'sec' }, el('span', {}, el('b', {}, 'Sockets'), ` ${S.length}/${cap}`),
+    el('span', {},
+      el('button', { disabled: S.length === 0, onclick: () => { const gone = S.pop(); if (S.length) S[S.length - 1].link = false; markDirty(); renderPanel(); } }, '−'), ' ',
+      el('button', { disabled: S.length >= cap, onclick: () => { if (S.length) S[S.length - 1].link = true; S.push({ c: S.at(-1)?.c || 'B', link: false, gem: null }); markDirty(); renderPanel(); } }, '+'), ' ',
+      el('button', { title: 'Link all', onclick: () => { S.forEach((x, i) => x.link = i < S.length - 1); markDirty(); renderPanel(); } }, 'Link all'))));
+  const colours = { R: 'Red', G: 'Green', B: 'Blue', W: 'White' };
+  const next = { R: 'G', G: 'B', B: 'W', W: 'R' };
+  const line = el('div', { class: 'sockets-ed' });
+  S.forEach((s, i) => {
+    line.append(el('span', { class: 'sock c-' + colours[s.c], title: 'Click: change colour', onclick: () => { s.c = next[s.c]; markDirty(); renderPanel(); } }));
+    if (i < S.length - 1) line.append(el('span', { class: 'lnk' + (s.link ? ' on' : ''), title: 'Click: link / unlink', onclick: () => { s.link = !s.link; markDirty(); renderPanel(); } }));
+  });
+  out.push(line);
+  out.push(el('div', { class: 'gems' }, S.map((s, i) => el('div', { class: 'gemrow' },
+    el('span', { class: 'sk c-' + colours[s.c] }),
+    el('span', { class: 'n' + (s.gem ? '' : ' empty'), onclick: () => pickGem(g => { s.gem = g; markDirty(); renderPanel(); }) },
+      s.gem ? s.gem.label : '+ gem'),
+    s.gem ? el('span', { class: 'x', style: 'color:var(--bad);cursor:pointer', title: 'Remove gem', onclick: () => { s.gem = null; markDirty(); renderPanel(); } }, '✕') : null))));
+  return out;
+}
+function socketsText(S) {
+  const groups = [];
+  let cur = '';
+  S.forEach((s, i) => { cur += s.c; if (!s.link || i === S.length - 1) { groups.push(cur); cur = ''; } });
+  return groups.join(' ');
+}
+
+function gemEditor() {
+  const g = draft.gem, info = C.gemById[g.base];
+  const max = info?.maxLevel || 20;
+  return [
+    el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Gem'),
+      el('span', { class: 'r-gem' }, info ? (info.variants.find(v => v.index === g.variant)?.name || info.name) : g.base),
+      el('button', { onclick: () => pickGem(n => { Object.assign(g, { base: n.base, level: n.level, quality: n.quality, variant: n.variant }); markDirty(); renderPanel(); }) }, 'Change')),
+    el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Level'),
+      el('input', { type: 'number', min: 1, max, value: g.level, oninput: e => { g.level = +e.target.value; markDirty(); } }), el('span', { class: 'muted' }, `1–${max}`),
+      el('span', { class: 'lbl', style: 'min-width:0;margin-left:10px' }, 'Quality'),
+      el('input', { type: 'number', min: 0, max: 23, value: g.quality, oninput: e => { g.quality = +e.target.value; markDirty(); } })),
+    info && info.variants.length > 1 ? el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Variant'),
+      el('select', { onchange: e => { g.variant = +e.target.value; markDirty(); renderPanel(); } }, info.variants.map(v => el('option', { value: v.index, selected: v.index === g.variant }, v.name)))) : null,
+  ];
+}
+
+// ---------------------------------------------------------------- saving
+// ---------------------------------------------------------------- maps
+// The map's own rows: its chisel (quality type), the Originator's influence, the Delirium Orbs, and quick tiers.
+function mapSection() {
+  const d = C.delirium, out = [];
+  if (!d) return [el('p', { class: 'muted' }, 'This server sends no map data: reload the page after the editor mod updates.')];
+  // Chisel: ordinary quality is quantity (Cartographer's Chisel); Maven's Chisels pick another type.
+  const types = (C.mapQualities || []).filter(q => q.row !== 10);
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Chisel'),
+    el('select', { onchange: e => { draft.qualityType = +e.target.value < 0 ? null : +e.target.value; markDirty(); } },
+      el('option', { value: -1, selected: draft.qualityType == null || draft.qualityType === 10 }, "Quality (Quantity): Cartographer's Chisel"),
+      types.map(q => el('option', { value: q.row, selected: draft.qualityType === q.row }, q.description + ": Maven's Chisel")))));
+  // Influence: the Originator's implicit, as the Atlas gives it.
+  const origin = draft.mods.findIndex(m => m.id === d.originator);
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Influence'),
+    chips(['none', 'originator'], v => (v === 'originator') === (origin >= 0), v => {
+      const at = draft.mods.findIndex(m => m.id === d.originator);
+      if (v === 'originator' && at < 0) draft.mods.unshift({ id: d.originator, section: 'implicit', values: rangesOf(d.originator).map(r => r[1]), ranges: null });
+      if (v === 'none' && at >= 0) draft.mods.splice(at, 1);
+    })));
+  // Delirium Orbs, as the game applies them: one enchantment of 20% delirium per orb, and per orb a reward slot whose
+  // value is its reward type (+ 1).
+  const stacksMod = draft.mods.find(m => m.id === d.stacks);
+  const orbs = stacksMod ? Math.max(0, Math.min(5, Math.round((stacksMod.values[0] || 0) / 20))) : 0;
+  const picks = d.rewards.map(id => draft.mods.find(m => m.id === id)?.values[0]).slice(0, orbs);
+  const setDelirium = (count, chosen) => {
+    draft.mods = draft.mods.filter(m => m.id !== d.stacks && !d.rewards.includes(m.id));
+    if (count > 0) {
+      draft.mods.push({ id: d.stacks, section: 'enchant', values: [20 * count], ranges: [[20, 100]] });
+      for (let i = 0; i < count && i < d.rewards.length; i++)
+        draft.mods.push({ id: d.rewards[i], section: 'enchant', values: [chosen[i] ?? d.types[0].value], ranges: null });
+    }
+    markDirty(); renderPanel();
+  };
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Delirium'),
+    el('input', { type: 'number', min: 0, max: 5, value: orbs, title: 'Delirium Orbs: 20% delirium each, up to 5',
+      onchange: e => setDelirium(Math.max(0, Math.min(5, +e.target.value || 0)), picks) }),
+    el('span', { class: 'muted' }, `orb(s): players in area are ${orbs * 20}% delirious`)));
+  picks.forEach((value, i) => out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, `Orb ${i + 1}`),
+    el('select', { onchange: e => { const next = [...picks]; next[i] = +e.target.value; setDelirium(orbs, next); } },
+      d.types.map(t => el('option', { value: t.value, selected: t.value === value }, t.name))))));
+  // Quick: every affix at its best tier and top values; or none.
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Affixes'),
+    el('button', { title: 'Every prefix and suffix at its best tier, with its top values', onclick: () => {
+      for (const m of draft.mods) {
+        if (!['prefix', 'suffix'].includes(kindOf(m))) continue;
+        const best = seriesOf(m.id)[0];
+        if (best) { m.id = best.id; m.ranges = null; }
+        m.values = rangesOf(m.id).map(r => r[1]);
+      }
+      markDirty(); renderPanel();
+    } }, 'Best tiers'),
+    el('button', { onclick: () => { draft.mods = draft.mods.filter(m => !['prefix', 'suffix'].includes(kindOf(m))); markDirty(); renderPanel(); } }, 'Clear affixes')));
+  out.push(el('div', { class: 'row' }, el('span', { class: 'lbl' }, ''),
+    el('button', { class: 'primary', title: 'Rare, corrupted 8-mod, the affixes that give the most quantity, pack size and rarity at their best tier, a Pack Size chisel at 20%, the Originator, five Delirium Orbs', onclick: makeJuicyMap }, 'Make juicy map')));
+  return out;
+}
+
+// The most rewarding map the base allows: rare and corrupted (8 affixes), the pool's affixes ranked by the quantity, pack
+// size and rarity they add (each at its best tier and top values, one per group as the game rolls them), a Pack Size
+// chisel at 20%, the Originator's influence and five Delirium Orbs. Affixes that reflect damage are left out: they kill.
+const JUICE = { 'map_item_drop_quantity_+%': 1, 'map_pack_size_+%': 1, 'map_item_drop_rarity_+%': 0.6 };
+function makeJuicyMap() {
+  const s = draft.spec, b = baseOf(), d = C.delirium;
+  if (!b || !d) return;
+  s.rarity = 'rare';
+  s.states = [...new Set([...(s.states || []), 'corrupted'])];
+  s.itemLevel = Math.max(s.itemLevel ?? 1, 86);
+  s.quality = 20;
+  draft.qualityType = (C.mapQualities || []).find(q => /Pack Size/i.test(q.description))?.row ?? null;
+  const top = id => C.mods[id].stats.map(st => Math.max(st.min, st.max));
+  const score = id => C.mods[id].stats.reduce((sum, st, i) => sum + (JUICE[st.id] || 0) * top(id)[i], 0);
+  const ranked = (C.pools[b.pool] || [])
+    .filter(id => C.mods[id] && [1, 2].includes(C.mods[id].generation) && (seriesOf(id)[0]?.id ?? id) === id)
+    .filter(id => !modLines(id, top(id)).some(l => /reflect/i.test(l)))
+    .sort((x, y) => score(y) - score(x));
+  const chosen = [], families = new Set(), count = { 1: 0, 2: 0 };
+  for (const id of ranked) {
+    const m = C.mods[id];
+    if (count[m.generation] >= 4 || (m.families || []).some(f => families.has(f))) continue;
+    chosen.push(id); count[m.generation]++; (m.families || []).forEach(f => families.add(f));
+  }
+  draft.mods = draft.mods.filter(m => !['prefix', 'suffix'].includes(kindOf(m)) && !mapManaged(m));
+  draft.mods.unshift({ id: d.originator, section: 'implicit', values: top(d.originator), ranges: null });
+  const rewards = ['Currency', 'Divination Cards', 'Scarabs', 'Fragments', 'Unique Items']
+    .map(n => d.types.find(t => t.name === n)?.value).filter(v => v !== undefined);
+  draft.mods.push({ id: d.stacks, section: 'enchant', values: [100], ranges: [[20, 100]] });
+  rewards.slice(0, 5).forEach((v, i) => draft.mods.push({ id: d.rewards[i], section: 'enchant', values: [v], ranges: null }));
+  for (const id of chosen) draft.mods.push({ id, section: null, values: top(id), ranges: null });
+  draft.message = null;
+  markDirty(); renderPanel();
+}
+
+function editOf() {
+  if (draft.gem) return { item: { base: draft.gem.base }, gem: { socket: 0, base: draft.gem.base, level: draft.gem.level, quality: draft.gem.quality, variant: draft.gem.variant } };
+  const s = structuredClone(draft.spec);
+  s.mods = draft.mods.filter(m => C.mods[m.id]).map(m => (m.section ? { id: m.id, section: m.section, values: m.values } : { id: m.id, values: m.values }));
+  let gems = null;
+  if (draft.sockets !== null) {
+    s.sockets = socketsText(draft.sockets);
+    gems = draft.sockets.map((x, i) => x.gem ? (x.gem.keep ? { socket: i, keep: true, from: x.gem.from } : { socket: i, base: x.gem.base, level: x.gem.level, quality: x.gem.quality, variant: x.gem.variant }) : null).filter(Boolean);
+  }
+  if (!draft.noRules && s.rarity !== 'unique') {
+    const lim = limits(), pre = draft.mods.filter(m => kindOf(m) === 'prefix').length, suf = draft.mods.filter(m => kindOf(m) === 'suffix').length;
+    if (pre > lim || suf > lim) return { error: `A ${s.rarity} item has at most ${lim} prefix(es) and ${lim} suffix(es). Remove some, or turn on "No rules".` };
+  }
+  // A map's chisel: its quality type, or -1 for ordinary (quantity) quality.
+  return isMap() ? { item: s, gems, qualityType: draft.qualityType ?? -1 } : { item: s, gems };
+}
+
+async function save() {
+  const edit = editOf();
+  if (edit.error) { draft.error = edit.error; renderPanel(); return; }
+  const p = draft.place;
+  const body = { row: p.row, x: draft.isNew ? p.x : (draft.item?.x ?? 0), y: draft.isNew ? p.y : (draft.item?.y ?? 0), expectId: draft.isNew ? null : draft.item.id, edit };
+  setStatus('Saving…');
+  const r = await api('POST', '/item', body);
+  if (!r.ok) { draft.error = r.error || 'The edit failed'; setStatus(''); renderPanel(); if ((r.error || '').includes('changed in game')) loadCharacter(); return; }
+  dirty = false;
+  selected = { row: p.row, id: r.item.id };
+  draft.message = r.warning || 'Saved.';
+  await loadCharacter();
+  const it = findItem(p.row, r.item.id);
+  if (it) { const msg = draft.message; openItem(p.row, it); draft.message = msg; renderPanel(); }
+}
+
+async function deleteItem() {
+  if (!draft?.item || !confirm(`Delete ${itemTitle(draft.item)}?`)) return;
+  const r = await api('DELETE', '/item', { row: draft.row, id: draft.item.id });
+  if (!r.ok) { draft.error = r.error; renderPanel(); return; }
+  closePanel();
+  loadCharacter();
+}
+
+// ---------------------------------------------------------------- dialogs
+function modal(...kids) { $('#modalBox').replaceChildren(...kids); $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function listDialog(title, tabs, render, initialTab) {
+  let tab = initialTab || tabs[0][0], query = '';
+  const list = el('div', { class: 'list' });
+  const tabRow = el('div', { class: 'row' });
+  const search = el('input', { placeholder: 'Search…', style: 'flex:1', oninput: e => { query = e.target.value.toLowerCase(); draw(); } });
+  const extra = el('span');
+  function draw() {
+    tabRow.replaceChildren(...tabs.map(([k, label]) => el('span', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, label)));
+    const { rows, controls } = render(tab, query);
+    extra.replaceChildren(...(controls || []));
+    list.replaceChildren(...rows.slice(0, 300), rows.length > 300 ? el('div', { class: 'li muted' }, `… ${rows.length - 300} more, search to narrow`) : '', rows.length === 0 ? el('div', { class: 'li muted' }, 'Nothing here.') : '');
+  }
+  modal(el('h2', {}, title), tabRow, el('div', { class: 'row' }, search, extra), list);
+  draw();
+  search.focus();
+}
+
+// "+ Mod": the base's pools in rules mode, every mod with "No rules".
+function pickMod(startTab) {
+  const b = baseOf(), s = draft.spec;
+  const pools = { prefix: [], suffix: [], crafted: [], influence: [], implicit: [], corruption: [], eldritch: [], enchant: [] };
+  if (b) {
+    for (const id of C.pools[b.pool] || []) { const m = C.mods[id]; if (m?.generation === 1) pools.prefix.push(id); else if (m?.generation === 2) pools.suffix.push(id); }
+    pools.crafted = C.pools[b.crafted] || [];
+    for (const [inf, p] of Object.entries(b.influence || {})) for (const id of C.pools[p] || []) pools.influence.push([id, inf]);
+    pools.implicit = b.implicits || [];
+    pools.corruption = C.pools[b.corrupted] || [];
+    pools.eldritch = C.pools[b.eldritch] || [];
+    pools.enchant = C.pools[b.enchant] || [];
+  }
+  const tabs = [['prefix', 'Prefixes'], ['suffix', 'Suffixes'], ['crafted', 'Bench'], ['influence', 'Influence'], ['implicit', 'Implicit'], ['corruption', 'Corruption'], ['eldritch', 'Eldritch'], ['enchant', 'Enchant']];
+  if (draft.noRules) tabs.push(['all', 'All mods']);
+  const startKey = { enchant: 'enchant', implicit: 'implicit', prefix: 'prefix', suffix: 'suffix', all: 'all' }[startTab] || 'prefix';
+  const families = new Set(draft.mods.filter(m => ['prefix', 'suffix'].includes(kindOf(m))).flatMap(m => C.mods[m.id]?.families || []));
+  const lim = limits();
+  const counts = { prefix: draft.mods.filter(m => kindOf(m) === 'prefix').length, suffix: draft.mods.filter(m => kindOf(m) === 'suffix').length };
+  listDialog('Add a modifier', tabs, (tab, q) => {
+    let entries = tab === 'all' ? Object.keys(C.mods).map(id => [id, null]) : (pools[tab] || []).map(x => Array.isArray(x) ? x : [x, null]);
+    const rows = [];
+    for (const [id, inf] of entries) {
+      const m = C.mods[id];
+      if (!m) continue;
+      const text = modRangeText(id, rangesOf(id));
+      if (q && !(text.toLowerCase().includes(q) || (m.name || '').toLowerCase().includes(q) || id.toLowerCase().includes(q))) continue;
+      let why = null;
+      if (!draft.noRules) {
+        if (['prefix', 'suffix', 'influence', 'crafted'].includes(tab) && m.level > (s.itemLevel ?? 1) && tab !== 'crafted') why = `needs item level ${m.level}`;
+        const g = m.generation === 1 ? 'prefix' : m.generation === 2 ? 'suffix' : null;
+        if (!why && g && counts[g] >= lim) why = `${lim} ${g}es already`;
+        if (!why && g && (m.families || []).some(f => families.has(f))) why = 'same group as a mod on the item';
+      }
+      const series = tab !== 'all' ? seriesOf(id) : [];
+      const tier = series.findIndex(x => x.id === id);
+      rows.push(el('div', { class: 'li' + (why ? ' blocked' : ''), title: why || '', onclick: () => {
+        if (why) return;
+        draft.mods.push({ id, section: null, values: rangesOf(id).map(r => r[1]), ranges: null });
+        if (inf && !(s.states || []).includes(inf)) s.states = [...(s.states || []), inf];
+        markDirty(); closeModal(); renderPanel();
+      } },
+        el('span', { class: 'tier' }, tier >= 0 ? `T${tier + 1}` : ''),
+        el('span', {}, text),
+        el('span', { class: 'd' }, [m.name ? `“${m.name}”` : '', inf ? inf : '', `ilvl ${m.level}`, why ? `— ${why}` : ''].filter(Boolean).join(' · '))));
+    }
+    return { rows };
+  }, startKey);
+}
+
+function pickGem(done) {
+  let level = 20, quality = 20;
+  listDialog('Choose a gem', [['skill', 'Skill gems'], ['support', 'Support gems']], (tab, q) => {
+    const rows = C.gems.filter(g => (tab === 'support') === g.support).flatMap(g => g.variants.map(v => ({ g, v })))
+      .filter(({ v }) => !q || v.name.toLowerCase().includes(q))
+      .sort((a, b) => a.v.name.localeCompare(b.v.name))
+      .map(({ g, v }) => el('div', { class: 'li', onclick: () => {
+        const lv = Math.min(level, g.maxLevel);
+        done({ base: g.id, level: lv, quality, variant: v.index, label: `${v.name} ${lv}/${quality}` });
+        closeModal();
+      } }, icon(g.art, 'mini'), el('span', { class: 'r-gem' }, v.name), el('span', { class: 'd' }, `max level ${g.maxLevel}`)));
+    const controls = [el('span', { class: 'muted' }, 'Level'), el('input', { type: 'number', min: 1, max: 21, value: level, oninput: e => level = +e.target.value }),
+      el('span', { class: 'muted' }, 'Quality'), el('input', { type: 'number', min: 0, max: 23, value: quality, oninput: e => quality = +e.target.value })];
+    return { rows, controls };
+  });
+}
+
+// "+ New item": a base opens a new draft; a unique or a gem is created at once and opens in the panel.
+async function pickNew(place) {
+  if (place.x >= 0) lastPlace = place;
+  if (dirty && !confirm('Discard the unsaved changes in the panel?')) return;
+  await loadCatalog();
+  if (!C) return;
+  const slotClasses = place.row !== 0 ? new Set(C.slots[String(place.row)] || []) : null;
+  const fits = cls => !slotClasses || slotClasses.has(cls);
+  let classFilter = '';
+  const tabs = [['base', 'Bases'], ['unique', 'Uniques']];
+  if (place.row === 0) tabs.push(['gem', 'Gems']);
+  listDialog(place.row === 0 ? 'New item' : 'New item for this slot', tabs, (tab, q) => {
+    const classes = [...new Set((tab === 'unique' ? C.uniques.map(u => u.class) : C.baseList.map(b => b.class)).filter(fits))].sort();
+    const controls = tab === 'gem' ? [] : [el('select', { onchange: e => { classFilter = e.target.value; e.target.dispatchEvent(new Event('redraw', { bubbles: true })); } },
+      el('option', { value: '' }, 'All classes'), classes.map(c => el('option', { value: c, selected: c === classFilter }, c)))];
+    let rows;
+    if (tab === 'base') rows = C.baseList.filter(b => fits(b.class) && (!classFilter || b.class === classFilter) && (!q || b.name.toLowerCase().includes(q)))
+      .map(b => el('div', { class: 'li', onclick: () => { closeModal(); newDraft(place, b.id); } },
+        icon(b.art, 'mini'), el('span', {}, b.name), el('span', { class: 'd' }, `${b.class} · lvl ${b.dropLevel}`)));
+    else if (tab === 'unique') rows = C.uniques.filter(u => fits(u.class) && (!classFilter || u.class === classFilter) && (!q || u.name.toLowerCase().includes(q)))
+      .map(u => el('div', { class: 'li', onclick: () => createNow(place, { item: { base: u.base, rarity: 'unique' }, unique: u.name }) },
+        icon(u.art, 'mini'), el('span', { class: 'r-unique' }, u.name), el('span', { class: 'd' }, `${C.bases[u.base]?.name || u.base} · ${u.class}`)));
+    else rows = C.gems.flatMap(g => g.variants.map(v => ({ g, v }))).filter(({ v }) => !q || v.name.toLowerCase().includes(q))
+      .sort((a, b) => a.v.name.localeCompare(b.v.name))
+      .map(({ g, v }) => el('div', { class: 'li', onclick: () => createNow(place, { item: { base: g.id }, gem: { socket: 0, base: g.id, level: Math.min(20, g.maxLevel), quality: 20, variant: v.index } }) },
+        icon(g.art, 'mini'), el('span', { class: 'r-gem' }, v.name), el('span', { class: 'd' }, g.support ? 'support' : 'skill')));
+    return { rows, controls };
+  });
+  // The class filter redraws the dialog's list.
+  $('#modalBox').addEventListener('redraw', () => $('#modalBox input')?.dispatchEvent(new Event('input')));
+}
+
+async function createNow(place, edit) {
+  closeModal();
+  setStatus('Creating…');
+  const r = await api('POST', '/item', { row: place.row, x: place.x, y: place.y, expectId: null, edit });
+  if (!r.ok) { setStatus(''); alert(r.error || 'The item could not be created'); return; }
+  await loadCharacter();
+  const it = findItem(place.row, r.item.id);
+  if (it) openItem(place.row, it);
+}
+
+// ---------------------------------------------------------------- paste an item
+let lastPlace = null;   // the empty slot or cell clicked last: an imported item goes there when it fits
+
+async function pasteDialog(initial = '') {
+  await loadCatalog();
+  if (!C) return;
+  const area = el('textarea', { placeholder: 'Paste here the text the game copies with Ctrl+C or Ctrl+Alt+C over an item (Ctrl+Alt+C gives the affix names and tiers: the best match).' });
+  area.value = initial;
+  const out = el('div', { class: 'list' });
+  const status = el('div', { class: 'muted' });
+  const place = lastPlace;
+  const add = el('button', { class: 'primary', disabled: true, onclick: () => doImport(area.value, place) }, place && place.row !== 0 ? 'Add to the slot' : 'Add to inventory');
+  function preview() {
+    const text = area.value.trim();
+    if (!text) { out.replaceChildren(); status.textContent = ''; add.disabled = true; return; }
+    const r = importItem(text);
+    if (r.error) { status.textContent = r.error; status.className = 'err'; out.replaceChildren(); add.disabled = true; return; }
+    const title = r.unique ? `${r.unique.name} (${r.base.name})` : `${r.spec.rarity} ${r.base.name}`;
+    const bad = r.report.filter(x => x.ok === false).length;
+    status.className = bad ? 'warn' : 'okmsg';
+    status.textContent = `${title} · item level ${r.spec.itemLevel} · quality ${r.spec.quality} · sockets ${r.spec.sockets || 'none'}`
+      + (r.spec.states.length ? ' · ' + r.spec.states.join(', ') : '') + (bad ? ` · ${bad} line(s) not matched` : ' · every modifier matched');
+    out.replaceChildren(...r.report.map(x => el('div', { class: 'rep ' + (x.ok === true ? 'ok' : x.ok === false ? 'bad' : 'skip') },
+      el('span', { class: 'l' }, x.line), el('span', { class: 'n' }, x.note))));
+    add.disabled = false;
+  }
+  area.addEventListener('input', preview);
+  modal(el('h2', {}, 'Paste an item'), area, el('div', { class: 'row' }, status, el('span', { style: 'flex:1' }), add), out);
+  preview();
+  if (!initial) area.focus();
+}
+
+async function doImport(text, place) {
+  const r = importItem(text.trim());
+  if (r.error) return;
+  const target = place && (place.row === 0 || (C.slots[String(place.row)] || []).includes(r.base.class)) ? place : { row: 0, x: -1, y: -1 };
+  closeModal();
+  setStatus('Importing…');
+  const edit = r.unique ? { item: { base: r.base.id, rarity: 'unique', itemLevel: r.spec.itemLevel, quality: r.spec.quality, states: r.spec.states, sockets: r.spec.sockets }, unique: r.unique.name }
+    : { item: r.spec };
+  let res = await api('POST', '/item', { row: target.row, x: target.x, y: target.y, expectId: null, edit });
+  if (!res.ok) { setStatus(''); alert(res.error || 'The item could not be made'); return; }
+  if (r.unique) {
+    // A unique's own mods come from its catalog: their values are read from the text, mod by mod.
+    const created = res.item, lines = r.item.sections.flatMap(s => s.lines), used = new Set();
+    const mods = created.mods.map(m => {
+      const hit = C.mods[m.id] ? matchMod(m.id, lines, used) : null;
+      if (hit) hit.lines.forEach(l => used.add(l));
+      return { id: m.id, section: m.section, values: hit ? hit.values : m.values };
+    });
+    const spec = { ...created.spec, mods: mods.filter(m => C.mods[m.id]) };
+    const again = await api('POST', '/item', { row: target.row, x: created.x, y: created.y, expectId: created.id, edit: { item: spec } });
+    if (again.ok) res = again;
+  }
+  lastPlace = null;
+  await loadCharacter();
+  const it = findItem(target.row, res.item.id);
+  if (it) openItem(target.row, it);
+  setStatus('Imported.');
+}
+
+// ---------------------------------------------------------------- start
+$('#reload').addEventListener('click', () => { if (!dirty || confirm('Discard the unsaved changes?')) { dirty = false; loadCharacter(); } });
+$('#newItem').addEventListener('click', () => pickNew({ row: 0, x: -1, y: -1 }));
+// Extract icons: the item art from the player's own client, in the background; the page follows its progress and shows
+// the art as soon as it is there.
+$('#extractIcons').addEventListener('click', async () => {
+  const button = $('#extractIcons');
+  button.disabled = true;
+  let st = await api('POST', '/icons/extract');
+  while (st.running) {
+    setStatus(st.total ? `Extracting icons… ${st.done} / ${st.total} (${st.seconds} s)` : 'Extracting icons… opening the client');
+    await new Promise(r => setTimeout(r, 1000));
+    st = await api('GET', '/icons/status');
+  }
+  button.disabled = false;
+  if (st.error) { setStatus('Icon extraction failed: ' + st.error); return; }
+  icons = !!st.icons;
+  setStatus(`Icons ready: ${st.written ?? 0} new, ${st.total ?? 0} in all (${st.seconds ?? 0} s).`);
+  renderCharacter();
+  if (draft) renderPanel();
+});
+$('#pasteItem').addEventListener('click', async () => {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch { /* no clipboard permission: the dialog takes a paste */ }
+  pasteDialog(/^Item Class:/m.test(text) || /^Rarity:/m.test(text) ? text : '');
+});
+// Ctrl+V anywhere but in a text field opens the dialog with the item.
+document.addEventListener('paste', e => {
+  if (e.target.closest('input, textarea, select')) return;
+  const text = e.clipboardData?.getData('text') || '';
+  if (!/^Rarity:/m.test(text)) return;
+  e.preventDefault();
+  pasteDialog(text);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#modal').classList.contains('hidden')) closeModal();
+  else if (draft && (!dirty || confirm('Discard the unsaved changes?'))) closePanel();
+});
+api('GET', '/ping').then(p => { icons = !!p.icons; loadCharacter(); });
+loadCatalog();
+setInterval(() => { if (!dirty && $('#modal').classList.contains('hidden')) loadCharacter(); }, 3000);
+</script>
+</body>
+</html>
