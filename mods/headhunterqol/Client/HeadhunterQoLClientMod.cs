@@ -1,6 +1,8 @@
+using System.Buffers;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -46,12 +48,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
     const float TipParkedY = -100000f;
     static int TipHeight(int lines) => TipPadY + TipTitleHeight + (lines * TipLineHeight) + TipBottomPad;
 
-    // Advanced Options window (~60% of the 500x902 main menu, opened to the left of it).
+    // Advanced Options window (~60% width of the 500x902 main menu, opened to the left of it).
     const int AdvWidth = 360;
-    const int AdvHeight = 540;
+    const int AdvHeight = 690;
     const int AdvPad = 12;
     const int AdvInner = AdvWidth - (AdvPad * 2);
     const int AdvCloseSize = 28;
+    const int AdvBtnHeight = 30;
     const float AdvGapLayoutUnits = 12f;
     const string SettingsIconSprite = "Art/2DArt/UIImages/InGame/Sanctum/BoonCurseIcons/BoonEngravedOrbIcon";
 
@@ -85,14 +88,17 @@ public sealed class HeadhunterQoLClientMod : IClientMod
     IUiWindow? _advWindow;
     IUiControl? _advFrame;
     IUiControl? _advCloseControl, _advPolyControl, _advIconsControl, _advHoverControl, _advSourceControl, _advSortControl, _advPauseControl;
-    IUiControl? _advShroudControl, _advClutterControl, _advSizeControl, _advClearControl;
+    IUiControl? _advShroudControl, _advClutterControl, _advSizeControl, _advRmbRemoveControl, _advClearControl;
+    IUiControl? _advEssenceControl, _advTormentControl, _advDeliriumControl, _advWispControl, _advMagicControl;
     IButton? _advCloseButton, _advPolyButton, _advIconsButton, _advHoverButton, _advSourceButton, _advSortButton, _advPauseButton;
-    IButton? _advShroudButton, _advClutterButton, _advSizeButton, _advClearButton;
+    IButton? _advShroudButton, _advClutterButton, _advSizeButton, _advRmbRemoveButton, _advClearButton;
+    IButton? _advEssenceButton, _advTormentButton, _advDeliriumButton, _advWispButton, _advMagicButton;
     ILabel? _advPolyLabel, _advIconsLabel, _advHoverLabel, _advSourceLabel, _advSortLabel, _advPauseLabel;
-    ILabel? _advShroudLabel, _advClutterLabel, _advSizeLabel;
+    ILabel? _advShroudLabel, _advClutterLabel, _advSizeLabel, _advRmbRemoveLabel;
+    ILabel? _advEssenceLabel, _advTormentLabel, _advDeliriumLabel, _advWispLabel, _advMagicLabel;
 
     // Live user settings (toggled from Advanced Options).
-    enum BuffSortMode { TimeDesc, TimeAsc, NameAsc }
+    enum BuffSortMode { TimeDesc, TimeAsc, NameAsc, NameDesc, Category, Source }
     bool _polychromaticBuffIcon = true;
     bool _showRowIcons = true;
     bool _hoverDescriptions = true;
@@ -101,18 +107,28 @@ public sealed class HeadhunterQoLClientMod : IClientMod
     bool _blockShroudWalker;
     bool _hideVisualClutter;
     bool _disableGiantSize;
+    bool _rightClickRemove;
+    bool _stealEssenceMods;
+    bool _stealTormentedMods;
+    bool _stealDeliriumMods;
+    bool _stealWispMods;
+    bool _stealMagicMods;
     BuffSortMode _sortMode = BuffSortMode.TimeDesc;
+    string? _settingsPath;
+    bool _settingsDirty;
+    bool _serverOptionsSynced;
+    readonly Lock _settingsWriteGate = new();
 
     // Deferred native-button actions (run on next frame so the native Button handles its own press animation & click sound).
     bool _pendingClose, _pendingAdvToggle, _pendingAdvClose;
-    int _pendingAdvAction; // 1=poly, 2=icons, 3=hover, 4=source, 5=sort, 6=pause, 7=shroud, 8=clutter, 9=size, 10=clear
+    int _pendingAdvAction; // 1..10 = QoL/HUD, 11..15 = Cheats (Fun)
     long _lastAdvToggleAt, _lastAdvActionAt;
     readonly IUiControl?[] _modIconFrames = new IUiControl?[HeadhunterModIcons.TotalSlots];
     readonly int[] _rowAssignedSlot = new int[HeadhunterQoLProtocol.VisibleRows];
     float _iconOriginX = float.NaN, _iconOriginY = float.NaN;
     readonly IUiControl?[] _rowZones = new IUiControl?[HeadhunterQoLProtocol.VisibleRows];
     readonly Dictionary<nint, int> _rowByHandle = new(HeadhunterQoLProtocol.VisibleRows);
-    readonly Dictionary<nint, int> _advActionByHandle = new(12); // -1 = close X, 1..10 = options
+    readonly Dictionary<nint, int> _advActionByHandle = new(18); // -1 = close X, 1..15 = options
     readonly ILabel?[] _nameLabels = new ILabel?[HeadhunterQoLProtocol.VisibleRows];
     readonly ILabel?[] _timerLabels = new ILabel?[HeadhunterQoLProtocol.VisibleRows];
 
@@ -152,9 +168,14 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         _unloading = false;
+        _serverOptionsSynced = false;
         IGameServices game = context.Game;
 
-        HeadhunterBuffOverlay.Register(context, game);
+        _settingsPath = ResolveSettingsPath();
+        LoadSettings(context);
+
+        if (_polychromaticBuffIcon)
+            HeadhunterBuffOverlay.Register(context, game);
         context.TrackDisposable(game.Files.RegisterVirtualTextFile(HeadhunterQoLProtocol.PanelUiPath, BuildPanelUiMarkup(), priority: 60));
         context.TrackDisposable(game.Files.RegisterVirtualTextFile(HeadhunterQoLProtocol.SettingsUiPath, BuildAdvancedOptionsUiMarkup(), priority: 60));
         context.TrackDisposable(game.Input.Keybinds.Register(
@@ -171,6 +192,7 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         game.Lifecycle.AreaLeft += OnAreaLeft;
         game.Lifecycle.Disconnected += OnDisconnected;
         game.Lifecycle.Frame += OnFrame;
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
 
         context.Logger.Info("HeadhunterQoL client plugin loaded (Alt+H, /hh fallback).");
     }
@@ -178,6 +200,8 @@ public sealed class HeadhunterQoLClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
+        AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
+        SaveSettings();
         if (_context is { } ctx)
         {
             ctx.Game.Lifecycle.AreaLeft -= OnAreaLeft;
@@ -190,9 +214,15 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         _context = null;
     }
 
+    void OnProcessExit(object? sender, EventArgs e) => SaveSettings();
+
     void OnAreaLeft(string _) => ResetAndClose();
 
-    void OnDisconnected(string? _) => ResetAndClose();
+    void OnDisconnected(string? _)
+    {
+        _serverOptionsSynced = false;
+        ResetAndClose();
+    }
 
     void ResetAndClose()
     {
@@ -410,7 +440,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
                 if (HitControl(_advShroudControl, args)) { _pendingAdvAction = 7; return; }
                 if (HitControl(_advClutterControl, args)) { _pendingAdvAction = 8; return; }
                 if (HitControl(_advSizeControl, args)) { _pendingAdvAction = 9; return; }
+                if (HitControl(_advRmbRemoveControl, args)) { _pendingAdvAction = 16; return; }
                 if (HitControl(_advClearControl, args)) { _pendingAdvAction = 10; return; }
+                if (HitControl(_advEssenceControl, args)) { _pendingAdvAction = 11; return; }
+                if (HitControl(_advTormentControl, args)) { _pendingAdvAction = 12; return; }
+                if (HitControl(_advDeliriumControl, args)) { _pendingAdvAction = 13; return; }
+                if (HitControl(_advWispControl, args)) { _pendingAdvAction = 14; return; }
+                if (HitControl(_advMagicControl, args)) { _pendingAdvAction = 15; return; }
 
                 args.Handled = true;
                 return;
@@ -440,6 +476,28 @@ public sealed class HeadhunterQoLClientMod : IClientMod
             ScrollBy(args.WheelDelta > 0 ? -WheelScrollStep : WheelScrollStep);
             RefreshDescription(args.X, args.Y); // a different mod is now under the cursor
             return;
+        }
+
+        // Right-click remove: when enabled, right-clicking a buff row immediately removes that single mod off your character.
+        if (args.Button == MouseButton.Right && args.Kind == InputEventKind.Down && _rightClickRemove)
+        {
+            int rmbRow = hoveredHandle != 0 && _rowByHandle.TryGetValue(hoveredHandle, out int nr)
+                ? nr
+                : RowAt(args.X, args.Y, out _, sticky: false);
+            if (rmbRow >= 0)
+            {
+                int idx = _scrollIndex + rmbRow;
+                if (idx >= 0 && idx < _buffs.Count)
+                {
+                    string modId = _buffs[idx].ModId;
+                    _buffs.RemoveAt(idx);
+                    if (_pinnedRow == rmbRow || _hoveredRow == rmbRow) HideDescription();
+                    RenderPanel();
+                    ctx.Net.Send(new HeadhunterRemoveBuffRequest(modId));
+                    args.Handled = true;
+                    return;
+                }
+            }
         }
 
         if (args.Button != MouseButton.Left || args.Kind != InputEventKind.Down) return;
@@ -507,6 +565,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
 
         if (ctx.Game.Screens.IsInGame)
         {
+            if (!_serverOptionsSynced)
+            {
+                _serverOptionsSynced = true;
+                if (HasAnyServerOptionEnabled())
+                    SendOptionsToServer(ctx);
+            }
+
             _tooltipPollElapsed += deltaSeconds;
             if (_tooltipPollElapsed >= 0.05f)
             {
@@ -805,6 +870,9 @@ public sealed class HeadhunterQoLClientMod : IClientMod
                 {
                     BuffSortMode.TimeDesc => BuffSortMode.TimeAsc,
                     BuffSortMode.TimeAsc => BuffSortMode.NameAsc,
+                    BuffSortMode.NameAsc => BuffSortMode.NameDesc,
+                    BuffSortMode.NameDesc => BuffSortMode.Category,
+                    BuffSortMode.Category => BuffSortMode.Source,
                     _ => BuffSortMode.TimeDesc,
                 };
                 SortBuffs();
@@ -828,14 +896,183 @@ public sealed class HeadhunterQoLClientMod : IClientMod
             case 10:
                 ctx.Net.Send(new HeadhunterClearBuffsRequest(true));
                 break;
+            case 11:
+                _stealEssenceMods = !_stealEssenceMods;
+                SendOptionsToServer(ctx);
+                break;
+            case 12:
+                _stealTormentedMods = !_stealTormentedMods;
+                SendOptionsToServer(ctx);
+                break;
+            case 13:
+                _stealDeliriumMods = !_stealDeliriumMods;
+                SendOptionsToServer(ctx);
+                break;
+            case 14:
+                _stealWispMods = !_stealWispMods;
+                SendOptionsToServer(ctx);
+                break;
+            case 15:
+                _stealMagicMods = !_stealMagicMods;
+                SendOptionsToServer(ctx);
+                break;
+            case 16:
+                _rightClickRemove = !_rightClickRemove;
+                break;
+        }
+        if (action != 10)
+        {
+            _settingsDirty = true;
+            SaveSettings(asyncWrite: true);
         }
         UpdateAdvancedLabels();
+    }
+
+    bool HasAnyServerOptionEnabled() =>
+        _blockShroudWalker || _hideVisualClutter || _disableGiantSize
+        || _stealEssenceMods || _stealTormentedMods || _stealDeliriumMods
+        || _stealWispMods || _stealMagicMods;
+
+    static string ResolveSettingsPath()
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(typeof(HeadhunterQoLClientMod).Assembly.Location);
+            if (!string.IsNullOrWhiteSpace(dir))
+                return Path.Combine(dir, "headhunterqol.settings.json");
+        }
+        catch (Exception) { }
+
+        try
+        {
+            string cwdModDir = Path.Combine(Environment.CurrentDirectory, "Mods", HeadhunterQoLProtocol.ModId);
+            if (Directory.Exists(cwdModDir))
+                return Path.Combine(cwdModDir, "headhunterqol.settings.json");
+
+            string baseModDir = Path.Combine(AppContext.BaseDirectory, "Mods", HeadhunterQoLProtocol.ModId);
+            if (Directory.Exists(baseModDir))
+                return Path.Combine(baseModDir, "headhunterqol.settings.json");
+        }
+        catch (Exception) { }
+
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "LocalExile", "headhunterqol.settings.json");
+    }
+
+    void LoadSettings(IClientContext ctx)
+    {
+        if (string.IsNullOrWhiteSpace(_settingsPath) || !File.Exists(_settingsPath)) return;
+        try
+        {
+            byte[] raw = File.ReadAllBytes(_settingsPath);
+            using var doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
+            var root = doc.RootElement;
+
+            static bool ReadBool(JsonElement obj, string name, bool fallback) =>
+                obj.TryGetProperty(name, out var prop) && prop.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? prop.GetBoolean()
+                    : fallback;
+
+            _polychromaticBuffIcon = ReadBool(root, "polychromaticBuffIcon", _polychromaticBuffIcon);
+            _showRowIcons = ReadBool(root, "showRowIcons", _showRowIcons);
+            _hoverDescriptions = ReadBool(root, "hoverDescriptions", _hoverDescriptions);
+            _showSourceTags = ReadBool(root, "showSourceTags", _showSourceTags);
+            _freezeOnPause = ReadBool(root, "freezeOnPause", _freezeOnPause);
+            _blockShroudWalker = ReadBool(root, "blockShroudWalker", _blockShroudWalker);
+            _hideVisualClutter = ReadBool(root, "hideVisualClutter", _hideVisualClutter);
+            _disableGiantSize = ReadBool(root, "disableGiantSize", _disableGiantSize);
+            _rightClickRemove = ReadBool(root, "rightClickRemove", _rightClickRemove);
+            _stealEssenceMods = ReadBool(root, "stealEssenceMods", _stealEssenceMods);
+            _stealTormentedMods = ReadBool(root, "stealTormentedMods", _stealTormentedMods);
+            _stealDeliriumMods = ReadBool(root, "stealDeliriumMods", _stealDeliriumMods);
+            _stealWispMods = ReadBool(root, "stealWispMods", _stealWispMods);
+            _stealMagicMods = ReadBool(root, "stealMagicMods", _stealMagicMods);
+
+            if (root.TryGetProperty("sortMode", out var sortProp) && sortProp.ValueKind == JsonValueKind.String
+                && Enum.TryParse<BuffSortMode>(sortProp.GetString(), ignoreCase: true, out var parsedSort))
+            {
+                _sortMode = parsedSort;
+            }
+            _settingsDirty = false;
+        }
+        catch (Exception ex)
+        {
+            ctx.Logger.Warn($"HeadhunterQoL: failed to load settings ({ex.Message}); using defaults.");
+        }
+    }
+
+    void SaveSettings(bool asyncWrite = false)
+    {
+        if (string.IsNullOrWhiteSpace(_settingsPath)) return;
+        if (!_settingsDirty && File.Exists(_settingsPath)) return;
+        try
+        {
+            var buffer = new ArrayBufferWriter<byte>(512);
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+            {
+                writer.WriteStartObject();
+                writer.WriteBoolean("polychromaticBuffIcon", _polychromaticBuffIcon);
+                writer.WriteBoolean("showRowIcons", _showRowIcons);
+                writer.WriteBoolean("hoverDescriptions", _hoverDescriptions);
+                writer.WriteBoolean("showSourceTags", _showSourceTags);
+                writer.WriteBoolean("freezeOnPause", _freezeOnPause);
+                writer.WriteString("sortMode", _sortMode.ToString());
+                writer.WriteBoolean("blockShroudWalker", _blockShroudWalker);
+                writer.WriteBoolean("hideVisualClutter", _hideVisualClutter);
+                writer.WriteBoolean("disableGiantSize", _disableGiantSize);
+                writer.WriteBoolean("rightClickRemove", _rightClickRemove);
+                writer.WriteBoolean("stealEssenceMods", _stealEssenceMods);
+                writer.WriteBoolean("stealTormentedMods", _stealTormentedMods);
+                writer.WriteBoolean("stealDeliriumMods", _stealDeliriumMods);
+                writer.WriteBoolean("stealWispMods", _stealWispMods);
+                writer.WriteBoolean("stealMagicMods", _stealMagicMods);
+                writer.WriteEndObject();
+            }
+
+            byte[] data = buffer.WrittenSpan.ToArray();
+            string path = _settingsPath;
+            _settingsDirty = false;
+
+            if (asyncWrite)
+            {
+                ThreadPool.QueueUserWorkItem(_ => WriteSettingsBytes(path, data));
+            }
+            else
+            {
+                WriteSettingsBytes(path, data);
+            }
+        }
+        catch (Exception) { } // best effort
+    }
+
+    void WriteSettingsBytes(string path, byte[] data)
+    {
+        try
+        {
+            lock (_settingsWriteGate)
+            {
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllBytes(path, data);
+            }
+        }
+        catch (Exception) { }
     }
 
     void SendOptionsToServer(IClientContext ctx)
     {
         if (!_unloading)
-            ctx.Net.Send(new HeadhunterOptionsRequest(_blockShroudWalker, _hideVisualClutter, _disableGiantSize));
+            ctx.Net.Send(new HeadhunterOptionsRequest(
+                _blockShroudWalker,
+                _hideVisualClutter,
+                _disableGiantSize,
+                _stealEssenceMods,
+                _stealTormentedMods,
+                _stealDeliriumMods,
+                _stealWispMods,
+                _stealMagicMods));
     }
 
     void OpenAdvancedOptions()
@@ -876,7 +1113,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         _advShroudControl = window.Find<IUiControl>("adv_shroud_button");
         _advClutterControl = window.Find<IUiControl>("adv_clutter_button");
         _advSizeControl = window.Find<IUiControl>("adv_size_button");
+        _advRmbRemoveControl = window.Find<IUiControl>("adv_rmb_remove_button");
         _advClearControl = window.Find<IUiControl>("adv_clear_button");
+        _advEssenceControl = window.Find<IUiControl>("adv_essence_button");
+        _advTormentControl = window.Find<IUiControl>("adv_torment_button");
+        _advDeliriumControl = window.Find<IUiControl>("adv_delirium_button");
+        _advWispControl = window.Find<IUiControl>("adv_wisp_button");
+        _advMagicControl = window.Find<IUiControl>("adv_magic_button");
 
         _advActionByHandle.Clear();
         void MapAdv(IUiControl? ctrl, int act)
@@ -893,7 +1136,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         MapAdv(_advShroudControl, 7);
         MapAdv(_advClutterControl, 8);
         MapAdv(_advSizeControl, 9);
+        MapAdv(_advRmbRemoveControl, 16);
         MapAdv(_advClearControl, 10);
+        MapAdv(_advEssenceControl, 11);
+        MapAdv(_advTormentControl, 12);
+        MapAdv(_advDeliriumControl, 13);
+        MapAdv(_advWispControl, 14);
+        MapAdv(_advMagicControl, 15);
 
         _advPolyButton = window.Find<IButton>("adv_poly_button");
         _advIconsButton = window.Find<IButton>("adv_icons_button");
@@ -904,7 +1153,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         _advShroudButton = window.Find<IButton>("adv_shroud_button");
         _advClutterButton = window.Find<IButton>("adv_clutter_button");
         _advSizeButton = window.Find<IButton>("adv_size_button");
+        _advRmbRemoveButton = window.Find<IButton>("adv_rmb_remove_button");
         _advClearButton = window.Find<IButton>("adv_clear_button");
+        _advEssenceButton = window.Find<IButton>("adv_essence_button");
+        _advTormentButton = window.Find<IButton>("adv_torment_button");
+        _advDeliriumButton = window.Find<IButton>("adv_delirium_button");
+        _advWispButton = window.Find<IButton>("adv_wisp_button");
+        _advMagicButton = window.Find<IButton>("adv_magic_button");
 
         if (_advPolyButton is not null) _advPolyButton.Clicked += OnAdvPolyClicked;
         if (_advIconsButton is not null) _advIconsButton.Clicked += OnAdvIconsClicked;
@@ -915,7 +1170,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         if (_advShroudButton is not null) _advShroudButton.Clicked += OnAdvShroudClicked;
         if (_advClutterButton is not null) _advClutterButton.Clicked += OnAdvClutterClicked;
         if (_advSizeButton is not null) _advSizeButton.Clicked += OnAdvSizeClicked;
+        if (_advRmbRemoveButton is not null) _advRmbRemoveButton.Clicked += OnAdvRmbRemoveClicked;
         if (_advClearButton is not null) _advClearButton.Clicked += OnAdvClearClicked;
+        if (_advEssenceButton is not null) _advEssenceButton.Clicked += OnAdvEssenceClicked;
+        if (_advTormentButton is not null) _advTormentButton.Clicked += OnAdvTormentClicked;
+        if (_advDeliriumButton is not null) _advDeliriumButton.Clicked += OnAdvDeliriumClicked;
+        if (_advWispButton is not null) _advWispButton.Clicked += OnAdvWispClicked;
+        if (_advMagicButton is not null) _advMagicButton.Clicked += OnAdvMagicClicked;
 
         _advPolyLabel = window.Find<ILabel>("adv_poly_label");
         _advIconsLabel = window.Find<ILabel>("adv_icons_label");
@@ -926,6 +1187,12 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         _advShroudLabel = window.Find<ILabel>("adv_shroud_label");
         _advClutterLabel = window.Find<ILabel>("adv_clutter_label");
         _advSizeLabel = window.Find<ILabel>("adv_size_label");
+        _advRmbRemoveLabel = window.Find<ILabel>("adv_rmb_remove_label");
+        _advEssenceLabel = window.Find<ILabel>("adv_essence_label");
+        _advTormentLabel = window.Find<ILabel>("adv_torment_label");
+        _advDeliriumLabel = window.Find<ILabel>("adv_delirium_label");
+        _advWispLabel = window.Find<ILabel>("adv_wisp_label");
+        _advMagicLabel = window.Find<ILabel>("adv_magic_label");
 
         PlaceLeftOfMainMenu(frame, _panelFrame);
         UpdateAdvancedLabels();
@@ -940,7 +1207,13 @@ public sealed class HeadhunterQoLClientMod : IClientMod
     void OnAdvShroudClicked() => ExecuteAdvancedAction(7);
     void OnAdvClutterClicked() => ExecuteAdvancedAction(8);
     void OnAdvSizeClicked() => ExecuteAdvancedAction(9);
+    void OnAdvRmbRemoveClicked() => ExecuteAdvancedAction(16);
     void OnAdvClearClicked() => ExecuteAdvancedAction(10);
+    void OnAdvEssenceClicked() => ExecuteAdvancedAction(11);
+    void OnAdvTormentClicked() => ExecuteAdvancedAction(12);
+    void OnAdvDeliriumClicked() => ExecuteAdvancedAction(13);
+    void OnAdvWispClicked() => ExecuteAdvancedAction(14);
+    void OnAdvMagicClicked() => ExecuteAdvancedAction(15);
 
     void CloseAdvancedOptions()
     {
@@ -968,16 +1241,25 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         if (_advShroudButton is not null) _advShroudButton.Clicked -= OnAdvShroudClicked;
         if (_advClutterButton is not null) _advClutterButton.Clicked -= OnAdvClutterClicked;
         if (_advSizeButton is not null) _advSizeButton.Clicked -= OnAdvSizeClicked;
+        if (_advRmbRemoveButton is not null) _advRmbRemoveButton.Clicked -= OnAdvRmbRemoveClicked;
         if (_advClearButton is not null) _advClearButton.Clicked -= OnAdvClearClicked;
+        if (_advEssenceButton is not null) _advEssenceButton.Clicked -= OnAdvEssenceClicked;
+        if (_advTormentButton is not null) _advTormentButton.Clicked -= OnAdvTormentClicked;
+        if (_advDeliriumButton is not null) _advDeliriumButton.Clicked -= OnAdvDeliriumClicked;
+        if (_advWispButton is not null) _advWispButton.Clicked -= OnAdvWispClicked;
+        if (_advMagicButton is not null) _advMagicButton.Clicked -= OnAdvMagicClicked;
         _advWindow = null;
         _advFrame = null;
         _advActionByHandle.Clear();
         _advCloseControl = _advPolyControl = _advIconsControl = _advHoverControl = _advSourceControl = _advSortControl = _advPauseControl = null;
-        _advShroudControl = _advClutterControl = _advSizeControl = _advClearControl = null;
+        _advShroudControl = _advClutterControl = _advSizeControl = _advRmbRemoveControl = _advClearControl = null;
+        _advEssenceControl = _advTormentControl = _advDeliriumControl = _advWispControl = _advMagicControl = null;
         _advCloseButton = _advPolyButton = _advIconsButton = _advHoverButton = _advSourceButton = _advSortButton = _advPauseButton = null;
-        _advShroudButton = _advClutterButton = _advSizeButton = _advClearButton = null;
+        _advShroudButton = _advClutterButton = _advSizeButton = _advRmbRemoveButton = _advClearButton = null;
+        _advEssenceButton = _advTormentButton = _advDeliriumButton = _advWispButton = _advMagicButton = null;
         _advPolyLabel = _advIconsLabel = _advHoverLabel = _advSourceLabel = _advSortLabel = _advPauseLabel = null;
-        _advShroudLabel = _advClutterLabel = _advSizeLabel = null;
+        _advShroudLabel = _advClutterLabel = _advSizeLabel = _advRmbRemoveLabel = null;
+        _advEssenceLabel = _advTormentLabel = _advDeliriumLabel = _advWispLabel = _advMagicLabel = null;
         _pendingAdvClose = false;
         _pendingAdvAction = 0;
     }
@@ -1011,7 +1293,10 @@ public sealed class HeadhunterQoLClientMod : IClientMod
             _advSortLabel.Text = _sortMode switch
             {
                 BuffSortMode.TimeAsc => "Sort: Shortest First",
-                BuffSortMode.NameAsc => "Sort: Alphabetical",
+                BuffSortMode.NameAsc => "Sort: A -> Z",
+                BuffSortMode.NameDesc => "Sort: Z -> A",
+                BuffSortMode.Category => "Sort: By Category",
+                BuffSortMode.Source => "Sort: By Source",
                 _ => "Sort: Longest First",
             };
         if (_advShroudLabel is not null)
@@ -1020,6 +1305,18 @@ public sealed class HeadhunterQoLClientMod : IClientMod
             _advClutterLabel.Text = $"{(_hideVisualClutter ? "[x]" : "[ ]")} Hide Visual Clutter";
         if (_advSizeLabel is not null)
             _advSizeLabel.Text = $"{(_disableGiantSize ? "[x]" : "[ ]")} Cap Character Size";
+        if (_advRmbRemoveLabel is not null)
+            _advRmbRemoveLabel.Text = $"{(_rightClickRemove ? "[x]" : "[ ]")} Right Click to Remove Buffs";
+        if (_advEssenceLabel is not null)
+            _advEssenceLabel.Text = $"{(_stealEssenceMods ? "[x]" : "[ ]")} Steal Essence Mods";
+        if (_advTormentLabel is not null)
+            _advTormentLabel.Text = $"{(_stealTormentedMods ? "[x]" : "[ ]")} Steal Tormented Grips";
+        if (_advDeliriumLabel is not null)
+            _advDeliriumLabel.Text = $"{(_stealDeliriumMods ? "[x]" : "[ ]")} Steal Delirium Mods";
+        if (_advWispLabel is not null)
+            _advWispLabel.Text = $"{(_stealWispMods ? "[x]" : "[ ]")} Steal Wisp Mods";
+        if (_advMagicLabel is not null)
+            _advMagicLabel.Text = $"{(_stealMagicMods ? "[x]" : "[ ]")} Steal Magic Mods";
     }
 
     bool HitAdvCloseCorner(MouseEventArgs args)
@@ -1043,7 +1340,7 @@ public sealed class HeadhunterQoLClientMod : IClientMod
     string[] DescriptionLines(string modId)
     {
         if (_descriptionCache.TryGetValue(modId, out string[]? cached)) return cached;
-        string text = HeadhunterModDescriptions.ById.GetValueOrDefault(modId) ?? "No description available.";
+        string text = HeadhunterModDescriptions.Get(modId);
         var lines = new List<string>();
         foreach (string line in text.Split(" / ")) Wrap(line, TipWrapChars, lines);
         if (lines.Count > TipMaxLines) lines.RemoveRange(TipMaxLines, lines.Count - TipMaxLines);
@@ -1115,6 +1412,27 @@ public sealed class HeadhunterQoLClientMod : IClientMod
             case BuffSortMode.NameAsc:
                 _buffs.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
                 break;
+            case BuffSortMode.NameDesc:
+                _buffs.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(b.Name, a.Name));
+                break;
+            case BuffSortMode.Category:
+                _buffs.Sort(static (a, b) =>
+                {
+                    int cmp = CategoryOrder(a.ModId).CompareTo(CategoryOrder(b.ModId));
+                    if (cmp != 0) return cmp;
+                    cmp = b.RemainingSeconds.CompareTo(a.RemainingSeconds);
+                    return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+                });
+                break;
+            case BuffSortMode.Source:
+                _buffs.Sort(static (a, b) =>
+                {
+                    int cmp = StringComparer.Ordinal.Compare(a.Source, b.Source);
+                    if (cmp != 0) return cmp;
+                    cmp = b.RemainingSeconds.CompareTo(a.RemainingSeconds);
+                    return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+                });
+                break;
             default:
                 _buffs.Sort(static (a, b) =>
                 {
@@ -1123,6 +1441,18 @@ public sealed class HeadhunterQoLClientMod : IClientMod
                 });
                 break;
         }
+    }
+
+    static int CategoryOrder(string modId)
+    {
+        if (modId.StartsWith("Essence", StringComparison.Ordinal) || modId.StartsWith("RemnantOfCorruption", StringComparison.Ordinal)
+            || modId.StartsWith("DecayOnHitEssence", StringComparison.Ordinal)) return 0;
+        if (modId.StartsWith("Torment", StringComparison.Ordinal)) return 1;
+        if (modId.StartsWith("MonsterAffliction", StringComparison.Ordinal)) return 2;
+        if (modId.StartsWith("AzmeriDust", StringComparison.Ordinal)) return 3;
+        if (modId.Contains("Touched", StringComparison.Ordinal)) return 4;
+        if (modId.Contains("Aura", StringComparison.Ordinal)) return 5;
+        return 6;
     }
 
     void RenderPanel()
@@ -1426,6 +1756,8 @@ public sealed class HeadhunterQoLClientMod : IClientMod
             sb.AppendLine("\t\tvisible = false;");
             sb.AppendLine("\t\tmouse_enabled = false;");
             sb.AppendLine($"\t\tbackground = \"{HeadhunterModIcons.SpriteAt(k)}\", stretch;");
+            if (HeadhunterModIcons.TintAt(k) is { } tint)
+                sb.AppendLine($"\t\tbackground_colour = {tint};");
             sb.AppendLine("\tend");
         }
 
@@ -1517,22 +1849,35 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         sb.AppendLine($"\t\t\tsize = {AdvInner}, {AdvHeight - 78};");
         sb.AppendLine("\t\t\tbackground_colour = argb( 210, 18, 21, 29 );");
         sb.AppendLine("\t\t\tpixel_border_colour = rgb( 98, 78, 56 );");
-        AppendSettingsToggleButton(sb, "adv_poly", 10, 10, AdvInner - 20, "[x] Polychromatic Icon");
-        AppendSettingsToggleButton(sb, "adv_icons", 10, 52, AdvInner - 20, "[x] Show Modifier Icons");
-        AppendSettingsToggleButton(sb, "adv_hover", 10, 94, AdvInner - 20, "[x] Hover Descriptions");
-        AppendSettingsToggleButton(sb, "adv_source", 10, 136, AdvInner - 20, "[x] Show Source Tags");
-        AppendSettingsToggleButton(sb, "adv_pause", 10, 178, AdvInner - 20, "[x] Freeze on Pause");
-        AppendSettingsToggleButton(sb, "adv_sort", 10, 220, AdvInner - 20, "Sort: Longest First");
+        AppendSettingsToggleButton(sb, "adv_poly", 10, 8, AdvInner - 20, "[x] Polychromatic Icon");
+        AppendSettingsToggleButton(sb, "adv_icons", 10, 42, AdvInner - 20, "[x] Show Modifier Icons");
+        AppendSettingsToggleButton(sb, "adv_hover", 10, 76, AdvInner - 20, "[x] Hover Descriptions");
+        AppendSettingsToggleButton(sb, "adv_source", 10, 110, AdvInner - 20, "[x] Show Source Tags");
+        AppendSettingsToggleButton(sb, "adv_pause", 10, 144, AdvInner - 20, "[x] Freeze on Pause");
+        AppendSettingsToggleButton(sb, "adv_sort", 10, 178, AdvInner - 20, "Sort: Longest First");
         sb.AppendLine("\t\t\tbegin Frame");
-        sb.AppendLine("\t\t\t\tlocation = 14, 266;");
+        sb.AppendLine("\t\t\t\tlocation = 14, 214;");
         sb.AppendLine($"\t\t\t\tsize = {AdvInner - 28}, 2;");
         sb.AppendLine("\t\t\t\tmouse_enabled = false;");
         sb.AppendLine("\t\t\t\tbackground_colour = argb( 255, 137, 100, 64 );");
         sb.AppendLine("\t\t\tend");
-        AppendSettingsToggleButton(sb, "adv_shroud", 10, 276, AdvInner - 20, "[ ] No Teleporting (Shroud)");
-        AppendSettingsToggleButton(sb, "adv_clutter", 10, 318, AdvInner - 20, "[ ] Hide Visual Clutter");
-        AppendSettingsToggleButton(sb, "adv_size", 10, 360, AdvInner - 20, "[ ] Cap Character Size");
-        AppendSettingsToggleButton(sb, "adv_clear", 10, 412, AdvInner - 20, "Clear All Stolen Buffs");
+        AppendSettingsToggleButton(sb, "adv_shroud", 10, 222, AdvInner - 20, "[ ] No Teleporting (Shroud)");
+        AppendSettingsToggleButton(sb, "adv_clutter", 10, 256, AdvInner - 20, "[ ] Hide Visual Clutter");
+        AppendSettingsToggleButton(sb, "adv_size", 10, 290, AdvInner - 20, "[ ] Cap Character Size");
+        AppendSettingsToggleButton(sb, "adv_rmb_remove", 10, 324, AdvInner - 20, "[ ] Right Click to Remove Buffs");
+        AppendSettingsToggleButton(sb, "adv_clear", 10, 358, AdvInner - 20, "Clear All Stolen Buffs");
+        sb.AppendLine("\t\t\tbegin Frame");
+        sb.AppendLine("\t\t\t\tlocation = 14, 396;");
+        sb.AppendLine($"\t\t\t\tsize = {AdvInner - 28}, 2;");
+        sb.AppendLine("\t\t\t\tmouse_enabled = false;");
+        sb.AppendLine("\t\t\t\tbackground_colour = argb( 255, 137, 100, 64 );");
+        sb.AppendLine("\t\t\tend");
+        AppendLabel(sb, "\t\t\t", "adv_cheats_header", 10, 402, AdvInner - 20, 24, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 227, 194, 146 )", "Cheats (Fun)");
+        AppendSettingsToggleButton(sb, "adv_essence", 10, 430, AdvInner - 20, "[ ] Steal Essence Mods");
+        AppendSettingsToggleButton(sb, "adv_torment", 10, 464, AdvInner - 20, "[ ] Steal Tormented Grips");
+        AppendSettingsToggleButton(sb, "adv_delirium", 10, 498, AdvInner - 20, "[ ] Steal Delirium Mods");
+        AppendSettingsToggleButton(sb, "adv_wisp", 10, 532, AdvInner - 20, "[ ] Steal Wisp Mods");
+        AppendSettingsToggleButton(sb, "adv_magic", 10, 566, AdvInner - 20, "[ ] Steal Magic Mods");
         sb.AppendLine("\t\tend");
 
         sb.AppendLine("\tend");
@@ -1574,10 +1919,10 @@ public sealed class HeadhunterQoLClientMod : IClientMod
         sb.AppendLine("\t\t\tbegin Button");
         sb.AppendLine($"\t\t\t\tid = {name}_button;");
         sb.AppendLine($"\t\t\t\tlocation = {x}, {y};");
-        sb.AppendLine($"\t\t\t\tsize = {width}, 36;");
+        sb.AppendLine($"\t\t\t\tsize = {width}, {AdvBtnHeight};");
         sb.AppendLine("\t\t\t\tmouse_enabled = true;");
         sb.AppendLine("\t\t\t\ttext = \"\";");
-        AppendLabel(sb, "\t\t\t\t", $"{name}_label", 12, 0, width - 24, 36, "MiddleLeft", "Fonts.Small", "rgb( 244, 212, 160 )", text);
+        AppendLabel(sb, "\t\t\t\t", $"{name}_label", 12, 0, width - 24, AdvBtnHeight, "MiddleLeft", "Fonts.Small", "rgb( 244, 212, 160 )", text);
         sb.AppendLine("\t\t\tend");
     }
 }

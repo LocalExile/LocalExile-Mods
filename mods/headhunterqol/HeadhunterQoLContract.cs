@@ -20,6 +20,7 @@ public static class HeadhunterQoLProtocol
     public const string TabStateRequestType = nameof(HeadhunterTabStateRequest);
     public const string OptionsRequestType = nameof(HeadhunterOptionsRequest);
     public const string ClearBuffsRequestType = nameof(HeadhunterClearBuffsRequest);
+    public const string RemoveBuffRequestType = nameof(HeadhunterRemoveBuffRequest);
     public const string SnapshotNotificationType = nameof(HeadhunterSnapshotNotification);
 }
 
@@ -33,10 +34,18 @@ public sealed record HeadhunterTabStateRequest(bool Open);
 public sealed record HeadhunterOptionsRequest(
     bool BlockShroudWalker,
     bool HideVisualClutter,
-    bool DisableGiantSize);
+    bool DisableGiantSize,
+    bool StealEssenceMods = false,
+    bool StealTormentedMods = false,
+    bool StealDeliriumMods = false,
+    bool StealWispMods = false,
+    bool StealMagicMods = false);
 
 /// <summary>Client-to-server request to immediately clear all active stolen monster modifiers.</summary>
 public sealed record HeadhunterClearBuffsRequest(bool Clear);
+
+/// <summary>Client-to-server request to immediately remove a single stolen monster modifier by its Mods.dat Id.</summary>
+public sealed record HeadhunterRemoveBuffRequest(string ModId);
 
 /// <summary>
 /// One active stolen monster modifier entry with its remaining duration in seconds.

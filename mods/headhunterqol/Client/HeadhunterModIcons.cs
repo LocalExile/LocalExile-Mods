@@ -11,17 +11,33 @@ internal static class HeadhunterModIcons
 
     const string FallbackSprite = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/LethalRareMonsters";
 
-    // Sprites shared by several common modifiers get 2 pool slots so two visible rows can both display them.
-    static readonly HashSet<string> DualSlotSprites = new(StringComparer.Ordinal)
+    const string EssenceSprite = "Art/2DArt/UIImages/InGame/Lake/LakeTileIconEssences";
+    const string CorruptedEssenceSprite = "Art/2DArt/UIImages/InGame/EssenceCube";
+
+    // Essence colour tints (multiplicative RGB tint on the native Essence UIImages sprite).
+    const string TintFire = "rgb( 255, 110, 65 )";       // Anger, Rage, Anguish, Hysteria
+    const string TintCold = "rgb( 90, 210, 255 )";       // Hatred, Sorrow, Suffering, Spite
+    const string TintLightning = "rgb( 255, 225, 85 )";  // Wrath, Torment, Zeal, Insanity
+    const string TintChaos = "rgb( 195, 115, 255 )";     // Woe, Envy, Misery, Dread, Delirium
+    const string TintGreen = "rgb( 95, 235, 125 )";      // Greed, Fear, Doubt, Loathing
+    const string TintSteel = "rgb( 245, 215, 165 )";     // Contempt, Scorn, Desolation
+    const string TintCorrupt = "rgb( 255, 75, 115 )";    // Horror, Remnant of Corruption
+
+    readonly record struct PoolKey(string Sprite, string? Tint);
+
+    // Sprites shared by several common modifiers get 2+ pool slots so multiple visible rows can display them at once.
+    static readonly Dictionary<string, int> MultiSlotSprites = new(StringComparer.Ordinal)
     {
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/Flamethrower",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/FrostInfection",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/StormcallerRunes",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ChokingMiasma",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/EscalatingMonsterSpeed",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ShieldingMonsters",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/Revenant",
-        "Art/2DArt/UIImages/InGame/Ultimatum/Icons/RestlessDead",
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/Flamethrower"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/FrostInfection"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/StormcallerRunes"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/ChokingMiasma"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/EscalatingMonsterSpeed"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/ShieldingMonsters"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/Revenant"] = 2,
+        ["Art/2DArt/UIImages/InGame/Ultimatum/Icons/RestlessDead"] = 2,
+        ["Art/2DArt/UIImages/InGame/Lake/LakeTileIconTormentedSpirits"] = 3,
+        ["Art/2DArt/UIImages/InGame/Lake/LakeTileIconDelirium"] = 3,
     };
 
     static readonly Dictionary<string, string> SpriteByModId = new(StringComparer.Ordinal)
@@ -158,41 +174,90 @@ internal static class HeadhunterModIcons
         ["MonsterModHexingEffigy"] = "Art/2DArt/UIImages/InGame/Sanctum/BoonCurseIcons/CurseGargoyleTotemIcon",
         ["MonsterModSummonEffigy"] = "Art/2DArt/UIImages/InGame/Sanctum/BoonCurseIcons/CurseVoodooDollIcon",
         ["MonsterModTreantHorde"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/QuicksandDemonModifier",
+
+        // Gauntlet & Divination MonsterMods (reusing existing pool sprites -> 0 extra UI controls)
+        ["MonsterModArakaaliTouchedGauntlet"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ChokingMiasma",
+        ["MonsterModLightningMirageGauntlet"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/StormcallerRunes",
+        ["MonsterModManaSiphonAuraGauntlet"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/LightningDamageFromMana",
+        ["MonsterModPreventRecoveryAuraGauntlet"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ReducedRecovery",
+        ["MonsterModShroudWalkerGauntlet"] = "Art/2DArt/UIImages/InGame/Sanctum/BoonCurseIcons/CurseBlackSmokeIcon",
+        ["MonsterModTemporalAuraGauntlet"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/BuffsExpireFaster",
+        ["MonsterModDivinationTouched1"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ChaoticTouch",
+        ["MonsterModDivinationTouched2"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ChaoticTouch",
+        ["MonsterModDivinationTouched3"] = "Art/2DArt/UIImages/InGame/Ultimatum/Icons/ChaoticTouch",
+
+        // Tormented Spirit Grip modifiers (official PoE Tormented Spirit ghost icon)
+        ["TormentPossessed"] = "Art/2DArt/UIImages/InGame/Lake/LakeTileIconTormentedSpirits",
+        ["TormentPossessedFairgravesMapBoss"] = "Art/2DArt/UIImages/InGame/Lake/LakeTileIconTormentedSpirits",
+        ["TormentHauntedMonsterRogue2"] = "Art/2DArt/UIImages/InGame/Lake/LakeTileIconTormentedSpirits",
+        ["TormentHauntedSmuggler"] = "Art/2DArt/UIImages/InGame/Lake/LakeTileIconTormentedSpirits",
+
+        // Delirium monster modifiers (official PoE Delirium icon)
+        ["MonsterAfflictionRareCold1_"] = "Art/2DArt/UIImages/InGame/Lake/LakeTileIconDelirium",
+
+        // Wildwood Wisps (official PoE Yellow / Purple / Blue Azmeri Dust Wisp icons)
+        ["AzmeriDustWarden"] = "Art/2DArt/UIImages/InGame/Azmeri/WardenDustSymbol",
+        ["AzmeriDustWardenForest"] = "Art/2DArt/UIImages/InGame/Azmeri/WardenDustSymbol",
+        ["AzmeriDustVoodooShaman"] = "Art/2DArt/UIImages/InGame/Azmeri/VoodooShamanDustSymbol",
+        ["AzmeriDustVoodooShamanForest"] = "Art/2DArt/UIImages/InGame/Azmeri/VoodooShamanDustSymbol",
+        ["AzmeriDustPrimalist"] = "Art/2DArt/UIImages/InGame/Azmeri/PrimalistDustSymbol",
+        ["AzmeriDustPrimalistForest"] = "Art/2DArt/UIImages/InGame/Azmeri/PrimalistDustSymbol",
     };
 
-    static readonly string[] PoolSprites;
-    static readonly Dictionary<string, (int Start, int Count)> RangeBySprite;
+    static readonly PoolKey[] PoolSlots;
+    static readonly Dictionary<PoolKey, (int Start, int Count)> RangeByKey;
     static readonly (int Start, int Count) FallbackRange;
 
     static HeadhunterModIcons()
     {
-        var list = new List<string>(64);
-        var map = new Dictionary<string, (int Start, int Count)>(StringComparer.Ordinal);
+        var list = new List<PoolKey>(96);
+        var map = new Dictionary<PoolKey, (int Start, int Count)>();
 
-        foreach (string sprite in SpriteByModId.Values)
+        void Register(PoolKey key, int count)
         {
-            if (map.ContainsKey(sprite)) continue;
-            int count = DualSlotSprites.Contains(sprite) ? 2 : 1;
-            map[sprite] = (list.Count, count);
-            for (int c = 0; c < count; c++) list.Add(sprite);
+            if (map.ContainsKey(key)) return;
+            map[key] = (list.Count, count);
+            for (int c = 0; c < count; c++) list.Add(key);
         }
 
-        FallbackRange = (list.Count, 3);
-        for (int c = 0; c < FallbackRange.Count; c++) list.Add(FallbackSprite);
+        foreach (string sprite in SpriteByModId.Values)
+            Register(new PoolKey(sprite, null), MultiSlotSprites.GetValueOrDefault(sprite, 1));
 
-        PoolSprites = [.. list];
-        RangeBySprite = map;
+        // 7 colour-coded Essence pool groups (2 slots each) so multiple Essences show their real colours simultaneously.
+        Register(new PoolKey(EssenceSprite, TintFire), 2);
+        Register(new PoolKey(EssenceSprite, TintCold), 2);
+        Register(new PoolKey(EssenceSprite, TintLightning), 2);
+        Register(new PoolKey(EssenceSprite, TintChaos), 2);
+        Register(new PoolKey(EssenceSprite, TintGreen), 2);
+        Register(new PoolKey(EssenceSprite, TintSteel), 2);
+        Register(new PoolKey(CorruptedEssenceSprite, TintCorrupt), 2);
+        Register(new PoolKey(CorruptedEssenceSprite, TintFire), 1);
+        Register(new PoolKey(CorruptedEssenceSprite, TintLightning), 1);
+        Register(new PoolKey(CorruptedEssenceSprite, TintChaos), 1);
+
+        FallbackRange = (list.Count, 3);
+        for (int c = 0; c < FallbackRange.Count; c++) list.Add(new PoolKey(FallbackSprite, null));
+
+        PoolSlots = [.. list];
+        RangeByKey = map;
     }
 
-    public static int TotalSlots => PoolSprites.Length;
+    public static int TotalSlots => PoolSlots.Length;
 
     public static string SpriteAt(int slot) =>
-        slot >= 0 && slot < PoolSprites.Length ? PoolSprites[slot] : FallbackSprite;
+        slot >= 0 && slot < PoolSlots.Length ? PoolSlots[slot].Sprite : FallbackSprite;
+
+    public static string? TintAt(int slot) =>
+        slot >= 0 && slot < PoolSlots.Length ? PoolSlots[slot].Tint : null;
 
     /// <summary>Allocates a free pool slot for <paramref name="modId"/> not already in <paramref name="used"/>.</summary>
     public static int RentSlot(string modId, ReadOnlySpan<int> used)
     {
-        if (SpriteByModId.TryGetValue(modId, out string? sprite) && RangeBySprite.TryGetValue(sprite, out var range))
+        PoolKey? key = SpriteByModId.TryGetValue(modId, out string? sprite)
+            ? new PoolKey(sprite, null)
+            : ResolveCategoryKey(modId);
+
+        if (key is { } k && RangeByKey.TryGetValue(k, out var range))
         {
             for (int s = range.Start; s < range.Start + range.Count; s++)
             {
@@ -206,5 +271,74 @@ internal static class HeadhunterModIcons
         }
 
         return -1;
+    }
+
+    static PoolKey? ResolveCategoryKey(string modId)
+    {
+        if (modId.StartsWith("RemnantOfCorruption", StringComparison.Ordinal)
+            || modId.Equals("EssenceFleshmonsterSummonedOnDeath", StringComparison.Ordinal))
+            return new PoolKey(CorruptedEssenceSprite, TintCorrupt);
+
+        if (modId.StartsWith("DecayOnHitEssenceMonster", StringComparison.Ordinal)
+            || modId.Equals("EssenceDaemonDelirium1", StringComparison.Ordinal))
+            return new PoolKey(CorruptedEssenceSprite, TintChaos);
+
+        if (modId.StartsWith("EssenceHorrorCharges", StringComparison.Ordinal)
+            || modId.Equals("EssenceDaemonHorror1", StringComparison.Ordinal))
+            return new PoolKey(CorruptedEssenceSprite, TintCorrupt);
+
+        if (modId.Equals("EssenceDaemonHysteria1", StringComparison.Ordinal))
+            return new PoolKey(CorruptedEssenceSprite, TintFire);
+
+        if (modId.Equals("EssenceDaemonInsanity1", StringComparison.Ordinal))
+            return new PoolKey(CorruptedEssenceSprite, TintLightning);
+
+        if (modId.StartsWith("Essence", StringComparison.Ordinal))
+        {
+            if (modId.Contains("Corrupt", StringComparison.Ordinal))
+                return new PoolKey(CorruptedEssenceSprite, TintCorrupt);
+
+            // Fire essences: Anger, Rage, Anguish, Enrage
+            if (modId.Contains("Fire", StringComparison.Ordinal)
+                || modId.Contains("Enrage", StringComparison.Ordinal)
+                || modId.StartsWith("EssenceElementalSummonedOnDeath", StringComparison.Ordinal))
+                return new PoolKey(EssenceSprite, TintFire);
+
+            // Cold essences: Hatred, Sorrow, Suffering, Spite
+            if (modId.Contains("Cold", StringComparison.Ordinal)
+                || modId.Contains("Arctic", StringComparison.Ordinal)
+                || modId.Contains("Vortex", StringComparison.Ordinal))
+                return new PoolKey(EssenceSprite, TintCold);
+
+            // Lightning essences: Wrath, Torment, Zeal, Spite (shocked ground)
+            if (modId.Contains("Lightning", StringComparison.Ordinal)
+                || modId.Contains("Shocked", StringComparison.Ordinal)
+                || modId.Contains("SpeedDodge", StringComparison.Ordinal))
+                return new PoolKey(EssenceSprite, TintLightning);
+
+            // Purple/Chaos essences: Woe, Envy, Misery, Dread
+            if (modId.Contains("Chaos", StringComparison.Ordinal)
+                || modId.Contains("LivingCrystal", StringComparison.Ordinal)
+                || modId.Contains("Grab", StringComparison.Ordinal))
+                return new PoolKey(EssenceSprite, TintChaos);
+
+            // Green essences: Greed, Fear, Doubt, Loathing
+            if (modId.Contains("BloodProjectile", StringComparison.Ordinal)
+                || modId.Contains("SummonGhost", StringComparison.Ordinal)
+                || modId.Contains("Spiders", StringComparison.Ordinal)
+                || modId.Contains("AlternatingBuffsDamage", StringComparison.Ordinal))
+                return new PoolKey(EssenceSprite, TintGreen);
+
+            // Steel/Warm gold essences: Contempt, Scorn, Desolation, Essence Power
+            return new PoolKey(EssenceSprite, TintSteel);
+        }
+
+        if (modId.StartsWith("Torment", StringComparison.Ordinal))
+            return new PoolKey("Art/2DArt/UIImages/InGame/Lake/LakeTileIconTormentedSpirits", null);
+
+        if (modId.StartsWith("MonsterAffliction", StringComparison.Ordinal))
+            return new PoolKey("Art/2DArt/UIImages/InGame/Lake/LakeTileIconDelirium", null);
+
+        return null;
     }
 }

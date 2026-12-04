@@ -43,7 +43,8 @@ internal sealed class NativeBridgeProtocol
         byte[] message,
         Func<Player, HeadhunterTabStateRequest, Task> onTabState,
         Func<Player, HeadhunterOptionsRequest, Task> onOptions,
-        Func<Player, HeadhunterClearBuffsRequest, Task> onClearBuffs)
+        Func<Player, HeadhunterClearBuffsRequest, Task> onClearBuffs,
+        Func<Player, HeadhunterRemoveBuffRequest, Task> onRemoveBuff)
     {
         byte row;
         byte[] payload;
@@ -90,6 +91,12 @@ internal sealed class NativeBridgeProtocol
         else if (string.Equals(messageType, HeadhunterQoLProtocol.ClearBuffsRequestType, StringComparison.Ordinal))
         {
             await onClearBuffs(player, new HeadhunterClearBuffsRequest(true)).ConfigureAwait(false);
+        }
+        else if (string.Equals(messageType, HeadhunterQoLProtocol.RemoveBuffRequestType, StringComparison.Ordinal))
+        {
+            var req = ReadRemoveBuffRequest(payloadJson);
+            if (req is not null)
+                await onRemoveBuff(player, req).ConfigureAwait(false);
         }
 
         return true;
@@ -153,7 +160,33 @@ internal sealed class NativeBridgeProtocol
             bool blockShroud = TryGetPropertyIgnoreCase(doc.RootElement, "blockShroudWalker", out var p1) && p1.ValueKind == JsonValueKind.True;
             bool hideClutter = TryGetPropertyIgnoreCase(doc.RootElement, "hideVisualClutter", out var p2) && p2.ValueKind == JsonValueKind.True;
             bool noGiantSize = TryGetPropertyIgnoreCase(doc.RootElement, "disableGiantSize", out var p3) && p3.ValueKind == JsonValueKind.True;
-            return new HeadhunterOptionsRequest(blockShroud, hideClutter, noGiantSize);
+            bool stealEssence = TryGetPropertyIgnoreCase(doc.RootElement, "stealEssenceMods", out var p4) && p4.ValueKind == JsonValueKind.True;
+            bool stealTorment = TryGetPropertyIgnoreCase(doc.RootElement, "stealTormentedMods", out var p5) && p5.ValueKind == JsonValueKind.True;
+            bool stealDelirium = TryGetPropertyIgnoreCase(doc.RootElement, "stealDeliriumMods", out var p6) && p6.ValueKind == JsonValueKind.True;
+            bool stealWisp = TryGetPropertyIgnoreCase(doc.RootElement, "stealWispMods", out var p7) && p7.ValueKind == JsonValueKind.True;
+            bool stealMagic = TryGetPropertyIgnoreCase(doc.RootElement, "stealMagicMods", out var p8) && p8.ValueKind == JsonValueKind.True;
+            return new HeadhunterOptionsRequest(blockShroud, hideClutter, noGiantSize,
+                stealEssence, stealTorment, stealDelirium, stealWisp, stealMagic);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    static HeadhunterRemoveBuffRequest? ReadRemoveBuffRequest(string payloadJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(payloadJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            if (TryGetPropertyIgnoreCase(doc.RootElement, "modId", out var idProp)
+                && idProp.ValueKind == JsonValueKind.String
+                && idProp.GetString() is { Length: > 0 } modId)
+            {
+                return new HeadhunterRemoveBuffRequest(modId);
+            }
+            return null;
         }
         catch (JsonException)
         {

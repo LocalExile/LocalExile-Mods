@@ -42,7 +42,15 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     // While the panel is open, push on any count change, and at least this often so refreshed timers show.
     const double PushIntervalSeconds = 2;
 
-    readonly record struct CharacterOptions(bool BlockShroudWalker, bool HideVisualClutter, bool DisableGiantSize);
+    readonly record struct CharacterOptions(
+        bool BlockShroudWalker,
+        bool HideVisualClutter,
+        bool DisableGiantSize,
+        bool StealEssenceMods = false,
+        bool StealTormentedMods = false,
+        bool StealDeliriumMods = false,
+        bool StealWispMods = false,
+        bool StealMagicMods = false);
 
     // Visual-clutter buff rows published by UniqueBeltsFeature for stolen auras/domes/rings/crystals.
     // Clearing these hides the on-character visual clutter while keeping 100% of the stolen stats & combat effects.
@@ -65,6 +73,7 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     ];
 
     readonly NativeBridgeProtocol _bridge = new();
+    readonly HeadhunterStolenSkills _stolenSkills = new();
     readonly ConditionalWeakTable<Player, PlayerState> _states = new();
     readonly ConcurrentDictionary<string, CharacterOptions> _optionsByChar = new(StringComparer.OrdinalIgnoreCase);
     readonly List<IDisposable> _subscriptions = [];
@@ -117,6 +126,8 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
             StripShroudWalker(player);
         if (opts.HideVisualClutter)
             ClearVisualClutterBuffs(player);
+
+        _stolenSkills.Step(player, global::Game.AreaTime(player), StacksField, LockField);
 
         PushIfOpen(player);
 
@@ -217,18 +228,28 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         var player = kill.Player;
         var monster = kill.Monster;
         if (player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
-        if (IsShroudBlocked(player))
+
+        var opts = OptionsFor(player);
+        if (opts.BlockShroudWalker)
             StripShroudWalker(player);
+
+        var stats = global::Game.CharacterPlayerStats(player);
+        var catalog = global::Game.ItemsFor(player).Mods;
+        double now = global::Game.AreaTime(player);
+
+        // Cheats (Fun): optional extra stealable monster modifier categories when wearing a Headhunter-family source.
+        if ((opts.StealEssenceMods || opts.StealTormentedMods || opts.StealDeliriumMods || opts.StealWispMods || opts.StealMagicMods)
+            && HasHeadhunterSource(stats))
+        {
+            StealExtraCategories(player, monster, opts, catalog, now);
+        }
 
         // Rares (Headhunter / Inspired Learning) land in player.StolenMods via the core; only Replica's
         // magic-monster steals need tracking here.
         if (monster.Rarity != MonsterRarity.Magic) return;
         if (!monster.Mods.Affixes.Any()) return;
 
-        var stats = global::Game.CharacterPlayerStats(player);
         if (stats.GetValueOrDefault(Stat.GainMagicMonsterModsOnKillPctChance) <= 0) return;
-        var catalog = global::Game.ItemsFor(player).Mods;
-        double now = global::Game.AreaTime(player);
         const double duration = StolenMods.Seconds;
         const string source = "Replica";
 
@@ -241,7 +262,7 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
             foreach (var affix in StolenMods.EligibleAffixes(monster.Mods, catalog))
             {
                 if (catalog.ByHash(affix.Hash) is not { } row) continue;
-                if (IsShroudBlocked(player) && string.Equals(row.Id, ShroudWalkerModId, StringComparison.Ordinal))
+                if (opts.BlockShroudWalker && string.Equals(row.Id, ShroudWalkerModId, StringComparison.Ordinal))
                     continue;
                 if (state.Buffs.TryGetValue(affix.Hash, out var existing))
                 {
@@ -262,14 +283,208 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         // The next area tick pushes the change to an open panel.
     }
 
+    static bool HasHeadhunterSource(IReadOnlyDictionary<uint, int> stats) =>
+        stats.GetValueOrDefault(StolenMods.SourceStat) > 0
+        || stats.GetValueOrDefault(StolenMods.RandomSourceStat) > 0
+        || stats.GetValueOrDefault(Stat.GainMagicMonsterModsOnKillPctChance) > 0;
+
+    static void StealExtraCategories(Player player, SpawnedMonster monster, CharacterOptions opts, ModCatalog catalog, double now)
+    {
+        List<ItemMod>? extra = null;
+        void AddSteal(ItemMod mod)
+        {
+            extra ??= [];
+            extra.Add(mod.Section == ModSection.Explicit ? mod : mod with { Section = ModSection.Explicit });
+        }
+
+        bool hasDeliriumMod = false;
+        bool hasWispWarden = false, hasWispVoodoo = false, hasWispPrimal = false;
+
+        foreach (var mod in monster.Mods.Mods)
+        {
+            if (catalog.ByHash(mod.Hash) is not { } row) continue;
+            string id = row.Id;
+
+            if (opts.BlockShroudWalker && string.Equals(id, ShroudWalkerModId, StringComparison.Ordinal))
+                continue;
+
+            if (opts.StealEssenceMods && IsStealableEssenceMod(id))
+            {
+                AddSteal(mod);
+                continue;
+            }
+
+            if (opts.StealTormentedMods && IsStealableTormentMod(id))
+            {
+                AddSteal(mod);
+                continue;
+            }
+
+            if (opts.StealDeliriumMods && id.StartsWith("MonsterAffliction", StringComparison.Ordinal))
+            {
+                hasDeliriumMod = true;
+                AddSteal(mod);
+                continue;
+            }
+
+            if (opts.StealWispMods && IsWispMod(id))
+            {
+                if (id.StartsWith("AzmeriDustWarden", StringComparison.Ordinal)) hasWispWarden = true;
+                else if (id.StartsWith("AzmeriDustVoodooShaman", StringComparison.Ordinal)) hasWispVoodoo = true;
+                else if (id.StartsWith("AzmeriDustPrimalist", StringComparison.Ordinal)) hasWispPrimal = true;
+                AddSteal(mod);
+                continue;
+            }
+        }
+
+        // Wildwood Wisps fallback if stats exist on monster.Effects without an AzmeriDust* ItemMod.
+        if (opts.StealWispMods)
+        {
+            if (!hasWispWarden && monster.Effects[Stat.HasXAzmeriDustBuffWarden] > 0 && catalog.ById("AzmeriDustWarden") is { } wm)
+                AddSteal(new ItemMod(ModSection.Explicit, wm.Hash, new int[wm.Stats.Count]));
+            if (!hasWispVoodoo && monster.Effects[Stat.HasXAzmeriDustBuffVoodoo] > 0 && catalog.ById("AzmeriDustVoodooShaman") is { } vm)
+                AddSteal(new ItemMod(ModSection.Explicit, vm.Hash, new int[vm.Stats.Count]));
+            if (!hasWispPrimal && monster.Effects[Stat.HasXAzmeriDustBuffPrimal] > 0 && catalog.ById("AzmeriDustPrimalist") is { } pm)
+                AddSteal(new ItemMod(ModSection.Explicit, pm.Hash, new int[pm.Stats.Count]));
+        }
+
+        // Delirium monsters in LocalExile carry fog stats / LeagueAffliction variety without rolling MonsterAffliction*
+        // affixes yet: roll an authentic Delirium modifier from Mods.dat so the toggle works right away in maps & Simulacrum.
+        if (opts.StealDeliriumMods && !hasDeliriumMod && IsDeliriumMonster(monster))
+        {
+            var rng = global::Game.AreaRng(player);
+            string[]? pool = monster.Rarity is MonsterRarity.Rare or MonsterRarity.Unique
+                ? DeliriumRareModIds
+                : monster.Rarity == MonsterRarity.Magic && rng.Next(100) < 35
+                    ? DeliriumMagicModIds
+                    : null;
+            if (pool is not null)
+            {
+                string picked = pool[rng.Next(pool.Length)];
+                if (catalog.ById(picked) is { } dmod)
+                    AddSteal(dmod.Roll(ModSection.Explicit, rng));
+            }
+        }
+
+        // Magic monster affixes (lets regular Headhunter steal from Magic packs without Replica Headhunter).
+        if (opts.StealMagicMods && monster.Rarity == MonsterRarity.Magic && monster.Mods.Affixes.Any())
+        {
+            foreach (var affix in StolenMods.EligibleAffixes(monster.Mods, catalog))
+            {
+                if (opts.BlockShroudWalker && catalog.ByHash(affix.Hash) is { } r
+                    && string.Equals(r.Id, ShroudWalkerModId, StringComparison.Ordinal))
+                    continue;
+                AddSteal(affix);
+            }
+        }
+
+        if (extra is { Count: > 0 })
+        {
+            player.StolenMods.Steal(new MonsterModSet(extra, [], MonsterModEffects.None), catalog, now, StolenMods.Seconds);
+            player.MarkStatsDirty(StatInput.Items);
+        }
+    }
+
+    static bool IsDeliriumMonster(SpawnedMonster monster) =>
+        monster.Effects[Stat.MonsterIsInAfflictionFog] > 0
+        || monster.Effects[Stat.IsInAfflictionFog] > 0
+        || (monster.Variety?.Id.Contains("LeagueAffliction", StringComparison.OrdinalIgnoreCase) ?? false);
+
+    static bool IsWispMod(string id) =>
+        id.StartsWith("AzmeriDustWarden", StringComparison.Ordinal)
+        || id.StartsWith("AzmeriDustVoodooShaman", StringComparison.Ordinal)
+        || id.StartsWith("AzmeriDustPrimalist", StringComparison.Ordinal);
+
+    static bool IsStealableEssenceMod(string id) =>
+        id.StartsWith("EssenceDaemonModLifeAndDamage", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonPhysicalAddedAndConvertedTo", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonAlternatingBuffs", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonPulse", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonSummon", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonFireRuneTrap", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonArcticGolemOnDeath", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonTotemGroundEffectVortex", StringComparison.Ordinal)
+        || id.StartsWith("EssenceDaemonGrab", StringComparison.Ordinal)
+        || id.StartsWith("EssenceBallLightningDaemon", StringComparison.Ordinal)
+        || id.StartsWith("EssenceElementalSummonedOnDeath", StringComparison.Ordinal)
+        || id.Equals("EssenceDaemonHysteria1", StringComparison.Ordinal)
+        || id.Equals("EssenceDaemonInsanity1", StringComparison.Ordinal)
+        || id.Equals("EssenceDaemonHorror1", StringComparison.Ordinal)
+        || id.Equals("EssenceDaemonDelirium1", StringComparison.Ordinal)
+        || id.Equals("EssenceFaridunDaemon", StringComparison.Ordinal)
+        || id.Equals("EssenceEnrageOnLowLife", StringComparison.Ordinal)
+        || id.Equals("RemnantOfCorruptionMonsterBuff", StringComparison.Ordinal)
+        || id.Equals("RemnantOfCorruptionMonsterStats", StringComparison.Ordinal)
+        || id.StartsWith("DecayOnHitEssenceMonster", StringComparison.Ordinal)
+        || id.StartsWith("EssenceHorrorCharges", StringComparison.Ordinal);
+
+    static bool IsStealableTormentMod(string id)
+    {
+        // Only Tormented Spirit Grip (possessed) mods — never Touch mods.
+        if (id.Equals("TormentPossessed", StringComparison.Ordinal)
+            || id.Equals("TormentPossessedFairgravesMapBoss", StringComparison.Ordinal)
+            || id.Equals("TormentHauntedMonsterRogue2", StringComparison.Ordinal)
+            || id.Equals("TormentHauntedSmuggler", StringComparison.Ordinal))
+            return true;
+
+        if (!id.StartsWith("TormentHauntedMonster", StringComparison.Ordinal))
+            return false;
+
+        // Skip pure drop-only / empty daemon-only markers.
+        return !id.StartsWith("TormentHauntedMonsterDrops", StringComparison.Ordinal)
+            && !id.StartsWith("TormentHauntedMonsterMiner", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterNecromancer", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterFisherman", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterSpy", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterCannibal", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterMutilator", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterCounterfeiter", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterEmbezzler", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterLibrarian", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterCorrupter", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterSextantBetrayer_", StringComparison.Ordinal)
+            && !id.Equals("TormentHauntedMonsterShavronne2", StringComparison.Ordinal);
+    }
+
+    static readonly string[] DeliriumRareModIds =
+    [
+        "MonsterAfflictionRareCold1_",
+        "MonsterAfflictionRareCold2",
+        "MonsterAfflictionRareCold3",
+        "MonsterAfflictionRareFire1",
+        "MonsterAfflictionRareFire2_",
+        "MonsterAfflictionRareFire3",
+        "MonsterAfflictionRareLightning1",
+        "MonsterAfflictionRareLightning2",
+        "MonsterAfflictionRareLightning3",
+        "MonsterAfflictionRarePhysical1",
+        "MonsterAfflictionRarePhysical2",
+        "MonsterAfflictionRarePhysical3",
+    ];
+
+    static readonly string[] DeliriumMagicModIds =
+    [
+        "MonsterAfflictionMagicRewardDebuffActionSpeed",
+        "MonsterAfflictionMagicRewardDebuffDamageTaken",
+        "MonsterAfflictionMagicRewardDebuffFlaskEffect_",
+        "MonsterAfflictionMagicRewardDebuffRecoveryRate__",
+        "MonsterAfflictionMagicRewardFireSnap",
+        "MonsterAfflictionMagicRewardFrostOrbs_",
+        "MonsterAfflictionMagicRewardLightningBolt",
+        "MonsterAfflictionMagicRewardSlamma",
+        "MonsterAfflictionMagicRandomPackTeleport",
+    ];
+
     Task OnPlayerDeath(PlayerDiedContext context)
     {
+        _stolenSkills.Clear(context.Player);
         ClearPlayer(context.Player, notifyClient: true);
         return Task.CompletedTask;
     }
 
     Task OnPlayerLeaving(Player player, string _)
     {
+        _stolenSkills.Clear(player);
         ClearPlayer(player, notifyClient: false);
         _bridge.Remove(player);
         return Task.CompletedTask;
@@ -278,14 +493,22 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     Task<bool> HandleRulesetAction(Player player, byte[] message)
     {
         if (_disposed) return Task.FromResult(false);
-        return _bridge.TryHandleRulesetActionAsync(player, message, HandleTabStateAsync, HandleOptionsAsync, HandleClearBuffsAsync);
+        return _bridge.TryHandleRulesetActionAsync(player, message, HandleTabStateAsync, HandleOptionsAsync, HandleClearBuffsAsync, HandleRemoveBuffAsync);
     }
 
     async Task HandleOptionsAsync(Player player, HeadhunterOptionsRequest req)
     {
         if (_disposed || player.Closed || player.LeavingArea) return;
         var prev = OptionsFor(player);
-        var next = new CharacterOptions(req.BlockShroudWalker, req.HideVisualClutter, req.DisableGiantSize);
+        var next = new CharacterOptions(
+            req.BlockShroudWalker,
+            req.HideVisualClutter,
+            req.DisableGiantSize,
+            req.StealEssenceMods,
+            req.StealTormentedMods,
+            req.StealDeliriumMods,
+            req.StealWispMods,
+            req.StealMagicMods);
         if (!string.IsNullOrEmpty(player.Character?.Name))
             _optionsByChar[player.Character.Name] = next;
 
@@ -302,7 +525,9 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
             ResetVisualShownTimers(player);
         }
 
-        if (next.DisableGiantSize != prev.DisableGiantSize)
+        if (next.DisableGiantSize != prev.DisableGiantSize
+            || next.StealDeliriumMods != prev.StealDeliriumMods
+            || next.StealWispMods != prev.StealWispMods)
             player.MarkStatsDirty(StatInput.Items);
 
         if (_states.TryGetValue(player, out var state))
@@ -326,15 +551,167 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
 
     void OnStats(StatSheet sheet)
     {
-        if (_disposed || !OptionsFor(sheet.Player).DisableGiantSize) return;
-        if (sheet.Player.StolenMods.Count == 0) return;
+        if (_disposed) return;
+        var player = sheet.Player;
+        if (player.StolenMods.Count == 0) return;
 
-        // Cancel only the stolen character-size growth (zero-allocation scan over _stacks) while keeping
-        // 100% of Berserker / Soul Eater / Union of Souls damage, speed, and damage reduction.
-        (int baseScale, int scale, int capScale) = SumStolenScaleStats(sheet.Player.StolenMods);
-        if (baseScale > 0) sheet.Add(Stat.BaseActorScalePlusPct, -baseScale);
-        if (scale > 0) sheet.Add(Stat.ActorScalePlusPct, -scale);
-        if (capScale > 0) sheet.Add(Stat.CappedActorScalePlusPct, -capScale);
+        var opts = OptionsFor(player);
+        if (opts.DisableGiantSize)
+        {
+            // Cancel only the stolen character-size growth (zero-allocation scan over _stacks) while keeping
+            // 100% of Berserker / Soul Eater / Union of Souls damage, speed, and damage reduction.
+            (int baseScale, int scale, int capScale) = SumStolenScaleStats(player.StolenMods);
+            if (baseScale > 0) sheet.Add(Stat.BaseActorScalePlusPct, -baseScale);
+            if (scale > 0) sheet.Add(Stat.ActorScalePlusPct, -scale);
+            if (capScale > 0) sheet.Add(Stat.CappedActorScalePlusPct, -capScale);
+        }
+
+        if (opts.StealDeliriumMods || opts.StealWispMods)
+            ApplySyntheticStolenStats(sheet, player, opts);
+    }
+
+    static void ApplySyntheticStolenStats(StatSheet sheet, Player player, CharacterOptions opts)
+    {
+        if (StacksField?.GetValue(player.StolenMods) is not IDictionary stacks || LockField?.GetValue(player.StolenMods) is not Lock gate)
+            return;
+
+        var catalog = global::Game.ItemsFor(player).Mods;
+        lock (gate)
+        {
+            foreach (DictionaryEntry e in stacks)
+            {
+                if (e.Key is not ushort hash || catalog.ByHash(hash) is not { } row) continue;
+                string id = row.Id;
+
+                if (opts.StealWispMods && id.StartsWith("AzmeriDust", StringComparison.Ordinal))
+                {
+                    if (id.StartsWith("AzmeriDustWarden", StringComparison.Ordinal))
+                    {
+                        sheet.Add(Stat.AttackSpeedPlusPct, 30);
+                        sheet.Add(Stat.BaseCastSpeedPlusPct, 30);
+                        sheet.Add(Stat.BaseMovementVelocityPlusPct, 30);
+                    }
+                    else if (id.StartsWith("AzmeriDustVoodooShaman", StringComparison.Ordinal))
+                    {
+                        sheet.Add(Stat.NumberOfAdditionalProjectiles, 2);
+                        sheet.Add(Stat.BaseSkillAreaOfEffectPlusPct, 30);
+                    }
+                    else if (id.StartsWith("AzmeriDustPrimalist", StringComparison.Ordinal))
+                    {
+                        sheet.Add(Stat.CriticalStrikeChancePlusPct, 100);
+                        sheet.Add(Stat.BaseCriticalStrikeMultiplierPlus, 40);
+                    }
+                    continue;
+                }
+
+                if (opts.StealDeliriumMods && id.StartsWith("MonsterAffliction", StringComparison.Ordinal))
+                {
+                    ApplyDeliriumModStats(sheet, id);
+                }
+            }
+        }
+    }
+
+    static void ApplyDeliriumModStats(StatSheet sheet, string id)
+    {
+        switch (id)
+        {
+            // Rare / Unique Delirium modifiers
+            case "MonsterAfflictionRareCold1_":
+            case "MonsterAfflictionUniqueCold1": // Glaciator
+                sheet.Add(Stat.PhysicalDamagePctToAddAsCold, 25);
+                sheet.Add(Stat.BaseColdDamageResistancePct, 25);
+                sheet.Add(Stat.BaseChanceToFreezePct, 25);
+                break;
+            case "MonsterAfflictionRareCold2":
+            case "MonsterAfflictionUniqueCold2_": // Frozen Flume
+                sheet.Add(Stat.PhysicalDamagePctToAddAsCold, 20);
+                sheet.Add(Stat.BaseSkillAreaOfEffectPlusPct, 30);
+                break;
+            case "MonsterAfflictionRareCold3":
+            case "MonsterAfflictionUniqueCold3": // Icicle Wreath
+                sheet.Add(Stat.NumberOfAdditionalProjectiles, 2);
+                sheet.Add(Stat.PhysicalDamagePctToAddAsCold, 20);
+                break;
+            case "MonsterAfflictionRareFire1":
+            case "MonsterAfflictionUniqueFire1": // Conflagrating Path
+                sheet.Add(Stat.PhysicalDamagePctToAddAsFire, 25);
+                sheet.Add(Stat.BaseMovementVelocityPlusPct, 25);
+                break;
+            case "MonsterAfflictionRareFire2_":
+            case "MonsterAfflictionUniqueFire2": // Scorched Earth
+                sheet.Add(Stat.PhysicalDamagePctToAddAsFire, 25);
+                sheet.Add(Stat.BaseFireDamageResistancePct, 25);
+                sheet.Add(Stat.BaseChanceToIgnitePct, 25);
+                break;
+            case "MonsterAfflictionRareFire3":
+            case "MonsterAfflictionUniqueFire3": // Ring of Fire
+                sheet.Add(Stat.PhysicalDamagePctToAddAsFire, 25);
+                sheet.Add(Stat.BaseSkillAreaOfEffectPlusPct, 30);
+                break;
+            case "MonsterAfflictionRareLightning1":
+            case "MonsterAfflictionUniqueLightning1": // Shockbomb
+                sheet.Add(Stat.PhysicalDamagePctToAddAsLightning, 25);
+                sheet.Add(Stat.BaseChanceToShockPct, 25);
+                break;
+            case "MonsterAfflictionRareLightning2":
+            case "MonsterAfflictionUniqueLightning2": // Bolt Cross
+                sheet.Add(Stat.AttackSpeedPlusPct, 30);
+                sheet.Add(Stat.BaseCastSpeedPlusPct, 30);
+                sheet.Add(Stat.BaseLightningDamageResistancePct, 25);
+                break;
+            case "MonsterAfflictionRareLightning3":
+            case "MonsterAfflictionUniqueLightning3__": // Scatter Storm
+                sheet.Add(Stat.NumberOfAdditionalProjectiles, 2);
+                sheet.Add(Stat.PhysicalDamagePctToAddAsLightning, 20);
+                break;
+            case "MonsterAfflictionRarePhysical1":
+            case "MonsterAfflictionUniquePhysical1__": // Jagged Swell
+                sheet.Add(Stat.PhysicalDamagePlusPct, 35);
+                sheet.Add(Stat.BaseSkillAreaOfEffectPlusPct, 25);
+                break;
+            case "MonsterAfflictionRarePhysical2":
+            case "MonsterAfflictionUniquePhysical2": // Burrowing Blade
+                sheet.Add(Stat.PhysicalDamagePlusPct, 35);
+                sheet.Add(Stat.CriticalStrikeChancePlusPct, 80);
+                break;
+            case "MonsterAfflictionRarePhysical3":
+            case "MonsterAfflictionUniquePhysical3": // Crushing Leap
+                sheet.Add(Stat.AttackSpeedPlusPct, 35);
+                sheet.Add(Stat.BaseMovementVelocityPlusPct, 25);
+                break;
+
+            // Normal / Magic Delirium modifiers
+            case "MonsterAfflictionMagicRewardDebuffActionSpeed": // Paralysing Touch
+                sheet.Add(Stat.AttackSpeedPlusPct, 20);
+                sheet.Add(Stat.BaseCastSpeedPlusPct, 20);
+                sheet.Add(Stat.BaseMovementVelocityPlusPct, 20);
+                break;
+            case "MonsterAfflictionMagicRewardDebuffDamageTaken": // Eroding Touch
+                sheet.Add(Stat.DamagePlusPct, 25);
+                break;
+            case "MonsterAfflictionMagicRewardDebuffFlaskEffect_": // Diluting Touch
+                sheet.Add(Stat.BaseDamageTakenPlusPct, -10);
+                break;
+            case "MonsterAfflictionMagicRewardDebuffRecoveryRate__": // Wasting Touch
+                sheet.Add(Stat.MaximumLifePlusPct, 20);
+                break;
+            case "MonsterAfflictionMagicRewardFireSnap": // Banishing Flame
+                sheet.Add(Stat.PhysicalDamagePctToAddAsFire, 20);
+                break;
+            case "MonsterAfflictionMagicRewardFrostOrbs_": // Winter Whorl
+                sheet.Add(Stat.PhysicalDamagePctToAddAsCold, 20);
+                break;
+            case "MonsterAfflictionMagicRewardLightningBolt": // Cascading Storm
+                sheet.Add(Stat.PhysicalDamagePctToAddAsLightning, 20);
+                break;
+            case "MonsterAfflictionMagicRewardSlamma": // Crushing Terror
+                sheet.Add(Stat.PhysicalDamagePlusPct, 30);
+                break;
+            case "MonsterAfflictionMagicRandomPackTeleport": // Spatial Distortion
+                sheet.Add(Stat.BaseMovementVelocityPlusPct, 30);
+                break;
+        }
     }
 
     static void ClearVisualClutterBuffs(Player player)
@@ -372,6 +749,7 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
     async Task HandleClearBuffsAsync(Player player, HeadhunterClearBuffsRequest _)
     {
         if (_disposed || player.Closed || player.LeavingArea) return;
+        _stolenSkills.Clear(player);
         ClearAllStolenBuffs(player);
 
         if (_states.TryGetValue(player, out var state))
@@ -392,6 +770,104 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
                 await _bridge.SendSnapshotAsync(player, snapshot).ConfigureAwait(false);
         }
     }
+
+    async Task HandleRemoveBuffAsync(Player player, HeadhunterRemoveBuffRequest req)
+    {
+        if (_disposed || player.Closed || player.LeavingArea || string.IsNullOrWhiteSpace(req.ModId)) return;
+        RemoveSingleStolenBuff(player, req.ModId);
+
+        if (_states.TryGetValue(player, out var state))
+        {
+            double now = global::Game.AreaTime(player);
+            HeadhunterSnapshotNotification? snapshot = null;
+            lock (state.Gate)
+            {
+                PruneLocked(state, now);
+                if (state.TabOpen)
+                {
+                    snapshot = BuildSnapshotLocked(player, state, now);
+                    state.LastPushedCount = snapshot.TotalCount;
+                    state.LastPushedAt = now;
+                }
+            }
+            if (snapshot is not null)
+                await _bridge.SendSnapshotAsync(player, snapshot).ConfigureAwait(false);
+        }
+    }
+
+    void RemoveSingleStolenBuff(Player player, string modId)
+    {
+        var catalog = global::Game.ItemsFor(player).Mods;
+        if (catalog.ById(modId) is not { } row) return;
+        ushort hash = row.Hash;
+
+        bool removed = RemoveModFromStolen(player.StolenMods, hash);
+        if (_states.TryGetValue(player, out var state))
+        {
+            lock (state.Gate) removed |= state.Buffs.Remove(hash);
+        }
+
+        EnsureBeltReflection();
+        try
+        {
+            if (_magicTable is not null && _magicTryGet is not null && _magicModsField is not null)
+            {
+                object?[] args = [player, null];
+                if (_magicTryGet.Invoke(_magicTable, args) is true && args[1] is { } magicState
+                    && _magicModsField.GetValue(magicState) is StolenMods magicMods)
+                {
+                    removed |= RemoveModFromStolen(magicMods, hash);
+                }
+            }
+
+            if (SpecialFieldNameFor(modId) is { } fieldName && _specialsTable is not null && _specialsTryGet is not null)
+            {
+                object?[] args = [player, null];
+                if (_specialsTryGet.Invoke(_specialsTable, args) is true && args[1] is { } specialState
+                    && specialState.GetType().GetField(fieldName, BindingFlags.Public | BindingFlags.Instance) is { } f
+                    && f.FieldType == typeof(double))
+                {
+                    f.SetValue(specialState, 0.0);
+                    removed = true;
+                }
+            }
+        }
+        catch (Exception) { }
+
+        if (removed)
+            player.MarkStatsDirty(StatInput.Items);
+    }
+
+    static string? SpecialFieldNameFor(string modId) => modId switch
+    {
+        "MonsterModSpeedAura" => "SpeedAuraUntil",
+        "MonsterModPhysicalDamageAura" => "PhysicalDamageAuraUntil",
+        "MonsterModAccuracyAndCritAura" => "AccuracyCritAuraUntil",
+        "MonsterModEnergyShieldAura" => "EnergyShieldAuraUntil",
+        "MonsterModFrenzied" => "EnragingUntil",
+        "MonsterModGainCharges" => "ChargedUntil",
+        "MonsterModHealingAura" => "RecoveryUntil",
+        "MonsterModConsecratedGround" => "ConsecratedUntil",
+        "MonsterModHinderAura" => "HinderUntil",
+        "MonsterModTemporalAura" or "MonsterModTemporalAuraGauntlet" => "TemporalUntil",
+        "MonsterModManaSiphonAura" or "MonsterModManaSiphonAuraGauntlet" => "ManaSiphonUntil",
+        "MonsterModSoulEater" => "SoulEaterUntil",
+        "MonsterModShroudWalker" or "MonsterModShroudWalkerGauntlet" => "ShroudWalkerUntil",
+        "MonsterModPreventRecoveryAura" or "MonsterModPreventRecoveryAuraGauntlet" => "ExecutionerUntil",
+        "MonsterModRemoveFlaskChargeAura" => "DroughtUntil",
+        "MonsterModMagmaBarrier" => "MagmaBarrierUntil",
+        "MonsterModEnergyShieldStunNova" => "ArcaneBufferUntil",
+        "MonsterModBenevolentGuardian" => "BenevolentUntil",
+        "MonsterModDamageTypeCycling" => "CyclingUntil",
+        "MonsterModChilledGroundTrail" => "ChilledTrailUntil",
+        "MonsterModLightningMirage" or "MonsterModLightningMirageGauntlet" => "LightningMirageUntil",
+        "MonsterModInfernoBolt" => "InfernoBoltUntil",
+        "MonsterModSnowBolt" => "SnowBoltUntil",
+        "MonsterModExplodingCrystals" => "ExplodingCrystalsUntil",
+        "MonsterModGraspingVines" => "GraspingVinesUntil",
+        "MonsterModCorruptedBlood" => "CorruptedBloodUntil",
+        _ => null,
+    };
 
     Task<bool> HandlePauseRequest(Player player, byte[] message)
     {
@@ -784,6 +1260,51 @@ public sealed class HeadhunterQoLMod : IMod, IDisposable
         ["MonsterModChilledGroundOnDeath"] = "Chilled Ground on Death",
         ["MonsterModGainCharges"] = "Gains Charges",
         ["MonsterModSpiritWalkers"] = "Spirit Walkers",
+
+        // Missing Gauntlet & Divination MonsterMods
+        ["MonsterModArakaaliTouchedGauntlet"] = "Arakaali-touched",
+        ["MonsterModLightningMirageGauntlet"] = "Lightning Retaliation",
+        ["MonsterModManaSiphonAuraGauntlet"] = "Mana Siphon Aura",
+        ["MonsterModPreventRecoveryAuraGauntlet"] = "Prevents Recovery Aura",
+        ["MonsterModShroudWalkerGauntlet"] = "Shroud Walker",
+        ["MonsterModTemporalAuraGauntlet"] = "Temporal Bubble",
+        ["MonsterModDivinationTouched1"] = "Divination-touched",
+        ["MonsterModDivinationTouched2"] = "Divination-touched",
+        ["MonsterModDivinationTouched3"] = "Divination-touched",
+
+        // Essence monster modifiers
+        ["EssenceDaemonModLifeAndDamageLevel1"] = "Whispering Essence Power",
+        ["EssenceDaemonModLifeAndDamageLevel2"] = "Muttering Essence Power",
+        ["EssenceDaemonModLifeAndDamageLevel3"] = "Weeping Essence Power",
+        ["EssenceDaemonModLifeAndDamageLevel4"] = "Wailing Essence Power",
+        ["EssenceDaemonModLifeAndDamageLevel5"] = "Screaming Essence Power",
+        ["EssenceDaemonModLifeAndDamageLevel6"] = "Shrieking Essence Power",
+        ["EssenceDaemonModLifeAndDamageLevel7"] = "Deafening Essence Power",
+        ["EssenceDaemonModLifeAndDamageCorrupt"] = "Corrupted Essence Power",
+        ["EssenceDaemonPhysicalAddedAndConvertedToFire"] = "Essence of Fire",
+        ["EssenceDaemonPhysicalAddedAndConvertedToCold"] = "Essence of Cold",
+        ["EssenceDaemonPhysicalAddedAndConvertedToLightning"] = "Essence of Lightning",
+        ["EssenceEnrageOnLowLife"] = "Essence Fury (Low Life)",
+        ["RemnantOfCorruptionMonsterBuff"] = "Corrupted Remnant Haste",
+        ["RemnantOfCorruptionMonsterStats"] = "Corrupted Remnant Power",
+        ["DecayOnHitEssenceMonster1"] = "Essence of Delirium (Decay)",
+        ["EssenceHorrorCharges1"] = "Essence of Horror (Charges)",
+        ["EssenceHorrorChargesMaxAndDuration_"] = "Essence of Horror (Charges)",
+
+        // Tormented Spirit shared & unnamed combat modifiers
+        ["TormentTouched"] = "Tormented Touch",
+        ["TormentPossessed"] = "Tormented Possession",
+        ["TormentPossessedFairgravesMapBoss"] = "Tormented Possession",
+        ["TormentHauntedMonsterRogue2"] = "Rogue's Haste",
+        ["TormentHauntedSmuggler"] = "Smuggler's Ward",
+
+        // Wildwood Wisp empowerment modifiers
+        ["AzmeriDustWarden"] = "Wildwood Wisp (Yellow)",
+        ["AzmeriDustWardenForest"] = "Wildwood Wisp (Yellow)",
+        ["AzmeriDustVoodooShaman"] = "Vivid Wisp (Purple)",
+        ["AzmeriDustVoodooShamanForest"] = "Vivid Wisp (Purple)",
+        ["AzmeriDustPrimalist"] = "Primal Wisp (Blue)",
+        ["AzmeriDustPrimalistForest"] = "Primal Wisp (Blue)",
     };
 
     // Affix-style names ("of the Void", "Remora's", "Fecund") that don't describe the effect.
