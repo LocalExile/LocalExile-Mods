@@ -1,0 +1,48 @@
+{
+  "id": "headhunterqol",
+  "name": "Headhunter QoL",
+  "description": "Press Alt+H to open a scrollable list of your stolen Headhunter buffs, with timers and hover descriptions; /hh lists them in chat as a fallback. Lightweight and tested on a live client for performance checks. For any bugs, please feel free to contact the mod owner on Discord.",
+  "author": "shefskii",
+  "version": "0.7.2",
+  "tags": [
+    "Quality of Life",
+    "Statistics",
+    "UI",
+    "Buffs",
+    "Headhunter"
+  ],
+  "compatibleClientVersions": [
+    "0.7.1-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.2.3 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "headhunterqol.Client.dll",
+    "overlays": [],
+    "replaces": [
+      "Art/2DArt/BuffIcons/stolenmod.dds",
+      "Art/2DArt/BuffIcons/stolenmod.dds.header"
+    ],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "headhunterqol",
+      "minVersion": "0.7.2",
+      "supportsGracefulFallback": true,
+      "channelName": "headhunterqol"
+    }
+  }
+}
