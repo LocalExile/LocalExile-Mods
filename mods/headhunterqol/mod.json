@@ -1,7 +1,7 @@
 {
   "id": "headhunterqol",
   "name": "Headhunter QoL",
-  "description": "Headhunter QoL: keeps the Headhunter buff icon permanently leftmost with summed stacks. Press Alt+H to open a scrollable list of your stolen Headhunter buffs, with timers and hover descriptions; /hh lists them in chat as a fallback. Lightweight and tested on a live client for performance checks. For any bugs, please feel free to contact the mod owner on Discord.",
+  "description": "Press Alt+H to open a scrollable list of your stolen Headhunter buffs, with timers and hover descriptions; /hh lists them in chat as a fallback. Lightweight and tested on a live client for performance checks. For any bugs, please feel free to contact the mod owner on Discord.",
   "author": "shefskii",
   "version": "0.7.2",
   "tags": [
