@@ -74,6 +74,9 @@ Intangibility, Memory Strands, foil/vestigial state, level requirements, ordinar
 secondary ascendancy, bandit intent and native passive overrides. Unresolvable item/gem/passive data fails
 preparation instead of producing a partial character or substituting maximum rolls.
 Native properties and selected effects being retained does not establish complete combat parity.
+PoB text shows modifier values already raised by catalyst quality and an item's own enchantment or implicit
+magnitude modifiers (Eyes of the Greatwolf); the converter stores the native rolls that the server's own rule
+(`HeistModifierMagnitudes`) shows as those values, so they are not raised twice.
 
 PoB text sometimes omits raw affix rolls, physical gem positions or transformed item state.
 `/pob file build.json` accepts the original native poe.ninja snapshot, including its matching `pob` code,

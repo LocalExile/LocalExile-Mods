@@ -451,6 +451,7 @@ static class PathOfBuildingItems
         bool omittedModifiers = NativeSource.HasExactMods(definition);
         var unresolved = new List<(ParsedMod Line, string Reason)>();
         var translated = new List<(ParsedMod Line, ItemMod Mod)>();
+        var beyond = new List<(ItemMod Mod, string Text)>();
         int modIndex = 0;
         // PoB ItemsTab:Load numbers the separate modifier lists, including inactive variant lines.
         foreach (var rawMod in rawMods.OrderBy(m => m.Section switch
@@ -486,8 +487,7 @@ static class PathOfBuildingItems
             foreach (var match in found)
             {
                 mods.Add((match.Mod, match.Lines.Any(i => i < unresolved.Count ? unresolved[i].Line.Fractured : translated[i - unresolved.Count].Line.Fractured)));
-                if (match.OutsideRoll)
-                    warnings.Add($"{type.Name}: kept a value beyond the native roll of '{string.Join(", ", match.Lines.Select(i => texts[i].Text))}'.");
+                if (match.OutsideRoll) beyond.Add((match.Mod, string.Join(", ", match.Lines.Select(i => texts[i].Text))));
             }
             var named = found.SelectMany(f => f.Lines).ToHashSet();
             for (int i = 0; i < unresolved.Count; i++)
@@ -533,6 +533,21 @@ static class PathOfBuildingItems
                 throw new PathOfBuildingUnsupportedException($"{type.Name}: catalyst identity and quality must both map to this client's quality table");
             item = item with { Quality = checked((byte)catalystQuality.Value), AlternateQualityType = qualityType };
         }
+        // PoB shows the values of modifier lines already raised by catalyst quality and the item's own enchantment and
+        // implicit magnitude stats. The server raises the stored rolls by that rule (HeistModifierMagnitudes), so store
+        // the rolls it shows as exported. Prefix/Suffix ids carry native rolls already.
+        var nativeRolls = new Dictionary<ItemMod, ItemMod>(ReferenceEqualityComparer.Instance);
+        if (!item.NativeMods && GameServer.Modules.Game.HeistModifierMagnitudes.For(item, catalog.Mods) is { } shown)
+        {
+            var exact = new HashSet<ItemMod>(directMods.Select(d => d.Mod), ReferenceEqualityComparer.Instance);
+            foreach (var mod in item.Mods)
+                if (!exact.Contains(mod) && catalog.Mods.ByHash(mod.Hash) is { } row) nativeRolls[mod] = NativeRoll(mod, row, shown, type.Name, warnings);
+            item = item with { Mods = [.. item.Mods.Select(m => nativeRolls.GetValueOrDefault(m, m))] };
+        }
+        foreach (var (mod, text) in beyond)
+            if (catalog.Mods.ByHash(mod.Hash) is { } row && nativeRolls.GetValueOrDefault(mod, mod).Values
+                .Where((v, i) => i < row.Stats.Count && (v < Math.Min(row.Stats[i].Min, row.Stats[i].Max) || v > Math.Max(row.Stats[i].Min, row.Stats[i].Max))).Any())
+                warnings.Add($"{type.Name}: kept a value beyond the native roll of '{text}'.");
         if (!item.NativeMods && directMods.Count == 0 && item.Mods.Any(m => catalog.Mods.ByHash(m.Hash) is { } row
             && row.Stats.Select((s, i) => (Id: s.Name, Value: m.Values[i])).Any(s => s.Value != 0
                 && s.Id is "local_explicit_mod_effect_+%" or "local_prefix_mod_effect_+%" or "local_suffix_mod_effect_+%")))
@@ -572,6 +587,34 @@ static class PathOfBuildingItems
         if (title is not null) item = WithName(item, title, folder, warnings);
         if (exportedLevelRequirement is int required) item = item with { RequiredLevel = required };
         return (type, item);
+    }
+
+    // The server's rule inverted: for each stat it raises, the roll it shows as the exported value. Truncation can leave
+    // several such rolls (or, when the game rounded differently, none: then the nearest is kept with a warning); one in
+    // the mod's range is preferred, then the one closest to the exact quotient.
+    static ItemMod NativeRoll(ItemMod mod, ModCatalog.Mod row, ItemModStats.ModifierValueRule shown, string name, List<string> warnings)
+    {
+        var values = mod.Values.ToArray();
+        for (int i = 0; i < values.Length && i < row.Stats.Count; i++)
+        {
+            int displayed = values[i];
+            int? Shown(int roll) { var copy = values.ToArray(); copy[i] = roll; return shown(mod with { Values = copy }, row, i, 0); }
+            if (Shown(displayed) is null) continue;
+            const int probe = 1_000_000;
+            double factor = Shown(probe)!.Value / (double)probe, quotient = displayed / factor;
+            if (Math.Abs(factor) < 1e-3)
+            { warnings.Add($"{name}: no native roll of {row.Id} shows as {displayed}; kept the exported value."); continue; }
+            int width = (int)Math.Ceiling(1 / Math.Abs(factor)) + 2;
+            int low = Math.Min(row.Stats[i].Min, row.Stats[i].Max), high = Math.Max(row.Stats[i].Min, row.Stats[i].Max);
+            var best = Enumerable.Range((int)Math.Floor(quotient) - width, 2 * width + 2)
+                .Select(r => (Roll: r, Shown: Shown(r)!.Value))
+                .OrderBy(r => Math.Abs((long)r.Shown - displayed)).ThenBy(r => r.Roll < low || r.Roll > high)
+                .ThenBy(r => Math.Abs(r.Roll - quotient)).First();
+            if (best.Shown != displayed)
+                warnings.Add($"{name}: no native roll of {row.Id} shows exactly {displayed}; stored {best.Roll}, shown as {best.Shown}.");
+            values[i] = best.Roll;
+        }
+        return mod with { Values = values };
     }
 
     // PoB (Item:ParseRaw) puts a crafted line within the Implicits count into the item's enchantments; it writes
