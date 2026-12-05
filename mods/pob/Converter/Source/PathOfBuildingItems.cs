@@ -450,6 +450,10 @@ static class PathOfBuildingItems
             if (tags.Contains("vestigial")) item = item with { Vestigial = true };
         }
         if (implicitLines > 0 && !NativeSource.HasExactMods(definition)) throw new ArgumentException("the Implicits count exceeds the modifier lines");
+        // Tincture stats have no descriptions in client.db, and PoB shows their values raised by the tincture's quality
+        // (more effect) and its own increased effect, which the server applies again to the native rolls.
+        if (type.Class == "Tincture" && rawMods.Any(m => m.Enabled))
+            throw new PathOfBuildingUnsupportedException($"{type.Name}: tincture modifiers need the matching native poe.ninja snapshot (/pob file build.json); this client's stat descriptions do not cover them, and PoB shows their values raised by quality and increased effect");
         var mods = new List<(ItemMod Mod, bool Fractured)>(directMods);
         bool omittedModifiers = NativeSource.HasExactMods(definition);
         var unresolved = new List<(ParsedMod Line, string Reason)>();
