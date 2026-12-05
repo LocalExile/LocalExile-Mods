@@ -224,7 +224,7 @@ static class NativeSource
                 {
                     string modId = entry.GetProperty("id").GetString()!;
                     var mod = catalog.Mods.ById(modId) ?? throw new ArgumentException($"Native modifier '{modId}' is absent from this client.");
-                    var placement = section.Name == "crafted" ? mod.GenerationType == 10 ? ModSection.Enchant
+                    var placement = section.Name == "crafted" ? mod.Enchantment ? ModSection.Enchant
                         : mod.Domain == 42 ? ModSection.Implicit : ModSection.Explicit : target;
                     var stats = entry.GetProperty("stats");
                     // The supported client renamed Aylardex's single cosmetic stat. Its mod ID and

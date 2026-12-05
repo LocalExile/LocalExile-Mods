@@ -150,7 +150,7 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
     // Rare and magic explicit lines are prefixes and suffixes. A unique's own modifiers can share their wording.
     static bool SectionFits(ModCatalog.Mod mod, ModSection section, Item item) => section switch
     {
-        ModSection.Enchant => mod.GenerationType == 10,
+        ModSection.Enchant => mod.Enchantment,
         ModSection.Implicit => mod.GenerationType is not (1 or 2),
         ModSection.Explicit => item.Rarity == ItemRarity.Unique || mod.GenerationType is 1 or 2,
         _ => true,

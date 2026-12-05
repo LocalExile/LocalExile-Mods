@@ -45,9 +45,15 @@ sealed class ModCatalog(string folder = "data", bool ruthless = false)
             return weight;
         }
 
+        /// <summary>An enchantment: GenerationType 10, or a 3.29 talisman enchantment. The client keeps those as
+        /// GenerationType 3 rows whose only marker is the TalismanEnchant Id; they belong in the enchant list, which
+        /// Eyes of the Greatwolf's local_enchant_stat_magnitude_+% scales.</summary>
+        public bool Enchantment => GenerationType == 10 || TalismanEnchantment;
+        public bool TalismanEnchantment => GenerationType == 3 && Id.StartsWith("TalismanEnchant", StringComparison.Ordinal);
+
         /// <summary>The list a mod goes into when nothing else says so: prefixes and suffixes are explicit,
         /// enchantments enchants, everything else (base implicits, corruptions …) implicit.</summary>
-        public ModSection DefaultSection => GenerationType switch { 1 or 2 => ModSection.Explicit, 10 => ModSection.Enchant, _ => ModSection.Implicit };
+        public ModSection DefaultSection => Enchantment ? ModSection.Enchant : GenerationType is 1 or 2 ? ModSection.Explicit : ModSection.Implicit;
 
         /// <summary>The mod with a value per stat rolled in its range.</summary>
         public ItemMod Roll(ModSection section, Random random) =>

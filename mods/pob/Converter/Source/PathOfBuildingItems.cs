@@ -434,9 +434,7 @@ static class PathOfBuildingItems
             bool implicitSection = implicitLines-- > 0;
             if (tags.Contains("excluded"))
             {
-                var excludedSection = tags.Contains("enchant") ? ModSection.Enchant : tags.Contains("scourge") ? ModSection.Scourge
-                    : implicitSection || tags.Contains("implicit") ? ModSection.Implicit : ModSection.Explicit;
-                rawMods.Add(new("", excludedSection, false, false, false, 1, false));
+                rawMods.Add(new("", Section(tags, implicitSection), false, false, false, 1, false));
                 continue;
             }
             if (tags.Any(t => t is not ("crafted" or "fractured" or "implicit" or "enchant" or "scourge" or "prefix" or "suffix"
@@ -444,8 +442,7 @@ static class PathOfBuildingItems
                 throw new PathOfBuildingUnsupportedException($"unsupported modifier flags in '{raw}'");
             if (rangeValues.Length > 1) throw new ArgumentException($"multiple independent ranges in '{raw}'");
             double lineRange = rangeValues.Length == 0 ? 1 : rangeValues[0];
-            ModSection section = tags.Contains("enchant") ? ModSection.Enchant : tags.Contains("scourge") ? ModSection.Scourge
-                : implicitSection || tags.Contains("implicit") ? ModSection.Implicit : ModSection.Explicit;
+            ModSection section = Section(tags, implicitSection);
             rawMods.Add(new(line, section, tags.Contains("fractured"), tags.Contains("crafted"),
                 tags.Contains("prefix") || tags.Contains("suffix"), lineRange, HasInlineRange: rangeValues.Length > 0));
         }
@@ -577,6 +574,13 @@ static class PathOfBuildingItems
         return (type, item);
     }
 
+    // PoB (Item:ParseRaw) puts a crafted line within the Implicits count into the item's enchantments; it writes
+    // enchantments that way too, such as 3.29 talisman enchantments.
+    static ModSection Section(HashSet<string> tags, bool implicitSection) =>
+        tags.Contains("enchant") || implicitSection && tags.Contains("crafted") ? ModSection.Enchant
+        : tags.Contains("scourge") ? ModSection.Scourge
+        : implicitSection || tags.Contains("implicit") ? ModSection.Implicit : ModSection.Explicit;
+
     static (string Text, HashSet<string> Flags, double[] Ranges) ReadTags(string raw, int selectedVariant)
     {
         var flags = new HashSet<string>(StringComparer.Ordinal);
@@ -640,7 +644,7 @@ static class PathOfBuildingItems
         IEnumerable<ModCatalog.Mod> pool;
         if (line.Section == ModSection.Implicit && type.Implicits is { Count: > 0 }) pool = type.Implicits;
         else pool = catalog.Mods.All.Where(m =>
-            line.Section == ModSection.Enchant ? m.GenerationType == 10
+            line.Section == ModSection.Enchant ? m.GenerationType == 10 || m.TalismanEnchantment && type.Class == "Amulet"
             : line.Crafted ? m.Domain == 9 && m.GenerationType is 1 or 2
             : item.Rarity == ItemRarity.Unique ? m.Domain == type.ModDomain && m.GenerationType == 3
             : line.Section == ModSection.Implicit ? m.Domain == type.ModDomain && m.GenerationType == 3
