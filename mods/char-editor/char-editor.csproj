@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Character Editor: serves editor.html on loopback and edits the in-game character's items. Everything else is in
+       Directory.Build.props (Mod.props). -->
+
+  <ItemGroup>
+    <Compile Remove="tests/**;tools/**" />
+    <None Remove="tests/**;tools/**" />
+    <None Include="editor.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The "Extract icons" button runs the icon extractor's own code, with the checkout's Oodle decoder through Node. -->
+    <Compile Include="tools/IconExtractor/Dds.cs;tools/IconExtractor/Png.cs;tools/IconExtractor/IconExtraction.cs" />
+    <Compile Include="$(LocalExileDir)Tools/PoEDataExtractor/NodeOodleDecoder.cs" Link="NodeOodleDecoder.cs" />
+  </ItemGroup>
+
+</Project>

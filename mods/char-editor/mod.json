@@ -1,0 +1,14 @@
+{
+  "id": "char-editor",
+  "name": "Character Editor",
+  "description": "A live character editor at http://127.0.0.1:6113/ (loopback only): edit the equipment, inventory and gems of the character in game, add bases, uniques and gems, paste items copied in game and craft maps.",
+  "author": "mirekdev07",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.2-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ]
+}
