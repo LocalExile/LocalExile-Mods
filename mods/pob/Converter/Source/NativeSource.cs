@@ -232,9 +232,9 @@ static class NativeSource
                     string NativeKey(string key) => modId == "PowerChargeArtVariationUnique__1" && key == "power_charge_art_variation"
                         ? "power_charge_art_variation_aylardex" : key;
                     var namedStats = stats.EnumerateObject().ToDictionary(s => NativeKey(s.Name), s => s.Value);
-                    var values = mod.Stats.Select(s => namedStats.TryGetValue(s.Id, out var value) && value.TryGetInt32(out int v)
-                        ? v : throw new ArgumentException($"Native modifier '{modId}' omits integer stat '{s.Id}'.")).ToArray();
-                    if (namedStats.Any(s => !mod.Stats.Any(m => m.Id == s.Key)))
+                    var values = mod.Stats.Select(s => namedStats.TryGetValue(s.Name, out var value) && value.TryGetInt32(out int v)
+                        ? v : throw new ArgumentException($"Native modifier '{modId}' omits integer stat '{s.Name}'.")).ToArray();
+                    if (namedStats.Any(s => !mod.Stats.Any(m => m.Name == s.Key)))
                         throw new ArgumentException($"Native modifier '{modId}' has a different stat layout.");
                     native.Add(new(placement, mod.Hash, values));
                     if (section.Name == "fractured") fractured.Add(mod.Hash);

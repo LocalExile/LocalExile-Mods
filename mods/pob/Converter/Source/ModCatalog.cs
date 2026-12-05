@@ -9,12 +9,10 @@ using GameServer.Core.Protocol.Instance;
 /// </summary>
 sealed class ModCatalog(string folder = "data", bool ruthless = false)
 {
-    /// <summary>A stat of a mod: its Stats.dat Id, the Stat{n}Min / Stat{n}Max roll range, and Stats.dat IsLocal (the
-    /// stat changes the item it is on, not the character).</summary>
-    public sealed record ModStat(string Id, int Min, int Max, bool Local = false, bool Scalable = true)
-    {
-        public string Name => Id;
-    }
+    /// <summary>A stat of a mod: its client key (Stats.dat row + 1, the server's <see cref="Stat"/> constants) and
+    /// Stats.dat Id, the Stat{n}Min / Stat{n}Max roll range, and Stats.dat IsLocal (the stat changes the item it is on,
+    /// not the character). The same shape as the server's, so its linked item rules compile unchanged.</summary>
+    public sealed record ModStat(uint Id, string Name, int Min, int Max, bool Local = false, bool Scalable = true);
 
     /// <summary>A Mods.dat row. GenerationType 1 prefix, 2 suffix, 3 unique / base implicit, 10 enchantment …;
     /// Domain 1 items.</summary>
@@ -87,7 +85,7 @@ sealed class ModCatalog(string folder = "data", bool ruthless = false)
 
     /// <summary>"SpellDamageOnWeaponImplicitWand1 implicit: spell_damage_+% 10" for logs and /mods.</summary>
     public string Describe(ItemMod m) => ByHash(m.Hash) is { } mod
-        ? $"{mod.Id} {m.Section.ToString().ToLowerInvariant()}: " + string.Join(", ", mod.Stats.Select((s, i) => $"{s.Id} {(i < m.Values.Count ? m.Values[i] : 0)}"))
+        ? $"{mod.Id} {m.Section.ToString().ToLowerInvariant()}: " + string.Join(", ", mod.Stats.Select((s, i) => $"{s.Name} {(i < m.Values.Count ? m.Values[i] : 0)}"))
         : $"0x{m.Hash:x4} {m.Section.ToString().ToLowerInvariant()}: {string.Join(", ", m.Values)}";
 
     private static (List<Mod>, Dictionary<ushort, Mod>, Dictionary<string, Mod>) Load(string folder, bool ruthless)
@@ -99,6 +97,12 @@ sealed class ModCatalog(string folder = "data", bool ruthless = false)
         List<(string Id, bool Local, bool Scalable)> stats;
         using (var s = NativeData.Read(statsPath))
             stats = [.. s.RootElement.EnumerateArray().Select(r => (r.GetProperty("Id").GetString() ?? "", r.GetProperty("IsLocal").GetBoolean(), r.GetProperty("IsScalable").GetBoolean()))];
+        // The linked server rules name stats by the generated keys (Stat.g.cs): they must be this table's, as the
+        // Gateway checks at startup (StatCatalog.Checksum).
+        ulong checksum = 0xcbf29ce484222325;
+        foreach (byte b in System.Text.Encoding.UTF8.GetBytes(string.Join('\n', stats.Select(s => s.Id)))) checksum = (checksum ^ b) * 0x100000001b3;
+        if (checksum != Stat.Checksum)
+            throw new InvalidDataException("The client's Stats table differs from the server's Stat.g.cs; build the converter against the LocalExile checkout whose data it reads.");
         List<string> modTypes = [];
         if (NativeData.Exists(modTypePath))
             using (var t = NativeData.Read(modTypePath))
@@ -123,7 +127,7 @@ sealed class ModCatalog(string folder = "data", bool ruthless = false)
                 int key = k.GetInt32();
                 var (statId, local, scalable) = key < stats.Count ? stats[key] : ($"#{key}", false, false);
                 // Explicit zero is meaningful (for example disabled boss rarity bonuses); it must not fall back.
-                modStats.Add(new(statId, r.GetProperty($"Stat{i}Min{suffix}").GetInt32(), r.GetProperty($"Stat{i}Max{suffix}").GetInt32(), local, scalable));
+                modStats.Add(new((uint)key + 1, statId, r.GetProperty($"Stat{i}Min{suffix}").GetInt32(), r.GetProperty($"Stat{i}Max{suffix}").GetInt32(), local, scalable));
             }
             rows.Add(new Mod(rows.Count, r.GetProperty("Id").GetString() ?? "", (ushort)r.GetProperty("HASH16").GetInt32(),
                 r.GetProperty("Name").GetString() ?? "", r.GetProperty("Domain").GetInt32(), r.GetProperty("GenerationType").GetInt32(),

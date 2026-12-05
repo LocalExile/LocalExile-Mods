@@ -50,26 +50,26 @@ static class NativeModText
         var result = new List<Pattern>();
         foreach (var mod in new ModCatalog("data").All)
         {
-            var positions = mod.Stats.Select((s, i) => (s.Id, i)).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Last().i);
+            var positions = mod.Stats.Select((s, i) => (Id: s.Name, i)).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Last().i);
             var states = new List<State> { new(mod.Stats.Select(s => Math.Min(s.Min, s.Max)).ToArray(), mod.Stats.Select(s => Math.Max(s.Min, s.Max)).ToArray(), [], [], []) };
             foreach (var stat in mod.Stats)
             {
                 var next = new List<State>();
                 foreach (var state in states)
                 {
-                    if (state.Done.Contains(stat.Id)) { next.Add(state); continue; }
-                    int at = positions[stat.Id];
-                    if (stat.Id is "local_jewel_effect_base_radius" or "dummy_stat_display_nothing" or "number_of_stackable_unique_jewels"
+                    if (state.Done.Contains(stat.Name)) { next.Add(state); continue; }
+                    int at = positions[stat.Name];
+                    if (stat.Name is "local_jewel_effect_base_radius" or "dummy_stat_display_nothing" or "number_of_stackable_unique_jewels"
                         && state.Low[at] == state.High[at])
                     {
-                        next.Add(state with { Done = new HashSet<string>(state.Done) { stat.Id } });
+                        next.Add(state with { Done = new HashSet<string>(state.Done) { stat.Name } });
                         continue;
                     }
                     // Radius is an item property, not a modifier line. Zero stats remain in the mod,
                     // but are hidden only if the client has no matching display variant for them.
-                    bool hidden = state.Low[at] == state.High[at] && (stat.Id == "local_jewel_effect_base_radius" || state.Low[at] == 0);
+                    bool hidden = state.Low[at] == state.High[at] && (stat.Name == "local_jewel_effect_base_radius" || state.Low[at] == 0);
                     bool rendered = false;
-                    foreach (var description in byStat[stat.Id])
+                    foreach (var description in byStat[stat.Name])
                     {
                         foreach (var variant in description.Variants)
                         {
@@ -92,7 +92,7 @@ static class NativeModText
                         }
                         if (rendered) break;
                     }
-                    if (!rendered && hidden) next.Add(state with { Done = new HashSet<string>(state.Done) { stat.Id } });
+                    if (!rendered && hidden) next.Add(state with { Done = new HashSet<string>(state.Done) { stat.Name } });
                 }
                 states = next;
                 if (states.Count == 0) break;

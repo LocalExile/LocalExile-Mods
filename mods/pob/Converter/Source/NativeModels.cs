@@ -96,18 +96,16 @@ static class CharacterSaves
             RequiredLevel = item.RequiredLevel, RelicStyle = item.RelicStyle, Vestigial = item.Vestigial };
 }
 
-static class Stat
-{
-    public const string LocalEnchantStatMagnitudePlusPct = "local_enchant_stat_magnitude_+%";
-}
 static class ItemModStats
 {
     public delegate int? ModifierValueRule(ItemMod mod, ModCatalog.Mod row, int statIndex, long ordinaryEffect);
+    // The server adds mods that modules resolve at runtime; an exported item has only its own.
+    public static IReadOnlyList<ItemMod> AllMods(Item item) => item.Mods;
     public static Dictionary<string, int> Local(Item item, ModCatalog mods)
     {
         var result = new Dictionary<string, int>();
         long All(string id) => item.Mods.Sum(m => mods.ByHash(m.Hash) is { } row
-            ? row.Stats.Select((s, i) => s.Id == id ? (long)m.Values[i] : 0).Sum() : 0);
+            ? row.Stats.Select((s, i) => s.Name == id ? (long)m.Values[i] : 0).Sum() : 0);
         long explicitEffect = All("local_explicit_mod_effect_+%"), prefix = All("local_prefix_mod_effect_+%"), suffix = All("local_suffix_mod_effect_+%");
         var rule = GameServer.Modules.Game.HeistModifierMagnitudes.For(item, mods);
         foreach (var mod in item.Mods)
@@ -117,7 +115,7 @@ static class ItemModStats
                     {
                         long pct = mod.Section != ModSection.Explicit ? 0 : explicitEffect
                             + (row.GenerationType == 1 ? prefix : row.GenerationType == 2 ? suffix : 0);
-                        string id = row.Stats[i].Id;
+                        string id = row.Stats[i].Name;
                         int value = id is "local_explicit_mod_effect_+%" or "local_prefix_mod_effect_+%" or "local_suffix_mod_effect_+%"
                             ? mod.Values[i] : rule?.Invoke(mod, row, i, pct)
                                 ?? (int)Math.Clamp(Math.Floor((decimal)mod.Values[i] * (100 + pct) / 100), int.MinValue, int.MaxValue);

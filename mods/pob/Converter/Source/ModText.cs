@@ -138,7 +138,7 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
     }
 
     // A modifier's Domain says which items it belongs to; 9 is the crafting bench's. Wording alone can repeat across them.
-    static int DomainFit(ModCatalog.Mod mod, ItemCatalog.BaseType type) => mod.Domain == 42 && mod.Stats.Any(s => s.Id == "local_maximum_sockets_+") ? 3 : mod.Domain == type.ModDomain ? 2 : mod.Domain is 9 or 41 ? 1 : 0;
+    static int DomainFit(ModCatalog.Mod mod, ItemCatalog.BaseType type) => mod.Domain == 42 && mod.Stats.Any(s => s.Name == "local_maximum_sockets_+") ? 3 : mod.Domain == type.ModDomain ? 2 : mod.Domain is 9 or 41 ? 1 : 0;
 
     // Weapons, armour and flasks carry their own local stats. Elsewhere the same wording is the global stat.
     static int LocalFit(ModCatalog.Mod mod, ItemCatalog.BaseType type)

@@ -24,7 +24,7 @@ static class ItemSend
     /// <summary>Catalogue completion retains exported rolls; only missing fixed-value native stats can be inferred.</summary>
     internal static Item Completed(Item item, ItemCatalog.BaseType type, UniqueDefinition unique, ModCatalog mods, List<string> warnings)
     {
-        HashSet<string> Stats(ModCatalog.Mod mod) => [.. mod.Stats.Select(s => s.Id)];
+        HashSet<string> Stats(ModCatalog.Mod mod) => [.. mod.Stats.Select(s => s.Name)];
         var parsed = item.Mods.ToList();
         ItemMod Resolve(ModCatalog.Mod mod, ModSection section)
         {
@@ -36,8 +36,8 @@ static class ItemSend
                 return new(section, mod.Hash, [.. mod.Stats.Select(s => s.Max)]);
             }
             parsed.Remove(match);
-            var values = mods.ByHash(match.Hash)!.Stats.Select((s, i) => (s.Id, Value: match.Values[i])).ToDictionary(s => s.Id, s => s.Value);
-            return new(section, mod.Hash, [.. mod.Stats.Select(s => values[s.Id])]);
+            var values = mods.ByHash(match.Hash)!.Stats.Select((s, i) => (Id: s.Name, Value: match.Values[i])).ToDictionary(s => s.Id, s => s.Value);
+            return new(section, mod.Hash, [.. mod.Stats.Select(s => values[s.Name])]);
         }
         var implicits = (type.Implicits ?? []).Select(m => Resolve(m, ModSection.Implicit)).ToList();
         var explicits = unique.Mods.Select(id => mods.ById(id)

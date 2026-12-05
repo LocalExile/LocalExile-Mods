@@ -533,7 +533,7 @@ static class PathOfBuildingItems
             item = item with { Quality = checked((byte)catalystQuality.Value), AlternateQualityType = qualityType };
         }
         if (!item.NativeMods && directMods.Count == 0 && item.Mods.Any(m => catalog.Mods.ByHash(m.Hash) is { } row
-            && row.Stats.Select((s, i) => (s.Id, Value: m.Values[i])).Any(s => s.Value != 0
+            && row.Stats.Select((s, i) => (Id: s.Name, Value: m.Values[i])).Any(s => s.Value != 0
                 && s.Id is "local_explicit_mod_effect_+%" or "local_prefix_mod_effect_+%" or "local_suffix_mod_effect_+%")))
             throw new PathOfBuildingUnsupportedException($"{type.Name}: the export shows already-scaled affixes; an exact native item snapshot is required to recover its original rolls without applying modifier magnitudes twice");
         item = WithHiddenDefenceMod(item, type, title, catalog.Mods);
@@ -616,7 +616,7 @@ static class PathOfBuildingItems
             throw new ArgumentException($"unique '{title}' does not match this native base");
         var mod = mods.ById(identity.Mod);
         if (mod is null || mod.Stats.Count != 1
-            || mod.Stats[0].Id != "local_unique_tabula_rasa_no_requirement_or_energy_shield"
+            || mod.Stats[0].Name != "local_unique_tabula_rasa_no_requirement_or_energy_shield"
             || mod.Stats[0].Min != 1 || mod.Stats[0].Max != 1)
             throw new ArgumentException($"the hidden defence modifier for '{title}' is unavailable in this client's data");
         return item.Mods.Any(m => m.Hash == mod.Hash) ? item
@@ -642,12 +642,12 @@ static class PathOfBuildingItems
             : line.Section == ModSection.Implicit ? m.Domain == type.ModDomain && m.GenerationType == 3
             : m.Domain == type.ModDomain && m.GenerationType is 1 or 2 && m.Level <= item.ItemLevel && m.WeightFor(type.Tags) > 0);
         var candidates = pool.Where(m => m.Stats.Count == values.Count
-            && m.Stats.All(s => values.Any(v => v.Id == s.Id && v.Value >= Math.Min(s.Min, s.Max) && v.Value <= Math.Max(s.Min, s.Max))))
+            && m.Stats.All(s => values.Any(v => v.Id == s.Name && v.Value >= Math.Min(s.Min, s.Max) && v.Value <= Math.Max(s.Min, s.Max))))
             .OrderBy(m => m.Stats.Sum(s => (long)Math.Abs(s.Max - s.Min))).ThenByDescending(m => m.Level).ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
         if (candidates.Length == 0)
             throw new PathOfBuildingUnsupportedException($"no native modifier with matching stats and rolls for '{line.Text}' on {type.Name} at item level {item.ItemLevel}");
         var chosen = candidates[0];
-        return new(line.Section, chosen.Hash, [.. chosen.Stats.Select(s => values.Single(v => v.Id == s.Id).Value)]);
+        return new(line.Section, chosen.Hash, [.. chosen.Stats.Select(s => values.Single(v => v.Id == s.Name).Value)]);
     }
 
     // Deliberately bounded: these unambiguous English descriptions map to native Stats.dat keys. Complex/conditional
