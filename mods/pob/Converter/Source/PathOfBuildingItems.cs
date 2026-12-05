@@ -16,7 +16,7 @@ static class PathOfBuildingItems
 
     sealed record Equipped(byte Row, byte X, ItemCatalog.BaseType Type, Item Item, string Slot);
     sealed record ParsedMod(string Text, ModSection Section, bool Fractured, bool Crafted, bool Derived, double Range,
-        bool Enabled = true, bool HasInlineRange = false);
+        bool Enabled = true, bool HasInlineRange = false, int? Eldritch = null, bool Vestigial = false);
     sealed record StatValue(string Id, int Value);
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     static readonly Regex Tags = new(@"\{([^}:]+)(?::([^}]+))?\}", RegexOptions.CultureInvariant);
@@ -257,6 +257,10 @@ static class PathOfBuildingItems
             throw new PathOfBuildingUnsupportedException($"base '{baseName}' is unknown or unsupported in this client's data");
         if (bases.Length > 1)
         {
+            // Two bases can share a name (Greatwolf Talisman: Talisman4 and TalismanGreatwolf). A unique is on a base
+            // its rows in the server's unique catalogue name: where the server itself rolls it.
+            if (rarity == ItemRarity.Unique && title is not null && ItemSend.UniqueBases(folder, title) is { Count: > 0 } named
+                && bases.Where(b => named.Contains(b.Id)).ToArray() is { Length: > 0 } owned) bases = owned;
             bases = NativeSource.IdentifyBases(definition, bases, folder);
             // Two-Toned Boots have three distinct native bases with the same display name.
             // Their actual defence families identify the base even when corruption replaced its implicits.
@@ -430,26 +434,31 @@ static class PathOfBuildingItems
             bool implicitSection = implicitLines-- > 0;
             if (tags.Contains("excluded"))
             {
-                var excludedSection = tags.Contains("enchant") ? ModSection.Enchant : tags.Contains("scourge") ? ModSection.Scourge
-                    : implicitSection || tags.Contains("implicit") ? ModSection.Implicit : ModSection.Explicit;
-                rawMods.Add(new("", excludedSection, false, false, false, 1, false));
+                rawMods.Add(new("", Section(tags, implicitSection), false, false, false, 1, false));
                 continue;
             }
             if (tags.Any(t => t is not ("crafted" or "fractured" or "implicit" or "enchant" or "scourge" or "prefix" or "suffix"
-                or "exarch" or "eater" or "mutated" or "crucible")))
+                or "exarch" or "eater" or "mutated" or "crucible" or "vestigial")))
                 throw new PathOfBuildingUnsupportedException($"unsupported modifier flags in '{raw}'");
             if (rangeValues.Length > 1) throw new ArgumentException($"multiple independent ranges in '{raw}'");
             double lineRange = rangeValues.Length == 0 ? 1 : rangeValues[0];
-            ModSection section = tags.Contains("enchant") ? ModSection.Enchant : tags.Contains("scourge") ? ModSection.Scourge
-                : implicitSection || tags.Contains("implicit") ? ModSection.Implicit : ModSection.Explicit;
+            ModSection section = Section(tags, implicitSection);
             rawMods.Add(new(line, section, tags.Contains("fractured"), tags.Contains("crafted"),
-                tags.Contains("prefix") || tags.Contains("suffix"), lineRange, HasInlineRange: rangeValues.Length > 0));
+                tags.Contains("prefix") || tags.Contains("suffix"), lineRange, HasInlineRange: rangeValues.Length > 0,
+                Eldritch: tags.Contains("exarch") ? 28 : tags.Contains("eater") ? 29 : null, Vestigial: tags.Contains("vestigial")));
+            // A vestigial implicit makes the item vestigial (PoB Item:ParseRaw), as a native snapshot's flag does.
+            if (tags.Contains("vestigial")) item = item with { Vestigial = true };
         }
         if (implicitLines > 0 && !NativeSource.HasExactMods(definition)) throw new ArgumentException("the Implicits count exceeds the modifier lines");
+        // Tincture stats have no descriptions in client.db, and PoB shows their values raised by the tincture's quality
+        // (more effect) and its own increased effect, which the server applies again to the native rolls.
+        if (type.Class == "Tincture" && rawMods.Any(m => m.Enabled))
+            throw new PathOfBuildingUnsupportedException($"{type.Name}: tincture modifiers need the matching native poe.ninja snapshot (/pob file build.json); this client's stat descriptions do not cover them, and PoB shows their values raised by quality and increased effect");
         var mods = new List<(ItemMod Mod, bool Fractured)>(directMods);
         bool omittedModifiers = NativeSource.HasExactMods(definition);
         var unresolved = new List<(ParsedMod Line, string Reason)>();
         var translated = new List<(ParsedMod Line, ItemMod Mod)>();
+        var beyond = new List<(ItemMod Mod, string Text)>();
         int modIndex = 0;
         // PoB ItemsTab:Load numbers the separate modifier lists, including inactive variant lines.
         foreach (var rawMod in rawMods.OrderBy(m => m.Section switch
@@ -480,13 +489,12 @@ static class PathOfBuildingItems
         {
             // Translated lines are offered too: one of them can be a line of a hybrid whose other lines are unresolved.
             var texts = unresolved.Select(u => u.Line).Concat(translated.Select(t => t.Line))
-                .Select(l => new ModText.Line(l.Section, l.Text)).ToArray();
+                .Select(l => new ModText.Line(l.Section, l.Text, l.Eldritch, l.Vestigial)).ToArray();
             var found = ModText.Embedded.Resolve(texts, type, item, catalog.Mods).Where(f => f.Lines.Any(i => i < unresolved.Count)).ToArray();
             foreach (var match in found)
             {
                 mods.Add((match.Mod, match.Lines.Any(i => i < unresolved.Count ? unresolved[i].Line.Fractured : translated[i - unresolved.Count].Line.Fractured)));
-                if (match.OutsideRoll)
-                    warnings.Add($"{type.Name}: kept a value beyond the native roll of '{string.Join(", ", match.Lines.Select(i => texts[i].Text))}'.");
+                if (match.OutsideRoll) beyond.Add((match.Mod, string.Join(", ", match.Lines.Select(i => texts[i].Text))));
             }
             var named = found.SelectMany(f => f.Lines).ToHashSet();
             for (int i = 0; i < unresolved.Count; i++)
@@ -532,8 +540,23 @@ static class PathOfBuildingItems
                 throw new PathOfBuildingUnsupportedException($"{type.Name}: catalyst identity and quality must both map to this client's quality table");
             item = item with { Quality = checked((byte)catalystQuality.Value), AlternateQualityType = qualityType };
         }
+        // PoB shows the values of modifier lines already raised by catalyst quality and the item's own enchantment and
+        // implicit magnitude stats. The server raises the stored rolls by that rule (HeistModifierMagnitudes), so store
+        // the rolls it shows as exported. Prefix/Suffix ids carry native rolls already.
+        var nativeRolls = new Dictionary<ItemMod, ItemMod>(ReferenceEqualityComparer.Instance);
+        if (!item.NativeMods && GameServer.Modules.Game.HeistModifierMagnitudes.For(item, catalog.Mods) is { } shown)
+        {
+            var exact = new HashSet<ItemMod>(directMods.Select(d => d.Mod), ReferenceEqualityComparer.Instance);
+            foreach (var mod in item.Mods)
+                if (!exact.Contains(mod) && catalog.Mods.ByHash(mod.Hash) is { } row) nativeRolls[mod] = NativeRoll(mod, row, shown, type.Name, warnings);
+            item = item with { Mods = [.. item.Mods.Select(m => nativeRolls.GetValueOrDefault(m, m))] };
+        }
+        foreach (var (mod, text) in beyond)
+            if (catalog.Mods.ByHash(mod.Hash) is { } row && nativeRolls.GetValueOrDefault(mod, mod).Values
+                .Where((v, i) => i < row.Stats.Count && (v < Math.Min(row.Stats[i].Min, row.Stats[i].Max) || v > Math.Max(row.Stats[i].Min, row.Stats[i].Max))).Any())
+                warnings.Add($"{type.Name}: kept a value beyond the native roll of '{text}'.");
         if (!item.NativeMods && directMods.Count == 0 && item.Mods.Any(m => catalog.Mods.ByHash(m.Hash) is { } row
-            && row.Stats.Select((s, i) => (s.Id, Value: m.Values[i])).Any(s => s.Value != 0
+            && row.Stats.Select((s, i) => (Id: s.Name, Value: m.Values[i])).Any(s => s.Value != 0
                 && s.Id is "local_explicit_mod_effect_+%" or "local_prefix_mod_effect_+%" or "local_suffix_mod_effect_+%")))
             throw new PathOfBuildingUnsupportedException($"{type.Name}: the export shows already-scaled affixes; an exact native item snapshot is required to recover its original rolls without applying modifier magnitudes twice");
         item = WithHiddenDefenceMod(item, type, title, catalog.Mods);
@@ -572,6 +595,41 @@ static class PathOfBuildingItems
         if (exportedLevelRequirement is int required) item = item with { RequiredLevel = required };
         return (type, item);
     }
+
+    // The server's rule inverted: for each stat it raises, the roll it shows as the exported value. Truncation can leave
+    // several such rolls (or, when the game rounded differently, none: then the nearest is kept with a warning); one in
+    // the mod's range is preferred, then the one closest to the exact quotient.
+    static ItemMod NativeRoll(ItemMod mod, ModCatalog.Mod row, ItemModStats.ModifierValueRule shown, string name, List<string> warnings)
+    {
+        var values = mod.Values.ToArray();
+        for (int i = 0; i < values.Length && i < row.Stats.Count; i++)
+        {
+            int displayed = values[i];
+            int? Shown(int roll) { var copy = values.ToArray(); copy[i] = roll; return shown(mod with { Values = copy }, row, i, 0); }
+            if (Shown(displayed) is null) continue;
+            const int probe = 1_000_000;
+            double factor = Shown(probe)!.Value / (double)probe, quotient = displayed / factor;
+            if (Math.Abs(factor) < 1e-3)
+            { warnings.Add($"{name}: no native roll of {row.Id} shows as {displayed}; kept the exported value."); continue; }
+            int width = (int)Math.Ceiling(1 / Math.Abs(factor)) + 2;
+            int low = Math.Min(row.Stats[i].Min, row.Stats[i].Max), high = Math.Max(row.Stats[i].Min, row.Stats[i].Max);
+            var best = Enumerable.Range((int)Math.Floor(quotient) - width, 2 * width + 2)
+                .Select(r => (Roll: r, Shown: Shown(r)!.Value))
+                .OrderBy(r => Math.Abs((long)r.Shown - displayed)).ThenBy(r => r.Roll < low || r.Roll > high)
+                .ThenBy(r => Math.Abs(r.Roll - quotient)).First();
+            if (best.Shown != displayed)
+                warnings.Add($"{name}: no native roll of {row.Id} shows exactly {displayed}; stored {best.Roll}, shown as {best.Shown}.");
+            values[i] = best.Roll;
+        }
+        return mod with { Values = values };
+    }
+
+    // PoB (Item:ParseRaw) puts a crafted line within the Implicits count into the item's enchantments; it writes
+    // enchantments that way too, such as 3.29 talisman enchantments.
+    static ModSection Section(HashSet<string> tags, bool implicitSection) =>
+        tags.Contains("enchant") || implicitSection && tags.Contains("crafted") ? ModSection.Enchant
+        : tags.Contains("scourge") ? ModSection.Scourge
+        : implicitSection || tags.Contains("implicit") ? ModSection.Implicit : ModSection.Explicit;
 
     static (string Text, HashSet<string> Flags, double[] Ranges) ReadTags(string raw, int selectedVariant)
     {
@@ -616,7 +674,7 @@ static class PathOfBuildingItems
             throw new ArgumentException($"unique '{title}' does not match this native base");
         var mod = mods.ById(identity.Mod);
         if (mod is null || mod.Stats.Count != 1
-            || mod.Stats[0].Id != "local_unique_tabula_rasa_no_requirement_or_energy_shield"
+            || mod.Stats[0].Name != "local_unique_tabula_rasa_no_requirement_or_energy_shield"
             || mod.Stats[0].Min != 1 || mod.Stats[0].Max != 1)
             throw new ArgumentException($"the hidden defence modifier for '{title}' is unavailable in this client's data");
         return item.Mods.Any(m => m.Hash == mod.Hash) ? item
@@ -636,18 +694,19 @@ static class PathOfBuildingItems
         IEnumerable<ModCatalog.Mod> pool;
         if (line.Section == ModSection.Implicit && type.Implicits is { Count: > 0 }) pool = type.Implicits;
         else pool = catalog.Mods.All.Where(m =>
-            line.Section == ModSection.Enchant ? m.GenerationType == 10
+            line.Section == ModSection.Enchant ? m.GenerationType == 10 || m.TalismanEnchantment && type.Class == "Amulet"
             : line.Crafted ? m.Domain == 9 && m.GenerationType is 1 or 2
             : item.Rarity == ItemRarity.Unique ? m.Domain == type.ModDomain && m.GenerationType == 3
             : line.Section == ModSection.Implicit ? m.Domain == type.ModDomain && m.GenerationType == 3
             : m.Domain == type.ModDomain && m.GenerationType is 1 or 2 && m.Level <= item.ItemLevel && m.WeightFor(type.Tags) > 0);
-        var candidates = pool.Where(m => m.Stats.Count == values.Count
-            && m.Stats.All(s => values.Any(v => v.Id == s.Id && v.Value >= Math.Min(s.Min, s.Max) && v.Value <= Math.Max(s.Min, s.Max))))
+        // A vestigial line is a Divergent mod, and only it is.
+        var candidates = pool.Where(m => m.Vestigial == line.Vestigial && m.Stats.Count == values.Count
+            && m.Stats.All(s => values.Any(v => v.Id == s.Name && v.Value >= Math.Min(s.Min, s.Max) && v.Value <= Math.Max(s.Min, s.Max))))
             .OrderBy(m => m.Stats.Sum(s => (long)Math.Abs(s.Max - s.Min))).ThenByDescending(m => m.Level).ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
         if (candidates.Length == 0)
             throw new PathOfBuildingUnsupportedException($"no native modifier with matching stats and rolls for '{line.Text}' on {type.Name} at item level {item.ItemLevel}");
         var chosen = candidates[0];
-        return new(line.Section, chosen.Hash, [.. chosen.Stats.Select(s => values.Single(v => v.Id == s.Id).Value)]);
+        return new(line.Section, chosen.Hash, [.. chosen.Stats.Select(s => values.Single(v => v.Id == s.Name).Value)]);
     }
 
     // Deliberately bounded: these unambiguous English descriptions map to native Stats.dat keys. Complex/conditional

@@ -11,7 +11,9 @@ using GameServer.Core.Protocol.Instance;
 /// </summary>
 sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
 {
-    internal sealed record Line(ModSection Section, string Text);
+    /// <param name="Eldritch">The Mods.dat GenerationType of the Eldritch implicit PoB's tag names: {exarch} 28, {eater} 29.</param>
+    /// <param name="Vestigial">PoB's {vestigial} tag: a 3.29 vestigial implicit.</param>
+    internal sealed record Line(ModSection Section, string Text, int? Eldritch = null, bool Vestigial = false);
 
     /// <summary>A modifier for these indices of the given lines. OutsideRoll: a value beyond the native roll, which
     /// catalysts and magnitude modifiers can cause; the value is kept.</summary>
@@ -119,7 +121,7 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
         // What a modifier does outranks how well its roll fits: "+397 to Armour" on a body armour is the item's own armour
         // even when a catalyst lifts it past every local roll, and an in-range global armour stat would be a different item.
         foreach (var candidate in candidates.OrderByDescending(c => DomainFit(c.Mod, type) > 0 ? c.Lines.Length : 0).ThenByDescending(c => DomainFit(c.Mod, type)).ThenByDescending(c => c.Lines.Length).ThenByDescending(c => LocalFit(c.Mod, type))
-            .ThenByDescending(c => SectionFits(c.Mod, c.Section, item))
+            .ThenByDescending(c => SectionFits(c.Mod, c.Section, item)).ThenByDescending(c => TagFit(c, lines)).ThenByDescending(c => ImplicitFit(c, type, item))
             .ThenBy(c => c.Outside).ThenByDescending(c => c.Lines.Length).ThenBy(c => c.Distance)
             .ThenBy(c => c.Mod.Stats.Sum(s => (long)Math.Abs(s.Max - s.Min)))
             .ThenByDescending(c => c.Mod.WeightFor(type.Tags) > 0).ThenByDescending(c => c.Mod.Level).ThenBy(c => c.Mod.Id, StringComparer.Ordinal))
@@ -137,8 +139,9 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
         return result;
     }
 
-    // A modifier's Domain says which items it belongs to; 9 is the crafting bench's. Wording alone can repeat across them.
-    static int DomainFit(ModCatalog.Mod mod, ItemCatalog.BaseType type) => mod.Domain == 42 && mod.Stats.Any(s => s.Id == "local_maximum_sockets_+") ? 3 : mod.Domain == type.ModDomain ? 2 : mod.Domain is 9 or 41 ? 1 : 0;
+    // A modifier's Domain says which items it belongs to; 9 is the crafting bench's, 28 Jun's unveiled modifiers'. Wording
+    // alone can repeat across them.
+    static int DomainFit(ModCatalog.Mod mod, ItemCatalog.BaseType type) => mod.Domain == 42 && mod.Stats.Any(s => s.Name == "local_maximum_sockets_+") ? 3 : mod.Domain == type.ModDomain ? 2 : mod.Domain is 9 or 28 or 41 ? 1 : 0;
 
     // Weapons, armour and flasks carry their own local stats. Elsewhere the same wording is the global stat.
     static int LocalFit(ModCatalog.Mod mod, ItemCatalog.BaseType type)
@@ -150,11 +153,28 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
     // Rare and magic explicit lines are prefixes and suffixes. A unique's own modifiers can share their wording.
     static bool SectionFits(ModCatalog.Mod mod, ModSection section, Item item) => section switch
     {
-        ModSection.Enchant => mod.GenerationType == 10,
+        ModSection.Enchant => mod.Enchantment,
         ModSection.Implicit => mod.GenerationType is not (1 or 2),
         ModSection.Explicit => item.Rarity == ItemRarity.Unique || mod.GenerationType is 1 or 2,
         _ => true,
     };
+
+    // PoB tags Eldritch implicits and 3.29 vestigial implicits, so an untagged line is neither (BlockPercentEldritchImplicit1
+    // and the corruption V2BlockChanceCorrupted read alike, and so do a unique's own modifiers and their Divergent copies).
+    static int TagFit(Candidate candidate, IReadOnlyList<Line> lines)
+    {
+        int? eldritch = candidate.Lines.Select(i => lines[i].Eldritch).FirstOrDefault(e => e is not null);
+        bool vestigial = candidate.Lines.Any(i => lines[i].Vestigial);
+        if (candidate.Mod.GenerationType is 28 or 29 || eldritch is not null) return eldritch == candidate.Mod.GenerationType ? 1 : -1;
+        if (candidate.Mod.Vestigial || vestigial) return candidate.Mod.Vestigial && vestigial ? 1 : -1;
+        return 0;
+    }
+
+    // An untagged implicit line is the base's own implicit or, on a corrupted item, most likely its corruption implicit:
+    // values raised by catalyst quality can leave both outside their native range.
+    static int ImplicitFit(Candidate candidate, ItemCatalog.BaseType type, Item item) =>
+        candidate.Section != ModSection.Implicit ? 0 : type.Implicits?.Contains(candidate.Mod) == true ? 2
+        : item.Corrupted && candidate.Mod.GenerationType == 5 ? 1 : 0;
 
     static Candidate? Match(Entry entry, ModCatalog.Mod mod, ModSection section, IReadOnlyList<Line> lines, IReadOnlySet<int> excluded)
     {

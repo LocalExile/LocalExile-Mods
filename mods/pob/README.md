@@ -2,7 +2,7 @@
 
 Optional Path of Building import front end for LocalExile. It is a normal global mod: `IMod`, `mod.json`, host-managed settings and hot reload. It uses the public SDK and Gateway `GameEvents`; it is absent from server modules, league lists and normal server releases.
 
-1.0.8 works with LocalExile **0.6.0-beta**, **0.6.1-beta**, **0.7.0-beta** and **0.7.1-beta** (the same code as 1.0.5, which requires 0.6.0-beta for `Player`); 1.0.2-1.0.4 worked with **0.4.3-beta** to **0.5.2-beta**; its converter contract is unchanged since 1.0.2. The strict converter source in `Converter/` needs **0.5.2-beta** or later, the first release with native item properties and game-owned import validation (LocalExile/LocalExile#1013): an older server refuses the builds it prepares.
+1.0.9 works with LocalExile **0.6.0-beta**, **0.6.1-beta**, **0.7.0-beta**, **0.7.1-beta** and **0.7.2-beta** (the frontend is the same code as 1.0.5, which requires 0.6.0-beta for `Player`; 1.0.9 changes only the converter source); 1.0.2-1.0.4 worked with **0.4.3-beta** to **0.5.2-beta**; its converter contract is unchanged since 1.0.2. The strict converter source in `Converter/` builds against **0.6.0-beta** or later: it compiles the server's own item rules with its generated stat keys (`Stat.g.cs`). Native item properties and game-owned import validation date from 0.5.2-beta (LocalExile/LocalExile#1013); an older server refuses the builds it prepares.
 
 ## Installation and commands
 
@@ -54,7 +54,8 @@ Version 1.0.4 corrects the native cluster-jewel theme index. Builds imported wit
 to be imported again to repair their saved cluster jewels; updating the frontend alone does not rewrite them.
 
 `Converter/PobImport.csproj` builds the separate, operator-configured .NET 10 converter from source.
-It requires LocalExile 0.5.2-beta or later (LocalExile/LocalExile#1013) for native item properties and game-owned import validation.
+It builds against a LocalExile 0.6.0-beta or later checkout, whose `Stat.g.cs` must match the Stats table in that checkout's `data/client.db`
+(the converter refuses a mismatch, as the Gateway does at startup).
 The frontend release does not automatically build, install or run this source project.
 
 From this repository root, a build for an existing LocalExile checkout is:
@@ -73,6 +74,12 @@ Intangibility, Memory Strands, foil/vestigial state, level requirements, ordinar
 secondary ascendancy, bandit intent and native passive overrides. Unresolvable item/gem/passive data fails
 preparation instead of producing a partial character or substituting maximum rolls.
 Native properties and selected effects being retained does not establish complete combat parity.
+PoB text shows modifier values already raised by catalyst quality and an item's own enchantment or implicit
+magnitude modifiers (Eyes of the Greatwolf); the converter stores the native rolls that the server's own rule
+(`HeistModifierMagnitudes`) shows as those values, so they are not raised twice. A `{vestigial}` line is the item's
+3.29 vestigial implicit (a Divergent mod) and makes the item vestigial; untagged lines never match Divergent mods.
+A tincture with modifiers needs its native snapshot: the client's stat descriptions do not cover tincture stats, and
+PoB shows their values raised by the tincture's quality and increased effect.
 
 PoB text sometimes omits raw affix rolls, physical gem positions or transformed item state.
 `/pob file build.json` accepts the original native poe.ninja snapshot, including its matching `pob` code,

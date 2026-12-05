@@ -89,9 +89,9 @@ static class IndexedMods
                 values = new() { [$"local_random_support_gem_index{suffix}"] = supportIndex, [$"local_random_support_gem_level{suffix}"] = level };
             }
             if (id is null || values is null || used.Contains(id) || mods.ById(id) is not { } mod
-                || mod.Stats.Any(s => !values.ContainsKey(s.Id))) continue;
+                || mod.Stats.Any(s => !values.ContainsKey(s.Name))) continue;
             // Out-of-roll levels can be retained, but an index must always name an actual native entry.
-            int[] native = [.. mod.Stats.Select(s => values[s.Id])];
+            int[] native = [.. mod.Stats.Select(s => values[s.Name])];
             bool outside = mod.Stats.Where((s, n) => native[n] < Math.Min(s.Min, s.Max) || native[n] > Math.Max(s.Min, s.Max)).Any();
             used.Add(id);
             result.Add(new(new(line.Section, mod.Hash, native), [i], outside));

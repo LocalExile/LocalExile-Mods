@@ -10,6 +10,7 @@
     <Compile Include="$(LocalExileDir)src/GameServer.Gateway/Item/StatDescriptions.cs" Link="Server/StatDescriptions.cs" />
     <Compile Include="$(LocalExileDir)src/GameServer.Core/Tables/ClientTables.cs" Link="Server/ClientTables.cs" />
     <Compile Include="$(LocalExileDir)src/GameServer.Core/Tables/ClientTable.cs" Link="Server/ClientTable.cs" />
+    <Compile Include="$(LocalExileDir)src/GameServer.Gateway/Data/Stat.g.cs" Link="Server/Stat.g.cs" />
     <Compile Include="$(LocalExileDir)Modules/Core/Game/Item/CatalystQuality.cs" Link="Server/CatalystQuality.cs" />
     <Compile Include="$(LocalExileDir)Modules/Core/Game/Item/HeistModifierMagnitudes.cs" Link="Server/HeistModifierMagnitudes.cs" />
   </ItemGroup>
