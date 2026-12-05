@@ -66,8 +66,11 @@ static class NativeModText
                         continue;
                     }
                     // Radius is an item property, not a modifier line. Zero stats remain in the mod,
-                    // but are hidden only if the client has no matching display variant for them.
-                    bool hidden = state.Low[at] == state.High[at] && (stat.Name == "local_jewel_effect_base_radius" || state.Low[at] == 0);
+                    // but are hidden only if the client has no matching display variant for them. A fixed global stat the
+                    // client has no description for is never shown either (grant_focus_skill beside Jun's focus mods);
+                    // local ones, such as the Eldritch presence requirements, the client draws itself.
+                    bool hidden = state.Low[at] == state.High[at] && (stat.Name == "local_jewel_effect_base_radius"
+                        || state.Low[at] == 0 || !stat.Local && !byStat[stat.Name].Any());
                     bool rendered = false;
                     foreach (var description in byStat[stat.Name])
                     {
