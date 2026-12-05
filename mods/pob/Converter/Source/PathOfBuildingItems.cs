@@ -16,7 +16,7 @@ static class PathOfBuildingItems
 
     sealed record Equipped(byte Row, byte X, ItemCatalog.BaseType Type, Item Item, string Slot);
     sealed record ParsedMod(string Text, ModSection Section, bool Fractured, bool Crafted, bool Derived, double Range,
-        bool Enabled = true, bool HasInlineRange = false);
+        bool Enabled = true, bool HasInlineRange = false, int? Eldritch = null);
     sealed record StatValue(string Id, int Value);
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     static readonly Regex Tags = new(@"\{([^}:]+)(?::([^}]+))?\}", RegexOptions.CultureInvariant);
@@ -444,7 +444,8 @@ static class PathOfBuildingItems
             double lineRange = rangeValues.Length == 0 ? 1 : rangeValues[0];
             ModSection section = Section(tags, implicitSection);
             rawMods.Add(new(line, section, tags.Contains("fractured"), tags.Contains("crafted"),
-                tags.Contains("prefix") || tags.Contains("suffix"), lineRange, HasInlineRange: rangeValues.Length > 0));
+                tags.Contains("prefix") || tags.Contains("suffix"), lineRange, HasInlineRange: rangeValues.Length > 0,
+                Eldritch: tags.Contains("exarch") ? 28 : tags.Contains("eater") ? 29 : null));
         }
         if (implicitLines > 0 && !NativeSource.HasExactMods(definition)) throw new ArgumentException("the Implicits count exceeds the modifier lines");
         var mods = new List<(ItemMod Mod, bool Fractured)>(directMods);
@@ -482,7 +483,7 @@ static class PathOfBuildingItems
         {
             // Translated lines are offered too: one of them can be a line of a hybrid whose other lines are unresolved.
             var texts = unresolved.Select(u => u.Line).Concat(translated.Select(t => t.Line))
-                .Select(l => new ModText.Line(l.Section, l.Text)).ToArray();
+                .Select(l => new ModText.Line(l.Section, l.Text, l.Eldritch)).ToArray();
             var found = ModText.Embedded.Resolve(texts, type, item, catalog.Mods).Where(f => f.Lines.Any(i => i < unresolved.Count)).ToArray();
             foreach (var match in found)
             {

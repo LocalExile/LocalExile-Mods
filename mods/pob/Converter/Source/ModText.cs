@@ -11,7 +11,8 @@ using GameServer.Core.Protocol.Instance;
 /// </summary>
 sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
 {
-    internal sealed record Line(ModSection Section, string Text);
+    /// <param name="Eldritch">The Mods.dat GenerationType of the Eldritch implicit PoB's tag names: {exarch} 28, {eater} 29.</param>
+    internal sealed record Line(ModSection Section, string Text, int? Eldritch = null);
 
     /// <summary>A modifier for these indices of the given lines. OutsideRoll: a value beyond the native roll, which
     /// catalysts and magnitude modifiers can cause; the value is kept.</summary>
@@ -119,7 +120,7 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
         // What a modifier does outranks how well its roll fits: "+397 to Armour" on a body armour is the item's own armour
         // even when a catalyst lifts it past every local roll, and an in-range global armour stat would be a different item.
         foreach (var candidate in candidates.OrderByDescending(c => DomainFit(c.Mod, type) > 0 ? c.Lines.Length : 0).ThenByDescending(c => DomainFit(c.Mod, type)).ThenByDescending(c => c.Lines.Length).ThenByDescending(c => LocalFit(c.Mod, type))
-            .ThenByDescending(c => SectionFits(c.Mod, c.Section, item))
+            .ThenByDescending(c => SectionFits(c.Mod, c.Section, item)).ThenByDescending(c => ImplicitFit(c, lines, type, item))
             .ThenBy(c => c.Outside).ThenByDescending(c => c.Lines.Length).ThenBy(c => c.Distance)
             .ThenBy(c => c.Mod.Stats.Sum(s => (long)Math.Abs(s.Max - s.Min)))
             .ThenByDescending(c => c.Mod.WeightFor(type.Tags) > 0).ThenByDescending(c => c.Mod.Level).ThenBy(c => c.Mod.Id, StringComparer.Ordinal))
@@ -155,6 +156,19 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
         ModSection.Explicit => item.Rarity == ItemRarity.Unique || mod.GenerationType is 1 or 2,
         _ => true,
     };
+
+    // PoB tags Eldritch implicits, so an untagged implicit line is not one (BlockPercentEldritchImplicit1 and the
+    // corruption V2BlockChanceCorrupted read alike). It is the base's own implicit or, on a corrupted item, most likely
+    // its corruption implicit: values raised by catalyst quality can leave both outside their native range.
+    static int ImplicitFit(Candidate candidate, IReadOnlyList<Line> lines, ItemCatalog.BaseType type, Item item)
+    {
+        if (candidate.Section != ModSection.Implicit) return 0;
+        int? eldritch = candidate.Lines.Select(i => lines[i].Eldritch).FirstOrDefault(e => e is not null);
+        if (candidate.Mod.GenerationType is 28 or 29) return eldritch == candidate.Mod.GenerationType ? 3 : -1;
+        if (eldritch is not null) return -1;
+        if (type.Implicits?.Contains(candidate.Mod) == true) return 2;
+        return item.Corrupted && candidate.Mod.GenerationType == 5 ? 1 : 0;
+    }
 
     static Candidate? Match(Entry entry, ModCatalog.Mod mod, ModSection section, IReadOnlyList<Line> lines, IReadOnlySet<int> excluded)
     {
