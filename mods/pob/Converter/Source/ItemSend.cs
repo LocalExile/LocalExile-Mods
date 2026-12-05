@@ -21,6 +21,34 @@ static class ItemSend
         return c.ExecuteScalar() is string payload ? JsonSerializer.Deserialize<UniqueDefinition>(payload) : null;
     }
 
+    /// <summary>The bases the server's unique catalogue (world.db unique_items) puts this unique on; empty without it.</summary>
+    internal static IReadOnlySet<string> UniqueBases(string folder, string title)
+    {
+        var bases = NativeData.Shared("unique-item-bases", () =>
+        {
+            var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            string path = Path.Combine(folder, "world.db");
+            if (!File.Exists(path)) return result;
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+                { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = 10 }.ToString());
+            connection.Open();
+            using var c = connection.CreateCommand();
+            c.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='unique_items'";
+            if (c.ExecuteScalar() is null) return result;
+            c.CommandText = "SELECT name, base_type FROM unique_items";
+            using var reader = c.ExecuteReader();
+            while (reader.Read())
+            {
+                if (!result.TryGetValue(reader.GetString(0), out var set)) result.Add(reader.GetString(0), set = new(StringComparer.Ordinal));
+                set.Add(reader.GetString(1));
+            }
+            return result;
+        });
+        const string foulborn = "Foulborn ";
+        return bases.GetValueOrDefault(title.StartsWith(foulborn, StringComparison.Ordinal) ? title[foulborn.Length..] : title)
+            ?? (IReadOnlySet<string>)new HashSet<string>();
+    }
+
     /// <summary>Catalogue completion retains exported rolls; only missing fixed-value native stats can be inferred.</summary>
     internal static Item Completed(Item item, ItemCatalog.BaseType type, UniqueDefinition unique, ModCatalog mods, List<string> warnings)
     {

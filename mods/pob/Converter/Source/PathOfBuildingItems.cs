@@ -257,6 +257,10 @@ static class PathOfBuildingItems
             throw new PathOfBuildingUnsupportedException($"base '{baseName}' is unknown or unsupported in this client's data");
         if (bases.Length > 1)
         {
+            // Two bases can share a name (Greatwolf Talisman: Talisman4 and TalismanGreatwolf). A unique is on a base
+            // its rows in the server's unique catalogue name: where the server itself rolls it.
+            if (rarity == ItemRarity.Unique && title is not null && ItemSend.UniqueBases(folder, title) is { Count: > 0 } named
+                && bases.Where(b => named.Contains(b.Id)).ToArray() is { Length: > 0 } owned) bases = owned;
             bases = NativeSource.IdentifyBases(definition, bases, folder);
             // Two-Toned Boots have three distinct native bases with the same display name.
             // Their actual defence families identify the base even when corruption replaced its implicits.
