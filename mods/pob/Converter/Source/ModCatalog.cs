@@ -51,6 +51,10 @@ sealed class ModCatalog(string folder = "data", bool ruthless = false)
         public bool Enchantment => GenerationType == 10 || TalismanEnchantment;
         public bool TalismanEnchantment => GenerationType == 3 && Id.StartsWith("TalismanEnchant", StringComparison.Ordinal);
 
+        /// <summary>A 3.29 vestigial implicit: the Divergent copy of a unique modifier that a Crystal of Permutation leaves on
+        /// the unique it makes. The Id is the client's only marker; such a mod appears nowhere else.</summary>
+        public bool Vestigial => GenerationType == 3 && Id.StartsWith("Divergent", StringComparison.Ordinal);
+
         /// <summary>The list a mod goes into when nothing else says so: prefixes and suffixes are explicit,
         /// enchantments enchants, everything else (base implicits, corruptions …) implicit.</summary>
         public ModSection DefaultSection => Enchantment ? ModSection.Enchant : GenerationType is 1 or 2 ? ModSection.Explicit : ModSection.Implicit;

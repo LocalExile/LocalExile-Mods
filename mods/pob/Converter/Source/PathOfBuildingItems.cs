@@ -16,7 +16,7 @@ static class PathOfBuildingItems
 
     sealed record Equipped(byte Row, byte X, ItemCatalog.BaseType Type, Item Item, string Slot);
     sealed record ParsedMod(string Text, ModSection Section, bool Fractured, bool Crafted, bool Derived, double Range,
-        bool Enabled = true, bool HasInlineRange = false, int? Eldritch = null);
+        bool Enabled = true, bool HasInlineRange = false, int? Eldritch = null, bool Vestigial = false);
     sealed record StatValue(string Id, int Value);
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     static readonly Regex Tags = new(@"\{([^}:]+)(?::([^}]+))?\}", RegexOptions.CultureInvariant);
@@ -438,14 +438,16 @@ static class PathOfBuildingItems
                 continue;
             }
             if (tags.Any(t => t is not ("crafted" or "fractured" or "implicit" or "enchant" or "scourge" or "prefix" or "suffix"
-                or "exarch" or "eater" or "mutated" or "crucible")))
+                or "exarch" or "eater" or "mutated" or "crucible" or "vestigial")))
                 throw new PathOfBuildingUnsupportedException($"unsupported modifier flags in '{raw}'");
             if (rangeValues.Length > 1) throw new ArgumentException($"multiple independent ranges in '{raw}'");
             double lineRange = rangeValues.Length == 0 ? 1 : rangeValues[0];
             ModSection section = Section(tags, implicitSection);
             rawMods.Add(new(line, section, tags.Contains("fractured"), tags.Contains("crafted"),
                 tags.Contains("prefix") || tags.Contains("suffix"), lineRange, HasInlineRange: rangeValues.Length > 0,
-                Eldritch: tags.Contains("exarch") ? 28 : tags.Contains("eater") ? 29 : null));
+                Eldritch: tags.Contains("exarch") ? 28 : tags.Contains("eater") ? 29 : null, Vestigial: tags.Contains("vestigial")));
+            // A vestigial implicit makes the item vestigial (PoB Item:ParseRaw), as a native snapshot's flag does.
+            if (tags.Contains("vestigial")) item = item with { Vestigial = true };
         }
         if (implicitLines > 0 && !NativeSource.HasExactMods(definition)) throw new ArgumentException("the Implicits count exceeds the modifier lines");
         var mods = new List<(ItemMod Mod, bool Fractured)>(directMods);
@@ -483,7 +485,7 @@ static class PathOfBuildingItems
         {
             // Translated lines are offered too: one of them can be a line of a hybrid whose other lines are unresolved.
             var texts = unresolved.Select(u => u.Line).Concat(translated.Select(t => t.Line))
-                .Select(l => new ModText.Line(l.Section, l.Text, l.Eldritch)).ToArray();
+                .Select(l => new ModText.Line(l.Section, l.Text, l.Eldritch, l.Vestigial)).ToArray();
             var found = ModText.Embedded.Resolve(texts, type, item, catalog.Mods).Where(f => f.Lines.Any(i => i < unresolved.Count)).ToArray();
             foreach (var match in found)
             {
@@ -693,7 +695,8 @@ static class PathOfBuildingItems
             : item.Rarity == ItemRarity.Unique ? m.Domain == type.ModDomain && m.GenerationType == 3
             : line.Section == ModSection.Implicit ? m.Domain == type.ModDomain && m.GenerationType == 3
             : m.Domain == type.ModDomain && m.GenerationType is 1 or 2 && m.Level <= item.ItemLevel && m.WeightFor(type.Tags) > 0);
-        var candidates = pool.Where(m => m.Stats.Count == values.Count
+        // A vestigial line is a Divergent mod, and only it is.
+        var candidates = pool.Where(m => m.Vestigial == line.Vestigial && m.Stats.Count == values.Count
             && m.Stats.All(s => values.Any(v => v.Id == s.Name && v.Value >= Math.Min(s.Min, s.Max) && v.Value <= Math.Max(s.Min, s.Max))))
             .OrderBy(m => m.Stats.Sum(s => (long)Math.Abs(s.Max - s.Min))).ThenByDescending(m => m.Level).ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
         if (candidates.Length == 0)

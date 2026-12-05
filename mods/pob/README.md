@@ -76,7 +76,8 @@ preparation instead of producing a partial character or substituting maximum rol
 Native properties and selected effects being retained does not establish complete combat parity.
 PoB text shows modifier values already raised by catalyst quality and an item's own enchantment or implicit
 magnitude modifiers (Eyes of the Greatwolf); the converter stores the native rolls that the server's own rule
-(`HeistModifierMagnitudes`) shows as those values, so they are not raised twice.
+(`HeistModifierMagnitudes`) shows as those values, so they are not raised twice. A `{vestigial}` line is the item's
+3.29 vestigial implicit (a Divergent mod) and makes the item vestigial; untagged lines never match Divergent mods.
 
 PoB text sometimes omits raw affix rolls, physical gem positions or transformed item state.
 `/pob file build.json` accepts the original native poe.ninja snapshot, including its matching `pob` code,
