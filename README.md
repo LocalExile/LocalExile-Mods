@@ -77,6 +77,7 @@ works with. The maintainers publish the releases of the mods in this repository.
 | [loottools](mods/loottools/) | filter-aware Loot Magnet (`Alt+M`), AoE Pickup (`Alt+G`), atomic Ground Loot Merger (`Alt+R` + optional auto-merge), and quick Item Filter reload (`Alt+F`) with optional LECE HUD/keybinds and `/loottools` chat fallback |
 | [stashqol](mods/stashqol/) | Stash & inventory QoL: Deposit All, Vendor All, 12×5 Inventory Sort, Map 3→1 Upgrade, Blight Oil Cascade, Regex Item Roller, `Ctrl+Shift+RMB` Bulk Stack Use, PoB Passive Auto-Apply, and custom stash affinities (with optional LECE native UI and `/stashqol` fallback) |
 | [deathrecap](mods/deathrecap/) | Path of Exile 2–style Death Summary panel (with LECE) and /recap chat fallback: damage taken & mitigated by type with paired DoTs, numbered scrollable attackers, and all active ailments/debuffs |
+| [expandedcurrencies](mods/expandedcurrencies/) | Dynamic, mod-extensible Expanded Currencies stash for unspecialized vanilla currencies and custom mod orbs with quick-stash routing, optional LECE native UI, and `/ec` chat fallback |
 
 ## Contributing
 People and AI agents are both welcome. Start with [AGENTS.md](AGENTS.md): how a mod is laid out, the rules, and how to
