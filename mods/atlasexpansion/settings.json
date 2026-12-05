@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "settings": {
+    "crucibleBaseSpawnChance": {
+      "type": "integer",
+      "default": 20,
+      "min": 1,
+      "max": 100,
+      "label": "Crucible unlock node: base Forge spawn chance in maps (%)",
+      "description": "Base chance for Maps to contain a Crucible Forge in non-Crucible leagues once Awakened Crucible is allocated."
+    },
+    "excitingKeystoneCost": {
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 30,
+      "label": "Crucible of Excitement keystone cost (Atlas Passive Points)",
+      "description": "Number of Atlas Passive Points required to allocate the Exciting Items Crucible keystone."
+    },
+    "excitingModChancePerNode": {
+      "type": "integer",
+      "default": 18,
+      "min": 1,
+      "max": 50,
+      "label": "Chance per Crucible node to forge an Exciting modifier (%)",
+      "description": "Vanilla Crucible modifiers always stay the primary pool; this controls how often a node mutates into a tiered Exciting Crucible modifier when Crucible of Excitement is allocated."
+    },
+    "excitingMaxNodesPerTree": {
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 4,
+      "label": "Maximum Exciting Crucible modifiers per weapon/shield tree",
+      "description": "Caps how many nodes on a single tree can become Exciting Crucible modifiers so vanilla Crucible nodes remain the majority."
+    }
+  }
+}
