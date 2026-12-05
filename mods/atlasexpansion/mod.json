@@ -1,0 +1,33 @@
+{
+  "id": "atlasexpansion",
+  "name": "Atlas Tree Expansion",
+  "description": "Expandable radial Atlas Passive Tree window (shared Atlas Passive Points per preset) currently featuring full Crucible mod compatibility (Forge spawn chance, XP, tree depth/tiers, and Igneous Geode drops) plus a public branch API. Includes optional LECE native UI and /atlasexp chat commands.",
+  "author": "marshmellion",
+  "version": "1.0.5",
+  "kind": "feature",
+  "depends": [
+    "Game",
+    "Atlas"
+  ],
+  "nativeClient": {
+    "required": false,
+    "depends": [],
+    "sdkVersionRange": ">=1.2.3 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "atlasexpansion.Client.dll",
+    "serverHalf": {
+      "id": "atlasexpansion",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "atlasexpansion"
+    }
+  },
+  "compatibleClientVersions": [
+    "0.7.1-beta",
+    "0.7.2-beta"
+  ],
+  "leagues": "all"
+}
