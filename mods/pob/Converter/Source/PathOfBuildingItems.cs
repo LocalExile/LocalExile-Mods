@@ -692,7 +692,10 @@ static class PathOfBuildingItems
         var values = Translate(line.Text, type);
         if (values is null) throw new PathOfBuildingUnsupportedException($"unsupported {line.Section.ToString().ToLowerInvariant()} modifier '{line.Text}'");
         IEnumerable<ModCatalog.Mod> pool;
-        if (line.Section == ModSection.Implicit && type.Implicits is { Count: > 0 }) pool = type.Implicits;
+        // A tagged line is its Eldritch (Exarch GenerationType 28, Eater 29) or Divergent mod, never the base's implicit.
+        if (line.Eldritch is int eldritch) pool = catalog.Mods.All.Where(m => m.Domain == type.ModDomain && m.GenerationType == eldritch);
+        else if (line.Vestigial) pool = catalog.Mods.All.Where(m => m.Domain == type.ModDomain && m.Vestigial);
+        else if (line.Section == ModSection.Implicit && type.Implicits is { Count: > 0 }) pool = type.Implicits;
         else pool = catalog.Mods.All.Where(m =>
             line.Section == ModSection.Enchant ? m.GenerationType == 10 || m.TalismanEnchantment && type.Class == "Amulet"
             : line.Crafted ? m.Domain == 9 && m.GenerationType is 1 or 2

@@ -85,9 +85,9 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
             string cls = colon > 0 ? line.Text[..colon] : "";
             if (header >= 0 && cls is "Marauder" or "Duelist" or "Ranger" or "Shadow" or "Witch" or "Templar" or "Scion")
             {
-                classLines.Add(new(line.Section, $"While your Passive Skill Tree connects to the {cls}'s starting location, you gain:"));
+                classLines.Add(line with { Text = $"While your Passive Skill Tree connects to the {cls}'s starting location, you gain:" });
                 classSources.Add(header);
-                classLines.Add(new(line.Section, line.Text[(colon + 2)..])); classSources.Add(i);
+                classLines.Add(line with { Text = line.Text[(colon + 2)..] }); classSources.Add(i);
                 continue;
             }
             if (header >= 0 && !classSources.Contains(header))
@@ -112,7 +112,7 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
                     var excluded = new HashSet<int>();
                     while (Match(entry, mod, line.Section, lines, excluded) is { } candidate)
                     {
-                        candidates.Add(candidate);
+                        if (TagsAgree(candidate, lines)) candidates.Add(candidate);
                         excluded.UnionWith(candidate.Lines);
                     }
                 }
@@ -121,7 +121,7 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
         // What a modifier does outranks how well its roll fits: "+397 to Armour" on a body armour is the item's own armour
         // even when a catalyst lifts it past every local roll, and an in-range global armour stat would be a different item.
         foreach (var candidate in candidates.OrderByDescending(c => DomainFit(c.Mod, type) > 0 ? c.Lines.Length : 0).ThenByDescending(c => DomainFit(c.Mod, type)).ThenByDescending(c => c.Lines.Length).ThenByDescending(c => LocalFit(c.Mod, type))
-            .ThenByDescending(c => SectionFits(c.Mod, c.Section, item)).ThenByDescending(c => TagFit(c, lines)).ThenByDescending(c => ImplicitFit(c, type, item))
+            .ThenByDescending(c => SectionFits(c.Mod, c.Section, item)).ThenByDescending(c => ImplicitFit(c, type, item))
             .ThenBy(c => c.Outside).ThenByDescending(c => c.Lines.Length).ThenBy(c => c.Distance)
             .ThenBy(c => c.Mod.Stats.Sum(s => (long)Math.Abs(s.Max - s.Min)))
             .ThenByDescending(c => c.Mod.WeightFor(type.Tags) > 0).ThenByDescending(c => c.Mod.Level).ThenBy(c => c.Mod.Id, StringComparer.Ordinal))
@@ -129,7 +129,8 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
             var available = candidate;
             if (candidate.Lines.Any(used.Contains))
             {
-                if (candidate.Mod.Domain != 42 || Match(candidate.Entry, candidate.Mod, candidate.Section, lines, used) is not { } retry) continue;
+                if (candidate.Mod.Domain != 42 || Match(candidate.Entry, candidate.Mod, candidate.Section, lines, used) is not { } retry
+                    || !TagsAgree(retry, lines)) continue;
                 available = retry;
             }
             used.UnionWith(available.Lines);
@@ -159,15 +160,17 @@ sealed class ModText(IReadOnlyList<NativeModText.Pattern> patterns)
         _ => true,
     };
 
-    // PoB tags Eldritch implicits and 3.29 vestigial implicits, so an untagged line is neither (BlockPercentEldritchImplicit1
-    // and the corruption V2BlockChanceCorrupted read alike, and so do a unique's own modifiers and their Divergent copies).
-    static int TagFit(Candidate candidate, IReadOnlyList<Line> lines)
+    // PoB tags Eldritch implicits and 3.29 vestigial implicits, so a tag decides the mod's kind: a tagged line is only its
+    // Eldritch or Divergent mod, an untagged line never one (BlockPercentEldritchImplicit1 and the corruption
+    // V2BlockChanceCorrupted read alike, and so do a unique's own modifiers and their Divergent copies). A hybrid's lines
+    // carry one tag.
+    static bool TagsAgree(Candidate candidate, IReadOnlyList<Line> lines)
     {
-        int? eldritch = candidate.Lines.Select(i => lines[i].Eldritch).FirstOrDefault(e => e is not null);
-        bool vestigial = candidate.Lines.Any(i => lines[i].Vestigial);
-        if (candidate.Mod.GenerationType is 28 or 29 || eldritch is not null) return eldritch == candidate.Mod.GenerationType ? 1 : -1;
-        if (candidate.Mod.Vestigial || vestigial) return candidate.Mod.Vestigial && vestigial ? 1 : -1;
-        return 0;
+        var tags = candidate.Lines.Select(i => (lines[i].Eldritch, lines[i].Vestigial)).Distinct().ToArray();
+        if (tags.Length != 1) return false;
+        var (eldritch, vestigial) = tags[0];
+        return eldritch == (candidate.Mod.GenerationType is 28 or 29 ? (int?)candidate.Mod.GenerationType : null)
+            && vestigial == candidate.Mod.Vestigial;
     }
 
     // An untagged implicit line is the base's own implicit or, on a corrupted item, most likely its corruption implicit:
