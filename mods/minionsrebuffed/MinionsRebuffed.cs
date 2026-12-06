@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Core.Protocol.Login;
 
@@ -12,7 +13,7 @@ using GameServer.Core.Protocol.Login;
 /// - Optionally, your minions' kills count as your kills too (on-kill effects, charges), and still as theirs.
 /// Every part has its own setting. Uses GameEvents.GemLevelStats, CorpseRaisable, SpellRepeatCount, and OwnedKillCountsAsYours.
 /// </summary>
-public sealed class MinionsRebuffedMod : IMod
+public sealed class MinionsRebuffedMod : IMod, IDisposable
 {
     sealed record Choices(bool Enabled = true, SpectreChoices? Spectres = null, MinionChoices? Minions = null, SupportChoices? Supports = null,
         KillChoices? Kills = null);
@@ -30,8 +31,22 @@ public sealed class MinionsRebuffedMod : IMod
     KillChoices K => _c.Kills ?? new();
 
     // The minion skills 3.19 left out: Raise Spectre wholly, and these for damage only (their damage comes from items).
-    static readonly HashSet<string> ItemDamage = new(StringComparer.Ordinal)
-        { "AnimateGuardian", "AnimateWeapon", "VaalAnimateWeapon", "BlinkArrow", "MirrorArrow" };
+    static readonly string[] ItemDamagePrefixes =
+        ["AnimateGuardian", "AnimateWeapon", "VaalAnimateWeapon", "BlinkArrow", "MirrorArrow"];
+
+    static bool IsRaiseSpectre(string? effect) =>
+        effect is not null && effect.StartsWith("RaiseSpectre", StringComparison.Ordinal);
+
+    static bool IsItemDamageMinion(string effect) =>
+        ItemDamagePrefixes.Any(prefix => effect.StartsWith(prefix, StringComparison.Ordinal));
+
+    readonly CancellationTokenSource _cts = new();
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
 
     public void Load(IModContext mod)
     {
@@ -74,16 +89,21 @@ public sealed class MinionsRebuffedMod : IMod
 
     async Task RaiseCommand(Player player, string[] args)
     {
+        if (player.Closed || player.LeavingArea) return;
         var who = Program.PlayerOf(player);
+        if (player.PlayerLife == 0) { await who.Tell("You cannot raise a spectre while dead."); return; }
         if (!S.AnyCorpse) { await who.Tell("Minions Rebuffed: \"Any monster can be a spectre\" is off."); return; }
         var skills = Game.SkillsFor(player);
-        var gem = Game.GemSkillEffects(player).FirstOrDefault(g => skills.EffectId(g.Effect) == "RaiseSpectre");
+        var gem = Game.GemSkillEffects(player).FirstOrDefault(g => IsRaiseSpectre(skills.EffectId(g.Effect)));
         if (gem.Name is null) { await who.Tell("You have no Raise Spectre gem socketed."); return; }
         string want = string.Join(' ', args).Trim();
         double now = Game.AreaTime(player);
         var here = player.Walk.Position(now);
         var corpse = player.Area.Monsters
-            .Where(e => e.Value is { Hostile: true, Dead: true, CorpseConsumed: false } m && m.Variety is { Supported: true } v
+            .Where(e => e.Value is { Hostile: true, Dead: true, CorpseConsumed: false } m
+                && !m.Ailments.Shattered
+                && m.Variety is { Supported: true } v
+                && Raisable(player, m, "Spectre") == true
                 && (want.Length == 0 || v.Name.Contains(want, StringComparison.OrdinalIgnoreCase)))
             .Select(e => (Id: e.Key, Monster: e.Value, Distance: Game.Dist(e.Value.Walk.Position(now), here)))
             .Where(c => c.Distance <= 80)
@@ -94,26 +114,46 @@ public sealed class MinionsRebuffedMod : IMod
             return;
         }
         // The cast this command sends does not repeat for a moment (CommandRepeats), whatever supports the gem.
-        if (S.CommandIgnoresSpellEcho) lock (_quiet) _quiet[player] = (gem.Id, Environment.TickCount64 + 1500);
-        // The client's own cast on that corpse (Câ†’S 0x24 with the Raise Spectre skill), in the area's frame after this command.
+        if (S.CommandIgnoresSpellEcho)
+        {
+            var quiet = _quiet.GetOrCreateValue(player);
+            lock (quiet)
+            {
+                quiet.Skill = gem.Id;
+                quiet.Until = Environment.TickCount64 + 1500;
+            }
+        }
+        // The client's own cast on that corpse (C→S 0x24 with the Raise Spectre skill), in the area's frame after this command.
         var bytes = new LoginWriter().U16(InstanceTransfer.UseSkillOnObjectId).U32(corpse.Id).U16(gem.Id).U16(0xffff).U16(0x0408).ToArray();
+        var token = _cts.Token;
         _ = Task.Run(async () =>
         {
-            await Task.Delay(50);
-            await player.Frames.Run(() => Game.OnClientMessages([(InstanceTransfer.UseSkillOnObjectId, bytes)], [], player));
-        });
+            try
+            {
+                await Task.Delay(50, token).ConfigureAwait(false);
+                if (token.IsCancellationRequested || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+                await player.Frames.Run(async () =>
+                {
+                    if (token.IsCancellationRequested || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+                    await Game.OnClientMessages([(InstanceTransfer.UseSkillOnObjectId, bytes)], [], player);
+                }).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { _log($"/spectre dispatch failed: {ex.Message}"); }
+        }, token);
         await who.Tell($"Raising {corpse.Monster.Variety!.Name} as a spectre.");
     }
 
-    readonly Dictionary<Player, (ushort Skill, long Until)> _quiet = new();
+    sealed class QuietWindow { public ushort Skill; public long Until; }
+    readonly ConditionalWeakTable<Player, QuietWindow> _quiet = new();
 
     int? CommandRepeats(Player player, ushort skill, string effect, int repeats)
     {
         if (repeats == 0 || !S.CommandIgnoresSpellEcho) return null;
-        lock (_quiet)
+        if (!_quiet.TryGetValue(player, out var q)) return null;
+        lock (q)
         {
-            if (!_quiet.TryGetValue(player, out var q)) return null;
-            if (Environment.TickCount64 > q.Until) { _quiet.Remove(player); return null; }
+            if (Environment.TickCount64 > q.Until) { q.Until = 0; return null; }
             return q.Skill == skill ? 0 : null;
         }
     }
@@ -122,7 +162,7 @@ public sealed class MinionsRebuffedMod : IMod
 
     void GemStats(string effect, int level, Dictionary<uint, int> stats)
     {
-        if (effect == "RaiseSpectre")
+        if (IsRaiseSpectre(effect))
         {
             if (stats.TryGetValue(Stat.RaisedSpectreLevel, out int spectre))
             {
@@ -144,8 +184,8 @@ public sealed class MinionsRebuffedMod : IMod
             if (G.NoLifePenalty && penalty != 0) stats.Remove(penalty);
             return;
         }
-        if (!M.OldScaling || effect.StartsWith("RaiseSpectre", StringComparison.Ordinal) || !CreatesMinions(effect)) return;
-        if (!ItemDamage.Contains(effect)) More(stats, Stat.ActiveSkillMinionDamagePlusPctFinal, M.MoreDamage);
+        if (!M.OldScaling || IsRaiseSpectre(effect) || !CreatesMinions(effect)) return;
+        if (!IsItemDamageMinion(effect)) More(stats, Stat.ActiveSkillMinionDamagePlusPctFinal, M.MoreDamage);
         More(stats, Stat.ActiveSkillMinionLifePlusPctFinal, M.MoreLife);
     }
 

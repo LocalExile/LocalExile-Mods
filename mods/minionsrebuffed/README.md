@@ -27,4 +27,23 @@ Reverts major historic Path of Exile Spectre and Minion nerfs, lets minion kills
 
 ## Settings
 
-Every toggle and multiplier is individually configurable in Waypoint's Mods panel (`data/mods/minionsrebuffed.json`): `enabled`, `spectres.oldLevel`, `spectres.extraLevels`, `spectres.maxLevel`, `spectres.moreDamage`, `spectres.moreLife`, `spectres.anyCorpse`, `spectres.uniques`, `spectres.bosses`, `spectres.commandIgnoresSpellEcho`, `minions.oldScaling`, `minions.moreDamage`, `minions.moreLife`, `supports.oldMinionDamage`, `supports.noLifePenalty`, and `kills.minionKillsAreYours`.
+Every setting applies immediately on save via `ModHost` hot-reload (already-summoned minions keep their current stats until re-summoned):
+
+| Setting | Default | Range / Type | Description |
+| --- | --- | --- | --- |
+| `enabled` | `true` | bool | Master enable toggle for Minions Rebuffed |
+| `spectres.oldLevel` | `true` | bool | Use pre-3.19 Raise Spectre level scaling (lvl 20 → 76, lvl 25 → 83) |
+| `spectres.extraLevels` | `0` | `-20`..`30` | Flat bonus/penalty levels added to raised Spectres |
+| `spectres.maxLevel` | `100` | `1`..`100` | Maximum raised Spectre monster level cap |
+| `spectres.moreDamage` | `0` | `-90`..`1000` (%) | Extra multiplicative damage bonus for Raise Spectre |
+| `spectres.moreLife` | `0` | `-90`..`1000` (%) | Extra multiplicative life bonus for Raise Spectre |
+| `spectres.anyCorpse` | `true` | bool | Allow raising normally un-raisable corpses as Spectres |
+| `spectres.uniques` | `true` | bool | Allow raising Unique monsters via `CorpseRaisable` and `/spectre` |
+| `spectres.bosses` | `true` | bool | Allow raising map, Atlas, and pinnacle boss corpses as Spectres |
+| `spectres.commandIgnoresSpellEcho` | `true` | bool | Prevent Spell Echo from repeating `/spectre` onto a second corpse |
+| `minions.oldScaling` | `true` | bool | Apply pre-3.19 damage & life restoration to non-Spectre minions |
+| `minions.moreDamage` | `25` | `0`..`1000` (%) | More damage on minions (excludes AG, AW, BAMA and transfigured variants) |
+| `minions.moreLife` | `25` | `0`..`1000` (%) | More life on non-Spectre minions |
+| `supports.oldMinionDamage` | `true` | bool | Restore pre-3.15 Minion Damage Support (`25%`–`49%` more damage) |
+| `supports.noLifePenalty` | `true` | bool | Remove `25% less maximum life` from Minion Damage / Awakened Minion Damage |
+| `kills.minionKillsAreYours` | `true` | bool | Count kills by your minions, totems, traps, or mines as your kills too |
