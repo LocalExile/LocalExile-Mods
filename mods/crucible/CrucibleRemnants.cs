@@ -212,6 +212,7 @@ public static class CrucibleRemnants
                 Level = level,
                 UsesAtlas = false,
                 IsMapArea = wa.BoolOrNull("IsMapArea") == true,
+                IsUniqueMapArea = wa.BoolOrNull("IsUniqueMapArea") == true,
             };
         }
         return null;
@@ -223,9 +224,16 @@ public static class CrucibleRemnants
     /// </summary>
     public static async Task TryOpenFromCommand(Player player)
     {
+        if (player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+
         if (MapDeviceHere(player) is not { Campaign: false } || MapDevice.OpenPortalsFromDevice is not { } opener)
         {
             await PlayerOf(player).Tell("Crucible: stand in your hideout (or Karui Shores) near a Map Device to open Forge of the Titans.");
+            return;
+        }
+        if (player.Layout.Id != MapDevice.EndgameTownArea && !OwnHideout(player))
+        {
+            await PlayerOf(player).Tell("Crucible: only the hideout owner can open Forge of the Titans at this Map Device.");
             return;
         }
 
@@ -264,20 +272,24 @@ public static class CrucibleRemnants
         }
 
         var mods = BuildRemnantMods(found.Item.Mods, found.Item.Quality, found.Item.Rarity, found.Item.Corrupted, catalog.Mods);
-        var opened = await opener(player, forgeArea, mods, null, MapDevice.PortalCount);
-        if (opened is null)
+        var consumed = Saves.Atomically(() => items.ConsumeOne(foundRow, found.Id));
+        if (consumed is null)
         {
-            await PlayerOf(player).Tell("Crucible: only the hideout owner can open Forge of the Titans at this Map Device.");
+            await PlayerOf(player).Tell("Crucible: could not consume the Remnant.");
             return;
         }
 
-        var consumed = Saves.Atomically(() => items.ConsumeOne(foundRow, found.Id));
-        if (consumed is not null)
+        await Send(player,
+            InstanceItems.InventoryChange(PlayerInventories.InventoryId(foundRow), items.NextRevision(foundRow),
+                [found.Id], consumed.Left is { } left ? [left] : []),
+            $"0x00bf inventory {foundRow}: consumed {foundType.Name} for Forge of the Titans");
+
+        var opened = await opener(player, forgeArea, mods, null, MapDevice.PortalCount);
+        if (opened is null)
         {
-            await Send(player,
-                InstanceItems.InventoryChange(PlayerInventories.InventoryId(foundRow), items.NextRevision(foundRow),
-                    [found.Id], consumed.Left is { } left ? [left] : []),
-                $"0x00bf inventory {foundRow}: consumed {foundType.Name} for Forge of the Titans");
+            Console.WriteLine($"[crucible] {CharacterName(player)}: failed to open portals for {forgeArea.Id} after consuming {foundType.Name}");
+            await PlayerOf(player).Tell("Crucible: could not open portals at this Map Device.");
+            return;
         }
 
         Console.WriteLine($"[crucible] {CharacterName(player)} opened {forgeArea.Id} (lvl {forgeArea.Level}) from {foundType.Name} via /crucible open");
@@ -287,6 +299,7 @@ public static class CrucibleRemnants
     /// <summary><c>/crucible device</c>: opens the classic 6-slot Map Device window (kind 5) without 3.29 Atlas node gating.</summary>
     public static async Task TryOpenClassicDevice(Player player)
     {
+        if (player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
         if (MapDeviceHere(player) is not { Campaign: false } device)
         {
             await PlayerOf(player).Tell("Crucible: stand in your hideout (or Karui Shores) near a Map Device.");

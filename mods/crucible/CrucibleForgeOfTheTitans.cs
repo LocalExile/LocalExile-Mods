@@ -30,8 +30,7 @@ public static class CrucibleForgeOfTheTitans
         public uint ObjectId;
         /// <summary>0 = Antique Furnace (uncorrupted Unique), 1 = Antique Furnace (any Unique, corrupted ok), 2 = Scouring Furnace (remove tree from non-Unique).</summary>
         public byte Mode;
-        public bool Used;
-        public HashSet<Player> Opened = [];
+        public volatile bool Used;
     }
 
     sealed class ForgeAreaState
@@ -44,6 +43,7 @@ public static class CrucibleForgeOfTheTitans
         public uint CombiningBenchId;
         public bool CombiningUsed;
         public List<FurnaceEntry> Furnaces = [];
+        public Dictionary<Player, FurnaceEntry> ActiveFurnace = [];
         public List<WorldObject> Objects = [];
         public bool PacksSpawned;
         /// <summary>Who the bench opened its window for: only they can combine.</summary>
@@ -140,22 +140,38 @@ public static class CrucibleForgeOfTheTitans
         if (addUnique > 0) furnaceModes.Add((byte)(addUnique >= 2 ? 1 : 0));
         if (mapMods.Get(Stat.MapCrucibleContainsForgeThatCanRemoveWeaponTree) > 0) furnaceModes.Add(2);
 
+        var uniqueForgeMarkers = level.RoomObjects
+            .Where(o => o.Type.Equals(CrucibleTables.UniqueForgeType, StringComparison.OrdinalIgnoreCase))
+            .ToList();
         (int Dx, int Dy)[] offsets = [(22, 0), (-22, 0), (0, 22), (0, -22), (18, 18), (-18, 18), (18, -18), (-18, -18)];
         var occupied = new List<(int X, int Y)> { (anchorX, anchorY) };
-        foreach (byte mode in furnaceModes)
+        for (int idx = 0; idx < furnaceModes.Count; idx++)
         {
-            var spot = (X: anchorX, Y: anchorY);
-            foreach (var (dx, dy) in offsets)
+            byte mode = furnaceModes[idx];
+            (int X, int Y) spot;
+            float rotation;
+            if (idx < uniqueForgeMarkers.Count)
             {
-                var candidate = player.Layout.Near((anchorX + dx, anchorY + dy));
-                if (occupied.All(o => (candidate.X - o.X) * (candidate.X - o.X) + (candidate.Y - o.Y) * (candidate.Y - o.Y) >= 14 * 14))
-                {
-                    spot = candidate;
-                    break;
-                }
+                var marker = uniqueForgeMarkers[idx];
+                spot = player.Layout.Near((marker.X, marker.Y));
+                rotation = marker.Rotation;
             }
-            if (spot.X == anchorX && spot.Y == anchorY)
-                spot = player.Layout.Near((anchorX + 20, anchorY));
+            else
+            {
+                spot = (X: anchorX, Y: anchorY);
+                foreach (var (dx, dy) in offsets)
+                {
+                    var candidate = player.Layout.Near((anchorX + dx, anchorY + dy));
+                    if (occupied.All(o => (candidate.X - o.X) * (candidate.X - o.X) + (candidate.Y - o.Y) * (candidate.Y - o.Y) >= 14 * 14))
+                    {
+                        spot = candidate;
+                        break;
+                    }
+                }
+                if (spot.X == anchorX && spot.Y == anchorY)
+                    spot = player.Layout.Near((anchorX + 20, anchorY));
+                rotation = 0f;
+            }
             occupied.Add(spot);
 
             var furnaceObj = new WorldObject
@@ -164,7 +180,7 @@ public static class CrucibleForgeOfTheTitans
                 Type = CrucibleTables.UniqueForgeType,
                 X = spot.X,
                 Y = spot.Y,
-                Rotation = 0f,
+                Rotation = rotation,
                 TransitionState = 1,
                 States = new() { ["removetreeforge"] = mode == 2 ? 1 : 0 },
             };
@@ -304,7 +320,7 @@ public static class CrucibleForgeOfTheTitans
             if (!await WorldOf(player).WalkUpTo(furnaceObj.X, furnaceObj.Y, 18, requestedAt))
                 return true;
 
-            lock (furnace.Opened) furnace.Opened.Add(player);
+            lock (area.ActiveFurnace) area.ActiveFurnace[player] = furnace;
             await Send(player, CrucibleProtocol.OpenFurnaceUi(furnace.Mode),
                 $"0x007b open CrucibleAddWeaponTreeToItemWindow (mode={furnace.Mode})");
             return true;
@@ -410,16 +426,9 @@ public static class CrucibleForgeOfTheTitans
         if (player.Instance is null || !Areas.TryGetValue(player.Instance, out var area))
             return true;
 
-        FurnaceEntry? furnace = null;
-        foreach (var candidate in area.Furnaces)
-        {
-            if (candidate.Used) continue;
-            lock (candidate.Opened)
-            {
-                if (candidate.Opened.Contains(player)) { furnace = candidate; break; }
-            }
-        }
-        if (furnace is null) return true;
+        FurnaceEntry? furnace;
+        lock (area.ActiveFurnace) area.ActiveFurnace.TryGetValue(player, out furnace);
+        if (furnace is null || furnace.Used) return true;
 
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
@@ -431,17 +440,27 @@ public static class CrucibleForgeOfTheTitans
             return true;
         }
 
+        if (targetItem.Item.SkinTransferSource is not null
+            || targetType.Components.Contains("Transformed")
+            || targetType.Unmodifiable
+            || !targetItem.Item.Components.Contains("Mods")
+            || !targetItem.Item.Identified)
+        {
+            Console.WriteLine($"[crucible] {CharacterName(player)} furnace craft (mode={furnace.Mode}) refused for ineligible item {targetType.Name}");
+            return true;
+        }
+
         var existingTree = CrucibleTreeStorage.GetTree(targetItem.Item, catalog.Mods);
         bool valid = furnace.Mode switch
         {
             0 => targetItem.Item.Rarity == ItemRarity.Unique && !targetItem.Item.Corrupted && !targetItem.Item.Mirrored
                 && CrucibleTreeEngine.CanHaveTree(targetItem.Item, targetType, catalog.Mods)
-                && existingTree is not { HasTree: true },
+                && existingTree is not { HasTree: true, Layout: not 0 },
             1 => targetItem.Item.Rarity == ItemRarity.Unique && !targetItem.Item.Mirrored
                 && CrucibleTreeEngine.CanHaveTree(targetItem.Item, targetType, catalog.Mods)
-                && existingTree is not { HasTree: true },
+                && existingTree is not { HasTree: true, Layout: not 0 },
             2 => targetItem.Item.Rarity != ItemRarity.Unique && !targetItem.Item.Corrupted && !targetItem.Item.Mirrored
-                && existingTree is { HasTree: true },
+                && existingTree is { HasTree: true, Layout: not 0 },
             _ => false,
         };
         if (!valid)
