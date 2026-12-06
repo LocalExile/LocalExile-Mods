@@ -44,8 +44,10 @@ static class ItemSend
             }
             return result;
         });
+        // A unique's own row first; a Foulborn unique otherwise takes its ordinary unique's bases.
         const string foulborn = "Foulborn ";
-        return bases.GetValueOrDefault(title.StartsWith(foulborn, StringComparison.Ordinal) ? title[foulborn.Length..] : title)
+        return bases.GetValueOrDefault(title)
+            ?? (title.StartsWith(foulborn, StringComparison.Ordinal) ? bases.GetValueOrDefault(title[foulborn.Length..]) : null)
             ?? (IReadOnlySet<string>)new HashSet<string>();
     }
 
