@@ -1,0 +1,42 @@
+# Spectre Manager
+
+Remembers every monster type you raise as a spectre, corpse-item spectres (Perfect Hydra and the like) included, with no
+limit, and spawns a spectral corpse of any of them at your feet to raise again with your own Raise Spectre gem. The gem's
+level, spectre count and replacement rules stay the game's.
+
+Corpse-item spectres keep the item's cost: raising one from its item stores that item in the library, and each stored
+item gives one spectre at a time. Spawning it puts the item in use; it is free again once that spectre is gone, or once its
+corpse is used otherwise or left unraised in another area. The list shows them as `(item, free/stored)`; forgetting one
+discards its stored items.
+
+| Command | |
+|---|---|
+| `/spectres` | lists the library, newest first |
+| `/spectres <filter>` | lists the ones whose name matches; a filter that matches one spawns it |
+| `/spectres <number>` | spawns that spectre's corpse at your feet (outside town, at the area's level) |
+| `/spectres forget <number>` | removes it from the library |
+| `/spectres fav <number>` | marks it as a favorite, listed first (again to unmark) |
+| `/spectres scope character\|account` | this character's library, or the one its account shares in this league (alone: shows which) |
+| `/spectres panel` | opens the library window (needs the client half, see below) |
+
+With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.3.0 or newer) and the
+mod's client half in `Client\Mods\spectremanager\`, **Alt+L** opens a window in the middle of the screen (drag its
+title to move it) with three tabs of animated cards, twelve at a time: ordinary spectres, corpse-item spectres and the
+spectres summoned now. Library cards have a favorite star, a **Raise** button (casts your Raise Spectre gem on a corpse
+spawned at your feet; greyed out without the gem or in town) and a **Forget** button (asks for a second click); a filter
+box filters them (Enter or Apply, regex). At your spectre limit, Raise asks which summoned spectre to replace (or
+Cancel). The **Settings** button chooses the library (see below). Summoned cards have a favorite star and an **Unsummon** button. Without it the chat commands do everything
+except raising and unsummoning.
+
+| Setting | Default | |
+|---|---|---|
+| `scope` | `character` | `character`: each character has its own library; `account`: one library for the account's characters in the same league. A character's own choice (window Settings or `/spectres scope`) wins over it; each library keeps its spectres when switching, and a character's stored corpse items are shared while it uses the account library, then go back with it to its own |
+
+The first time a character uses the library, the spectres the game already remembers for it (its last 16, without
+corpse-item spectres) are added; with `account`, that character's own library is added too.
+
+Works with: 0.1.0 works with LocalExile v0.7.2-beta (client half: LECE 1.3.0, client 3.29.3d).
+
+Until LocalExile has a public way for a mod to place a corpse or unsummon a minion, the mod uses the game's own corpse-item
+placement and minion removal through
+reflection; if a LocalExile update changes it, `/spectres <number>` says so instead of spawning a corpse.
