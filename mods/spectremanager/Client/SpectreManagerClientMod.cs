@@ -23,7 +23,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     const string Gold = "rgb( 244, 192, 118 )";
     const string Parchment = "rgb( 224, 188, 146 )";
     // Without the game's decoder (LECE 1.6.0 DecompressOodle) new cards get no picture: say so where the chat hint goes.
-    string Hint => _context?.Game.Files.CanDecompressOodle() == false ? "No previews on this client (see log)" : "/spectres in chat";
+    string Hint => _context?.Game.Files.CanDecompressOodle() == false ? "No new previews (see log)" : "/spectres in chat";
     const int FilterButtonW = 110;
     const int SettingsButtonW = 130; // in the title bar, left of the close button
     const int SettingsW = 640, SettingsH = 330; // the settings popup, drawn over the cards

@@ -100,7 +100,7 @@ sealed class PreviewCache : IDisposable
             if (!_noDecoderLogged)
             {
                 _noDecoderLogged = true;
-                _ctx.Logger.Warn("Previews: this client cannot decompress game data (LECE 1.6.0+ on a supported game build is needed), so new cards show no picture.");
+                _ctx.Logger.Warn("Previews: the game's decompressor is unavailable through the client extender (missing, or turned off after an error); new cards show no picture.");
             }
             return [];
         }
@@ -110,12 +110,16 @@ sealed class PreviewCache : IDisposable
         List<Image> images;
         try
         {
-            var files = new GameFiles(gameFiles.ReadStockGameFile, gameFiles.DecompressOodle);
+            var files = new GameFiles(gameFiles.ReadStockGameFile, (packed, output) =>
+            {
+                try { gameFiles.DecompressOodle(packed, output); }
+                catch (Exception e) when (e is InvalidOperationException or NotSupportedException) { throw new DecoderUnavailable(e); }
+            });
             images = MonsterRenderer.Render(files, model, Size, FrameCount, log);
         }
-        catch (Exception e) when (!gameFiles.CanDecompressOodle())
+        catch (DecoderUnavailable e)
         {
-            // The decoder faulted and LECE turned it off for this session: not this model's fault, try again next start.
+            // The decoder faulted (LECE then turns it off) or had no memory: not this model's fault, try again next start.
             _ctx.Logger.Warn($"Preview of {model} could not be drawn: {e.Message}");
             return [];
         }
@@ -178,3 +182,6 @@ sealed class PreviewCache : IDisposable
         _pending.Clear();
     }
 }
+
+/// <summary>The game's decoder could not run (faulted or out of memory): the model itself is fine.</summary>
+sealed class DecoderUnavailable(Exception inner) : Exception(inner.Message, inner);

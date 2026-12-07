@@ -42,7 +42,7 @@ What the client half writes, all in its own folder (`Client\Mods\spectremanager\
 - `cache\previews\<hash of the model path>\f_NN.dds` (+ `.dds.header`): the card animations, rendered on your machine from your own game
   files the first time a card shows (a `failed.txt` there marks a model that could not be drawn). Nothing is sent anywhere.
   The animations are read with the game's own decompressor, through the client extender; on a client where it is not
-  available, new cards have no picture and the window says "No previews on this client".
+  available, new cards have no picture and the window says "No new previews".
 - `Art\UIImages1.txt` in its client files folder (`client-assets\` from a source build, `files\` from Waypoint): the
   game's own list of UI images, copied from your install with the menu icon's six names added, so the menu entry can
   show its icon. It is written at the first start, so the entry shows the World button's icon until the client is
