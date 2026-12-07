@@ -41,9 +41,14 @@ public sealed class MinionsRebuffedMod : IMod, IDisposable
         ItemDamagePrefixes.Any(prefix => effect.StartsWith(prefix, StringComparison.Ordinal));
 
     readonly CancellationTokenSource _cts = new();
+    readonly CancellationToken _unloadToken;
+    int _disposed;
+
+    public MinionsRebuffedMod() => _unloadToken = _cts.Token;
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _cts.Cancel();
         _cts.Dispose();
     }
@@ -54,8 +59,6 @@ public sealed class MinionsRebuffedMod : IMod, IDisposable
         _c = mod.Settings<Choices>();
         _log = mod.Log;
         if (!_c.Enabled) { mod.Log("off"); return; }
-        bool hooks = typeof(GameEvents).GetField("GemLevelStats") is not null && typeof(GameEvents).GetField("CorpseRaisable") is not null;
-        if (!hooks) { mod.Log("this server version has no GemLevelStats / CorpseRaisable hooks yet (requires LocalExile 0.7.2-beta+)"); return; }
         Subscribe(id);
         // The game's client will not aim Raise Spectre at some corpses (unique monsters, bosses): this raises one anyway.
         GameEvents.Command(id, "spectre", "/spectre [name] (raise the nearest corpse, or the nearest one with that name, as a spectre)", RaiseCommand);
@@ -64,25 +67,13 @@ public sealed class MinionsRebuffedMod : IMod, IDisposable
             + $"Minion Damage Support {(G.OldMinionDamage ? "as before 3.15" : "as now")}; any corpse as a spectre: {(S.AnyCorpse ? "yes" : "no")}; minion kills count as yours: {(K.MinionKillsAreYours ? "yes" : "no")}");
     }
 
-    // Through reflection, so the mod still compiles (and says what is missing) on a server without the hooks.
     void Subscribe(string id)
     {
-        Hook(id, "GemLevelStats", (Action<string, int, Dictionary<uint, int>>)GemStats);
-        Hook(id, "CorpseRaisable", (Func<Player, SpawnedMonster, string, bool?>)Raisable);
+        GameEvents.GemLevelStats.Add(id, GemStats);
+        GameEvents.CorpseRaisable.Add(id, Raisable);
         // /spectre raises one corpse: its cast does not repeat (Spell Echo), which would raise the next corpse too.
-        if (typeof(GameEvents).GetField("SpellRepeatCount") is not null)
-            Hook(id, "SpellRepeatCount", (Func<Player, ushort, string, int, int?>)CommandRepeats);
-        else if (S.CommandIgnoresSpellEcho) _log("/spectre ignoring Spell Echo: this server has no SpellRepeatCount hook yet (requires LocalExile 0.7.2-beta+)");
-        // Newer than the other two: a server without it still gets the rest.
-        if (typeof(GameEvents).GetField("OwnedKillCountsAsYours") is not null)
-            Hook(id, "OwnedKillCountsAsYours", (Func<Player, SpawnedMonster, bool>)((_, _) => K.MinionKillsAreYours));
-        else if (K.MinionKillsAreYours) _log("minion kills as yours: this server has no OwnedKillCountsAsYours hook yet (requires LocalExile 0.7.2-beta+)");
-    }
-
-    static void Hook(string id, string name, Delegate run)
-    {
-        object gameEvent = typeof(GameEvents).GetField(name)!.GetValue(null)!;
-        gameEvent.GetType().GetMethod("Add")!.Invoke(gameEvent, [id, run]);
+        GameEvents.SpellRepeatCount.Add(id, CommandRepeats);
+        GameEvents.OwnedKillCountsAsYours.Add(id, (_, _) => K.MinionKillsAreYours);
     }
 
     // ---- /spectre ----
@@ -125,7 +116,8 @@ public sealed class MinionsRebuffedMod : IMod, IDisposable
         }
         // The client's own cast on that corpse (C→S 0x24 with the Raise Spectre skill), in the area's frame after this command.
         var bytes = new LoginWriter().U16(InstanceTransfer.UseSkillOnObjectId).U32(corpse.Id).U16(gem.Id).U16(0xffff).U16(0x0408).ToArray();
-        var token = _cts.Token;
+        var token = _unloadToken;
+        if (token.IsCancellationRequested) return;
         _ = Task.Run(async () =>
         {
             try
