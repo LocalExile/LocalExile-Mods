@@ -450,7 +450,9 @@ public sealed class SpectreManagerClientMod : IClientMod
     void Rebuild()
     {
         if (!IsOpen) return;
+        var (settingsOpen, detailOpen, detail) = (_settingsOpen, _detailOpen, _detail); // Close() closes the popups
         Close();
+        (_settingsOpen, _detailOpen, _detail) = (settingsOpen, detailOpen, detail);
         Open(request: false);
     }
 
