@@ -6,7 +6,7 @@ namespace LocalExile.Mods.SpectreManager;
 
 /// <summary>Remembers every monster type the player raises as a spectre, corpse-item spectres included, and lays a
 /// spectral corpse of a chosen one at the player's feet (/spectres), to raise again with the player's own gem.</summary>
-public sealed class SpectreManagerMod : IMod
+public sealed class SpectreManagerMod : IMod, IDisposable
 {
     sealed record Choices(string Scope);
 
@@ -194,26 +194,42 @@ public sealed class SpectreManagerMod : IMod
     /// A laid corpse used otherwise, or left behind in another area, returns its item (that corpse is used up).</summary>
     bool SettleLaid(Player player, List<string> freshRaised)
     {
-        List<Laid> laid;
-        lock (Gate) laid = [.. _laid.GetValueOrDefault(player, [])];
+        var items = freshRaised.Where(IsItemSpectre).ToList();
+        var stored = new List<string>();
         bool changed = false;
-        foreach (string variety in freshRaised.Where(IsItemSpectre))
+        // The list is edited in place under the lock, so a corpse laid meanwhile (LayCorpse) is never dropped.
+        lock (Gate)
         {
-            int mine = laid.FindIndex(l => l.Variety == variety && ReferenceEquals(l.Instance, player.Instance) && l.Corpse.CorpseConsumed);
-            if (mine >= 0) laid.RemoveAt(mine);
-            else { ChangeStored(player, variety, +1); changed = true; }
+            if (!_laid.TryGetValue(player, out var laid)) laid = [];
+            foreach (string variety in items)
+            {
+                int mine = laid.FindIndex(l => l.Variety == variety && ReferenceEquals(l.Instance, player.Instance) && l.Corpse.CorpseConsumed);
+                if (mine >= 0) laid.RemoveAt(mine);
+                else stored.Add(variety);
+            }
+            foreach (var l in laid.ToList())
+            {
+                bool here = ReferenceEquals(l.Instance, player.Instance);
+                if (here && !l.Corpse.CorpseConsumed) continue;
+                // Left unraised in another area: used up there so it cannot be raised later for a second spectre.
+                if (!here) l.Corpse.CorpseConsumed = true;
+                laid.Remove(l);
+                changed = true;
+            }
         }
-        foreach (var l in laid.ToList())
+        foreach (string variety in stored) ChangeStored(player, variety, +1);
+        return changed || stored.Count > 0;
+    }
+
+    /// <summary>Unload (/mod_reload, /mod_disable): corpses laid and not raised are used up, as when their player leaves,
+    /// so none can be raised later for a second spectre from one stored item.</summary>
+    public void Dispose()
+    {
+        lock (Gate)
         {
-            bool here = ReferenceEquals(l.Instance, player.Instance);
-            if (here && !l.Corpse.CorpseConsumed) continue;
-            // Left unraised in another area: used up there so it cannot be raised later for a second spectre.
-            if (!here) l.Corpse.CorpseConsumed = true;
-            laid.Remove(l);
-            changed = true;
+            foreach (var l in _laid.Values.SelectMany(l => l)) l.Corpse.CorpseConsumed = true;
+            _laid.Clear();
         }
-        lock (Gate) _laid[player] = laid;
-        return changed;
     }
 
     /// <summary>The library numbered as /spectres shows it. Two types with one name (a Savage Crab of the Coast and
@@ -315,7 +331,7 @@ public sealed class SpectreManagerMod : IMod
                 Monsters.Find(s.Variety)?.AnimatedObject ?? "", e.Number, e.Favorite);
         }).ToList();
         int limit = RaiseSkill(player)?.Limit ?? 0;
-        return new([.. entries.Select(e => new SpectreManagerEntry(e.Number, e.Name, e.Item, e.Stored, e.Available, Monsters.Find(e.Variety)?.AnimatedObject ?? "", e.Favorite))],
+        return new([.. entries.Select(e => new SpectreManagerEntry(e.Number, e.Name, e.Item, e.Stored, e.Available, Monsters.Find(e.Variety)?.AnimatedObject ?? "", e.Favorite, e.Variety))],
             ScopeText(player), message, openPanel, summoned, limit > 0 && !InTown(player) && player.PlayerLife > 0, limit, Shared(player));
     }
 
@@ -384,20 +400,25 @@ public sealed class SpectreManagerMod : IMod
     async Task OnRequest(Player player, SpectreManagerRequest request)
     {
         var entries = Entries(player);
+        // The panel's page can be older than the library (a favorite or a new spectre reorders it): its monster type
+        // finds the card's spectre wherever it is now (0: gone).
+        if (request.Variety.Length > 0) request = request with { Number = entries.FindIndex(e => e.Variety == request.Variety) + 1 };
         if (request.Action == SpectreManagerProtocol.Info)
         {
             await SendInfo(player, request, entries);
             return;
         }
+        bool known = request.Number >= 1 && request.Number <= entries.Count;
         string message = request.Action switch
         {
-            SpectreManagerProtocol.Lay when request.Number >= 1 && request.Number <= entries.Count => await Lay(player, entries[request.Number - 1].Variety),
-            SpectreManagerProtocol.Raise when request.Number >= 1 && request.Number <= entries.Count => await Raise(player, entries[request.Number - 1].Variety, request.Replace),
-            SpectreManagerProtocol.Lay or SpectreManagerProtocol.Raise => $"The library has {entries.Count} spectre(s).",
             SpectreManagerProtocol.Unsummon => Unsummon(player, request.Id) ? "" : "That spectre is no longer summoned.",
+            SpectreManagerProtocol.Scope => SetScope(player, request.Value),
+            SpectreManagerProtocol.Lay or SpectreManagerProtocol.Raise or SpectreManagerProtocol.Forget or SpectreManagerProtocol.Favorite
+                when !known => "That spectre is no longer in the library.",
+            SpectreManagerProtocol.Lay => await Lay(player, entries[request.Number - 1].Variety),
+            SpectreManagerProtocol.Raise => await Raise(player, entries[request.Number - 1].Variety, request.Replace),
             SpectreManagerProtocol.Forget => Forget(player, request.Number),
             SpectreManagerProtocol.Favorite => Favorite(player, request.Number),
-            SpectreManagerProtocol.Scope => SetScope(player, request.Value),
             _ => "",
         };
         if (message.Length > 0 && player.Commands is { } commands) await commands.Reply(message);

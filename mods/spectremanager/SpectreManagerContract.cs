@@ -101,14 +101,15 @@ public static class SpectreInfoWire
 }
 
 /// <summary>Client-to-server: <see cref="SpectreManagerProtocol.List"/>; lay, raise, forget or (un)favorite the spectre
-/// numbered <see cref="Number"/> (as /spectres numbers them); raise in place of the summoned spectre <see cref="Replace"/>
+/// numbered <see cref="Number"/> (as /spectres numbers them), checked against its monster type <see cref="Variety"/> so a
+/// click on a stale page never hits another spectre; raise in place of the summoned spectre <see cref="Replace"/>
 /// (0: none); unsummon the summoned spectre <see cref="Id"/>; <see cref="SpectreManagerProtocol.Scope"/>: the
 /// character's library becomes <see cref="Value"/> ("character" or "account").</summary>
-public sealed record SpectreManagerRequest(string Action, int Number = 0, uint Id = 0, uint Replace = 0, string Value = "");
+public sealed record SpectreManagerRequest(string Action, int Number = 0, uint Id = 0, uint Replace = 0, string Value = "", string Variety = "");
 
-/// <summary>One library entry: its /spectres number and display name; for a corpse-item spectre, its stored items and
-/// how many of them are free to lay; favorites come first.</summary>
-public sealed record SpectreManagerEntry(int Number, string Name, bool Item = false, int Stored = 0, int Available = 0, string Model = "", bool Favorite = false);
+/// <summary>One library entry: its /spectres number, monster type and display name; for a corpse-item spectre, its stored
+/// items and how many of them are free to lay; favorites come first.</summary>
+public sealed record SpectreManagerEntry(int Number, string Name, bool Item = false, int Stored = 0, int Available = 0, string Model = "", bool Favorite = false, string Variety = "");
 
 /// <summary>A spectre summoned now: its object id, name, model, and its library number (0: not in the library).</summary>
 public sealed record SpectreManagerSummon(uint Id, string Name, string Model = "", int Number = 0, bool Favorite = false);
@@ -172,6 +173,7 @@ public static class SpectreStateWire
         w.WriteNumber("available", e.Available);
         w.WriteString("model", e.Model);
         w.WriteBoolean("favorite", e.Favorite);
+        w.WriteString("variety", e.Variety);
         w.WriteEndObject();
     }
 

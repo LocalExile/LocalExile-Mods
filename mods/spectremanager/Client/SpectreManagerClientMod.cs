@@ -76,7 +76,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     const int SpectresTab = 0, ItemsTab = 1, SummonedTab = 2;
     int _tab; // spectres raised from ordinary corpses, from corpse items, or the ones summoned now
     // Raise at the limit: the library number waiting for the player to pick the summoned spectre it replaces.
-    (int Number, string Name, int Tab)? _replacing;
+    (int Number, string Name, int Tab, string Variety)? _replacing;
 
     IUiWindow? _window;
     IUiControl? _menuButton;
@@ -266,7 +266,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         Close();
     });
 
-    void OnDisconnected(string? _) { _state = null; _parts.Reset(); Close(); }
+    void OnDisconnected(string? _) => OnGameThread(() => { _state = null; _parts.Reset(); Close(); });
 
     void Open(bool request = true)
     {
@@ -630,19 +630,15 @@ public sealed class SpectreManagerClientMod : IClientMod
                 args.Handled = true;
                 break;
             case InputEventKind.Move when _dragFrom is { } from:
-                // The release can arrive without its button (or not at all once handled), so ask Windows directly.
-                if ((GetAsyncKeyState(0x01) & 0x8000) == 0) { _dragFrom = null; break; }
                 _offset = (x - from.X, y - from.Y);
                 frame.SetPosition(_offset.X, _offset.Y);
                 break;
+            // Any release ends the drag (it can arrive without its button); a missed one ends at the next click.
             case InputEventKind.Up when _dragFrom is not null:
                 _dragFrom = null;
                 break;
         }
     }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern short GetAsyncKeyState(int virtualKey);
 
     /// <summary>Filters the cards now; a rebuild for their pictures follows even while the box keeps the focus.</summary>
     void ApplyFilter(string text)
@@ -682,7 +678,7 @@ public sealed class SpectreManagerClientMod : IClientMod
             _replacing = null;
             _tab = r.Tab;
             Render(); // refills the cards for the library tab, _shownSummon included: send the id read before
-            ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Raise, r.Number, Replace: replace));
+            ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Raise, r.Number, Replace: replace, Variety: r.Variety));
             return;
         }
         int number = _shown[row];
@@ -691,13 +687,13 @@ public sealed class SpectreManagerClientMod : IClientMod
         if (state.Limit > 0 && (state.Summoned?.Count ?? 0) >= state.Limit)
         {
             string name = state.Entries.FirstOrDefault(e => e.Number == number)?.Name ?? "the spectre";
-            _replacing = (number, name, _tab);
+            _replacing = (number, name, _tab, VarietyOf(number));
             _tab = SummonedTab;
             _page = 0;
             Render();
             return;
         }
-        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Raise, number));
+        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Raise, number, Variety: VarietyOf(number)));
     }
 
     /// <summary>The full-width red button of the Summoned tab.</summary>
@@ -720,8 +716,12 @@ public sealed class SpectreManagerClientMod : IClientMod
             return;
         }
         _armedForget = 0;
-        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Forget, number));
+        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Forget, number, Variety: VarietyOf(number)));
     }
+
+    /// <summary>The monster type of the card numbered <paramref name="number"/>: the server finds that spectre by it, even
+    /// when the library was reordered since this page was drawn.</summary>
+    string VarietyOf(int number) => _state?.Entries.FirstOrDefault(e => e.Number == number)?.Variety ?? "";
 
     /// <summary>The settings popup's library choice: this character's own, or shared by the account's characters in the league.</summary>
     void SetScope(string scope)
@@ -742,7 +742,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         _detailTab = _detailPage = 0;
         _settingsOpen = false;
         Render();
-        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Info, number, Id: summon));
+        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Info, number, Id: summon, Variety: VarietyOf(number)));
     }
 
     void CloseDetail()
@@ -794,7 +794,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     {
         if (_shown[row] == 0 || _context is not { } ctx) return;
         _armedForget = 0;
-        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Favorite, _shown[row]));
+        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Favorite, _shown[row], Variety: VarietyOf(_shown[row])));
     }
 
     /// <summary>The current tab's entries matching the filter, and the cards of the current page (page clamped).</summary>
