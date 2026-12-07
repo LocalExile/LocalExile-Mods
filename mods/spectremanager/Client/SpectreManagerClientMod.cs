@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
@@ -590,7 +591,6 @@ public sealed class SpectreManagerClientMod : IClientMod
     static bool PrepareMenuImages(IClientContext ctx)
     {
         string path = Path.Combine(ctx.ModDirectory, "files", MenuImagesFile);
-        if (File.Exists(path)) return true;
         try
         {
             if (ctx.Game.Files.ReadStockGameFile("Art/UIImages1.txt") is not { Length: > 0 } stock)
@@ -602,8 +602,14 @@ public sealed class SpectreManagerClientMod : IClientMod
             var text = new StringBuilder(Encoding.Unicode.GetString(stock).TrimEnd('\r', '\n')).Append('\n');
             foreach (var (name, x1, y1, x2, y2) in MenuImages)
                 text.Append($"\"Art/2DArt/UIImages/InGame/{name}\" \"{MenuTexture}\" {x1} {y1} {x2} {y2}\n");
+            byte[] wanted = Encoding.Unicode.GetBytes(text.ToString());
+            // Rewrite a copy that is truncated or taken from another game build. The game read the list at its start,
+            // so a copy written since then (first start, then a reload of this mod) is not served yet.
+            if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(wanted))
+                return File.GetLastWriteTimeUtc(path) < Process.GetCurrentProcess().StartTime.ToUniversalTime();
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, Encoding.Unicode.GetBytes(text.ToString()));
+            File.WriteAllBytes(path + ".tmp", wanted);
+            File.Move(path + ".tmp", path, overwrite: true);
             ctx.Logger.Info("Menu art: image names written; the icon shows from the next client start.");
         }
         catch (Exception e)
