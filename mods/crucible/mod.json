@@ -5,8 +5,8 @@
   "author": "evrydayjunglist",
   "version": "1.1.2",
   "compatibleClientVersions": [
-    "0.7.1-beta",
-    "0.7.2-beta"
+    "0.7.2-beta",
+    "0.7.3-beta"
   ],
   "kind": "feature",
   "leagues": "listed",
