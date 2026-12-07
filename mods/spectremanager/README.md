@@ -37,3 +37,13 @@ The first time a character uses the library, the spectres the game already remem
 corpse-item spectres) are added; with `account`, that character's own library is added too.
 
 Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.3.0, client 3.29.3d).
+
+## Credits
+
+- [bcdec](https://github.com/iOrange/bcdec) (MIT / Unlicense): BC7 decoding in `Client/Preview/Bc7*.cs`.
+- [poe_data_tools](https://github.com/adamthedash/poe_data_tools) (Apache 2.0): `.smd` and `.ast` layouts in
+  `Client/Preview/Formats.cs`.
+- The deathrecap mod in this repository: `Server/NativeBridgeProtocol.cs` and `Client/SpectreManager.Client.csproj`
+  are adapted from it.
+- The menu icon is drawn for this mod. Monster previews are rendered on your machine from your own game files; no game
+  files are included.
