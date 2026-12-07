@@ -84,6 +84,9 @@ public sealed class SpectreManagerClientMod : IClientMod
     IUiControl? _menu;
     ILabel? _menuText;
     IUiControl? _frame;
+    // The HUD the window and the menu entry were built into: once the game frees it (select -> play), their handles
+    // point at freed controls and must be dropped unread (ForgetFreedUi).
+    nint _windowHud, _menuHud;
     ILabel? _scope, _hint, _pageLabel, _empty, _filterCaption, _prompt;
     ITextBox? _filterBox;
     IButton? _prev, _next, _normalTab, _itemTab, _summonTab, _filterApply, _filterReset, _cancel;
@@ -199,20 +202,57 @@ public sealed class SpectreManagerClientMod : IClientMod
             ctx.Game.Lifecycle.Disconnected -= OnDisconnected;
             ctx.Game.Lifecycle.Frame -= OnFrame;
         }
+        ForgetFreedUi();
         Close();
         _panelFile?.Dispose();
         _panelFile = null;
         _previews?.Dispose(); // after Close: the window no longer shows its textures
         _previews = null;
-        if (_menuEntry is { } entry) { Discard(entry); _menuEntry = null; }
+        RemoveMenuEntry();
+        _context = null;
+    }
+
+    // Only while the entry is bound (in an area, its HUD current): an unbound entry may be freed memory.
+    void RemoveMenuEntry()
+    {
+        if (_menuEntry is { } entry && _menuButton?.NativeHandle == entry.NativeHandle) Discard(entry);
+        _menuEntry = null;
+        UnbindMenu();
+    }
+
+    /// <summary>Forgets the menu handles without touching them; AddMenuEntry binds them again from the live HUD.</summary>
+    void UnbindMenu()
+    {
         _menuButton = _menu = null;
         _menuText = null;
-        _context = null;
+        _menuHud = 0;
+    }
+
+    /// <summary>Drops, without touching them, the handles of the window and the menu entry once the HUD they were built
+    /// into is no longer the game's HUD: select -> play frees it with every control in it, and Disconnected comes later
+    /// (debounced) with no area event in between. Runs first on every frame, input event and game-thread action.</summary>
+    void ForgetFreedUi()
+    {
+        if (_context is not { } ctx || (_window is null && _menu is null)) return;
+        nint hud = ctx.Game.Screens.GetPanelControl(GamePanel.Hud)?.NativeHandle ?? 0;
+        if (_window is not null && _windowHud != 0 && _windowHud != hud)
+        {
+            ctx.Logger.Info("The HUD the window was built into is gone; dropping its controls.");
+            _detailOpen = _settingsOpen = false;
+            _detail = null;
+            Detach();
+        }
+        if (_menu is not null && _menuHud != hud) UnbindMenu();
     }
 
     // The window belongs to the area's HUD: close it with the area (Alt+L reopens it).
     // Both events: the window must not outlive its area whichever one the client raises.
-    void OnAreaLeft(string area) => CloseForArea("left", area);
+    // Between areas the HUD may be freed and a new one built at the same address, so the menu is unbound until the next area.
+    void OnAreaLeft(string area)
+    {
+        CloseForArea("left", area);
+        OnGameThread(UnbindMenu);
+    }
 
     void OnAreaEntered(AreaEventArgs area)
     {
@@ -226,14 +266,26 @@ public sealed class SpectreManagerClientMod : IClientMod
     {
         if (_unloading || _context is not { } ctx) return;
         if (ctx.Game.Screens.GetPanelControl(GamePanel.Hud) is not { } hud || FindShallow(hud, "menu", 3) is not { } menu) return;
-        // The HUD outlives areas: once per menu. (menu.Find misses a dynamic control, so compare parents.)
-        if (_menuButton?.Parent?.NativeHandle == menu.NativeHandle) return;
+        // The HUD outlives areas: once per menu. Look for the entry in the live menu (menu.Find misses a dynamic control);
+        // the stored handles are never read, they may point into a freed HUD.
+        if (menu.GetChildren().FirstOrDefault(k => k.Id == MenuButtonId) is { } existing)
+        {
+            if (_menuEntry?.NativeHandle != existing.NativeHandle) _menuEntry = null; // not ours to close
+            _menuButton = existing;
+            _menuHud = hud.NativeHandle;
+            _menuText = existing.Find<ILabel>("spectremanager_menu_text");
+            _menu = menu;
+            ShowMenuCaption(ctx);
+            return;
+        }
         // MenuButton is a template local to hud.ui, so the markup spells it out (a "based on MenuButton" threw RuntimeError).
-        IUiWindow entry = ctx.Game.Ui.CreateWindowInto(menu, MenuUiPath, MenuButtonId);
+        // No window id: LECE would hide and detach the previous entry of that id, freed with its HUD after select -> play.
+        IUiWindow entry = ctx.Game.Ui.CreateWindowInto(menu, MenuUiPath);
         IUiControl? created = entry.IsOpen ? entry : null; // the window is the IconLabelButton itself
         if (created is null) { Discard(entry); return; }
         _menuButton = created;
         _menuEntry = entry;
+        _menuHud = hud.NativeHandle;
         _menuText = entry.Find<ILabel>("spectremanager_menu_text");
         ShowMenuCaption(ctx);
         // An IconLabelButton is not an IButton to LECE: OnMenuMouse finds the click by position.
@@ -266,7 +318,9 @@ public sealed class SpectreManagerClientMod : IClientMod
         Close();
     });
 
-    void OnDisconnected(string? _) => OnGameThread(() => { _state = null; _parts.Reset(); Close(); });
+    // On the game thread, so OnGameThread runs it now: freed controls are dropped first, live ones closed or removed.
+    // The menu entry is not removed: its HUD is being freed with it.
+    void OnDisconnected(string? _) => OnGameThread(() => { _state = null; _parts.Reset(); Close(); _menuEntry = null; UnbindMenu(); });
 
     void Open(bool request = true)
     {
@@ -288,6 +342,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         }
 
         _window = window;
+        _windowHud = hud?.NativeHandle ?? 0; // 0: built without the HUD, nothing to watch
         window.Closed += Detach;
         _scope = window.Find<ILabel>("scope_label");
         _hint = window.Find<ILabel>("hint_label");
@@ -418,6 +473,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     void Detach()
     {
         _window = null;
+        _windowHud = 0;
         _frame = null;
         _dragFrom = null;
         _scope = _hint = _pageLabel = _empty = _filterCaption = _prompt = null;
@@ -459,7 +515,9 @@ public sealed class SpectreManagerClientMod : IClientMod
     /// <summary>Per frame: a due rebuild, and the next frame of every card's idle loop.</summary>
     void OnFrame(float _)
     {
-        if (_unloading || !IsOpen) return;
+        if (_unloading) return;
+        ForgetFreedUi();
+        if (!IsOpen) return;
         long now = Environment.TickCount64;
         // A rebuild drops the text box's focus (the SDK cannot give it back), so it waits until the player stops typing.
         if (_rebuildAt != 0 && now >= _rebuildAt && _dragFrom is null && (_rebuildNow || _context?.Game.Input.IsTextInputFocused != true)) { Rebuild(); return; }
@@ -591,6 +649,8 @@ public sealed class SpectreManagerClientMod : IClientMod
     /// <summary>Esc closes the window like the game's own panels (before the game sees the key); Enter shows a filter's pictures.</summary>
     void OnKey(KeyEventArgs args)
     {
+        if (_unloading) return;
+        ForgetFreedUi();
         if (!args.IsDown || args.IsRepeat || !IsOpen) return;
         // Enter in the filter shows its pictures now; the game would otherwise open the chat with it.
         if (args.VirtualKey == 0x0D && _filterTyping && _context?.Game.Input.IsTextInputFocused == true)
@@ -613,6 +673,8 @@ public sealed class SpectreManagerClientMod : IClientMod
     /// <summary>Left-drag on the title bar moves the window; the game does not see those clicks.</summary>
     void OnMouse(MouseEventArgs args)
     {
+        if (_unloading) return;
+        ForgetFreedUi();
         OnMenuMouse(args);
         if (_unloading || _context is not { } ctx || !IsOpen || _frame is not { } frame) return;
         if (args.Kind == InputEventKind.Wheel || (args.Kind != InputEventKind.Up && args.Button is not (MouseButton.Left or MouseButton.None))) return;
@@ -920,8 +982,8 @@ public sealed class SpectreManagerClientMod : IClientMod
     void OnGameThread(Action action)
     {
         if (_unloading || _context is not { } ctx) return;
-        if (ctx.Scheduler.IsOnGameThread) { action(); return; }
-        ctx.Scheduler.RunOnGameThread(() => { if (!_unloading) action(); });
+        if (ctx.Scheduler.IsOnGameThread) { ForgetFreedUi(); action(); return; }
+        ctx.Scheduler.RunOnGameThread(() => { if (!_unloading) { ForgetFreedUi(); action(); } });
     }
 
     // ------------------------------------------------------------------ layout
