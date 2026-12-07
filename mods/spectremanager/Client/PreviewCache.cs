@@ -30,6 +30,7 @@ sealed class PreviewCache : IDisposable
     readonly object _gate = new();
     readonly Queue<(string Key, string Model)> _queue = new();
     bool _working;
+    bool _noDecoderLogged; // worker only
     volatile bool _disposed;
 
     /// <summary>Raised on the game thread when a model's preview is ready (or known to be missing).</summary>
@@ -92,13 +93,31 @@ sealed class PreviewCache : IDisposable
         var frames = ReadCached(dir);
         if (frames.Count > 0) return frames;
 
+        // Animation tracks are Oodle-packed: without the game's decoder nothing new is drawn (and nothing marked failed).
+        IFileOverlayService gameFiles = _ctx.Game.Files;
+        if (!gameFiles.CanDecompressOodle())
+        {
+            if (!_noDecoderLogged)
+            {
+                _noDecoderLogged = true;
+                _ctx.Logger.Warn("Previews: this client cannot decompress game data (LECE 1.6.0+ on a supported game build is needed), so new cards show no picture.");
+            }
+            return [];
+        }
+
         long start = Environment.TickCount64;
         var log = new List<string>();
         List<Image> images;
         try
         {
-            var files = new GameFiles(path => _ctx.Game.Files.ReadStockGameFile(path));
+            var files = new GameFiles(gameFiles.ReadStockGameFile, gameFiles.DecompressOodle);
             images = MonsterRenderer.Render(files, model, Size, FrameCount, log);
+        }
+        catch (Exception e) when (!gameFiles.CanDecompressOodle())
+        {
+            // The decoder faulted and LECE turned it off for this session: not this model's fault, try again next start.
+            _ctx.Logger.Warn($"Preview of {model} could not be drawn: {e.Message}");
+            return [];
         }
         catch (Exception e)
         {

@@ -19,7 +19,7 @@ discards its stored items.
 | `/spectres scope character\|account` | this character's library, or the one its account shares in this league (alone: shows which) |
 | `/spectres panel` | opens the library window (needs the client half, see below) |
 
-With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.3.0 or newer) and the
+With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.6.0 or newer) and the
 mod's client half in `Client\Mods\spectremanager\`, **Alt+L** or the **Spectre Manager** entry of the game's menu (the
 one with Inventory, Passive Skills and the rest) opens a window in the middle of the screen (drag its
 title to move it) with three tabs of animated cards, twelve at a time: ordinary spectres, corpse-item spectres and the
@@ -41,12 +41,14 @@ What the client half writes, all in its own folder (`Client\Mods\spectremanager\
 
 - `cache\previews\<hash of the model path>\f_NN.dds` (+ `.dds.header`): the card animations, rendered on your machine from your own game
   files the first time a card shows (a `failed.txt` there marks a model that could not be drawn). Nothing is sent anywhere.
+  The animations are read with the game's own decompressor, through the client extender; on a client where it is not
+  available, new cards have no picture and the window says "No previews on this client".
 - `Art\UIImages1.txt` in its client files folder (`client-assets\` from a source build, `files\` from Waypoint): the
   game's own list of UI images, copied from your install with the menu icon's six names added, so the menu entry can
   show its icon. It is written at the first start, so the entry shows the World button's icon until the client is
   restarted once. Another mod that also replaces `Art/UIImages1.txt` would conflict with it (one of the two wins).
 
-Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.3.0, client 3.29.3d).
+Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.6.0 or newer, client 3.29.3d).
 
 ## Credits
 

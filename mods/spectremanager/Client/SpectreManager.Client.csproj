@@ -2,7 +2,7 @@
   <!-- LECE client half for spectremanager: builds spectremanager.Client.dll (as deathrecap's).
        Resolves LocalExile.Client.Sdk from:
          1. NativeModsRoot (a LocalExile-ClientExtender checkout)
-         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.3.0.nupkg)
+         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.6.0.nupkg)
          3. LocalExile's Client/nativemods-host/LocalExile.Client.Sdk.dll (when present in this workspace)
        With none present, restore and build do nothing so building every project under Mods/Source never fails. -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
@@ -42,7 +42,7 @@
 
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.3.0" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="1.6.0" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
     <Reference Include="LocalExile.Client.Sdk" Condition="'$(_ClientSdk)' == 'hostdll'">
       <HintPath>$(_LocalHostSdkPath)</HintPath>
       <Private>false</Private>

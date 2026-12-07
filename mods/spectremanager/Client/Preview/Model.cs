@@ -27,7 +27,7 @@ public sealed class Model
         var of = m.Files = TextFormats.ResolveAo(gfs, aoPath);
         m.Log.Add($"ao chain: {string.Join(" -> ", of.Chain)}");
         m.Log.Add($"skeleton: {of.Skeleton}; default_animation={of.DefaultAnimation}; hidden segments: {of.Hidden.Count}");
-        if (of.Skeleton != null) m.Skeleton = AstFile.Read(gfs.Read(of.Skeleton));
+        if (of.Skeleton != null) m.Skeleton = AstFile.Read(gfs.Read(of.Skeleton), gfs.Oodle);
         var texCache = new Dictionary<string, Image?>(StringComparer.OrdinalIgnoreCase);
         foreach (var skin in of.Skins)
         {

@@ -22,7 +22,8 @@ public sealed class SpectreManagerClientMod : IClientMod
     const int FrameMs = 83; // the idle loop's 16 frames at 12 per second
     const string Gold = "rgb( 244, 192, 118 )";
     const string Parchment = "rgb( 224, 188, 146 )";
-    const string Hint = "/spectres in chat";
+    // Without the game's decoder (LECE 1.6.0 DecompressOodle) new cards get no picture: say so where the chat hint goes.
+    string Hint => _context?.Game.Files.CanDecompressOodle() == false ? "No previews on this client (see log)" : "/spectres in chat";
     const int FilterButtonW = 110;
     const int SettingsButtonW = 130; // in the title bar, left of the close button
     const int SettingsW = 640, SettingsH = 330; // the settings popup, drawn over the cards
@@ -1027,7 +1028,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         y += titleH;
         // Action results go to chat; this line holds the scope and the chat hint.
         Label(sb, "\t", "scope_label", Pad, y, Inner / 2, lineH, "MiddleLeft", "Fonts.Small", Parchment);
-        Label(sb, "\t", "hint_label", Pad + (Inner / 2), y, Inner / 2, lineH, "MiddleRight", "Fonts.Small", "rgb( 194, 168, 138 )", Hint);
+        Label(sb, "\t", "hint_label", Pad + (Inner / 2), y, Inner / 2, lineH, "MiddleRight", "Fonts.Small", "rgb( 194, 168, 138 )", "/spectres in chat"); // Render sets the real text
         y += lineH + 8;
         const int tabW = (Inner - 20) / 3;
         Button(sb, "\t", "tab_normal", Pad, y, tabW, tabH, "Spectres");

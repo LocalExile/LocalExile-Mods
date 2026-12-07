@@ -199,9 +199,9 @@ public sealed class AstFile
     /// then a bundle (Oodle) holding all track data; per anim slice [off, off+len).
     /// track: u8, u32 bone, u32 nS, nR, nP, n2, n3, n4, (v10+: u32), S[16B], R[20B], P[16B], then 16/20/16 B arrays.
     /// </summary>
-    public static AstFile Read(byte[] d)
+    public static AstFile Read(byte[] d, OodleDecompress oodle)
     {
-        var a = new AstFile { Version = d[0] };
+        var a = new AstFile { Version = d[0], _oodle = oodle };
         int v = a.Version;
         int nBones = d[1];
         int nAnims = SmdMesh.U16(d, 3);
@@ -254,12 +254,12 @@ public sealed class AstFile
         return a;
     }
 
-    byte[]? _bundle; byte[]? _blob;
+    byte[]? _bundle; byte[]? _blob; OodleDecompress? _oodle;
 
     public void LoadTracks(AstClip c)
     {
         if (c.Tracks.Count > 0) return;
-        _blob ??= Bundle.Decompress(_bundle!);
+        _blob ??= Bundle.Decompress(_bundle!, _oodle!);
         var d = _blob;
         int p = c.Offset, end = c.Offset + c.Length;
         for (int t = 0; t < c.TrackCount && p < end; t++)

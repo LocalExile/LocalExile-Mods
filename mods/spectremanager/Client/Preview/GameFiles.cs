@@ -1,13 +1,19 @@
 using System.Buffers.Binary;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace LocalExile.Mods.SpectreManager.Client.Preview;
 
-/// <summary>Reads the user's own stock game files through the client extender (already decompressed per file).</summary>
-public sealed class GameFiles(Func<string, byte[]?> read)
+/// <summary>Decompresses one Oodle chunk into exactly output.Length bytes.</summary>
+public delegate void OodleDecompress(ReadOnlySpan<byte> packed, Span<byte> output);
+
+/// <summary>
+/// Reads the user's own stock game files through the client extender (already decompressed per file), and the Oodle
+/// chunks inside some of them with the game's own decoder (LECE 1.6.0 DecompressOodle).
+/// </summary>
+public sealed class GameFiles(Func<string, byte[]?> read, OodleDecompress oodle)
 {
+    public OodleDecompress Oodle => oodle;
+
     public static string Norm(string p) => p.Replace('\\', '/').TrimStart('/');
 
     public byte[]? TryRead(string p) => read(Norm(p)) is { Length: > 0 } b ? b : null;
@@ -30,7 +36,7 @@ public sealed class GameFiles(Func<string, byte[]?> read)
 /// <summary>A PoE bundle (the animation tracks inside .ast files): 60-byte header, chunk sizes, Oodle chunks.</summary>
 public static class Bundle
 {
-    public static byte[] Decompress(ReadOnlySpan<byte> b)
+    public static byte[] Decompress(ReadOnlySpan<byte> b, OodleDecompress oodle)
     {
         int size = BinaryPrimitives.ReadInt32LittleEndian(b);
         int chunks = BinaryPrimitives.ReadInt32LittleEndian(b[36..]);
@@ -44,52 +50,11 @@ public static class Bundle
             int unpacked = i == chunks - 1 ? size - dst : granularity;
             var chunk = b.Slice(src, packed);
             if (packed == unpacked) chunk.CopyTo(output.AsSpan(dst));
-            else GameOodle.Decompress(chunk, output.AsSpan(dst, unpacked));
+            else oodle(chunk, output.AsSpan(dst, unpacked));
             src += packed;
             dst += unpacked;
         }
         return output;
-    }
-}
-
-/// <summary>
-/// The game's own OodleLZ_Decompress (Oodle is linked into Game.exe; the mod runs in the game's process). Pure managed
-/// decoders miss codecs these files use (Mermaid/Leviathan entropy paths). Called only when its first bytes are the
-/// 3.29.3d function's; any other build gets no previews.
-/// </summary>
-public static unsafe class GameOodle
-{
-    const long Rva = 0x2C9D520; // 3.29.3d: callers pass 14 arguments, threadPhase 3 (e.g. the [SHADER] loader, sub_14107FEC0)
-    static readonly byte[] Prologue = [0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x81, 0xEC, 0xF8, 0x00, 0x00, 0x00];
-    const int DecoderMemory = 4 << 20; // more than Oodle's decoder needs for a 256 KB chunk; given so Oodle never allocates
-
-    static readonly Lazy<nint> Function = new(Find);
-    [ThreadStatic] static byte[]? t_memory;
-
-    static nint Find()
-    {
-        ProcessModule? main = Process.GetCurrentProcess().MainModule;
-        if (main is null || !main.ModuleName.StartsWith("Game", StringComparison.OrdinalIgnoreCase) || main.ModuleMemorySize <= Rva + Prologue.Length) return 0;
-        nint at = main.BaseAddress + (nint)Rva;
-        return new ReadOnlySpan<byte>((void*)at, Prologue.Length).SequenceEqual(Prologue) ? at : 0;
-    }
-
-    public static bool Available => Function.Value != 0;
-
-    public static void Decompress(ReadOnlySpan<byte> packed, Span<byte> output)
-    {
-        nint fn = Function.Value;
-        if (fn == 0) throw new NotSupportedException("this game build's Oodle decompressor was not found");
-        byte[] memory = t_memory ??= GC.AllocateUninitializedArray<byte>(DecoderMemory, pinned: true);
-        long written;
-        fixed (byte* src = packed)
-        fixed (byte* dst = output)
-        fixed (byte* mem = memory)
-        {
-            var decompress = (delegate* unmanaged<byte*, long, byte*, long, int, int, int, void*, long, void*, void*, void*, long, int, long>)fn;
-            written = decompress(src, packed.Length, dst, output.Length, 1, 0, 0, null, 0, null, null, mem, memory.Length, 3);
-        }
-        if (written != output.Length) throw new InvalidDataException($"Oodle chunk decoded to {written} of {output.Length} bytes");
     }
 }
 
