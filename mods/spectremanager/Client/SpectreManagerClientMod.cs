@@ -53,10 +53,10 @@ public sealed class SpectreManagerClientMod : IClientMod
         end
         """;
     // The game reads UIImages names at client start, before mods load: our names (SpectreManagerMenu<State>) only exist
-    // when Client/Mods/spectremanager/client/Art/UIImages1.txt is there, which LECE serves from the first frame.
+    // when Art/UIImages1.txt is in the mod's payload folder, which LECE serves from the first frame.
     // That file is the player's own stock list plus our lines, written on first run (we can't ship a game file), so the
-    // icon shows from the next client start. The texture (client/Art/Textures/...) is our own drawing and ships with the mod.
-    const string MenuImagesFile = "client/Art/UIImages1.txt";
+    // icon shows from the next client start. The texture (client-assets/Art/Textures/...) is our own drawing and ships with the mod.
+    const string MenuImagesFile = "Art/UIImages1.txt";
     const string MenuTexture = "Art/Textures/Interface/2D/2DArt/UIImages/Mods/SpectreManager/MenuEntry.dds";
     static readonly (string Name, int X1, int Y1, int X2, int Y2)[] MenuImages =
     [
@@ -523,10 +523,19 @@ public sealed class SpectreManagerClientMod : IClientMod
         _placed = true;
     }
 
+    /// <summary>The folder LECE serves our client files from, chosen as ClientModLoader does: the manifest's payloadDir
+    /// (a source build's client-assets/), else files/ (where Waypoint deploys a release's payload).</summary>
+    static string PayloadDirectory(IClientContext ctx)
+    {
+        string declared = Path.Combine(ctx.ModDirectory, ctx.Manifest.PayloadDir ?? "client");
+        string files = Path.Combine(ctx.ModDirectory, "files");
+        return !Directory.Exists(declared) && Directory.Exists(files) ? files : declared;
+    }
+
     /// <summary>True when this start already serves our image names; otherwise writes them for the next start.</summary>
     static bool PrepareMenuImages(IClientContext ctx)
     {
-        string path = Path.Combine(ctx.ModDirectory, MenuImagesFile);
+        string path = Path.Combine(PayloadDirectory(ctx), MenuImagesFile);
         if (File.Exists(path)) return true;
         try
         {
