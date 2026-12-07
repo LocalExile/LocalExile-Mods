@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Modding;
@@ -112,7 +111,7 @@ public sealed class SpectreManagerMod : IMod
     readonly Dictionary<Player, List<Laid>> _laid = new(ReferenceEqualityComparer.Instance);
 
     static bool IsItemSpectre(string varietyId) =>
-        Corpses.Bodies is { } bodies && Monsters.Find(varietyId) is { } variety && bodies.Contains(variety.Row);
+        Monsters.Find(varietyId) is { } variety && IsItemisedCorpseBody(variety);
 
     /// <summary>Stored corpse items by monster type. Before the first write, every corpse-item spectre already in the
     /// library counts as one stored item (it was raised from one). Shared: every character's items in the account's.</summary>
@@ -368,11 +367,10 @@ public sealed class SpectreManagerMod : IMod
     /// <summary>Unsummons a spectre as the game does when one goes past the limit (its death effects included).</summary>
     static bool Unsummon(Player player, uint id)
     {
-        if (Corpses.Retire is null) return false;
         using (ProjectileMutation(player, advance: false))
         {
             if (!player.Summons.Fighters.TryGetValue(id, out var fighter) || fighter.Definition.Kind != "Spectre") return false;
-            Corpses.Retire.Invoke(null, [player, fighter, AreaTime(player)]);
+            RetireSummonWithDeathEffectsLocked(player, fighter, AreaTime(player));
         }
         SaveSummons(player);
         return true;
@@ -386,6 +384,11 @@ public sealed class SpectreManagerMod : IMod
     async Task OnRequest(Player player, SpectreManagerRequest request)
     {
         var entries = Entries(player);
+        if (request.Action == SpectreManagerProtocol.Info)
+        {
+            await SendInfo(player, request, entries);
+            return;
+        }
         string message = request.Action switch
         {
             SpectreManagerProtocol.Lay when request.Number >= 1 && request.Number <= entries.Count => await Lay(player, entries[request.Number - 1].Variety),
@@ -401,6 +404,37 @@ public sealed class SpectreManagerMod : IMod
         await _bridge.SendStateAsync(player, State(player, ""));
     }
 
+    /// <summary>The info window of a summoned spectre (<see cref="SpectreManagerRequest.Id"/>) or a library one (Number).
+    /// Always answers: the client's popup waits for it.</summary>
+    async Task SendInfo(Player player, SpectreManagerRequest request,
+        List<(int Number, string Variety, string Name, bool Item, int Stored, int Available, bool Favorite)> entries)
+    {
+        SpectreManagerInfo info;
+        try
+        {
+            if (request.Id != 0)
+            {
+                string? variety = Summoned(player).FirstOrDefault(s => s.Id == request.Id).Variety;
+                string name = entries.FirstOrDefault(e => e.Variety == variety).Name ?? (variety is null ? "" : Monsters.Find(variety)?.Name ?? variety);
+                info = (variety is null ? null : SpectreReport.Summoned(player, request.Id, name))
+                    ?? Unavailable("That spectre is no longer summoned.");
+            }
+            else if (request.Number >= 1 && request.Number <= entries.Count)
+            {
+                var e = entries[request.Number - 1];
+                info = SpectreReport.Library(player, e.Variety, e.Name, RaiseSkill(player)?.Id, e.Item);
+            }
+            else info = Unavailable("That spectre is no longer in the library.");
+        }
+        catch (Exception e)
+        {
+            info = Unavailable($"Could not work this spectre out ({e.GetType().Name}: {e.Message}).");
+        }
+        await _bridge.SendInfoAsync(player, info);
+
+        static SpectreManagerInfo Unavailable(string why) => new("Spectre", why, [], [], []);
+    }
+
     async Task<string> Lay(Player player, string varietyId) => (await LayCorpse(player, varietyId)).Message;
 
     /// <summary>Lays a spectral corpse at the player's feet: the result line, and the corpse's id (0: none laid).</summary>
@@ -408,8 +442,6 @@ public sealed class SpectreManagerMod : IMod
     {
         if (Monsters.Find(varietyId) is not { Supported: true } variety) return ($"{varietyId} is not a monster this server can place.", 0);
         if (InTown(player) || player.PlayerLife <= 0) return ("Spectral corpses can be spawned only outside town, while alive.", 0);
-        if (Corpses.Place is null || Corpses.Stats is null || Corpses.Bodies is null)
-            return ("This LocalExile version has no corpse placement this mod knows (see the Gateway log).", 0);
 
         bool item = IsItemSpectre(varietyId);
         if (item)
@@ -422,8 +454,7 @@ public sealed class SpectreManagerMod : IMod
         byte level = (byte)Math.Clamp(InstancePacks(player)?.AreaLevel ?? 1, 1, 100);
         var instance = player.Instance;
         Func<bool> current = () => player.PlayerLife > 0 && ReferenceEquals(instance, player.Instance) && player.Layout.WalkableFor(at.X, at.Y, 0);
-        var placed = (Task<uint>)Corpses.Place.Invoke(null, [player, variety, at, level, Corpses.Stats, current, null])!;
-        uint id = await placed;
+        uint id = await PlaceSpectralCorpse(player, variety, at, level, current);
         if (id == 0) return ($"Could not spawn a {variety.Name} corpse here.", 0);
         if (item && player.Area.Monsters.TryGetValue(id, out var corpse))
             lock (Gate)
@@ -433,20 +464,5 @@ public sealed class SpectreManagerMod : IMod
             }
         return (item ? $"Spawned a spectral {variety.Name} corpse at your feet (one stored item in use until its spectre is gone)."
             : $"Spawned a spectral {variety.Name} corpse at your feet.", id);
-    }
-
-    /// <summary>The game's private corpse placement (Game.PlaceItemisedCorpse, the one corpse items use), the spectral
-    /// corpse mods and the monster types corpse items make. Shortcut: reflection until LocalExile has a public way to
-    /// place a corpse; replace it then.</summary>
-    static class Corpses
-    {
-        const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Static;
-        public static readonly MethodInfo? Place = typeof(Game).GetMethod("PlaceItemisedCorpse", Private);
-        public static readonly object? Stats = typeof(Game).GetField("SpectralCorpseStats", Private)?.GetValue(null);
-        // Game.RetireSummonWithDeathEffectsLocked(Player, GolemState.Golem, double now): a summon past its limit goes so.
-        public static readonly MethodInfo? Retire = typeof(Game).GetMethod("RetireSummonWithDeathEffectsLocked", Private);
-        // Game.ItemisedCorpses is (Dictionary<int, int> ByItem, HashSet<int> Bodies): Bodies are MonsterVarieties rows.
-        public static HashSet<int>? Bodies =>
-            typeof(Game).GetField("ItemisedCorpses", Private)?.GetValue(null) is (Dictionary<int, int>, HashSet<int> bodies) ? bodies : null;
     }
 }

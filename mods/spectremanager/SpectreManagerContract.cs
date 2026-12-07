@@ -42,6 +42,7 @@ public static class SpectreManagerProtocol
     public const string PanelWindowId = "spectremanager_panel";
     public const string ToggleKeybindId = "spectremanager.toggle_panel";
     public const string StateType = nameof(SpectreManagerState);
+    public const string InfoType = nameof(SpectreManagerInfo);
 
     public const string List = "list";
     public const string Lay = "lay";
@@ -50,6 +51,53 @@ public static class SpectreManagerProtocol
     public const string Forget = "forget";
     public const string Favorite = "favorite";
     public const string Scope = "scope";
+    public const string Info = "info";
+}
+
+/// <summary>One line of the info window: a stat, a skill's figure or (<see cref="Heading"/>) a skill's name; Base is the
+/// spectre at its level alone, Summoned with the player's gem, supports, passives, gear and auras.</summary>
+public sealed record SpectreInfoRow(string Name, string Base = "", string Summoned = "", bool Heading = false);
+
+/// <summary>Server-to-client, answering <see cref="SpectreManagerProtocol.Info"/>: the stats, skills and modifiers of one
+/// spectre, already worded. <see cref="Note"/> says what the Summoned column includes.</summary>
+public sealed record SpectreManagerInfo(string Title, string Subtitle, IReadOnlyList<SpectreInfoRow> Stats,
+    IReadOnlyList<SpectreInfoRow> Skills, IReadOnlyList<string> Modifiers, string Note = "");
+
+public static class SpectreInfoWire
+{
+    public static string Json(SpectreManagerInfo info)
+    {
+        var buffer = new ArrayBufferWriter<byte>(4096);
+        using (var w = new Utf8JsonWriter(buffer))
+        {
+            w.WriteStartObject();
+            w.WriteString("title", info.Title);
+            w.WriteString("subtitle", info.Subtitle);
+            Rows("stats", info.Stats);
+            Rows("skills", info.Skills);
+            w.WriteStartArray("modifiers");
+            foreach (string line in info.Modifiers) w.WriteStringValue(line);
+            w.WriteEndArray();
+            w.WriteString("note", info.Note);
+            w.WriteEndObject();
+
+            void Rows(string name, IReadOnlyList<SpectreInfoRow> rows)
+            {
+                w.WriteStartArray(name);
+                foreach (var r in rows)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("name", r.Name);
+                    w.WriteString("base", r.Base);
+                    w.WriteString("summoned", r.Summoned);
+                    w.WriteBoolean("heading", r.Heading);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+        }
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
 }
 
 /// <summary>Client-to-server: <see cref="SpectreManagerProtocol.List"/>; lay, raise, forget or (un)favorite the spectre

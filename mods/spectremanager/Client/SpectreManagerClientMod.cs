@@ -26,6 +26,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     const int FilterButtonW = 110;
     const int SettingsButtonW = 130; // in the title bar, left of the close button
     const int SettingsW = 640, SettingsH = 330; // the settings popup, drawn over the cards
+    const int DetailRows = 13; // rows per page of the info popup
 
     const string MenuButtonId = "spectremanager_menu_button";
     const string MenuUiPath = "Metadata/UI/Mods/SpectreManager/MenuEntry.ui";
@@ -98,6 +99,18 @@ public sealed class SpectreManagerClientMod : IClientMod
     readonly ArtButton?[] _unsummon = new ArtButton?[Cards]; // full width, Summoned tab only
     readonly IButton?[] _favOn = new IButton?[Cards];
     readonly IButton?[] _favOff = new IButton?[Cards];
+    readonly IButton?[] _infoButton = new IButton?[Cards];
+    // The info popup (a card's info button): kept across rebuilds like the settings popup.
+    SpectreManagerInfo? _detail; // null while the server works it out
+    bool _detailOpen;
+    int _detailTab, _detailPage; // Stats, Skills, Modifiers
+    static readonly string[] DetailTabNames = ["Stats", "Skills", "Modifiers"];
+    IUiControl? _detailPanel;
+    ILabel? _detailTitle, _detailSubtitle, _detailNote, _detailPageLabel, _detailHead, _detailHeadBase;
+    IButton? _detailPrev, _detailNext;
+    readonly IButton?[] _detailTabs = new IButton?[3];
+    readonly ILabel?[] _rowName = new ILabel?[DetailRows], _rowBase = new ILabel?[DetailRows], _rowSummoned = new ILabel?[DetailRows],
+        _rowHeading = new ILabel?[DetailRows], _rowLine = new ILabel?[DetailRows];
 
     /// <summary>A green or red game button: the game sets those images only from its own code, so the markup lays them
     /// out itself (an image button for the middle, end caps per state on top, then the caption).</summary>
@@ -161,6 +174,12 @@ public sealed class SpectreManagerClientMod : IClientMod
             _state = state;
             if (state.OpenPanel && !IsOpen) Open(request: false);
             else Render();
+        })));
+        context.TrackDisposable(context.Net.On<SpectreManagerInfo>(info => OnGameThread(() =>
+        {
+            if (!_detailOpen) return; // closed while the server worked
+            _detail = info;
+            Render();
         })));
         context.TrackDisposable(game.Input.OnMouse(OnMouse, priority: 10, allowWhenTextInputFocused: true));
         context.TrackDisposable(game.Input.OnKey(OnKey, priority: 10, allowWhenTextInputFocused: true));
@@ -302,6 +321,32 @@ public sealed class SpectreManagerClientMod : IClientMod
         _settings = window.Find<IUiControl>("settings_panel");
         window.Find<IButton>("settings_button")?.Clicked += () => Click(() => { _settingsOpen = !_settingsOpen; Render(); });
         window.Find<IButton>("settings_done")?.Clicked += () => Click(() => { _settingsOpen = false; Render(); });
+        _detailPanel = window.Find<IUiControl>("detail_panel");
+        _detailTitle = window.Find<ILabel>("detail_title");
+        _detailSubtitle = window.Find<ILabel>("detail_subtitle");
+        _detailNote = window.Find<ILabel>("detail_note");
+        _detailPageLabel = window.Find<ILabel>("detail_page");
+        _detailHead = window.Find<ILabel>("detail_head");
+        _detailHeadBase = window.Find<ILabel>("detail_head_base");
+        _detailPrev = window.Find<IButton>("detail_prev");
+        _detailNext = window.Find<IButton>("detail_next");
+        _detailPrev?.Clicked += () => Click(() => { _detailPage--; Render(); });
+        _detailNext?.Clicked += () => Click(() => { _detailPage++; Render(); });
+        window.Find<IButton>("detail_close")?.Clicked += () => Click(CloseDetail);
+        for (int t = 0; t < _detailTabs.Length; t++)
+        {
+            int tab = t;
+            _detailTabs[t] = window.Find<IButton>($"detail_tab_{t}");
+            _detailTabs[t]?.Clicked += () => Click(() => { _detailTab = tab; _detailPage = 0; Render(); });
+        }
+        for (int r = 0; r < DetailRows; r++)
+        {
+            _rowName[r] = window.Find<ILabel>($"row_name_{r}");
+            _rowBase[r] = window.Find<ILabel>($"row_base_{r}");
+            _rowSummoned[r] = window.Find<ILabel>($"row_sum_{r}");
+            _rowHeading[r] = window.Find<ILabel>($"row_head_{r}");
+            _rowLine[r] = window.Find<ILabel>($"row_line_{r}");
+        }
         _scopeCharacter = window.Find<IButton>("scope_character");
         _scopeAccount = window.Find<IButton>("scope_account");
         _scopeCharacter?.Clicked += () => Click(() => SetScope("character"));
@@ -327,6 +372,8 @@ public sealed class SpectreManagerClientMod : IClientMod
             _unsummon[i] = ArtButton.Find(window, $"unsummon_{i}");
             _favOn[i] = window.Find<IButton>($"fav_on_{i}");
             _favOff[i] = window.Find<IButton>($"fav_off_{i}");
+            _infoButton[i] = window.Find<IButton>($"detail_{i}");
+            _infoButton[i]?.Clicked += () => Click(() => InfoRow(card));
             _lay[i]?.Button.Clicked += () => Click(() => LayRow(card));
             _forget[i]?.Button.Clicked += () => Click(() => ForgetRow(card));
             _unsummon[i]?.Button.Clicked += () => Click(() => UnsummonRow(card));
@@ -337,7 +384,7 @@ public sealed class SpectreManagerClientMod : IClientMod
             _pictures[i] = new IUiControl?[frames];
             for (int f = 0; f < frames; f++) _pictures[i][f] = window.Find<IUiControl>($"pic_{i}_{f}");
         }
-        if (request) { _replacing = null; _settingsOpen = false; } // opened afresh by the player, not rebuilt
+        if (request) { _replacing = null; _settingsOpen = false; _detailOpen = false; _detail = null; } // opened afresh by the player, not rebuilt
         _animFrame = 0;
         _frame = window.Find<IUiControl>(SpectreManagerProtocol.PanelWindowId) ?? window; // the window is usually the frame itself
         if (_placed && _frame is not null) _frame.SetPosition(_offset.X, _offset.Y);
@@ -359,6 +406,8 @@ public sealed class SpectreManagerClientMod : IClientMod
     void Close()
     {
         IUiWindow? window = _window;
+        _detailOpen = _settingsOpen = false; // closing the window closes its popups
+        _detail = null;
         Detach();
         if (window is null) return;
         window.Closed -= Detach;
@@ -376,6 +425,12 @@ public sealed class SpectreManagerClientMod : IClientMod
         _prev = _next = _normalTab = _itemTab = _summonTab = _filterApply = _filterReset = _cancel = null;
         _settings = null;
         _scopeCharacter = _scopeAccount = null;
+        _detailPanel = null;
+        _detailTitle = _detailSubtitle = _detailNote = _detailPageLabel = _detailHead = _detailHeadBase = null;
+        _detailPrev = _detailNext = null;
+        Array.Clear(_detailTabs);
+        foreach (var rows in new[] { _rowName, _rowBase, _rowSummoned, _rowHeading, _rowLine }) Array.Clear(rows);
+        Array.Clear(_infoButton);
         Array.Clear(_card);
         Array.Clear(_name);
         Array.Clear(_info);
@@ -535,8 +590,13 @@ public sealed class SpectreManagerClientMod : IClientMod
         }
         if (args.VirtualKey != 0x1B) return;
         args.Handled = true;
-        // Esc closes the settings popup first, then the window.
-        OnGameThread(() => { if (_settingsOpen) { _settingsOpen = false; Render(); } else Close(); });
+        // Esc closes a popup first (info, then settings), then the window.
+        OnGameThread(() =>
+        {
+            if (_detailOpen) CloseDetail();
+            else if (_settingsOpen) { _settingsOpen = false; Render(); }
+            else Close();
+        });
     }
 
     /// <summary>Left-drag on the title bar moves the window; the game does not see those clicks.</summary>
@@ -659,6 +719,66 @@ public sealed class SpectreManagerClientMod : IClientMod
         ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Scope, Value: scope));
     }
 
+    /// <summary>A card's info button: the popup opens at once ("Working it out...") and fills when the server answers.</summary>
+    void InfoRow(int row)
+    {
+        if (_context is not { } ctx) return;
+        uint summon = _tab == SummonedTab ? _shownSummon[row] : 0;
+        int number = summon == 0 ? _shown[row] : 0;
+        if (summon == 0 && number == 0) return;
+        _detail = null;
+        _detailOpen = true;
+        _detailTab = _detailPage = 0;
+        _settingsOpen = false;
+        Render();
+        ctx.Net.Send(new SpectreManagerRequest(SpectreManagerProtocol.Info, number, Id: summon));
+    }
+
+    void CloseDetail()
+    {
+        _detailOpen = false;
+        _detail = null;
+        Render();
+    }
+
+    /// <summary>The info popup's current tab and page.</summary>
+    void RenderDetail()
+    {
+        _detailPanel?.Visible = _detailOpen;
+        if (!_detailOpen) return;
+        var d = _detail;
+        Set(_detailTitle, d?.Title ?? "Spectre");
+        Set(_detailSubtitle, d?.Subtitle ?? "Working it out...");
+        Set(_detailNote, d?.Note ?? "");
+        for (int t = 0; t < _detailTabs.Length; t++)
+            if (_detailTabs[t] is { } b) b.Text = _detailTab == t ? $"> {DetailTabNames[t]} <" : DetailTabNames[t];
+        // Each row: a stat with its two columns (0), a skill heading (1) or a modifier line (2).
+        List<(string Text, string Base, string Summoned, int Kind)> rows = d is null ? []
+            : _detailTab == 2 ? [.. d.Modifiers.Select(m => (m, "", "", 2))]
+            : [.. (_detailTab == 0 ? d.Stats : d.Skills).Select(r => (r.Name, r.Base, r.Summoned, r.Heading ? 1 : 0))];
+        Set(_detailHeadBase, d is null || _detailTab == 2 ? "" : "Base");
+        Set(_detailHead, d is null || _detailTab == 2 ? "" : "Summoned");
+        int pages = Math.Max(1, (rows.Count + DetailRows - 1) / DetailRows);
+        _detailPage = Math.Clamp(_detailPage, 0, pages - 1);
+        for (int r = 0; r < DetailRows; r++)
+        {
+            int k = (_detailPage * DetailRows) + r;
+            bool has = k < rows.Count;
+            var row = has ? rows[k] : default;
+            Set(_rowName[r], has && row.Kind == 0 ? row.Text : "");
+            Set(_rowBase[r], has && row.Kind == 0 ? row.Base : "");
+            Set(_rowSummoned[r], has && row.Kind == 0 ? row.Summoned : "");
+            Set(_rowHeading[r], has && row.Kind == 1 ? row.Text : "");
+            Set(_rowLine[r], has && row.Kind == 2 ? row.Text : "");
+        }
+        if (d is not null && rows.Count == 0) Set(_rowLine[0], _detailTab == 1 ? "No skill." : "Nothing to show.");
+        Set(_detailPageLabel, pages > 1 ? $"Page {_detailPage + 1} / {pages}" : "");
+        _detailPrev?.Visible = pages > 1;
+        _detailNext?.Visible = pages > 1;
+        if (_detailPrev is not null) _detailPrev.IsEnabled = _detailPage > 0;
+        if (_detailNext is not null) _detailNext.IsEnabled = _detailPage < pages - 1;
+    }
+
     void FavoriteRow(int row)
     {
         if (_shown[row] == 0 || _context is not { } ctx) return;
@@ -769,6 +889,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         if (_next is not null) _next.IsEnabled = _page < pages - 1;
         Set(_hint, Hint);
         _settings?.Visible = _settingsOpen;
+        RenderDetail();
         bool shared = _state is { Shared: true };
         if (_scopeCharacter is not null) _scopeCharacter.Text = Choice("This character only", !shared);
         if (_scopeAccount is not null) _scopeAccount.Text = Choice("All characters (account, this league)", shared);
@@ -905,6 +1026,7 @@ public sealed class SpectreManagerClientMod : IClientMod
             const int star = 24;
             StarMarkup(sb, $"fav_on_{i}", CardWidth - star - 6, 6, star, "FourButtonStarFlat", "FourButtonStarFlat");
             StarMarkup(sb, $"fav_off_{i}", CardWidth - star - 6, 6, star, "FourButtonPinFlatBg", "FourButtonStarFlat");
+            StarMarkup(sb, $"detail_{i}", 6, 6, star, "HUDInformationNormal", "HUDInformationHover", "InGame", visible: true);
             sb.AppendLine("\tend");
         }
         y += (CardRows * CardHeight) + ((CardRows - 1) * Gap) + footerGap;
@@ -916,6 +1038,8 @@ public sealed class SpectreManagerClientMod : IClientMod
         Label(sb, "\t", "page_label", px + pageButtonW + spacing, y, pageLabelW, footerH, "MiddleCentre", "Fonts.SmallNormalSC", Parchment);
         Button(sb, "\t", "next_button", px + pageButtonW + spacing + pageLabelW + spacing, y, pageButtonW, footerH, "Next");
         SettingsMarkup(sb, (Width - SettingsW) / 2, Pad + titleH + lineH + 8 + tabH + 8);
+        int detailY = Pad + titleH + lineH + 8;
+        DetailMarkup(sb, Pad, detailY, height - detailY - Pad);
         sb.AppendLine("end");
         return sb.ToString();
     }
@@ -953,6 +1077,56 @@ public sealed class SpectreManagerClientMod : IClientMod
         Label(sb, "\t\t", "settings_scope_note", pad, sy, inner, 44, "MiddleLeft", "Fonts.Small", Parchment,
             "Each library keeps its own spectres; switching back shows the other again.");
         Button(sb, "\t\t", "settings_done", (SettingsW - doneW) / 2, SettingsH - pad - 40, doneW, 40, "Close");
+        sb.AppendLine("\tend");
+    }
+
+    /// <summary>The info popup over the tabs and cards: name, level line, Stats/Skills/Modifiers tabs, a page of rows
+    /// (stat | Base | Summoned, a skill heading, or a modifier line), the note and Previous/Next/Close.</summary>
+    static void DetailMarkup(StringBuilder sb, int x, int y, int h)
+    {
+        const int pad = 20, w = Inner, inner = w - (2 * pad), rowH = 30, tabH = 38, buttonW = 140, buttonH = 40;
+        const int nameW = 520, valueW = (inner - nameW) / 2;
+        sb.AppendLine("\tbegin Frame");
+        sb.AppendLine("\t\tid = detail_panel;");
+        sb.AppendLine($"\t\tlocation = {x}, {y};");
+        sb.AppendLine($"\t\tsize = {w}, {h};");
+        sb.AppendLine("\t\tvisible = false;");
+        sb.AppendLine("\t\tmouse_enabled = true;");
+        sb.AppendLine("\t\tbackground_colour = argb( 250, 22, 12, 6 );");
+        foreach (var (ex, ey, ew, eh) in new[] { (0, 0, w, 2), (0, h - 2, w, 2), (0, 0, 2, h), (w - 2, 0, 2, h) })
+        {
+            sb.AppendLine("\t\tbegin Frame");
+            sb.AppendLine($"\t\t\tlocation = {ex}, {ey};");
+            sb.AppendLine($"\t\t\tsize = {ew}, {eh};");
+            sb.AppendLine("\t\t\tbackground_colour = argb( 255, 150, 110, 60 );");
+            sb.AppendLine("\t\tend");
+        }
+        int dy = 10;
+        Label(sb, "\t\t", "detail_title", pad, dy, inner, 34, "MiddleCentre", "Fonts.NormalSC", Gold);
+        dy += 36;
+        Label(sb, "\t\t", "detail_subtitle", pad, dy, inner, 24, "MiddleCentre", "Fonts.Small", Parchment);
+        dy += 30;
+        const int tabW = (inner - 20) / 3;
+        for (int t = 0; t < 3; t++) Button(sb, "\t\t", $"detail_tab_{t}", pad + (t * (tabW + 10)), dy, tabW, tabH, DetailTabNames[t]);
+        dy += tabH + 8;
+        Label(sb, "\t\t", "detail_head_base", pad + nameW, dy, valueW, 28, "MiddleCentre", "Fonts.SmallNormalSC", Gold);
+        Label(sb, "\t\t", "detail_head", pad + nameW + valueW, dy, valueW, 28, "MiddleCentre", "Fonts.SmallNormalSC", Gold);
+        dy += 30;
+        for (int r = 0; r < DetailRows; r++, dy += rowH)
+        {
+            Label(sb, "\t\t", $"row_name_{r}", pad + 10, dy, nameW - 10, rowH, "MiddleLeft", "Fonts.Small", Parchment);
+            Label(sb, "\t\t", $"row_base_{r}", pad + nameW, dy, valueW, rowH, "MiddleCentre", "Fonts.Small", Parchment);
+            Label(sb, "\t\t", $"row_sum_{r}", pad + nameW + valueW, dy, valueW, rowH, "MiddleCentre", "Fonts.Small", "Colours.White");
+            Label(sb, "\t\t", $"row_head_{r}", pad, dy, inner, rowH, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
+            Label(sb, "\t\t", $"row_line_{r}", pad + 10, dy, inner - 10, rowH, "MiddleLeft", "Fonts.Small", Parchment);
+        }
+        int by = h - pad - buttonH;
+        Label(sb, "\t\t", "detail_note", pad, by - 50, inner, 46, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
+        const int pageW = 180;
+        Button(sb, "\t\t", "detail_prev", pad, by, buttonW, buttonH, "Previous");
+        Label(sb, "\t\t", "detail_page", pad + buttonW + 10, by, pageW, buttonH, "MiddleCentre", "Fonts.SmallNormalSC", Parchment);
+        Button(sb, "\t\t", "detail_next", pad + buttonW + 10 + pageW + 10, by, buttonW, buttonH, "Next");
+        Button(sb, "\t\t", "detail_close", w - pad - buttonW, by, buttonW, buttonH, "Close");
         sb.AppendLine("\tend");
     }
 
@@ -1003,18 +1177,18 @@ public sealed class SpectreManagerClientMod : IClientMod
         sb.AppendLine($"{indent}end");
     }
 
-    static void StarMarkup(StringBuilder sb, string id, int x, int y, int size, string normal, string hover)
+    static void StarMarkup(StringBuilder sb, string id, int x, int y, int size, string normal, string hover, string folder = "Common", bool visible = false)
     {
         sb.AppendLine("\t\tbegin Button");
         sb.AppendLine($"\t\t\tid = {id};");
         sb.AppendLine($"\t\t\tlocation = {x}, {y};");
         sb.AppendLine($"\t\t\tsize = {size}, {size};");
-        sb.AppendLine("\t\t\tvisible = false;");
+        if (!visible) sb.AppendLine("\t\t\tvisible = false;");
         sb.AppendLine("\t\t\tmouse_enabled = true;");
         sb.AppendLine("\t\t\tdraw_mode = DrawModeStretched;");
-        sb.AppendLine($"\t\t\tnormal_image = \"Art/2DArt/UIImages/Common/{normal}\";");
-        sb.AppendLine($"\t\t\thover_image = \"Art/2DArt/UIImages/Common/{hover}\";");
-        sb.AppendLine($"\t\t\tpressed_image = \"Art/2DArt/UIImages/Common/{hover}\";");
+        sb.AppendLine($"\t\t\tnormal_image = \"Art/2DArt/UIImages/{folder}/{normal}\";");
+        sb.AppendLine($"\t\t\thover_image = \"Art/2DArt/UIImages/{folder}/{hover}\";");
+        sb.AppendLine($"\t\t\tpressed_image = \"Art/2DArt/UIImages/{folder}/{hover}\";");
         sb.AppendLine("\t\tend");
     }
 

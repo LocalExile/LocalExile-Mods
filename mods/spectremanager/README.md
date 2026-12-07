@@ -25,8 +25,9 @@ title to move it) with three tabs of animated cards, twelve at a time: ordinary 
 spectres summoned now. Library cards have a favorite star, a **Raise** button (casts your Raise Spectre gem on a corpse
 spawned at your feet; greyed out without the gem or in town) and a **Forget** button (asks for a second click); a filter
 box filters them (Enter or Apply, regex). At your spectre limit, Raise asks which summoned spectre to replace (or
-Cancel). The **Settings** button chooses the library (see below). Summoned cards have a favorite star and an **Unsummon** button. Without it the chat commands do everything
-except raising and unsummoning.
+Cancel). The **Settings** button chooses the library (see below). Summoned cards have a favorite star and an **Unsummon** button. Every card has an info
+button: a popup with the spectre's **Stats** (Base: the monster at its level; Summoned: with your gem, supports, passives,
+gear and auras), **Skills** and **Modifiers**. Without it the chat commands do everything except raising and unsummoning.
 
 | Setting | Default | |
 |---|---|---|
@@ -35,8 +36,4 @@ except raising and unsummoning.
 The first time a character uses the library, the spectres the game already remembers for it (its last 16, without
 corpse-item spectres) are added; with `account`, that character's own library is added too.
 
-Works with: 0.1.0 works with LocalExile v0.7.2-beta (client half: LECE 1.3.0, client 3.29.3d).
-
-Until LocalExile has a public way for a mod to place a corpse or unsummon a minion, the mod uses the game's own corpse-item
-placement and minion removal through
-reflection; if a LocalExile update changes it, `/spectres <number>` says so instead of spawning a corpse.
+Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.3.0, client 3.29.3d).

@@ -76,6 +76,10 @@ internal sealed class NativeBridgeProtocol
                 parts.Count == 1 ? "0x02c9 spectremanager state" : $"0x02c9 spectremanager state {part.Part + 1}/{parts.Count}").ConfigureAwait(false);
     }
 
+    /// <summary>Sends one spectre's info window (short enough for one message: the modifier list is capped).</summary>
+    public Task SendInfoAsync(Player player, SpectreManagerInfo info) =>
+        SendEnvelopeAsync(player, ModChannel, SpectreManagerProtocol.InfoType, SpectreInfoWire.Json(info), "0x02c9 spectremanager info");
+
     static SpectreManagerRequest? ParseRequest(string payloadJson)
     {
         try
