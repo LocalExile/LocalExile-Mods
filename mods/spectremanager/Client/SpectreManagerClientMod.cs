@@ -606,7 +606,10 @@ public sealed class SpectreManagerClientMod : IClientMod
             // Rewrite a copy that is truncated or taken from another game build. The game read the list at its start,
             // so a copy written since then (first start, then a reload of this mod) is not served yet.
             if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(wanted))
-                return File.GetLastWriteTimeUtc(path) < Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            {
+                using var self = Process.GetCurrentProcess();
+                return File.GetLastWriteTimeUtc(path) < self.StartTime.ToUniversalTime();
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path + ".tmp", wanted);
             File.Move(path + ".tmp", path, overwrite: true);
@@ -614,7 +617,8 @@ public sealed class SpectreManagerClientMod : IClientMod
         }
         catch (Exception e)
         {
-            ctx.Logger.Warn($"Menu art: could not write {MenuImagesFile}: {e.Message}");
+            ctx.Logger.Warn($"Menu art: could not check or write {MenuImagesFile}: {e.Message}");
+            try { File.Delete(path + ".tmp"); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         return false;
     }

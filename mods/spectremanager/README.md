@@ -47,7 +47,7 @@ What the client half writes, all in its own folder (`Client\Mods\spectremanager\
   game's own list of UI images, copied from your install with the menu icon's six names added, so the menu entry can
   show its icon. It is written at the first start (again after each update, or when the game's list changes), so the
   entry shows the World button's icon until the client is restarted once. The client extender serves this file even
-  when the mod is turned off; delete it if you switch to another game client build. Another mod that also replaces
+  when the mod is turned off; delete it before you switch to another game client build. Another mod that also replaces
   `Art/UIImages1.txt` would conflict with it (one of the two wins).
 
 Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.6.0 or newer, client 3.29.3d).
