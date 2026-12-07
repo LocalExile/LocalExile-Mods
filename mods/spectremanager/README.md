@@ -20,7 +20,8 @@ discards its stored items.
 | `/spectres panel` | opens the library window (needs the client half, see below) |
 
 With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.3.0 or newer) and the
-mod's client half in `Client\Mods\spectremanager\`, **Alt+L** opens a window in the middle of the screen (drag its
+mod's client half in `Client\Mods\spectremanager\`, **Alt+L** or the **Spectre Manager** entry of the game's menu (the
+one with Inventory, Passive Skills and the rest) opens a window in the middle of the screen (drag its
 title to move it) with three tabs of animated cards, twelve at a time: ordinary spectres, corpse-item spectres and the
 spectres summoned now. Library cards have a favorite star, a **Raise** button (casts your Raise Spectre gem on a corpse
 spawned at your feet; greyed out without the gem or in town) and a **Forget** button (asks for a second click); a filter
@@ -35,6 +36,15 @@ gear and auras), **Skills** and **Modifiers**. Without it the chat commands do e
 
 The first time a character uses the library, the spectres the game already remembers for it (its last 16, without
 corpse-item spectres) are added; with `account`, that character's own library is added too.
+
+What the client half writes, all in its own folder (`Client\Mods\spectremanager\`, deleted with it):
+
+- `cache\previews\<hash of the model path>\f_NN.dds` (+ `.dds.header`): the card animations, rendered on your machine from your own game
+  files the first time a card shows (a `failed.txt` there marks a model that could not be drawn). Nothing is sent anywhere.
+- `Art\UIImages1.txt` in its client files folder (`client-assets\` from a source build, `files\` from Waypoint): the
+  game's own list of UI images, copied from your install with the menu icon's six names added, so the menu entry can
+  show its icon. It is written at the first start, so the entry shows the World button's icon until the client is
+  restarted once. Another mod that also replaces `Art/UIImages1.txt` would conflict with it (one of the two wins).
 
 Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.3.0, client 3.29.3d).
 

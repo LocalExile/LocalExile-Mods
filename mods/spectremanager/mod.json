@@ -8,6 +8,7 @@
     "0.7.3-beta"
   ],
   "kind": "feature",
+  "leagues": "all",
   "depends": [
     "Game"
   ],

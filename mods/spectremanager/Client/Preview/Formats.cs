@@ -1,3 +1,4 @@
+// The .smd and .ast readers are adapted from poe_data_tools (https://github.com/adamthedash/poe_data_tools, Apache License 2.0, see LICENSE at the repository root): ported to C# and trimmed to what the previews use.
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
