@@ -240,6 +240,7 @@ public sealed class SpectreManagerClientMod : IClientMod
             ctx.Logger.Info("The HUD the window was built into is gone; dropping its controls.");
             _detailOpen = _settingsOpen = false;
             _detail = null;
+            _window.Closed -= Detach;
             Detach();
         }
         if (_menu is not null && _menuHud != hud) UnbindMenu();
@@ -331,7 +332,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         _panelFile?.Dispose();
         _panelFile = ctx.Game.Files.RegisterVirtualTextFile(SpectreManagerProtocol.PanelUiPath, BuildMarkup(built), priority: 60);
         IUiWindow window = hud is not null
-            ? ctx.Game.Ui.CreateWindowInto(hud, SpectreManagerProtocol.PanelUiPath, SpectreManagerProtocol.PanelWindowId)
+            ? ctx.Game.Ui.CreateWindowInto(hud, SpectreManagerProtocol.PanelUiPath) // no window id: see AddMenuEntry
             : ctx.Game.Ui.Load(SpectreManagerProtocol.PanelUiPath, SpectreManagerProtocol.PanelWindowId);
         if (!window.IsOpen || window.Find<ILabel>("scope_label") is null)
         {
