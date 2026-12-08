@@ -214,7 +214,6 @@ public sealed class SpectreManagerClientMod : IClientMod
     void OnAreaEntered(AreaEventArgs area)
     {
         CloseForArea("entered", area.AreaId);
-        OnGameThread(() => { if (_menuEntry is { } row && row.Label != MenuCaption()) row.Label = MenuCaption(); }); // the bind may have changed
     }
 
     void CloseForArea(string how, string? area) => OnGameThread(() =>
@@ -532,6 +531,13 @@ public sealed class SpectreManagerClientMod : IClientMod
     /// <summary>The menu row's caption names the current bind like the stock entries ("Inventory (I)").</summary>
     string MenuCaption() => Bind() is { } bind ? $"Spectre Manager ({bind})" : "Spectre Manager";
 
+    /// <summary>Renames the menu row after a rebind (no event for that): checked on mouse input, so before any click on it.</summary>
+    void RefreshMenuCaption()
+    {
+        string caption = MenuCaption();
+        if (_menuEntry is { } row && row.Label != caption) OnGameThread(() => row.Label = caption); // it invalidates hud.ui
+    }
+
     /// <summary>Esc closes the window like the game's own panels (before the game sees the key); Enter shows a filter's pictures.</summary>
     void OnKey(KeyEventArgs args)
     {
@@ -561,6 +567,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     {
         if (_unloading) return;
         ForgetFreedUi();
+        RefreshMenuCaption();
         if (_unloading || _context is not { } ctx || !IsOpen || _frame is not { } frame) return;
         if (args.Kind == InputEventKind.Wheel || (args.Kind != InputEventKind.Up && args.Button is not (MouseButton.Left or MouseButton.None))) return;
         if (!ctx.Game.Camera.GetState().TryScreenToUiPosition(args.X, args.Y, out float x, out float y)) return;
