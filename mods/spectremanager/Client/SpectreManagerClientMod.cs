@@ -229,6 +229,12 @@ public sealed class SpectreManagerClientMod : IClientMod
     void Open(bool request = true)
     {
         if (_unloading || _context is not { } ctx || IsOpen) return;
+        // Login and character select: the key does nothing there (LECE fires mod keybinds on every screen).
+        if (!ctx.Game.Screens.IsInGame)
+        {
+            ctx.Logger.Info("Not in game: not opening the window.");
+            return;
+        }
         // Like the game's own panels: none opens over the pause menu (LECE fires mod keybinds there too).
         if (ctx.Game.Screens.IsPanelOpen(GamePanel.EscapeMenu))
         {
