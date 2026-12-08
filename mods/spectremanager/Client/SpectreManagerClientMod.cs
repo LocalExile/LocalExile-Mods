@@ -229,6 +229,12 @@ public sealed class SpectreManagerClientMod : IClientMod
     void Open(bool request = true)
     {
         if (_unloading || _context is not { } ctx || IsOpen) return;
+        // Like the game's own panels: none opens over the pause menu (LECE fires mod keybinds there too).
+        if (ctx.Game.Screens.IsPanelOpen(GamePanel.EscapeMenu))
+        {
+            ctx.Logger.Info("Pause menu open: not opening the window.");
+            return;
+        }
         IUiControl? hud = ctx.Game.Screens.GetPanelControl(GamePanel.Hud);
         // The markup names this page's ready previews; the game reads the .ui again for every window it builds.
         var built = PagePreviews(PageEntries().Page);
