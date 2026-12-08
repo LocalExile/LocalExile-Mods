@@ -23,10 +23,42 @@ static partial class GmCommandsRules
             double now = player.Clock.Elapsed.TotalSeconds;
             var targets = CampaignState.KillTargets(player.Area.Monsters, player.Walk.Position(now), now, args, out string? error);
             if (error is not null) { await player.Commands!.Reply(error); return; }
+            bool killAll = args.Length == 1 && args[0].Equals("all", StringComparison.OrdinalIgnoreCase);
+            int unawakened = 0;
+            if (killAll)
+            {
+                // Clear held-back and dormant (buried) hostile monsters before killing awake monsters so the last
+                // KillMonster triggers QuestKillEffects' area-cleared check (e.g. a1q8 The Fetid Pool) and 0 remaining.
+                if (player.Instance?.World.HeldBackMonsters is { Count: > 0 } held)
+                {
+                    unawakened += held.Count;
+                    held.Clear();
+                }
+                foreach (uint dormantId in player.Area.DormantMonsters.Where(e => MonsterLiving(e.Value)).Select(e => e.Key).ToArray())
+                {
+                    if (player.Area.DormantMonsters.Remove(dormantId, out var dormant))
+                    {
+                        dormant.Life = 0;
+                        dormant.Dead = true;
+                        unawakened++;
+                    }
+                }
+            }
             var killed = new List<string>();
             foreach (var (id, m) in targets)
                 if (await KillMonster(player, id, m)) killed.Add($"{m.Label} 0x{id:x}");
-            await player.Commands!.Reply(killed.Count == 0 ? "Nothing killed." : $"Killed {killed.Count}: {string.Join(", ", killed)}");
+            if (killAll && unawakened > 0 && killed.Count == 0)
+            {
+                await SendRemainingMonsters(player);
+                if (!player.Area.Monsters.Values.Any(MonsterLiving))
+                    await SetQuestFlags(player, QuestsOf(player).OnCleared(player.Layout.Id, f => ClientHasQuestFlag(player, f)));
+            }
+            int total = killed.Count + unawakened;
+            await player.Commands!.Reply(total == 0
+                ? "Nothing killed."
+                : unawakened > 0
+                    ? $"Killed {total} ({killed.Count} awake, {unawakened} unawakened)."
+                    : $"Killed {killed.Count}: {string.Join(", ", killed)}");
         }, "monster")
         .Add("quest_preset", "/quest_preset <CharacterStartQuestState Id> (dev: add that preset's quest flags and the earlier acts', e.g. /quest_preset Act1Complete)", async args =>
         {
