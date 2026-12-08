@@ -44,6 +44,26 @@ static class GmCommands
             System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float degrees)
             ? (x, y, degrees) : throw new ArgumentException($"{usage} <x> <y> <degrees>");
 
+    /// <summary>Why /npc can't spawn an NPC (NpcCatalog.Npc.Supported is false): only the components the server can't
+    /// write, never an empty list.</summary>
+    internal static string NpcUnsupported(NpcCatalog.Npc npc)
+    {
+        // The catalogue reads components only for object types under Metadata/NPC/: a row on a monster's type, or on a
+        // type it can't find, has none.
+        if (npc.Components is not { } components)
+            return $"{npc} has no object type under Metadata/NPC/ in the game data, so the server has no components for it and can't spawn it.";
+        // NpcObject.CanSerialize needs the NPC component; with it, a component alone is writable when this is true.
+        var unwritable = components.Where(c => !NpcObject.CanSerialize(["NPC", c], haveStateMachine: true)).ToList();
+        if (unwritable.Count > 0)
+            return $"{npc} has components the server cannot write: {string.Join(", ", unwritable)}"
+                + (components.Contains("NPC") ? "." : ", and no NPC component.");
+        if (!components.Contains("NPC"))
+            return $"{npc} has no NPC component, so the server can't spawn it as an NPC.";
+        if (components.Contains("StateMachine") && npc.StateMachine is null)
+            return $"{npc} has a StateMachine component but no state machine data, so the server can't write it.";
+        return $"{npc} can't be spawned by the server.";
+    }
+
     /// <summary>The item specs of an /item_give line: one JSON object, or every element of a JSON array in order.</summary>
     internal static List<string> GiftSpecs(string json)
     {
@@ -1574,7 +1594,7 @@ static class GmCommands
             float? deg = args.Length > 1 && float.TryParse(args[^1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : null;
             string query = string.Join(' ', deg is null ? args : args[..^1]);
             if (Npcs.Find(query) is not { } npc) { await player.Commands!.Reply($"No NPC {query}."); return; }
-            if (!npc.Supported) { await player.Commands!.Reply($"{npc} has components the server cannot write: {string.Join(", ", npc.Components ?? [])}."); return; }
+            if (!npc.Supported) { await player.Commands!.Reply(NpcUnsupported(npc)); return; }
             var (x, y) = NextToPlayer(player);
             await SpawnNpc(player, npc, x, y, (deg ?? 0) * MathF.PI / 180);
         }, "npc")
