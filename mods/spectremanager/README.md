@@ -19,7 +19,7 @@ discards its stored items.
 | `/spectres scope character\|account` | this character's library, or the one its account shares in this league (alone: shows which) |
 | `/spectres panel` | opens the library window (needs the client half, see below) |
 
-With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.6.0 or newer) and the
+With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.6.11 or newer) and the
 mod's client half in `Client\Mods\spectremanager\`, **Alt+L** or the **Spectre Manager** entry of the game's menu (the
 one with Inventory, Passive Skills and the rest) opens a window in the middle of the screen (drag its
 title to move it) with three tabs of animated cards, twelve at a time: ordinary spectres, corpse-item spectres and the
@@ -50,7 +50,7 @@ What the client half writes, all in its own folder (`Client\Mods\spectremanager\
   when the mod is turned off; delete it before you switch to another game client build. Another mod that also replaces
   `Art/UIImages1.txt` would conflict with it (one of the two wins).
 
-Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.6.0 or newer, client 3.29.3d).
+Works with: LocalExile newer than v0.7.3-beta, with LocalExile#1937 (client half: LECE 1.6.11 or newer, client 3.29.3d).
 
 ## Credits
 
