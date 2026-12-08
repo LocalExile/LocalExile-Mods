@@ -21,9 +21,8 @@ discards its stored items.
 
 With the [LocalExile Client Extender](https://github.com/LocalExile/LocalExile-ClientExtender) (1.6.11 or newer) and the
 mod's client half in `Client\Mods\spectremanager\`, **Alt+L** or the **Spectre Manager** entry of the game's menu (the
-one with Inventory, Passive Skills and the rest; turned on in game, the entry shows after the next character select)
-opens a window in the middle of the screen (drag its
-title to move it) with three tabs of animated cards, twelve at a time: ordinary spectres, corpse-item spectres and the
+one with Inventory, Passive Skills and the rest; when the mod is turned on in game, the entry appears after the next
+character select) opens a window in the middle of the screen (drag its title to move it) with three tabs of animated cards, twelve at a time: ordinary spectres, corpse-item spectres and the
 spectres summoned now. Library cards have a favorite star, a **Raise** button (casts your Raise Spectre gem on a corpse
 spawned at your feet; greyed out without the gem or in town) and a **Forget** button (asks for a second click); a filter
 box filters them (Enter or Apply, regex). At your spectre limit, Raise asks which summoned spectre to replace (or
