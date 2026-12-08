@@ -292,7 +292,7 @@ public static class NecropolisCraftingEngine
                             intDelta -= scaled;
                             break;
                         case "necropolis_mod_condensing_%":
-                            globalCondensing += scaled;
+                            globalTierRating += scaled;
                             break;
                         case "necropolis_prefix_weighting_+%":
                             prefixWeightBonus += scaled;

@@ -188,17 +188,6 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }, NecropolisProtocol.MsgMorgueState));
 
-        if (KeyChord.TryParse("Ctrl+Shift+N", out var chord))
-        {
-            context.TrackDisposable(context.Game.Input.Keybinds.Register(
-                "necropolis.toggle_morgue",
-                "Necropolis Morgue: Open / Close",
-                chord,
-                ToggleWindow,
-                allowWhenTextInputFocused: false,
-                suppressGameInput: false));
-        }
-
         context.TrackDisposable(context.Game.Overlay.RegisterTab(
             new OverlayTabDescriptor(
                 Id: "necropolis.morgue_tab",
@@ -227,15 +216,13 @@ public sealed class NecropolisClientMod : IClientMod
             priority: 35,
             drawWhenHidden: true));
 
-        context.TrackDisposable(context.Game.Input.OnMouse(OnMouseInput, priority: 10));
-
         context.Net.HandshakeCompleted += OnHandshakeCompleted;
         context.Game.Lifecycle.AreaEntered += OnAreaEntered;
         context.Game.Screens.ScreenChanged += OnScreenChanged;
         if (context.Net.IsHandshakeComplete)
             RequestState();
 
-        context.Logger.Info("Necropolis 2D Morgue Client UI loaded (Ctrl+Shift+N / Arimor / Locker / /necro_morgue).");
+        context.Logger.Info("Necropolis 2D Morgue Client UI loaded (Arimor / Hideout Widget / /necro_morgue).");
     }
 
     public void Unload()
@@ -267,50 +254,6 @@ public sealed class NecropolisClientMod : IClientMod
             RequestState();
     }
 
-    void OnMouseInput(MouseEventArgs e)
-    {
-        if (_unloading || _open || e.Handled || e.Kind != InputEventKind.Down || e.Button != MouseButton.Left)
-            return;
-
-        var ctx = _ctx;
-        if (ctx is null || !ctx.Game.Screens.IsInGame)
-            return;
-        if (ctx.Game.Screens.IsPanelOpen(GamePanel.Stash) || ctx.Game.Screens.IsPanelOpen(GamePanel.Inventory))
-            return;
-
-        try
-        {
-            var lockers = ctx.Game.World.GetEntities(new WorldEntityQuery(MetadataPrefix: "Metadata/MiscellaneousObjects/Necropolis/NecropolisLocker"));
-            foreach (var ent in lockers)
-            {
-                if (ctx.Game.Camera.TryWorldToScreen(ent.Position, out float sx, out float sy))
-                {
-                    if (MathF.Abs(e.X - sx) <= 64f && MathF.Abs(e.Y - sy) <= 72f)
-                    {
-                        _activeTab = 1;
-                        _open = true;
-                        RequestState();
-                        e.Handled = true;
-                        return;
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    void ToggleWindow()
-    {
-        if (_ctx is null || !_ctx.Game.Screens.IsInGame)
-            return;
-        _open = !_open;
-        if (_open)
-        {
-            _activeTab = 0;
-            RequestState();
-        }
-    }
-
     void RequestState(string? archetypeOverride = null)
     {
         try
@@ -336,7 +279,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.Separator();
         ui.Text($"Locker: {snap.LockerCoffins.Count} coffin(s) | Buried: {snap.BuriedGraves.Count}/64 | Reward Tray: {snap.RewardTray.Count} item(s)");
         ui.Spacing();
-        if (ui.Button(_open ? "Close Morgue Window (Ctrl+Shift+N)" : "Open Craft Menu (Ctrl+Shift+N)", 250f, 34f))
+        if (ui.Button(_open ? "Close Morgue Window" : "Open Craft Menu", 210f, 34f))
         {
             if (_open)
                 _open = false;

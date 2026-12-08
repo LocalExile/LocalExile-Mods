@@ -491,7 +491,7 @@ public sealed partial class NecropolisMorgueUI
 
         if (sub == "open")
         {
-            await player.Commands.Reply("Use /necro_locker or LECE UI (Ctrl+Shift+N) to open the Necropolis Coffin Stash.");
+            await player.Commands.Reply("Use /necro_locker or talk to Undertaker Arimor to open the Necropolis Coffin Stash.");
             return;
         }
 

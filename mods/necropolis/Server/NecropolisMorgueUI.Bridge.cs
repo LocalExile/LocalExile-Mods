@@ -251,12 +251,13 @@ public sealed partial class NecropolisMorgueUI
         if (row is not (PlayerInventories.MainInventory or PlayerInventories.ExpandedInventory))
             return;
 
-        // Auto-collect only in non-hideout areas (maps, acts, etc.).
-        if (HideoutCatalog.ByArea(player.Layout.Hash) is not null)
+        // In Hideout or when auto-collect is disabled, still sync InventoryCoffinCount to the client
+        // so destroying or dropping coffins immediately updates the widget and Deposit Coffins button.
+        if (HideoutCatalog.ByArea(player.Layout.Hash) is not null || !_service.GetAutoLootEnabled())
+        {
+            await PushMorgueStateAsync(player);
             return;
-
-        if (!_service.GetAutoLootEnabled())
-            return;
+        }
 
         if (!_autoLootInFlight.TryAdd(player, 0))
             return;
@@ -264,11 +265,9 @@ public sealed partial class NecropolisMorgueUI
         try
         {
             var collected = await _service.CollectCoffinsWithDetailsAsync(player);
-            if (collected.Count == 0)
-                return;
-
             await PushMorgueStateAsync(player);
-            await SendCoffinToastsAsync(player, collected);
+            if (collected.Count > 0)
+                await SendCoffinToastsAsync(player, collected);
         }
         finally
         {
@@ -325,14 +324,16 @@ public sealed partial class NecropolisMorgueUI
     static string FormatCompactToastSummary(NecropolisCoffinData data, NecropolisCatalogSnapshot catalog, string rawMod)
     {
         string id = data.CraftingModId;
+        if (id.Equals("ModCondensing", StringComparison.OrdinalIgnoreCase))
+            return "Modifier Tier Rating";
         if (id.StartsWith("More", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
             return $"{ResolveShortTag(id, rawMod)} More";
         if (id.StartsWith("Scarcer", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
             return $"{ResolveShortTag(id, rawMod)} Scarcer";
         if (id.StartsWith("Rarer", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
-            return $"{ResolveShortTag(id, rawMod)} Rarer";
+            return $"{ResolveShortTag(id, rawMod)} Tier Rating";
         if (id.Contains("Condensing", StringComparison.OrdinalIgnoreCase))
-            return $"{ResolveShortTag(id, rawMod)} Condense";
+            return $"{ResolveShortTag(id, rawMod)} Scarcer";
         if (id.Contains("Mirror", StringComparison.OrdinalIgnoreCase))
             return "Mirror";
         if (id.Contains("Fracture", StringComparison.OrdinalIgnoreCase))
@@ -656,12 +657,46 @@ public sealed partial class NecropolisMorgueUI
 
     static string HumanizeStat(string statId, int value)
     {
+        if (statId.Equals("necropolis_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
+            return $"+{value} to Modifier Tier Rating";
+
+        if (statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
+            statId.EndsWith("_mod_+%", StringComparison.OrdinalIgnoreCase))
+        {
+            string tag = statId["necropolis_rarer_".Length..^"_mod_+%".Length];
+            return $"+{value} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
+        }
+
+        if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
+            statId.EndsWith("_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
+        {
+            string tag = statId["necropolis_".Length..^"_mod_condensing_%".Length];
+            return $"{value}% Scarcer {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifiers";
+        }
+
+        switch (statId)
+        {
+            case "necropolis_reroll_links_x_times":
+                return $"Reroll Links {value} Times";
+            case "necropolis_reroll_sockets_x_times":
+                return $"Reroll Sockets {value} Times";
+            case "necropolis_reroll_base_defences_x_times":
+                return $"Reroll Base Defences {value} Times";
+            case "necropolis_reroll_implicits_x_times":
+                return $"Reroll Implicits {value} Times";
+            case "necropolis_roll_base_x_times_for_highest_level":
+                return $"Roll Base {value} Times for Highest Level";
+            case "necropolis_num_lucky_explicit_values_rerolls":
+                return $"Reroll Explicit Values {value} Times (Keep Best)";
+        }
+
         string clean = statId;
         if (clean.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase))
             clean = clean["necropolis_".Length..];
 
         bool isPct = clean.EndsWith("+%", StringComparison.Ordinal) || clean.EndsWith("_%");
         clean = clean.Replace("+%", "").Replace("_%", "").Replace('_', ' ').Trim();
+        clean = clean.Replace(" x ", " ", StringComparison.OrdinalIgnoreCase).Trim();
 
         if (clean.Length > 0)
             clean = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(clean);

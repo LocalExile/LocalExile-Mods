@@ -46,7 +46,7 @@ internal static class NecropolisCoffinCommand
     static readonly Dictionary<string, TagModKind> TagModAliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["more"] = TagModKind.More, ["increased"] = TagModKind.More, ["inc"] = TagModKind.More,
-        ["rarer"] = TagModKind.Rarer, ["scarcer"] = TagModKind.Rarer,
+        ["rarer"] = TagModKind.Rarer, ["scarcer"] = TagModKind.Condensing,
         ["tier"] = TagModKind.Tier,
         ["cond"] = TagModKind.Condensing, ["condensing"] = TagModKind.Condensing,
     };
@@ -244,12 +244,19 @@ internal static class NecropolisCoffinCommand
             }
             else if (tagMod is not null)
             {
-                var valid = AllTags
-                    .Select(t => ResolveTagMod(catalog, t, tagMod.Value, rng))
-                    .Where(m => m is not null)
-                    .ToList();
-                if (valid.Count > 0)
-                    mod = valid[rng.Next(valid.Count)];
+                if (tagMod.Value == TagModKind.Tier)
+                {
+                    mod = catalog.CraftingModById.GetValueOrDefault("ModCondensing");
+                }
+                else
+                {
+                    var valid = AllTags
+                        .Select(t => ResolveTagMod(catalog, t, tagMod.Value, rng))
+                        .Where(m => m is not null)
+                        .ToList();
+                    if (valid.Count > 0)
+                        mod = valid[rng.Next(valid.Count)];
+                }
             }
         }
         else
