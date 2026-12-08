@@ -1,0 +1,1121 @@
+using System.Globalization;
+using GameServer.Core.Protocol.Instance;
+
+namespace Necropolis;
+
+/// <summary>
+/// Per-grave multiplier breakdown produced by <see cref="NecropolisCraftingEngine.ComputeSummary"/>.
+/// </summary>
+public sealed record NecropolisGraveEffect(
+    int SlotId,
+    NecropolisCoffinData Coffin,
+    double EffectMultiplier);
+
+/// <summary>
+/// Aggregated modifiers from all coffins buried in the 64-graveyard graph.
+/// </summary>
+public sealed record CraftSummary(
+    int CorpseCount,
+    int AverageCorpseLevel,
+    int FinalItemLevel,
+    int TargetCraftItemTypeRow,
+    string TargetCraftItemTypeName,
+    double StrRequirementDelta,
+    double DexRequirementDelta,
+    double IntRequirementDelta,
+    int ExplicitModDelta,
+    double GlobalTierRating,
+    IReadOnlyDictionary<string, double> TagTierRating,
+    IReadOnlyDictionary<string, double> TagWeightBonusPct,
+    IReadOnlyDictionary<string, double> TagCondensingPct,
+    double GlobalCondensingPct,
+    double PrefixWeightBonusPct,
+    double SuffixWeightBonusPct,
+    int ExplicitValueRerolls,
+    int BaseDefenceRerolls,
+    int ImplicitRerolls,
+    int SocketRerolls,
+    int LinkRerolls,
+    int MinLinkedSockets,
+    int RollBaseHigherLevelCount,
+    int QualityBonus,
+    double FractureChancePct,
+    double AdditionalCopyChancePct,
+    double SplitChancePct,
+    double MirrorChancePct,
+    bool CorruptItem,
+    double CorruptedImplicitChancePct,
+    bool AddShaperOrElderInfluence,
+    bool AddConquerorInfluence,
+    double UniqueCraftChancePct,
+    string? UniqueFamily,
+    IReadOnlySet<string> SpecialBaseFlags,
+    IReadOnlyList<NecropolisGraveEffect> GraveEffects);
+
+/// <summary>
+/// Preview entry for the top probable base item types.
+/// </summary>
+public sealed record BasePreviewEntry(
+    ItemCatalog.BaseType BaseType,
+    double ProbabilityPct);
+
+/// <summary>
+/// Result of executing a Necropolis craft.
+/// </summary>
+public sealed record NecropolisCraftResult(
+    CraftSummary Summary,
+    IReadOnlyList<Item> Items);
+
+/// <summary>
+/// Pure headless Necropolis crafting engine: computes graveyard adjacency/row/column multipliers,
+/// aggregates all 193 <c>NecropolisCraftingMods</c> effects into a <see cref="CraftSummary"/>,
+/// previews top probable base types, and executes item generation + mutations.
+/// </summary>
+public static class NecropolisCraftingEngine
+{
+    static readonly Dictionary<string, string> WeightStatToTag = new(StringComparer.Ordinal)
+    {
+        ["necropolis_physical_mod_weight_+%"] = "physical",
+        ["necropolis_fire_mod_weight_+%"] = "fire",
+        ["necropolis_cold_mod_weight_+%"] = "cold",
+        ["necropolis_lightning_mod_weight_+%"] = "lightning",
+        ["necropolis_chaos_mod_weight_+%"] = "chaos",
+        ["necropolis_life_mod_weight_+%"] = "life",
+        ["necropolis_mana_mod_weight_+%"] = "mana",
+        ["necropolis_attack_mod_weight_+%"] = "attack",
+        ["necropolis_caster_mod_weight_+%"] = "caster",
+        ["necropolis_elemental_mod_weight_+%"] = "elemental",
+        ["necropolis_defences_mod_weight_+%"] = "defences",
+        ["necropolis_critical_mod_weight_+%"] = "critical",
+        ["necropolis_speed_mod_weight_+%"] = "speed",
+        ["necropolis_attribute_mod_weight_+%"] = "attribute",
+        ["necropolis_resistance_mod_weight_+%"] = "resistance",
+        ["necropolis_gem_mod_weight_+%"] = "gem",
+        ["necropolis_minion_mod_weight_+%"] = "minion",
+    };
+
+    static readonly Dictionary<string, string> RarerStatToTag = new(StringComparer.Ordinal)
+    {
+        ["necropolis_rarer_physical_mod_+%"] = "physical",
+        ["necropolis_rarer_fire_mod_+%"] = "fire",
+        ["necropolis_rarer_cold_mod_+%"] = "cold",
+        ["necropolis_rarer_lightning_mod_+%"] = "lightning",
+        ["necropolis_rarer_chaos_mod_+%"] = "chaos",
+        ["necropolis_rarer_life_mod_+%"] = "life",
+        ["necropolis_rarer_mana_mod_+%"] = "mana",
+        ["necropolis_rarer_attack_mod_+%"] = "attack",
+        ["necropolis_rarer_caster_mod_+%"] = "caster",
+        ["necropolis_rarer_elemental_mod_+%"] = "elemental",
+        ["necropolis_rarer_defences_mod_+%"] = "defences",
+        ["necropolis_rarer_critical_mod_+%"] = "critical",
+        ["necropolis_rarer_speed_mod_+%"] = "speed",
+        ["necropolis_rarer_attribute_mod_+%"] = "attribute",
+        ["necropolis_rarer_resistance_mod_+%"] = "resistance",
+        ["necropolis_rarer_gem_mod_+%"] = "gem",
+        ["necropolis_rarer_minion_mod_+%"] = "minion",
+    };
+
+    static readonly Dictionary<string, string> CondensingStatToTag = new(StringComparer.Ordinal)
+    {
+        ["necropolis_physical_mod_condensing_%"] = "physical",
+        ["necropolis_fire_mod_condensing_%"] = "fire",
+        ["necropolis_cold_mod_condensing_%"] = "cold",
+        ["necropolis_lightning_mod_condensing_%"] = "lightning",
+        ["necropolis_chaos_mod_condensing_%"] = "chaos",
+        ["necropolis_life_mod_condensing_%"] = "life",
+        ["necropolis_mana_mod_condensing_%"] = "mana",
+        ["necropolis_attack_mod_condensing_%"] = "attack",
+        ["necropolis_caster_mod_condensing_%"] = "caster",
+        ["necropolis_elemental_mod_condensing_%"] = "elemental",
+        ["necropolis_defences_mod_condensing_%"] = "defences",
+        ["necropolis_critical_mod_condensing_%"] = "critical",
+        ["necropolis_speed_mod_condensing_%"] = "speed",
+        ["necropolis_attribute_mod_condensing_%"] = "attribute",
+        ["necropolis_resistance_mod_condensing_%"] = "resistance",
+        ["necropolis_gem_mod_condensing_%"] = "gem",
+        ["necropolis_minion_mod_condensing_%"] = "minion",
+    };
+
+    /// <summary>
+    /// Computes the full <see cref="CraftSummary"/> for a graveyard layout (<c>SlotId 0..63</c>).
+    /// </summary>
+    public static CraftSummary ComputeSummary(
+        IReadOnlyDictionary<int, NecropolisCoffinData> graves,
+        NecropolisCatalogSnapshot catalog,
+        string? overrideArchetype = null,
+        double adjacencyEffectMultiplier = 1.0)
+    {
+        if (graves.Count == 0)
+            throw new ArgumentException("At least one coffin must be buried in the graveyard.", nameof(graves));
+
+        foreach (int slotId in graves.Keys)
+        {
+            if ((uint)slotId >= NecropolisGraveyardGraph.GraveCount)
+                throw new ArgumentOutOfRangeException(nameof(graves), slotId, "Grave SlotId must be 0..63.");
+        }
+
+        // 1. Precompute row/column/adjacent effect multipliers per occupied grave.
+        var bonusPctBySlot = new Dictionary<int, double>(graves.Count);
+        foreach (int slotId in graves.Keys)
+            bonusPctBySlot[slotId] = 0.0;
+
+        double adjMult = double.IsFinite(adjacencyEffectMultiplier)
+            ? Math.Clamp(adjacencyEffectMultiplier, 0.5, 2.0)
+            : 1.0;
+
+        foreach (var (slotId, coffin) in graves)
+        {
+            var node = NecropolisGraveyardGraph.GetNode(slotId);
+            foreach (var sv in coffin.Stats)
+            {
+                if (!catalog.StatIdByRow.TryGetValue(sv.Stat, out string? statId))
+                    continue;
+
+                if (statId == "necropolis_row_effect_+%")
+                {
+                    foreach (int rowSlot in NecropolisGraveyardGraph.GetRowSlots(node.Row))
+                    {
+                        if (rowSlot != slotId && bonusPctBySlot.ContainsKey(rowSlot))
+                            bonusPctBySlot[rowSlot] += sv.Value * adjMult;
+                    }
+                }
+                else if (statId == "necropolis_column_effect_+%")
+                {
+                    foreach (int colSlot in NecropolisGraveyardGraph.GetColumnSlots(node.Column))
+                    {
+                        if (colSlot != slotId && bonusPctBySlot.ContainsKey(colSlot))
+                            bonusPctBySlot[colSlot] += sv.Value * adjMult;
+                    }
+                }
+                else if (TryMatchAdjacentCorpseStat(statId, out string? targetCorpseType))
+                {
+                    foreach (int adjSlot in node.AdjacentSlotIds)
+                    {
+                        if (graves.TryGetValue(adjSlot, out var neighbor) &&
+                            string.Equals(neighbor.CorpseType, targetCorpseType, StringComparison.OrdinalIgnoreCase))
+                        {
+                            bonusPctBySlot[adjSlot] += sv.Value * adjMult;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Aggregate effects across all occupied graves.
+        var graveEffects = new List<NecropolisGraveEffect>(graves.Count);
+        long levelSum = 0;
+        double itemLevelBonus = 0;
+        double strDelta = 0, dexDelta = 0, intDelta = 0;
+        double explicitDelta = 0;
+        double globalTierRating = 0;
+        var tagTierRating = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var tagWeightBonus = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var tagCondensing = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        double globalCondensing = 0;
+        double prefixWeightBonus = 0, suffixWeightBonus = 0;
+        double explicitValueRerolls = 0, baseDefenceRerolls = 0, implicitRerolls = 0;
+        double socketRerolls = 0, linkRerolls = 0;
+        int minLinkedSockets = 0;
+        double rollBaseHigherLevel = 0;
+        double qualityBonus = 0;
+        double fractureChance = 0;
+        double additionalCopyChance = 0;
+        double splitChance = 0;
+        double mirrorChance = 0;
+        bool corruptItem = false;
+        double corruptImplicitChance = 0;
+        bool shaperOrElder = false;
+        bool conqueror = false;
+        var uniqueVotes = new Dictionary<string, double>(StringComparer.Ordinal);
+        var archetypeVotes = new Dictionary<int, double>();
+        var specialFlags = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (slotId, coffin) in graves.OrderBy(kv => kv.Key))
+        {
+            double mult = Math.Max(0.0, 1.0 + bonusPctBySlot[slotId] / 100.0);
+            graveEffects.Add(new NecropolisGraveEffect(slotId, coffin, mult));
+            levelSum += coffin.CorpseLevel;
+
+            if (catalog.CraftingModByRow.TryGetValue(coffin.CraftingModRow, out var modDef))
+            {
+                if (modDef.CraftingItemType is int ctRow && ctRow >= 0 && ctRow <= 22)
+                    AddVote(archetypeVotes, ctRow, mult);
+                foreach (int ct in modDef.CraftingItemTypes)
+                {
+                    if (ct >= 0 && ct <= 22)
+                        AddVote(archetypeVotes, ct, mult);
+                }
+            }
+
+            foreach (var sv in coffin.Stats)
+            {
+                if (!catalog.StatIdByRow.TryGetValue(sv.Stat, out string? statId))
+                    continue;
+
+                double scaled = sv.Value * mult;
+
+                if (WeightStatToTag.TryGetValue(statId, out string? wTag))
+                    AddDict(tagWeightBonus, wTag, scaled);
+                else if (RarerStatToTag.TryGetValue(statId, out string? rTag))
+                {
+                    AddDict(tagTierRating, rTag, scaled);
+                    globalTierRating += scaled * 0.25;
+                }
+                else if (CondensingStatToTag.TryGetValue(statId, out string? cTag))
+                    AddDict(tagCondensing, cTag, scaled);
+                else
+                {
+                    switch (statId)
+                    {
+                        case "necropolis_item_level_+":
+                            itemLevelBonus += scaled;
+                            break;
+                        case "necropolis_num_explicit_modifiers_+":
+                            explicitDelta += scaled;
+                            break;
+                        case "necropolis_base_has_str_requirement":
+                            strDelta += scaled;
+                            break;
+                        case "necropolis_base_has_no_str_requirement":
+                            strDelta -= scaled;
+                            break;
+                        case "necropolis_base_has_dex_requirement":
+                            dexDelta += scaled;
+                            break;
+                        case "necropolis_base_has_no_dex_requirement":
+                            dexDelta -= scaled;
+                            break;
+                        case "necropolis_base_has_int_requirement":
+                            intDelta += scaled;
+                            break;
+                        case "necropolis_base_has_no_int_requirement":
+                            intDelta -= scaled;
+                            break;
+                        case "necropolis_mod_condensing_%":
+                            globalCondensing += scaled;
+                            break;
+                        case "necropolis_prefix_weighting_+%":
+                            prefixWeightBonus += scaled;
+                            break;
+                        case "necropolis_suffix_weighting_+%":
+                            suffixWeightBonus += scaled;
+                            break;
+                        case "necropolis_num_lucky_explicit_values_rerolls":
+                            explicitValueRerolls += scaled;
+                            break;
+                        case "necropolis_reroll_base_defences_x_times":
+                            baseDefenceRerolls += scaled;
+                            break;
+                        case "necropolis_reroll_implicits_x_times":
+                            implicitRerolls += scaled;
+                            break;
+                        case "necropolis_reroll_sockets_x_times":
+                            socketRerolls += scaled;
+                            break;
+                        case "necropolis_reroll_links_x_times":
+                            linkRerolls += scaled;
+                            break;
+                        case "necropolis_minimum_linked_sockets_+_up_to_4":
+                            minLinkedSockets = Math.Max(minLinkedSockets, Math.Min(4, (int)Math.Round(scaled)));
+                            break;
+                        case "necropolis_minimum_linked_sockets_+_up_to_5":
+                            minLinkedSockets = Math.Max(minLinkedSockets, Math.Min(5, (int)Math.Round(scaled)));
+                            break;
+                        case "necropolis_minimum_linked_sockets_+_up_to_6":
+                            minLinkedSockets = Math.Max(minLinkedSockets, Math.Min(6, (int)Math.Round(scaled)));
+                            break;
+                        case "necropolis_roll_base_x_times_for_highest_level":
+                            rollBaseHigherLevel += scaled;
+                            break;
+                        case "necropolis_quality_+":
+                            qualityBonus += scaled;
+                            break;
+                        case "necropolis_fracture_chance_%":
+                            fractureChance += scaled;
+                            break;
+                        case "necropolis_additional_item_chance_%":
+                            additionalCopyChance += scaled;
+                            break;
+                        case "necropolis_split_crafted_items_chance_%":
+                            splitChance += scaled;
+                            break;
+                        case "necropolis_mirror_crafted_items_chance_%":
+                            mirrorChance += scaled;
+                            break;
+                        case "necropolis_corrupt_item":
+                            if (scaled > 0) corruptItem = true;
+                            break;
+                        case "necropolis_corrupted_item_implicit_chance_+%":
+                            corruptImplicitChance += scaled;
+                            break;
+                        case "necropolis_add_elder_or_shaper_influence":
+                            if (scaled > 0) shaperOrElder = true;
+                            break;
+                        case "necropolis_add_conqueror_influence":
+                            if (scaled > 0) conqueror = true;
+                            break;
+                        default:
+                            if (statId.StartsWith("necropolis_unique_", StringComparison.Ordinal))
+                            {
+                                string fam = ExtractUniqueFamily(statId);
+                                AddDict(uniqueVotes, fam, 25.0 * mult);
+                            }
+                            else if (statId.StartsWith("necropolis_craft_is_", StringComparison.Ordinal))
+                            {
+                                specialFlags.Add(statId);
+                            }
+                            break;
+                    }
+                }
+            }
+        }
+
+        int avgLevel = Math.Clamp((int)Math.Round((double)levelSum / graves.Count), 1, 100);
+        int finalItemLevel = Math.Clamp(avgLevel + (int)Math.Round(itemLevelBonus), 1, 100);
+
+        // 3. Resolve target archetype (explicit override > special flag > voted archetype > BodyArmour fallback).
+        var (targetTypeRow, targetTypeName) = ResolveTargetArchetype(
+            catalog, overrideArchetype, archetypeVotes, specialFlags);
+
+        string? uniqueFamily = null;
+        double uniqueChance = 0;
+        if (uniqueVotes.Count > 0)
+        {
+            var bestUnique = uniqueVotes.OrderByDescending(kv => kv.Value).First();
+            uniqueFamily = bestUnique.Key;
+            uniqueChance = Math.Clamp(bestUnique.Value, 0.0, 100.0);
+        }
+
+        return new CraftSummary(
+            CorpseCount: graves.Count,
+            AverageCorpseLevel: avgLevel,
+            FinalItemLevel: finalItemLevel,
+            TargetCraftItemTypeRow: targetTypeRow,
+            TargetCraftItemTypeName: targetTypeName,
+            StrRequirementDelta: strDelta,
+            DexRequirementDelta: dexDelta,
+            IntRequirementDelta: intDelta,
+            ExplicitModDelta: (int)Math.Round(explicitDelta),
+            GlobalTierRating: globalTierRating,
+            TagTierRating: tagTierRating,
+            TagWeightBonusPct: tagWeightBonus,
+            TagCondensingPct: tagCondensing,
+            GlobalCondensingPct: globalCondensing,
+            PrefixWeightBonusPct: prefixWeightBonus,
+            SuffixWeightBonusPct: suffixWeightBonus,
+            ExplicitValueRerolls: Math.Clamp((int)Math.Round(explicitValueRerolls), 0, 20),
+            BaseDefenceRerolls: Math.Clamp((int)Math.Round(baseDefenceRerolls), 0, 20),
+            ImplicitRerolls: Math.Clamp((int)Math.Round(implicitRerolls), 0, 20),
+            SocketRerolls: Math.Clamp((int)Math.Round(socketRerolls), 0, 500),
+            LinkRerolls: Math.Clamp((int)Math.Round(linkRerolls), 0, 500),
+            MinLinkedSockets: Math.Clamp(minLinkedSockets, 0, 6),
+            RollBaseHigherLevelCount: Math.Clamp((int)Math.Round(rollBaseHigherLevel), 0, 20),
+            QualityBonus: Math.Clamp((int)Math.Round(qualityBonus), 0, 30),
+            FractureChancePct: Math.Max(0.0, fractureChance),
+            AdditionalCopyChancePct: Math.Max(0.0, additionalCopyChance),
+            SplitChancePct: Math.Clamp(splitChance, 0.0, 100.0),
+            MirrorChancePct: Math.Clamp(mirrorChance, 0.0, 100.0),
+            CorruptItem: corruptItem,
+            CorruptedImplicitChancePct: corruptItem ? Math.Clamp(50.0 + corruptImplicitChance, 0.0, 100.0) : 0.0,
+            AddShaperOrElderInfluence: shaperOrElder,
+            AddConquerorInfluence: conqueror,
+            UniqueCraftChancePct: uniqueChance,
+            UniqueFamily: uniqueFamily,
+            SpecialBaseFlags: specialFlags,
+            GraveEffects: graveEffects);
+    }
+
+    /// <summary>
+    /// Returns the top <paramref name="topN"/> most probable base item types with their percentage probabilities.
+    /// </summary>
+    public static IReadOnlyList<BasePreviewEntry> PreviewTopBases(
+        CraftSummary summary,
+        NecropolisCatalogSnapshot catalog,
+        ItemCatalog itemCatalog,
+        int topN = 5)
+    {
+        var weighted = BuildWeightedBasePool(summary, catalog, itemCatalog);
+        if (weighted.Count == 0)
+            return [];
+
+        double total = weighted.Sum(w => w.Weight);
+        if (total <= 0)
+            return [];
+
+        return weighted
+            .OrderByDescending(w => w.Weight)
+            .Take(Math.Max(1, topN))
+            .Select(w => new BasePreviewEntry(w.BaseType, Math.Round(w.Weight * 100.0 / total, 2)))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Executes the Necropolis craft and returns 1 or more generated <see cref="Item"/> instances.
+    /// </summary>
+    public static NecropolisCraftResult ExecuteCraft(
+        IReadOnlyDictionary<int, NecropolisCoffinData> graves,
+        NecropolisCatalogSnapshot catalog,
+        ItemCatalog itemCatalog,
+        ItemRolls itemRolls,
+        UniqueCatalog uniqueCatalog,
+        Random rng,
+        string? overrideArchetype = null,
+        double adjacencyEffectMultiplier = 1.0)
+    {
+        var summary = ComputeSummary(graves, catalog, overrideArchetype, adjacencyEffectMultiplier);
+        var weightedBases = BuildWeightedBasePool(summary, catalog, itemCatalog);
+        if (weightedBases.Count == 0)
+            throw new InvalidOperationException($"No eligible base items found for archetype '{summary.TargetCraftItemTypeName}' at iLvl {summary.FinalItemLevel}.");
+
+        int totalToMake = 1 + (int)(summary.AdditionalCopyChancePct / 100.0);
+        if (rng.NextDouble() * 100.0 < (summary.AdditionalCopyChancePct % 100.0))
+            totalToMake++;
+
+        var output = new List<Item>(totalToMake * 2);
+        for (int n = 0; n < totalToMake; n++)
+        {
+            var baseType = RollBaseType(weightedBases, summary.RollBaseHigherLevelCount, rng);
+
+            Item? crafted = null;
+            if (summary.UniqueCraftChancePct > 0 && rng.NextDouble() * 100.0 < summary.UniqueCraftChancePct)
+                crafted = TryCreateUniqueForBase(baseType, summary, uniqueCatalog, rng);
+
+            crafted ??= CreateRareItem(baseType, summary, itemCatalog, itemRolls, rng);
+
+            // Split mutation (only on non-corrupted, non-mirrored rares with >= 2 explicits).
+            if (summary.SplitChancePct > 0 && !crafted.Corrupted && !crafted.Mirrored && !crafted.Split &&
+                crafted.Rarity == ItemRarity.Rare && rng.NextDouble() * 100.0 < summary.SplitChancePct)
+            {
+                var (a, b) = SplitItem(crafted, itemRolls, baseType, rng);
+                output.Add(a);
+                if (b is not null) output.Add(b);
+
+                if (summary.MirrorChancePct > 0 && !a.Corrupted && rng.NextDouble() * 100.0 < summary.MirrorChancePct)
+                    output.Add(a with { Mirrored = true });
+                continue;
+            }
+
+            output.Add(crafted);
+
+            // Mirror mutation.
+            if (summary.MirrorChancePct > 0 && !crafted.Corrupted && !crafted.Mirrored &&
+                crafted.Rarity != ItemRarity.Unique && rng.NextDouble() * 100.0 < summary.MirrorChancePct)
+            {
+                output.Add(crafted with { Mirrored = true });
+            }
+        }
+
+        return new NecropolisCraftResult(summary, output);
+    }
+
+    static Item CreateRareItem(
+        ItemCatalog.BaseType baseType,
+        CraftSummary summary,
+        ItemCatalog itemCatalog,
+        ItemRolls itemRolls,
+        Random rng)
+    {
+        var item = ItemCatalog.Create(baseType) with
+        {
+            ItemLevel = (byte)summary.FinalItemLevel,
+            Rarity = ItemRarity.Rare,
+            Identified = true,
+        };
+
+        // 1. Quality
+        if (summary.QualityBonus > 0 && baseType.Components.Contains("Quality"))
+            item = item with { Quality = (byte)Math.Clamp(summary.QualityBonus, 0, 30) };
+
+        // 2. Base defence roll (lucky rerolls)
+        if (baseType.Components.Contains("Armour"))
+        {
+            byte bestRoll = (byte)rng.Next(0, Item.MaximumDefenceBaseRoll + 1);
+            for (int r = 0; r < summary.BaseDefenceRerolls; r++)
+            {
+                byte candidate = (byte)rng.Next(0, Item.MaximumDefenceBaseRoll + 1);
+                if (candidate > bestRoll) bestRoll = candidate;
+            }
+            item = item with { DefenceBaseRoll = bestRoll };
+        }
+
+        // 3. Influence
+        ItemInfluence influences = ItemInfluence.None;
+        if (summary.AddShaperOrElderInfluence)
+            influences |= rng.Next(2) == 0 ? ItemInfluence.Shaper : ItemInfluence.Elder;
+        if (summary.AddConquerorInfluence)
+        {
+            ItemInfluence[] conqs = [ItemInfluence.Crusader, ItemInfluence.Redeemer, ItemInfluence.Hunter, ItemInfluence.Warlord];
+            influences |= conqs[rng.Next(conqs.Length)];
+        }
+        item = item with { Influences = influences };
+
+        // 4. Implicits (lucky rerolls if any)
+        if (summary.ImplicitRerolls > 0 && baseType.Implicits is { Count: > 0 } implicitDefs)
+        {
+            var rerolledImplicits = new List<ItemMod>(implicitDefs.Count);
+            foreach (var imp in implicitDefs)
+                rerolledImplicits.Add(RollBestModValues(imp, ModSection.Implicit, summary.ImplicitRerolls, rng));
+            var nonImplicits = item.Mods.Where(m => m.Section != ModSection.Implicit);
+            item = item with { Mods = [.. rerolledImplicits, .. nonImplicits] };
+        }
+
+        // 5. Explicit affixes
+        var rawPool = itemRolls.Pool(baseType, summary.FinalItemLevel, influences);
+        var weightedPool = ApplyModPoolModifiers(rawPool, summary);
+
+        var (maxPrefix, maxSuffix) = itemRolls.RareMaxAffixes(item);
+        int baseCount = baseType.Class.Contains("Jewel", StringComparison.OrdinalIgnoreCase)
+            ? (rng.NextDouble() < 0.65 ? 3 : 4)
+            : (rng.NextDouble() < 0.667 ? 4 : rng.NextDouble() < 0.75 ? 5 : 6);
+        int targetExplicits = Math.Clamp(baseCount + summary.ExplicitModDelta, 1, maxPrefix + maxSuffix);
+
+        var chosen = new List<ModCatalog.Mod>(targetExplicits);
+        var usedHashes = new HashSet<uint>();
+        var usedFamilies = new HashSet<int>();
+        int prefixes = 0, suffixes = 0;
+
+        bool Fits(ModCatalog.Mod mod)
+        {
+            if (mod.GenerationType == ItemRolls.Prefix ? prefixes >= maxPrefix : suffixes >= maxSuffix)
+                return false;
+            if (usedHashes.Contains(mod.Hash))
+                return false;
+            foreach (int fam in mod.Families)
+                if (usedFamilies.Contains(fam))
+                    return false;
+            return true;
+        }
+
+        while (chosen.Count < targetExplicits)
+        {
+            double totalWeight = 0;
+            for (int i = 0; i < weightedPool.Count; i++)
+            {
+                if (Fits(weightedPool[i].Mod))
+                    totalWeight += weightedPool[i].Weight;
+            }
+            if (totalWeight <= 0) break;
+
+            double pick = rng.NextDouble() * totalWeight;
+            ModCatalog.Mod? picked = null;
+            for (int i = 0; i < weightedPool.Count; i++)
+            {
+                var entry = weightedPool[i];
+                if (!Fits(entry.Mod)) continue;
+                picked = entry.Mod;
+                if (pick < entry.Weight) break;
+                pick -= entry.Weight;
+            }
+            if (picked is null) break;
+
+            chosen.Add(picked);
+            usedHashes.Add(picked.Hash);
+            if (picked.GenerationType == ItemRolls.Prefix) prefixes++;
+            else if (picked.GenerationType == ItemRolls.Suffix) suffixes++;
+            foreach (int fam in picked.Families) usedFamilies.Add(fam);
+        }
+
+        // Order prefixes first, then suffixes, and roll lucky values.
+        var rolledExplicits = chosen
+            .OrderBy(m => m.GenerationType)
+            .Select(m => RollBestModValues(m, ModSection.Explicit, summary.ExplicitValueRerolls, rng))
+            .ToList();
+
+        // 6. Fractured modifiers (moved to the front of explicits)
+        byte fracturedCount = 0;
+        if (summary.FractureChancePct > 0 && rolledExplicits.Count > 0 && baseType.CanBeFractured)
+        {
+            int fracTarget = (int)(summary.FractureChancePct / 100.0);
+            if (rng.NextDouble() * 100.0 < (summary.FractureChancePct % 100.0))
+                fracTarget++;
+            fracTarget = Math.Min(fracTarget, rolledExplicits.Count);
+
+            if (fracTarget > 0)
+            {
+                for (int i = 0; i < fracTarget; i++)
+                {
+                    int swapIdx = rng.Next(i, rolledExplicits.Count);
+                    (rolledExplicits[i], rolledExplicits[swapIdx]) = (rolledExplicits[swapIdx], rolledExplicits[i]);
+                }
+                fracturedCount = (byte)fracTarget;
+            }
+        }
+
+        var existingNonExplicit = item.Mods.Where(m => m.Section != ModSection.Explicit);
+        item = item with
+        {
+            Mods = [.. existingNonExplicit, .. rolledExplicits],
+            FracturedCount = fracturedCount,
+            NameWords = itemRolls.RareName(baseType, rng),
+        };
+
+        // 7. Sockets and Links
+        item = ApplySocketsAndLinks(item, baseType, summary, itemCatalog, rng);
+
+        // 8. Corruption
+        if (summary.CorruptItem)
+        {
+            item = item with { Corrupted = true };
+            if (rng.NextDouble() * 100.0 < summary.CorruptedImplicitChancePct &&
+                itemRolls.RollCorruptedImplicit(baseType, summary.FinalItemLevel, rng) is { } corruptImp)
+            {
+                var withoutImp = item.Mods.Where(m => m.Section != ModSection.Implicit);
+                item = item with { Mods = [corruptImp, .. withoutImp] };
+            }
+        }
+
+        return item;
+    }
+
+    static List<(ModCatalog.Mod Mod, double Weight)> ApplyModPoolModifiers(
+        IReadOnlyList<(ModCatalog.Mod Mod, int Weight)> rawPool,
+        CraftSummary summary)
+    {
+        // Group mods by primary family to apply Tier Rating culling of lowest tiers.
+        var culledByTier = new HashSet<uint>();
+        if (summary.GlobalTierRating > 0 || summary.TagTierRating.Count > 0)
+        {
+            var byFamily = new Dictionary<int, List<ModCatalog.Mod>>();
+            foreach (var (mod, _) in rawPool)
+            {
+                int fam = mod.Families.Count > 0 ? mod.Families[0] : -mod.Row;
+                if (!byFamily.TryGetValue(fam, out var list))
+                {
+                    list = [];
+                    byFamily[fam] = list;
+                }
+                list.Add(mod);
+            }
+
+            foreach (var list in byFamily.Values)
+            {
+                if (list.Count <= 1) continue;
+                list.Sort((a, b) => a.Level.CompareTo(b.Level));
+
+                double maxRating = summary.GlobalTierRating;
+                foreach (var mod in list)
+                {
+                    foreach (string tag in mod.Tags)
+                    {
+                        if (summary.TagTierRating.TryGetValue(tag, out double tr) && tr > maxRating)
+                            maxRating = tr;
+                    }
+                }
+                if (maxRating <= 0) continue;
+
+                double cullFraction = Math.Clamp(maxRating / (maxRating + 200.0), 0.0, 0.85);
+                int cullCount = (int)Math.Floor((list.Count - 1) * cullFraction);
+                for (int i = 0; i < cullCount; i++)
+                    culledByTier.Add(list[i].Hash);
+            }
+        }
+
+        var result = new List<(ModCatalog.Mod, double)>(rawPool.Count);
+        foreach (var (mod, baseWeight) in rawPool)
+        {
+            if (baseWeight <= 0 || culledByTier.Contains(mod.Hash))
+                continue;
+
+            double w = baseWeight;
+
+            // Prefix / Suffix weighting
+            if (mod.GenerationType == ItemRolls.Prefix && summary.PrefixWeightBonusPct != 0)
+                w *= Math.Max(0.1, 1.0 + summary.PrefixWeightBonusPct / 100.0);
+            else if (mod.GenerationType == ItemRolls.Suffix && summary.SuffixWeightBonusPct != 0)
+                w *= Math.Max(0.1, 1.0 + summary.SuffixWeightBonusPct / 100.0);
+
+            // Tag weight bonuses
+            double tagBonusPct = 0;
+            foreach (var (tag, bonus) in summary.TagWeightBonusPct)
+            {
+                if (ModHasTag(mod, tag))
+                    tagBonusPct += bonus;
+            }
+            if (tagBonusPct != 0)
+                w *= Math.Max(0.05, 1.0 + tagBonusPct / 100.0);
+
+            // Tag condensing (reduces weight of mods lacking the condensed tag)
+            double offTagCondensing = summary.GlobalCondensingPct;
+            foreach (var (tag, condPct) in summary.TagCondensingPct)
+            {
+                if (!ModHasTag(mod, tag))
+                    offTagCondensing += condPct;
+            }
+            if (offTagCondensing > 0)
+                w *= 100.0 / (100.0 + offTagCondensing);
+
+            if (w > 0.01)
+                result.Add((mod, w));
+        }
+
+        return result;
+    }
+
+    static bool ModHasTag(ModCatalog.Mod mod, string rawTag)
+    {
+        string normalized = NormalizeCraftingTag(rawTag);
+        if (mod.Tags.Contains(normalized))
+            return true;
+        foreach (string t in mod.Tags)
+        {
+            if (string.Equals(t, normalized, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    static string NormalizeCraftingTag(string tag) => tag.Trim().ToLowerInvariant() switch
+    {
+        "crit" or "critical" => "critical",
+        "def" or "defence" or "defences" or "defense" or "defenses" => "defences",
+        "res" or "resist" or "resistance" => "resistance",
+        "attr" or "attribute" => "attribute",
+        "phys" or "physical" => "physical",
+        "ele" or "elemental" => "elemental",
+        var other => other,
+    };
+
+    static ItemMod RollBestModValues(ModCatalog.Mod mod, ModSection section, int extraRerolls, Random rng)
+    {
+        var best = mod.Roll(section, rng);
+        if (extraRerolls <= 0 || mod.Stats.Count == 0)
+            return best;
+
+        double bestScore = ScoreModRoll(mod, best);
+        for (int i = 0; i < extraRerolls; i++)
+        {
+            var candidate = mod.Roll(section, rng);
+            double score = ScoreModRoll(mod, candidate);
+            if (score > bestScore)
+            {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    static double ScoreModRoll(ModCatalog.Mod mod, ItemMod rolled)
+    {
+        double sum = 0;
+        int count = Math.Min(mod.Stats.Count, rolled.Values.Count);
+        for (int i = 0; i < count; i++)
+        {
+            var (min, max) = mod.RangeAt(i);
+            if (max > min)
+                sum += (double)(rolled.Values[i] - min) / (max - min);
+            else
+                sum += 1.0;
+        }
+        return sum;
+    }
+
+    static Item ApplySocketsAndLinks(
+        Item item,
+        ItemCatalog.BaseType baseType,
+        CraftSummary summary,
+        ItemCatalog itemCatalog,
+        Random rng)
+    {
+        int maxSockets = CurrencyEffects.MaximumSockets(item, baseType);
+        if (maxSockets <= 0)
+            return item;
+
+        int socketCount = RollSocketCount(maxSockets, rng);
+        for (int i = 0; i < summary.SocketRerolls; i++)
+        {
+            int c = RollSocketCount(maxSockets, rng);
+            if (c > socketCount) socketCount = c;
+            if (socketCount == maxSockets) break;
+        }
+        socketCount = Math.Max(socketCount, Math.Min(maxSockets, summary.MinLinkedSockets));
+
+        var reqs = itemCatalog.Requirements(baseType);
+        var sockets = new ItemSocket[socketCount];
+        for (int i = 0; i < socketCount; i++)
+            sockets[i] = new ItemSocket(RollSocketColour(reqs, rng));
+
+        int bestLinkSize = 1;
+        if (socketCount > 1)
+        {
+            bestLinkSize = RollMaxLinkSize(socketCount, rng);
+            for (int i = 0; i < summary.LinkRerolls; i++)
+            {
+                int l = RollMaxLinkSize(socketCount, rng);
+                if (l > bestLinkSize) bestLinkSize = l;
+                if (bestLinkSize == socketCount) break;
+            }
+        }
+        bestLinkSize = Math.Clamp(Math.Max(bestLinkSize, summary.MinLinkedSockets), 1, socketCount);
+
+        IReadOnlyList<byte>? links = null;
+        if (bestLinkSize >= 2)
+        {
+            var linkGroups = new List<byte> { (byte)bestLinkSize };
+            int remaining = socketCount - bestLinkSize;
+            while (remaining > 0)
+            {
+                linkGroups.Add(1);
+                remaining--;
+            }
+            links = linkGroups;
+        }
+
+        return item with { Sockets = sockets, Links = links };
+    }
+
+    static int RollSocketCount(int maxSockets, Random rng)
+    {
+        if (maxSockets <= 1) return maxSockets;
+        // Standard PoE-like weighted socket distribution
+        double r = rng.NextDouble();
+        int count = r switch
+        {
+            < 0.30 => 1,
+            < 0.58 => 2,
+            < 0.78 => 3,
+            < 0.92 => 4,
+            < 0.98 => 5,
+            _ => 6,
+        };
+        return Math.Min(count, maxSockets);
+    }
+
+    static int RollMaxLinkSize(int socketCount, Random rng)
+    {
+        if (socketCount <= 1) return 1;
+        int link = 1;
+        for (int i = 1; i < socketCount; i++)
+        {
+            if (rng.NextDouble() < 0.45) link++;
+            else break;
+        }
+        return Math.Min(link, socketCount);
+    }
+
+    static SocketColour RollSocketColour((int Str, int Dex, int Int) reqs, Random rng)
+    {
+        int wR = Math.Max(10, reqs.Str + 10);
+        int wG = Math.Max(10, reqs.Dex + 10);
+        int wB = Math.Max(10, reqs.Int + 10);
+        int pick = rng.Next(wR + wG + wB);
+        if (pick < wR) return SocketColour.Red;
+        if (pick < wR + wG) return SocketColour.Green;
+        return SocketColour.Blue;
+    }
+
+    static (Item First, Item? Second) SplitItem(
+        Item item,
+        ItemRolls itemRolls,
+        ItemCatalog.BaseType baseType,
+        Random rng)
+    {
+        var nonExplicits = item.Mods.Where(m => m.Section != ModSection.Explicit).ToList();
+        var explicits = item.Mods.Where(m => m.Section == ModSection.Explicit).ToList();
+        if (explicits.Count < 2)
+            return (item with { Split = true }, null);
+
+        var frac = explicits.Take(item.FracturedCount).ToList();
+        var rest = explicits.Skip(item.FracturedCount).ToList();
+        for (int i = rest.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (rest[i], rest[j]) = (rest[j], rest[i]);
+        }
+
+        int half = rest.Count / 2;
+        var firstMods = new List<ItemMod>(nonExplicits);
+        firstMods.AddRange(frac);
+        firstMods.AddRange(rest.Take(half));
+
+        var secondMods = new List<ItemMod>(nonExplicits);
+        secondMods.AddRange(rest.Skip(half));
+
+        var first = item with { Mods = firstMods, Split = true };
+        var second = item with
+        {
+            Mods = secondMods,
+            FracturedCount = 0,
+            Split = true,
+            NameWords = itemRolls.RareName(baseType, rng),
+        };
+        return (first, second);
+    }
+
+    static Item? TryCreateUniqueForBase(
+        ItemCatalog.BaseType baseType,
+        CraftSummary summary,
+        UniqueCatalog uniqueCatalog,
+        Random rng)
+    {
+        var matchingBase = uniqueCatalog.All
+            .Where(u => string.Equals(u.BaseTypeId, baseType.Id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (matchingBase.Count > 0)
+        {
+            var picked = matchingBase[rng.Next(matchingBase.Count)];
+            return uniqueCatalog.Create(picked, rng);
+        }
+
+        return null;
+    }
+
+    static List<(ItemCatalog.BaseType BaseType, double Weight)> BuildWeightedBasePool(
+        CraftSummary summary,
+        NecropolisCatalogSnapshot catalog,
+        ItemCatalog itemCatalog)
+    {
+        var list = new List<(ItemCatalog.BaseType BaseType, double Weight)>();
+
+        foreach (var cb in catalog.CraftBases)
+        {
+            if (cb.BaseItemRow is not int baseRow)
+                continue;
+            if (cb.CraftItemTypeRow != summary.TargetCraftItemTypeRow)
+                continue;
+            if (itemCatalog.Row(baseRow) is not { } baseType)
+                continue;
+            if (baseType.DropLevel > summary.FinalItemLevel)
+                continue;
+            if (!baseType.Supported || !baseType.Components.Contains("Mods"))
+                continue;
+
+            var (str, dex, @int) = itemCatalog.Requirements(baseType);
+            double weight = 100.0;
+
+            if (summary.StrRequirementDelta > 0)
+                weight *= str > 0 ? (1.0 + summary.StrRequirementDelta) : (1.0 / (1.0 + summary.StrRequirementDelta));
+            else if (summary.StrRequirementDelta < 0)
+                weight *= str == 0 ? (1.0 + (-summary.StrRequirementDelta)) : (1.0 / (1.0 + (-summary.StrRequirementDelta)));
+
+            if (summary.DexRequirementDelta > 0)
+                weight *= dex > 0 ? (1.0 + summary.DexRequirementDelta) : (1.0 / (1.0 + summary.DexRequirementDelta));
+            else if (summary.DexRequirementDelta < 0)
+                weight *= dex == 0 ? (1.0 + (-summary.DexRequirementDelta)) : (1.0 / (1.0 + (-summary.DexRequirementDelta)));
+
+            if (summary.IntRequirementDelta > 0)
+                weight *= @int > 0 ? (1.0 + summary.IntRequirementDelta) : (1.0 / (1.0 + summary.IntRequirementDelta));
+            else if (summary.IntRequirementDelta < 0)
+                weight *= @int == 0 ? (1.0 + (-summary.IntRequirementDelta)) : (1.0 / (1.0 + (-summary.IntRequirementDelta)));
+
+            // Slightly favor higher drop-level bases within the eligible bracket.
+            weight *= 1.0 + baseType.DropLevel / 100.0;
+
+            list.Add((baseType, Math.Max(0.01, weight)));
+        }
+
+        // Fallback: if DropLevel filter was too strict (e.g. level 1), include lowest DropLevel bases of that type.
+        if (list.Count == 0)
+        {
+            foreach (var cb in catalog.CraftBases)
+            {
+                if (cb.BaseItemRow is not int baseRow || cb.CraftItemTypeRow != summary.TargetCraftItemTypeRow)
+                    continue;
+                if (itemCatalog.Row(baseRow) is { Supported: true } baseType && baseType.Components.Contains("Mods"))
+                    list.Add((baseType, 100.0));
+            }
+        }
+
+        return list;
+    }
+
+    static ItemCatalog.BaseType RollBaseType(
+        IReadOnlyList<(ItemCatalog.BaseType BaseType, double Weight)> weighted,
+        int extraHigherLevelRolls,
+        Random rng)
+    {
+        ItemCatalog.BaseType PickOnce()
+        {
+            double total = weighted.Sum(w => w.Weight);
+            double pick = rng.NextDouble() * total;
+            for (int i = 0; i < weighted.Count; i++)
+            {
+                if (pick < weighted[i].Weight)
+                    return weighted[i].BaseType;
+                pick -= weighted[i].Weight;
+            }
+            return weighted[^1].BaseType;
+        }
+
+        var best = PickOnce();
+        for (int i = 0; i < extraHigherLevelRolls; i++)
+        {
+            var candidate = PickOnce();
+            if (candidate.DropLevel > best.DropLevel)
+                best = candidate;
+        }
+        return best;
+    }
+
+    static (int Row, string Name) ResolveTargetArchetype(
+        NecropolisCatalogSnapshot catalog,
+        string? overrideArchetype,
+        Dictionary<int, double> votes,
+        HashSet<string> specialFlags)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideArchetype))
+        {
+            string norm = NormalizeArchetypeKey(overrideArchetype);
+            foreach (var ct in catalog.CraftItemTypes)
+            {
+                if (ct.Row > 22) continue;
+                if (string.Equals(NormalizeArchetypeKey(ct.Id), norm, StringComparison.Ordinal) ||
+                    string.Equals(NormalizeArchetypeKey(ct.Name), norm, StringComparison.Ordinal))
+                {
+                    return (ct.Row, ct.Name);
+                }
+            }
+        }
+
+        if (specialFlags.Contains("necropolis_craft_is_grasping_mail") || specialFlags.Contains("necropolis_craft_is_sacrificial_garb"))
+            return (1, "Body Armour");
+        if (specialFlags.Contains("necropolis_craft_is_stygian_vise"))
+            return (5, "Belt");
+        if (specialFlags.Any(f => f.EndsWith("_ring", StringComparison.Ordinal)))
+            return (7, "Ring");
+
+        if (votes.Count > 0)
+        {
+            int bestRow = votes.OrderByDescending(kv => kv.Value).First().Key;
+            var match = catalog.CraftItemTypes.FirstOrDefault(ct => ct.Row == bestRow);
+            if (match is not null)
+                return (match.Row, match.Name);
+        }
+
+        return (1, "Body Armour");
+    }
+
+    static string NormalizeArchetypeKey(string value) =>
+        value.Replace("_", "", StringComparison.Ordinal)
+             .Replace("-", "", StringComparison.Ordinal)
+             .Replace(" ", "", StringComparison.Ordinal)
+             .ToLowerInvariant();
+
+    static bool TryMatchAdjacentCorpseStat(string statId, out string? corpseType)
+    {
+        corpseType = statId switch
+        {
+            "necropolis_adjacent_beast_corpse_effect_+%" => "Beast",
+            "necropolis_adjacent_undead_corpse_effect_+%" => "Undead",
+            "necropolis_adjacent_humanoid_corpse_effect_+%" => "Humanoid",
+            "necropolis_adjacent_construct_corpse_effect_+%" => "Construct",
+            "necropolis_adjacent_demon_corpse_effect_+%" => "Demon",
+            _ => null,
+        };
+        return corpseType is not null;
+    }
+
+    static string ExtractUniqueFamily(string statId)
+    {
+        // e.g., necropolis_unique_perandus_1 -> Perandus
+        var parts = statId.Split('_');
+        return parts.Length >= 3 ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(parts[2]) : "Unique";
+    }
+
+    static void AddVote(Dictionary<int, double> dict, int key, double value) =>
+        dict[key] = dict.GetValueOrDefault(key) + value;
+
+    static void AddDict(Dictionary<string, double> dict, string key, double value) =>
+        dict[key] = dict.GetValueOrDefault(key) + value;
+}

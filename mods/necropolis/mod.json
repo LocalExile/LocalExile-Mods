@@ -1,0 +1,33 @@
+{
+  "id": "necropolis",
+  "name": "Necropolis Craft & Coffins",
+  "description": "Core Necropolis corpse-crafting in a 2D 64-plot Morgue & Coffin Locker UI with magnetic auto-collect and Undertaker Arimor.",
+  "author": "sodaveins",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.0-beta",
+    "0.7.1-beta",
+    "0.7.2-beta",
+    "0.7.3-beta"
+  ],
+  "kind": "feature",
+  "leagues": "listed",
+  "depends": ["Game"],
+  "assembly": "necropolis.dll",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "depends": [],
+    "sdkVersionRange": ">=1.6.0 <2.0.0",
+    "supportedBuilds": ["3.29.3d", "3.29.3c"],
+    "assembly": "necropolis.Client.dll",
+    "replaces": [],
+    "rawAccess": false,
+    "serverHalf": {
+      "id": "necropolis",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "necropolis"
+    }
+  }
+}
