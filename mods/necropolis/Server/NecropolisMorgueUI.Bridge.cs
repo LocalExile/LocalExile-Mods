@@ -101,7 +101,8 @@ public sealed partial class NecropolisMorgueUI
             string? arch = NormalizeArchetypeOverride(req.ArchetypeOverride ?? _selectedArchetype.GetValueOrDefault(player));
             var outcome = _service.ExecuteMorgueCraft(player, arch);
             string toast = outcome.Success && outcome.Result is not null
-                ? $"Crafted {outcome.Result.Items.Count} item(s) into Reward Tray!"
+                ? $"Crafted {outcome.Result.Items.Count} item(s) into Reward Tray!" +
+                  (outcome.Result.PreservedSlotIds.Count > 0 ? $" ({outcome.Result.PreservedSlotIds.Count} corpse(s) preserved)" : "")
                 : (outcome.Error ?? "Craft failed.");
             await PushMorgueStateAsync(player, toast);
         }, NecropolisProtocol.MsgExecuteCraft));
@@ -428,6 +429,21 @@ public sealed partial class NecropolisMorgueUI
                 .ThenByDescending(t => t.TierRating)
                 .ToList();
 
+            var specialEffects = new List<string>();
+            if (summary.ExclusiveModRating > 0)
+                specialEffects.Add($"Haunted / Exclusive Mods (+{summary.ExclusiveModRating:0.#}%)");
+            if (summary.ReplaceWithRandomModChancePct > 0)
+                specialEffects.Add($"{summary.ReplaceWithRandomModChancePct:0.#}% Replace Explicit with Random Mod");
+            if (summary.AddSellPriceImplicit)
+                specialEffects.Add("Adds High Vendor Sell Price Implicit");
+            foreach (var (cType, pct) in summary.CorpseNotConsumedChancePct.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                if (pct > 0)
+                    specialEffects.Add($"{Math.Min(100.0, pct):0.#}% Chance {cType} Corpses Not Consumed");
+            }
+            if (summary.SpecialBaseFlags.Count > 0)
+                specialEffects.Add($"Special Base Pool Active ({summary.SpecialBaseFlags.Count})");
+
             previewDto = new MorguePreviewDto(
                 CorpseCount: summary.CorpseCount,
                 AverageCorpseLevel: summary.AverageCorpseLevel,
@@ -447,7 +463,17 @@ public sealed partial class NecropolisMorgueUI
                 AddShaperOrElderInfluence: summary.AddShaperOrElderInfluence,
                 AddConquerorInfluence: summary.AddConquerorInfluence,
                 UniqueCraftChancePct: summary.UniqueCraftChancePct,
-                UniqueFamily: summary.UniqueFamily);
+                UniqueFamily: summary.UniqueFamily,
+                PrefixWeightBonusPct: summary.PrefixWeightBonusPct,
+                SuffixWeightBonusPct: summary.SuffixWeightBonusPct,
+                ExplicitValueRerolls: summary.ExplicitValueRerolls,
+                BaseDefenceRerolls: summary.BaseDefenceRerolls,
+                ImplicitRerolls: summary.ImplicitRerolls,
+                SocketRerolls: summary.SocketRerolls,
+                LinkRerolls: summary.LinkRerolls,
+                MinLinkedSockets: summary.MinLinkedSockets,
+                RollBaseHigherLevelCount: summary.RollBaseHigherLevelCount,
+                SpecialEffects: specialEffects);
         }
 
         var tray = _service.GetRewardTray(player);

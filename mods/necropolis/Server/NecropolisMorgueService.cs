@@ -752,12 +752,27 @@ public sealed class NecropolisMorgueService
             using var conn = OpenConnection();
             using var tx = conn.BeginTransaction();
 
-            using (var clearCmd = conn.CreateCommand())
+            if (craftResult.PreservedSlotIds.Count == 0)
             {
+                using var clearCmd = conn.CreateCommand();
                 clearCmd.Transaction = tx;
                 clearCmd.CommandText = "DELETE FROM necropolis_morgue_slots WHERE character_id = $cid";
                 clearCmd.Parameters.AddWithValue("$cid", charKey);
                 clearCmd.ExecuteNonQuery();
+            }
+            else
+            {
+                foreach (int slotId in dataMap.Keys)
+                {
+                    if (craftResult.PreservedSlotIds.Contains(slotId))
+                        continue;
+                    using var delSlot = conn.CreateCommand();
+                    delSlot.Transaction = tx;
+                    delSlot.CommandText = "DELETE FROM necropolis_morgue_slots WHERE character_id = $cid AND slot_id = $slot";
+                    delSlot.Parameters.AddWithValue("$cid", charKey);
+                    delSlot.Parameters.AddWithValue("$slot", slotId);
+                    delSlot.ExecuteNonQuery();
+                }
             }
 
             foreach (var craftedItem in craftResult.Items)

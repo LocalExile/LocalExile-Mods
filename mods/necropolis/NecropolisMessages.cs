@@ -113,7 +113,17 @@ public sealed record MorguePreviewDto(
     bool AddShaperOrElderInfluence,
     bool AddConquerorInfluence,
     double UniqueCraftChancePct,
-    string? UniqueFamily);
+    string? UniqueFamily,
+    double PrefixWeightBonusPct = 0,
+    double SuffixWeightBonusPct = 0,
+    int ExplicitValueRerolls = 0,
+    int BaseDefenceRerolls = 0,
+    int ImplicitRerolls = 0,
+    int SocketRerolls = 0,
+    int LinkRerolls = 0,
+    int MinLinkedSockets = 0,
+    int RollBaseHigherLevelCount = 0,
+    List<string>? SpecialEffects = null);
 
 public sealed record MorgueTrayItemDto(
     long Id,

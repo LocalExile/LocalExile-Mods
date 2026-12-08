@@ -50,7 +50,12 @@ public sealed record CraftSummary(
     double UniqueCraftChancePct,
     string? UniqueFamily,
     IReadOnlySet<string> SpecialBaseFlags,
-    IReadOnlyList<NecropolisGraveEffect> GraveEffects);
+    IReadOnlyList<NecropolisGraveEffect> GraveEffects,
+    IReadOnlyDictionary<string, double> CorpseNotConsumedChancePct,
+    double ExclusiveModRating,
+    double ReplaceWithRandomModChancePct,
+    bool AddSellPriceImplicit,
+    int MaxMatchingMonsterCount);
 
 /// <summary>
 /// Preview entry for the top probable base item types.
@@ -64,7 +69,8 @@ public sealed record BasePreviewEntry(
 /// </summary>
 public sealed record NecropolisCraftResult(
     CraftSummary Summary,
-    IReadOnlyList<Item> Items);
+    IReadOnlyList<Item> Items,
+    IReadOnlySet<int> PreservedSlotIds);
 
 /// <summary>
 /// Pure headless Necropolis crafting engine: computes graveyard adjacency/row/column multipliers,
@@ -228,7 +234,16 @@ public static class NecropolisCraftingEngine
         bool conqueror = false;
         var uniqueVotes = new Dictionary<string, double>(StringComparer.Ordinal);
         var archetypeVotes = new Dictionary<int, double>();
-        var specialFlags = new HashSet<string>(StringComparer.Ordinal);
+        var specialFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var corpseNotConsumedChance = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        double exclusiveModRating = 0;
+        double replaceRandomModChance = 0;
+        bool hasSellPriceMod = false;
+
+        var corpseTypeCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, c) in graves)
+            corpseTypeCounts[c.CorpseType] = corpseTypeCounts.GetValueOrDefault(c.CorpseType) + 1;
+        int maxMatchingMonsterCount = corpseTypeCounts.Count > 0 ? corpseTypeCounts.Values.Max() : 0;
 
         foreach (var (slotId, coffin) in graves.OrderBy(kv => kv.Key))
         {
@@ -236,7 +251,9 @@ public static class NecropolisCraftingEngine
             graveEffects.Add(new NecropolisGraveEffect(slotId, coffin, mult));
             levelSum += coffin.CorpseLevel;
 
-            if (catalog.CraftingModByRow.TryGetValue(coffin.CraftingModRow, out var modDef))
+            var node = NecropolisGraveyardGraph.GetNode(slotId);
+            NecropolisCraftingModEntry? modDef = null;
+            if (catalog.CraftingModByRow.TryGetValue(coffin.CraftingModRow, out modDef))
             {
                 if (modDef.CraftingItemType is int ctRow && ctRow >= 0 && ctRow <= 22)
                     AddVote(archetypeVotes, ctRow, mult);
@@ -246,6 +263,12 @@ public static class NecropolisCraftingEngine
                         AddVote(archetypeVotes, ct, mult);
                 }
             }
+
+            bool matchedNotConsumed = false;
+            bool matchedExclusive = false;
+            bool matchedReplace = false;
+            bool matchedSpecialBase = false;
+            bool matchedSellPrice = false;
 
             foreach (var sv in coffin.Stats)
             {
@@ -263,6 +286,11 @@ public static class NecropolisCraftingEngine
                 }
                 else if (CondensingStatToTag.TryGetValue(statId, out string? cTag))
                     AddDict(tagCondensing, cTag, scaled);
+                else if (TryMatchCorpseNotConsumedStat(statId, out string? preserveType))
+                {
+                    AddDict(corpseNotConsumedChance, preserveType!, sv.Value > 0 ? scaled : 20.0 * mult);
+                    matchedNotConsumed = true;
+                }
                 else
                 {
                     switch (statId)
@@ -360,14 +388,54 @@ public static class NecropolisCraftingEngine
                                 string fam = ExtractUniqueFamily(statId);
                                 AddDict(uniqueVotes, fam, 25.0 * mult);
                             }
-                            else if (statId.StartsWith("necropolis_craft_is_", StringComparison.Ordinal))
+                            else if (statId.Contains("exclusive", StringComparison.OrdinalIgnoreCase) ||
+                                     statId.Contains("haunted", StringComparison.OrdinalIgnoreCase))
+                            {
+                                exclusiveModRating += sv.Value > 0 ? scaled : 50.0 * mult;
+                                matchedExclusive = true;
+                            }
+                            else if (statId.Contains("replace_with_random_mod", StringComparison.OrdinalIgnoreCase))
+                            {
+                                double aoeMult = statId.Contains("aoe", StringComparison.OrdinalIgnoreCase) ||
+                                                 (modDef?.Id.Contains("AOE", StringComparison.OrdinalIgnoreCase) ?? false)
+                                    ? 1.0 + node.AdjacentSlotIds.Count(graves.ContainsKey) * 0.25
+                                    : 1.0;
+                                replaceRandomModChance += (sv.Value > 0 ? scaled : 100.0 * mult) * aoeMult;
+                                matchedReplace = true;
+                            }
+                            else if (statId.Contains("sell_price", StringComparison.OrdinalIgnoreCase))
+                            {
+                                hasSellPriceMod = true;
+                                matchedSellPrice = true;
+                            }
+                            else if (statId.StartsWith("necropolis_craft_is_", StringComparison.Ordinal) ||
+                                     statId.Contains("matching_monster", StringComparison.OrdinalIgnoreCase))
                             {
                                 specialFlags.Add(statId);
+                                matchedSpecialBase = true;
                             }
                             break;
                     }
                 }
             }
+
+            // Fallback by CraftingMod Id when stat names vary or Stats array is empty.
+            string mId = modDef?.Id ?? coffin.CraftingModId;
+            if (!matchedNotConsumed && TryMatchCorpseNotConsumedModId(mId, out string? fallbackPreserve))
+                AddDict(corpseNotConsumedChance, fallbackPreserve!, 20.0 * mult);
+            if (!matchedExclusive && mId.StartsWith("ExclusiveMods", StringComparison.OrdinalIgnoreCase))
+                exclusiveModRating += (mId.EndsWith("2", StringComparison.Ordinal) ? 100.0 : 50.0) * mult;
+            if (!matchedReplace && mId.StartsWith("ReplaceWithRandomMod", StringComparison.OrdinalIgnoreCase))
+            {
+                double aoeMult = mId.Contains("AOE", StringComparison.OrdinalIgnoreCase)
+                    ? 1.0 + node.AdjacentSlotIds.Count(graves.ContainsKey) * 0.25
+                    : 1.0;
+                replaceRandomModChance += 100.0 * mult * aoeMult;
+            }
+            if (!matchedSellPrice && mId.Equals("SellPriceImplicitIf2MatchingMonsters", StringComparison.OrdinalIgnoreCase))
+                hasSellPriceMod = true;
+            if (!matchedSpecialBase && IsSpecialBaseModId(mId))
+                specialFlags.Add(mId);
         }
 
         int avgLevel = Math.Clamp((int)Math.Round((double)levelSum / graves.Count), 1, 100);
@@ -422,7 +490,12 @@ public static class NecropolisCraftingEngine
             UniqueCraftChancePct: uniqueChance,
             UniqueFamily: uniqueFamily,
             SpecialBaseFlags: specialFlags,
-            GraveEffects: graveEffects);
+            GraveEffects: graveEffects,
+            CorpseNotConsumedChancePct: corpseNotConsumedChance,
+            ExclusiveModRating: exclusiveModRating,
+            ReplaceWithRandomModChancePct: replaceRandomModChance,
+            AddSellPriceImplicit: hasSellPriceMod && maxMatchingMonsterCount >= 2,
+            MaxMatchingMonsterCount: maxMatchingMonsterCount);
     }
 
     /// <summary>
@@ -505,7 +578,20 @@ public static class NecropolisCraftingEngine
             }
         }
 
-        return new NecropolisCraftResult(summary, output);
+        var preservedSlots = new HashSet<int>();
+        if (summary.CorpseNotConsumedChancePct.Count > 0)
+        {
+            foreach (var (slotId, coffin) in graves)
+            {
+                if (summary.CorpseNotConsumedChancePct.TryGetValue(coffin.CorpseType, out double pct) &&
+                    pct > 0 && rng.NextDouble() * 100.0 < Math.Clamp(pct, 0.0, 100.0))
+                {
+                    preservedSlots.Add(slotId);
+                }
+            }
+        }
+
+        return new NecropolisCraftResult(summary, output, preservedSlots);
     }
 
     static Item CreateRareItem(
@@ -559,9 +645,23 @@ public static class NecropolisCraftingEngine
             item = item with { Mods = [.. rerolledImplicits, .. nonImplicits] };
         }
 
+        // 4b. Sell price implicit if >= 2 matching monsters
+        if (summary.AddSellPriceImplicit)
+        {
+            var sellImp = itemCatalog.Mods.All.FirstOrDefault(m =>
+                m.GenerationType == 3 &&
+                (m.Id.Contains("SellPrice", StringComparison.OrdinalIgnoreCase) ||
+                 m.Id.Contains("VendorPrice", StringComparison.OrdinalIgnoreCase)));
+            if (sellImp is not null)
+            {
+                var rolledImp = sellImp.Roll(ModSection.Implicit, rng);
+                item = item with { Mods = [rolledImp, .. item.Mods] };
+            }
+        }
+
         // 5. Explicit affixes
         var rawPool = itemRolls.Pool(baseType, summary.FinalItemLevel, influences);
-        var weightedPool = ApplyModPoolModifiers(rawPool, summary);
+        var weightedPool = ApplyModPoolModifiers(rawPool, summary, baseType, itemCatalog);
 
         var (maxPrefix, maxSuffix) = itemRolls.RareMaxAffixes(item);
         int baseCount = baseType.Class.Contains("Jewel", StringComparison.OrdinalIgnoreCase)
@@ -613,6 +713,45 @@ public static class NecropolisCraftingEngine
             if (picked.GenerationType == ItemRolls.Prefix) prefixes++;
             else if (picked.GenerationType == ItemRolls.Suffix) suffixes++;
             foreach (int fam in picked.Families) usedFamilies.Add(fam);
+        }
+
+        // 5b. Replace With Random Mod (from extended mod pool ignoring tag restrictions)
+        if (summary.ReplaceWithRandomModChancePct > 0 && chosen.Count > 0)
+        {
+            int replaceCount = (int)(summary.ReplaceWithRandomModChancePct / 100.0);
+            if (rng.NextDouble() * 100.0 < (summary.ReplaceWithRandomModChancePct % 100.0))
+                replaceCount++;
+            replaceCount = Math.Min(replaceCount, chosen.Count);
+
+            if (replaceCount > 0)
+            {
+                var extendedMods = itemCatalog.Mods.All
+                    .Where(m => m.Domain == baseType.ModDomain &&
+                                m.GenerationType is ItemRolls.Prefix or ItemRolls.Suffix &&
+                                m.Level <= summary.FinalItemLevel &&
+                                !m.EssenceOnly)
+                    .ToList();
+
+                for (int r = 0; r < replaceCount && extendedMods.Count > 0; r++)
+                {
+                    int idx = rng.Next(chosen.Count);
+                    var oldMod = chosen[idx];
+                    var candidates = extendedMods
+                        .Where(m => m.GenerationType == oldMod.GenerationType &&
+                                    !usedHashes.Contains(m.Hash) &&
+                                    !m.Families.Any(f => usedFamilies.Contains(f) && !oldMod.Families.Contains(f)))
+                        .ToList();
+                    if (candidates.Count == 0)
+                        continue;
+
+                    var replacement = candidates[rng.Next(candidates.Count)];
+                    usedHashes.Remove(oldMod.Hash);
+                    foreach (int fam in oldMod.Families) usedFamilies.Remove(fam);
+                    chosen[idx] = replacement;
+                    usedHashes.Add(replacement.Hash);
+                    foreach (int fam in replacement.Families) usedFamilies.Add(fam);
+                }
+            }
         }
 
         // Order prefixes first, then suffixes, and roll lucky values.
@@ -669,7 +808,9 @@ public static class NecropolisCraftingEngine
 
     static List<(ModCatalog.Mod Mod, double Weight)> ApplyModPoolModifiers(
         IReadOnlyList<(ModCatalog.Mod Mod, int Weight)> rawPool,
-        CraftSummary summary)
+        CraftSummary summary,
+        ItemCatalog.BaseType baseType,
+        ItemCatalog itemCatalog)
     {
         // Group mods by primary family to apply Tier Rating culling of lowest tiers.
         var culledByTier = new HashSet<uint>();
@@ -746,6 +887,30 @@ public static class NecropolisCraftingEngine
 
             if (w > 0.01)
                 result.Add((mod, w));
+        }
+
+        // Inject Exclusive / Haunted mods when ExclusiveModRating > 0
+        if (summary.ExclusiveModRating > 0)
+        {
+            var existingHashes = result.Select(r => r.Item1.Hash).ToHashSet();
+            double exclusiveBoost = 1.0 + summary.ExclusiveModRating / 100.0;
+            foreach (var mod in itemCatalog.Mods.All)
+            {
+                if (mod.Domain != baseType.ModDomain ||
+                    mod.GenerationType is not (ItemRolls.Prefix or ItemRolls.Suffix) ||
+                    mod.Level > summary.FinalItemLevel ||
+                    mod.EssenceOnly ||
+                    existingHashes.Contains(mod.Hash))
+                {
+                    continue;
+                }
+
+                if (mod.Id.Contains("Haunted", StringComparison.OrdinalIgnoreCase) ||
+                    mod.Id.Contains("Necropolis", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Add((mod, 500.0 * exclusiveBoost));
+                }
+            }
         }
 
         return result;
@@ -1002,7 +1167,31 @@ public static class NecropolisCraftingEngine
             // Slightly favor higher drop-level bases within the eligible bracket.
             weight *= 1.0 + baseType.DropLevel / 100.0;
 
+            if (summary.SpecialBaseFlags.Count > 0 && MatchesSpecialBase(baseType, summary.SpecialBaseFlags, summary.MaxMatchingMonsterCount))
+                weight *= 100.0;
+
             list.Add((baseType, Math.Max(0.01, weight)));
+        }
+
+        // Include special bases from ItemCatalog if not already present in CraftBases for this archetype.
+        if (summary.SpecialBaseFlags.Count > 0)
+        {
+            var seenRows = list.Select(e => e.BaseType.Row).ToHashSet();
+            foreach (var baseType in itemCatalog.All)
+            {
+                if (seenRows.Contains(baseType.Row) ||
+                    !baseType.Supported ||
+                    !baseType.Components.Contains("Mods") ||
+                    baseType.DropLevel > summary.FinalItemLevel)
+                {
+                    continue;
+                }
+                if (MatchesSpecialBase(baseType, summary.SpecialBaseFlags, summary.MaxMatchingMonsterCount))
+                {
+                    list.Add((baseType, 10000.0 * (1.0 + baseType.DropLevel / 100.0)));
+                    seenRows.Add(baseType.Row);
+                }
+            }
         }
 
         // Fallback: if DropLevel filter was too strict (e.g. level 1), include lowest DropLevel bases of that type.
@@ -1068,11 +1257,29 @@ public static class NecropolisCraftingEngine
             }
         }
 
-        if (specialFlags.Contains("necropolis_craft_is_grasping_mail") || specialFlags.Contains("necropolis_craft_is_sacrificial_garb"))
+        if (specialFlags.Any(f => f.Contains("grasping_mail", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Contains("sacrificial_garb", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Contains("ritual_armour", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Contains("ward_armour", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("GraspingMail", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("SacrificialGarb", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("RitualArmour", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("WardArmour", StringComparison.OrdinalIgnoreCase)))
             return (1, "Body Armour");
-        if (specialFlags.Contains("necropolis_craft_is_stygian_vise"))
+        if (specialFlags.Any(f => f.Contains("stygian_vise", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("StygianVise", StringComparison.OrdinalIgnoreCase)))
             return (5, "Belt");
-        if (specialFlags.Any(f => f.EndsWith("_ring", StringComparison.Ordinal)))
+        if (specialFlags.Any(f => f.Contains("talisman", StringComparison.OrdinalIgnoreCase)))
+            return FindArchetype(catalog, "Amulet") ?? (6, "Amulet");
+        if (specialFlags.Any(f => f.Contains("minion_wand", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("MinionWand", StringComparison.OrdinalIgnoreCase)))
+            return FindArchetype(catalog, "Wand") ?? (10, "Wand");
+        if (specialFlags.Any(f => f.Contains("heist_weapon", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Equals("HeistWeapon", StringComparison.OrdinalIgnoreCase)))
+            return FindArchetype(catalog, "One Hand Sword") ?? (11, "One Hand Sword");
+        if (specialFlags.Any(f => f.EndsWith("_ring", StringComparison.OrdinalIgnoreCase) ||
+                                  f.EndsWith("Ring", StringComparison.OrdinalIgnoreCase) ||
+                                  f.Contains("RingIfMatchingMonster", StringComparison.OrdinalIgnoreCase)))
             return (7, "Ring");
 
         if (votes.Count > 0)
@@ -1118,4 +1325,101 @@ public static class NecropolisCraftingEngine
 
     static void AddDict(Dictionary<string, double> dict, string key, double value) =>
         dict[key] = dict.GetValueOrDefault(key) + value;
+
+    static (int Row, string Name)? FindArchetype(NecropolisCatalogSnapshot catalog, string name)
+    {
+        var match = catalog.CraftItemTypes.FirstOrDefault(ct => ct.Row <= 22 && ct.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return match is not null ? (match.Row, match.Name) : null;
+    }
+
+    static bool TryMatchCorpseNotConsumedStat(string statId, out string? corpseType)
+    {
+        corpseType = null;
+        if (!statId.Contains("corpses_not_consumed", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (statId.Contains("beast", StringComparison.OrdinalIgnoreCase)) corpseType = "Beast";
+        else if (statId.Contains("undead", StringComparison.OrdinalIgnoreCase)) corpseType = "Undead";
+        else if (statId.Contains("humanoid", StringComparison.OrdinalIgnoreCase)) corpseType = "Humanoid";
+        else if (statId.Contains("construct", StringComparison.OrdinalIgnoreCase)) corpseType = "Construct";
+        else if (statId.Contains("demon", StringComparison.OrdinalIgnoreCase)) corpseType = "Demon";
+        return corpseType is not null;
+    }
+
+    static bool TryMatchCorpseNotConsumedModId(string modId, out string? corpseType)
+    {
+        corpseType = modId switch
+        {
+            "BeastCorpsesNotConsumed" => "Beast",
+            "UndeadCorpsesNotConsumed" => "Undead",
+            "HumanoidCorpsesNotConsumed" => "Humanoid",
+            "ConstructCorpsesNotConsumed" => "Construct",
+            "DemonCorpsesNotConsumed" => "Demon",
+            _ => null,
+        };
+        return corpseType is not null;
+    }
+
+    static bool IsSpecialBaseModId(string modId) => modId is
+        "BreachRing" or "StygianVise" or "Talisman" or "BoneRing" or "MinionWand" or
+        "RitualArmour" or "WardArmour" or "HeistWeapon" or "GraspingMail" or "SacrificialGarb" or
+        "VermillionRingIfMatchingMonster" or "SteelRingIfMatchingMonster" or "OpalRingIfMatchingMonster" or
+        "IoliteRingIfMatchingMonster" or "CeruleanRingIfMatchingMonster";
+
+    static bool MatchesSpecialBase(ItemCatalog.BaseType baseType, IReadOnlySet<string> flags, int maxMatchingMonsterCount)
+    {
+        string name = baseType.Name;
+        string id = baseType.Id;
+        bool hasMatchingMonsters = maxMatchingMonsterCount >= 2;
+
+        foreach (string f in flags)
+        {
+            if ((f.Contains("breach_ring", StringComparison.OrdinalIgnoreCase) || f.Equals("BreachRing", StringComparison.OrdinalIgnoreCase)) &&
+                name.Contains("Breach Ring", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if ((f.Contains("stygian_vise", StringComparison.OrdinalIgnoreCase) || f.Equals("StygianVise", StringComparison.OrdinalIgnoreCase)) &&
+                name.Contains("Stygian Vise", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if ((f.Contains("talisman", StringComparison.OrdinalIgnoreCase)) &&
+                (name.Contains("Talisman", StringComparison.OrdinalIgnoreCase) || id.Contains("Talisman", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            if ((f.Contains("bone_ring", StringComparison.OrdinalIgnoreCase) || f.Equals("BoneRing", StringComparison.OrdinalIgnoreCase)) &&
+                name.Contains("Bone Ring", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if ((f.Contains("minion_wand", StringComparison.OrdinalIgnoreCase) || f.Equals("MinionWand", StringComparison.OrdinalIgnoreCase)) &&
+                (name.Contains("Convoking Wand", StringComparison.OrdinalIgnoreCase) ||
+                 name.Contains("Calling Wand", StringComparison.OrdinalIgnoreCase) ||
+                 name.Contains("Convening Wand", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            if ((f.Contains("grasping_mail", StringComparison.OrdinalIgnoreCase) || f.Equals("GraspingMail", StringComparison.OrdinalIgnoreCase)) &&
+                name.Contains("Grasping Mail", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if ((f.Contains("sacrificial_garb", StringComparison.OrdinalIgnoreCase) || f.Equals("SacrificialGarb", StringComparison.OrdinalIgnoreCase)) &&
+                name.Contains("Sacrificial Garb", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if ((f.Contains("ward_armour", StringComparison.OrdinalIgnoreCase) || f.Equals("WardArmour", StringComparison.OrdinalIgnoreCase)) &&
+                (id.Contains("Expedition", StringComparison.OrdinalIgnoreCase) || name.Contains("Runic", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            if ((f.Contains("ritual_armour", StringComparison.OrdinalIgnoreCase) || f.Equals("RitualArmour", StringComparison.OrdinalIgnoreCase)) &&
+                id.Contains("Ritual", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if ((f.Contains("heist_weapon", StringComparison.OrdinalIgnoreCase) || f.Equals("HeistWeapon", StringComparison.OrdinalIgnoreCase)) &&
+                id.Contains("Heist", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (hasMatchingMonsters)
+            {
+                if (f.Contains("vermillion", StringComparison.OrdinalIgnoreCase) && name.Contains("Vermillion Ring", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (f.Contains("steel", StringComparison.OrdinalIgnoreCase) && name.Contains("Steel Ring", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (f.Contains("opal", StringComparison.OrdinalIgnoreCase) && name.Contains("Opal Ring", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (f.Contains("iolite", StringComparison.OrdinalIgnoreCase) && name.Contains("Iolite Ring", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (f.Contains("cerulean", StringComparison.OrdinalIgnoreCase) && name.Contains("Cerulean Ring", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+        return false;
+    }
 }

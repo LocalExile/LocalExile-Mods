@@ -131,6 +131,15 @@ public sealed class NecropolisClientMod : IClientMod
     int _selectedArchetypeIndex;
     string? _lastStatus;
 
+    readonly record struct WindowRect(float X, float Y, float W, float H)
+    {
+        public bool Contains(int px, int py) =>
+            W > 0f && H > 0f && px >= X && px <= X + W && py >= Y && py <= Y + H;
+    }
+
+    WindowRect _morgueRect;
+    WindowRect _widgetRect;
+
     public void Load(IClientContext context)
     {
         _ctx = context;
@@ -216,6 +225,8 @@ public sealed class NecropolisClientMod : IClientMod
             priority: 35,
             drawWhenHidden: true));
 
+        context.TrackDisposable(context.Game.Input.OnMouse(OnMouseBlockClickThrough, priority: 100));
+
         context.Net.HandshakeCompleted += OnHandshakeCompleted;
         context.Game.Lifecycle.AreaEntered += OnAreaEntered;
         context.Game.Screens.ScreenChanged += OnScreenChanged;
@@ -229,6 +240,8 @@ public sealed class NecropolisClientMod : IClientMod
     {
         _unloading = true;
         _open = false;
+        _morgueRect = default;
+        _widgetRect = default;
         if (_ctx is { } ctx)
         {
             ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
@@ -252,6 +265,18 @@ public sealed class NecropolisClientMod : IClientMod
     {
         if (!_unloading && args.Panel is GamePanel.Stash or GamePanel.Inventory)
             RequestState();
+    }
+
+    void OnMouseBlockClickThrough(MouseEventArgs e)
+    {
+        if (_unloading || e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
+            return;
+
+        if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
+            return;
+
+        if ((_open && _morgueRect.Contains(e.X, e.Y)) || _widgetRect.Contains(e.X, e.Y))
+            e.Handled = true;
     }
 
     void RequestState(string? archetypeOverride = null)
@@ -350,7 +375,10 @@ public sealed class NecropolisClientMod : IClientMod
 
         // Strictly visible in Hideout only (when enabled in Waypoint); completely hidden on maps/acts.
         if (!snap.IsInHideout || !snap.ShowHideoutWidget)
+        {
+            _widgetRect = default;
             return;
+        }
 
         float dispW = ui.State.DisplayWidth > 100f ? ui.State.DisplayWidth : 1280f;
         float dispH = ui.State.DisplayHeight > 100f ? ui.State.DisplayHeight : 720f;
@@ -368,6 +396,9 @@ public sealed class NecropolisClientMod : IClientMod
                 | OverlayWindowFlags.NoSavedSettings
                 | OverlayWindowFlags.NoFocusOnAppearing;
             ui.BeginWindow("##necropolis_hideout_widget", flags);
+            var wPos = ui.GetWindowPos();
+            var wSize = ui.GetWindowSize();
+            _widgetRect = new WindowRect(wPos.X, wPos.Y, wSize.X, wSize.Y);
 
             // When expanded, render actions to the LEFT of the coffin icon on the same horizontal row.
             if (_hideoutWidgetExpanded)
@@ -535,7 +566,10 @@ public sealed class NecropolisClientMod : IClientMod
     void DrawMorgueWindow(IOverlayDraw ui)
     {
         if (_unloading || !_open || _ctx is null || !_ctx.Game.Screens.IsInGame)
+        {
+            _morgueRect = default;
             return;
+        }
 
         MorgueStateSyncMsg snap;
         lock (_stateLock) snap = _state;
@@ -557,9 +591,13 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 ui.EndWindow();
                 _open = open;
+                _morgueRect = default;
                 return;
             }
             _open = open;
+            var mPos = ui.GetWindowPos();
+            var mSize = ui.GetWindowSize();
+            _morgueRect = new WindowRect(mPos.X, mPos.Y, mSize.X, mSize.Y);
 
             float fontScale = dispW >= 2400f ? 1.06f : (dispW <= 1366f ? 0.95f : 1.0f);
             ui.SetWindowFontScale(fontScale);
@@ -1352,6 +1390,29 @@ public sealed class NecropolisClientMod : IClientMod
             activeMods.Add(("Adds Conqueror Influence", OverlayColors.Warn));
         if (p.CorruptItem)
             activeMods.Add(($"Corrupts Item ({p.CorruptedImplicitChancePct:0.#}% Implicit)", OverlayColors.Bad));
+        if (Math.Abs(p.PrefixWeightBonusPct) > 0.01)
+            activeMods.Add(($"{p.PrefixWeightBonusPct:+#;-#;0}% Prefix Weighting", OverlayColors.Ok));
+        if (Math.Abs(p.SuffixWeightBonusPct) > 0.01)
+            activeMods.Add(($"{p.SuffixWeightBonusPct:+#;-#;0}% Suffix Weighting", OverlayColors.Ok));
+        if (p.ExplicitValueRerolls > 0)
+            activeMods.Add(($"Reroll Explicit Values {p.ExplicitValueRerolls} Times (Keep Best)", OverlayColors.Ok));
+        if (p.BaseDefenceRerolls > 0)
+            activeMods.Add(($"Reroll Base Defences {p.BaseDefenceRerolls} Times", OverlayColors.Ok));
+        if (p.ImplicitRerolls > 0)
+            activeMods.Add(($"Reroll Implicits {p.ImplicitRerolls} Times", OverlayColors.Ok));
+        if (p.SocketRerolls > 0)
+            activeMods.Add(($"Reroll Sockets {p.SocketRerolls} Times", OverlayColors.Ok));
+        if (p.LinkRerolls > 0)
+            activeMods.Add(($"Reroll Links {p.LinkRerolls} Times", OverlayColors.Ok));
+        if (p.MinLinkedSockets > 0)
+            activeMods.Add(($"Minimum {p.MinLinkedSockets} Linked Sockets", OverlayColors.Accent));
+        if (p.RollBaseHigherLevelCount > 0)
+            activeMods.Add(($"Roll Base {p.RollBaseHigherLevelCount} Times for Highest Level", OverlayColors.Ok));
+        if (p.SpecialEffects is { Count: > 0 })
+        {
+            foreach (string eff in p.SpecialEffects)
+                activeMods.Add((eff, OverlayColors.Accent));
+        }
 
         if (activeMods.Count > 0)
         {
@@ -1375,7 +1436,7 @@ public sealed class NecropolisClientMod : IClientMod
                 if (Math.Abs(t.WeightBonusPct) > 0.01)
                     parts.Add(t.WeightBonusPct >= 0 ? $"+{t.WeightBonusPct:0.#}% More" : $"{t.WeightBonusPct:0.#}% Scarcer");
                 if (t.CondensingPct > 0.01)
-                    parts.Add($"+{t.CondensingPct:0.#}% Condense");
+                    parts.Add($"{t.CondensingPct:0.#}% Scarcer {TitleCase(t.Tag)} Modifiers");
                 DrawTagBadgeAndLabel(ui, $"pv_tag_{t.Tag}", t.Tag, $"{TitleCase(t.Tag)}: {string.Join(" | ", parts)}", col);
             }
         }
