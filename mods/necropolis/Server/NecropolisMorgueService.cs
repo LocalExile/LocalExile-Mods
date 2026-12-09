@@ -41,7 +41,7 @@ public sealed class NecropolisMorgueService
 
     readonly Lock _dbLock = new();
     readonly Action<NecropolisSettings>? _saveToWaypoint;
-    readonly ConcurrentDictionary<(string Account, string League), (bool Enabled, List<string> Rules)> _autoDeleteCache = new();
+    readonly ConcurrentDictionary<(string Account, string League), (bool Enabled, List<string> Rules, int MinItemLevel)> _autoDeleteCache = new();
     volatile NecropolisSettings _settings;
     bool _schemaEnsured;
 
@@ -114,11 +114,35 @@ public sealed class NecropolisMorgueService
                 "league" TEXT NOT NULL,
                 "enabled" INTEGER NOT NULL DEFAULT 0,
                 "rules_json" TEXT NOT NULL DEFAULT '[]',
+                "min_item_level" INTEGER NOT NULL DEFAULT 0,
                 "updated_at" TEXT NOT NULL,
                 PRIMARY KEY ("account_id", "league")
             );
             """;
         cmd.ExecuteNonQuery();
+
+        using (var pragma = conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA table_info(\"necropolis_auto_delete_filter\");";
+            bool hasMinIlvl = false;
+            using (var r = pragma.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    if (string.Equals(r.GetString(1), "min_item_level", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasMinIlvl = true;
+                        break;
+                    }
+                }
+            }
+            if (!hasMinIlvl)
+            {
+                using var alter = conn.CreateCommand();
+                alter.CommandText = "ALTER TABLE \"necropolis_auto_delete_filter\" ADD COLUMN \"min_item_level\" INTEGER NOT NULL DEFAULT 0;";
+                alter.ExecuteNonQuery();
+            }
+        }
         _schemaEnsured = true;
     }
 
@@ -204,20 +228,21 @@ public sealed class NecropolisMorgueService
 
     public bool GetAutoLootEnabled() => _settings.auto_collect_coffins;
 
-    public (bool Enabled, IReadOnlyList<string> Rules) GetAutoDeleteFilter(Player player)
+    public (bool Enabled, IReadOnlyList<string> Rules, int MinItemLevel) GetAutoDeleteFilter(Player player)
     {
         var owner = GetLockerOwner(player);
         if (_autoDeleteCache.TryGetValue(owner, out var cached))
-            return (cached.Enabled, cached.Rules);
+            return (cached.Enabled, cached.Rules, cached.MinItemLevel);
 
         bool enabled = false;
+        int minItemLevel = 0;
         List<string> rules = [];
         lock (_dbLock)
         {
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = """
-                SELECT enabled, rules_json
+                SELECT enabled, rules_json, min_item_level
                 FROM necropolis_auto_delete_filter
                 WHERE account_id = $acc AND league = $league
                 LIMIT 1
@@ -229,6 +254,7 @@ public sealed class NecropolisMorgueService
             {
                 enabled = reader.GetInt32(0) != 0;
                 string json = reader.GetString(1);
+                minItemLevel = Math.Clamp(reader.GetInt32(2), 0, 100);
                 if (!string.IsNullOrWhiteSpace(json))
                 {
                     try { rules = JsonSerializer.Deserialize<List<string>>(json, JsonOptions) ?? []; }
@@ -237,15 +263,21 @@ public sealed class NecropolisMorgueService
             }
         }
 
-        var normalized = rules.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        _autoDeleteCache[owner] = (enabled, normalized);
-        return (enabled, normalized);
+        var normalized = rules
+            .Select(NecropolisCoffinFilter.NormalizeRule)
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _autoDeleteCache[owner] = (enabled, normalized, minItemLevel);
+        return (enabled, normalized, minItemLevel);
     }
 
-    public void SetAutoDeleteFilter(Player player, bool enabled, IReadOnlyList<string>? rules)
+    public void SetAutoDeleteFilter(Player player, bool enabled, IReadOnlyList<string>? rules, int minItemLevel = 0)
     {
         var owner = GetLockerOwner(player);
+        int clampedMinIlvl = Math.Clamp(minItemLevel, 0, 100);
         var normalized = (rules ?? [])
+            .Select(NecropolisCoffinFilter.NormalizeRule)
             .Where(r => !string.IsNullOrWhiteSpace(r))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -257,22 +289,24 @@ public sealed class NecropolisMorgueService
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = """
-                INSERT INTO necropolis_auto_delete_filter (account_id, league, enabled, rules_json, updated_at)
-                VALUES ($acc, $league, $en, $json, $now)
+                INSERT INTO necropolis_auto_delete_filter (account_id, league, enabled, rules_json, min_item_level, updated_at)
+                VALUES ($acc, $league, $en, $json, $minIlvl, $now)
                 ON CONFLICT(account_id, league) DO UPDATE SET
                     enabled = excluded.enabled,
                     rules_json = excluded.rules_json,
+                    min_item_level = excluded.min_item_level,
                     updated_at = excluded.updated_at
                 """;
             cmd.Parameters.AddWithValue("$acc", owner.AccountId);
             cmd.Parameters.AddWithValue("$league", owner.League);
             cmd.Parameters.AddWithValue("$en", enabled ? 1 : 0);
             cmd.Parameters.AddWithValue("$json", json);
+            cmd.Parameters.AddWithValue("$minIlvl", clampedMinIlvl);
             cmd.Parameters.AddWithValue("$now", now);
             cmd.ExecuteNonQuery();
         }
 
-        _autoDeleteCache[owner] = (enabled, normalized);
+        _autoDeleteCache[owner] = (enabled, normalized, clampedMinIlvl);
     }
 
     public async Task<int> DeleteCoffinsBatchAsync(Player player, IReadOnlyList<long> lockerIds)

@@ -130,6 +130,34 @@ public static class NecropolisCoffinFilter
         return list;
     }
 
+    public static string NormalizeRule(string rule)
+    {
+        if (string.IsNullOrWhiteSpace(rule))
+            return string.Empty;
+
+        string trimmed = rule.Trim();
+        if (trimmed.Equals("Rarer", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("Tier", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("tag:Rarer", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("tag:Tier", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Tier Rating";
+        }
+        if (trimmed.Equals("Cond", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("tag:Cond", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Scarcer";
+        }
+        if (trimmed.StartsWith("sub:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (trimmed.EndsWith(":Rarer", StringComparison.OrdinalIgnoreCase))
+                return trimmed[..^":Rarer".Length] + ":Tier";
+            if (trimmed.EndsWith(":Cond", StringComparison.OrdinalIgnoreCase))
+                return trimmed[..^":Cond".Length] + ":Scarcer";
+        }
+        return trimmed;
+    }
+
     public static bool MatchesAnyRule(string modId, string modText, IReadOnlyCollection<string>? rules)
     {
         if (rules is null || rules.Count == 0)
@@ -161,7 +189,23 @@ public static class NecropolisCoffinFilter
         }
 
         if (!ruleSpan.StartsWith("sub:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (ruleSpan.Equals("Tier Rating", StringComparison.OrdinalIgnoreCase) ||
+                ruleSpan.Equals("Rarer", StringComparison.OrdinalIgnoreCase) ||
+                ruleSpan.Equals("Tier", StringComparison.OrdinalIgnoreCase))
+            {
+                return modId.Equals("ModCondensing", StringComparison.OrdinalIgnoreCase) ||
+                       Has(modId, "Rarer") ||
+                       Has(modText, "Tier Rating");
+            }
+            if (ruleSpan.Equals("Scarcer", StringComparison.OrdinalIgnoreCase) ||
+                ruleSpan.Equals("Cond", StringComparison.OrdinalIgnoreCase))
+            {
+                return Has(modText, "Scarcer") ||
+                       (Has(modId, "ModCondensing") && !modId.Equals("ModCondensing", StringComparison.OrdinalIgnoreCase));
+            }
             return Has(modId, ruleSpan) || Has(modText, ruleSpan);
+        }
 
         ReadOnlySpan<char> rest = ruleSpan["sub:".Length..];
         int colon = rest.IndexOf(':');

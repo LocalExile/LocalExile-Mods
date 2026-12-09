@@ -24,6 +24,13 @@ public sealed partial class NecropolisMorgueUI
             await PushMorgueStateAsync(player);
         }, NecropolisProtocol.MsgRequestState));
 
+        mod.Lifetime.Own(bridge.On<MorgueEstimateCraftResultMsg>(async (player, req) =>
+        {
+            if (req.ArchetypeOverride is not null)
+                _selectedArchetype[player] = string.IsNullOrWhiteSpace(req.ArchetypeOverride) ? "Auto" : req.ArchetypeOverride;
+            await PushMorgueStateAsync(player, includeSimulation: true);
+        }, NecropolisProtocol.MsgEstimateCraftResult));
+
         mod.Lifetime.Own(bridge.On<MorgueCollectMsg>(async (player, _) =>
         {
             var collected = await _service.CollectCoffinsWithDetailsAsync(player);
@@ -68,11 +75,8 @@ public sealed partial class NecropolisMorgueUI
 
         mod.Lifetime.Own(bridge.On<MorgueSetAutoDeleteFilterMsg>(async (player, req) =>
         {
-            _service.SetAutoDeleteFilter(player, req.Enabled, req.Rules);
-            string toast = req.Enabled
-                ? $"Auto-Delete Filtered Coffins: ON ({req.Rules?.Count ?? 0} rule(s))"
-                : "Auto-Delete Filtered Coffins: OFF";
-            await PushMorgueStateAsync(player, toast);
+            _service.SetAutoDeleteFilter(player, req.Enabled, req.Rules, req.MinItemLevel);
+            await PushMorgueStateAsync(player);
         }, NecropolisProtocol.MsgSetAutoDeleteFilter));
 
         mod.Lifetime.Own(bridge.On<MorgueDeleteCoffinsMsg>(async (player, req) =>
@@ -240,8 +244,8 @@ public sealed partial class NecropolisMorgueUI
                 return;
 
             var catalog = NecropolisCatalog.Current;
-            var (autoDeleteEnabled, autoDeleteRules) = _service.GetAutoDeleteFilter(player);
-            bool checkDelete = autoDeleteEnabled && autoDeleteRules.Count > 0;
+            var (autoDeleteEnabled, autoDeleteRules, autoDeleteMinLevel) = _service.GetAutoDeleteFilter(player);
+            bool checkDelete = autoDeleteEnabled && (autoDeleteRules.Count > 0 || autoDeleteMinLevel > 1);
 
             var collected = new List<NecropolisCoffinData>(nearby.Count);
             var deleted = new List<NecropolisCoffinData>();
@@ -259,7 +263,7 @@ public sealed partial class NecropolisMorgueUI
                     continue;
 
                 removedGroundIds.Add(groundId);
-                if (checkDelete && NecropolisCoffinFilter.MatchesAnyRule(data.CraftingModId, FormatModText(data, catalog), autoDeleteRules))
+                if (checkDelete && ShouldAutoDeleteCoffin(data, catalog, autoDeleteRules, autoDeleteMinLevel))
                 {
                     deleted.Add(data);
                 }
@@ -312,14 +316,14 @@ public sealed partial class NecropolisMorgueUI
         try
         {
             var catalog = NecropolisCatalog.Current;
-            var (autoDeleteEnabled, autoDeleteRules) = _service.GetAutoDeleteFilter(player);
-            bool checkDelete = autoDeleteEnabled && autoDeleteRules.Count > 0;
+            var (autoDeleteEnabled, autoDeleteRules, autoDeleteMinLevel) = _service.GetAutoDeleteFilter(player);
+            bool checkDelete = autoDeleteEnabled && (autoDeleteRules.Count > 0 || autoDeleteMinLevel > 1);
             var deleted = checkDelete ? new List<NecropolisCoffinData>() : null;
 
             var collected = await _service.CollectCoffinsWithDetailsAsync(
                 player,
                 shouldAutoDelete: checkDelete
-                    ? d => NecropolisCoffinFilter.MatchesAnyRule(d.CraftingModId, FormatModText(d, catalog), autoDeleteRules)
+                    ? d => ShouldAutoDeleteCoffin(d, catalog, autoDeleteRules, autoDeleteMinLevel)
                     : null,
                 deletedOut: deleted);
 
@@ -458,7 +462,7 @@ public sealed partial class NecropolisMorgueUI
         return clean.Length > 40 ? clean[..37] + "..." : clean;
     }
 
-    public async Task PushMorgueStateAsync(Player player, string? toast = null)
+    public async Task PushMorgueStateAsync(Player player, string? toast = null, bool includeSimulation = false)
     {
         if (_bridge?.IsPluginReady(player) != true || player.Closed || player.LeavingArea)
             return;
@@ -516,12 +520,18 @@ public sealed partial class NecropolisMorgueUI
             allTags.UnionWith(summary.TagTierRating.Keys);
             allTags.UnionWith(summary.TagCondensingPct.Keys);
 
+            var (globalTierCutHint, tagTierCutHints) = NecropolisCraftingEngine.ComputeTierCutHints(
+                summary,
+                topBases.Count > 0 ? topBases[0].BaseType : null,
+                global::Game.RollsFor(player));
+
             var tagDtos = allTags
                 .Select(t => new MorgueTagEffectDto(
                     Tag: t,
                     WeightBonusPct: summary.TagWeightBonusPct.GetValueOrDefault(t, 0.0),
                     TierRating: summary.TagTierRating.GetValueOrDefault(t, 0.0),
-                    CondensingPct: summary.TagCondensingPct.GetValueOrDefault(t, 0.0)))
+                    CondensingPct: summary.TagCondensingPct.GetValueOrDefault(t, 0.0),
+                    TierCutHint: tagTierCutHints.GetValueOrDefault(t)))
                 .Where(t => Math.Abs(t.WeightBonusPct) > 0.01 || Math.Abs(t.TierRating) > 0.01 || Math.Abs(t.CondensingPct) > 0.01)
                 .OrderByDescending(t => t.WeightBonusPct)
                 .ThenByDescending(t => t.TierRating)
@@ -571,10 +581,21 @@ public sealed partial class NecropolisMorgueUI
                 LinkRerolls: summary.LinkRerolls,
                 MinLinkedSockets: summary.MinLinkedSockets,
                 RollBaseHigherLevelCount: summary.RollBaseHigherLevelCount,
-                SpecialEffects: specialEffects);
+                SpecialEffects: specialEffects,
+                GlobalTierCutHint: globalTierCutHint);
         }
 
         var tray = _service.GetRewardTray(player);
+        MorgueSimulationDto? simulationDto = null;
+        if (includeSimulation && summary is not null && tray.Count == 0)
+        {
+            simulationDto = NecropolisCraftingEngine.SimulateCraft(
+                summary,
+                catalog,
+                itemsCatalog,
+                global::Game.RollsFor(player),
+                iterations: 200);
+        }
         var trayDtos = new List<MorgueTrayItemDto>(tray.Count);
         foreach (var entry in tray)
         {
@@ -615,7 +636,7 @@ public sealed partial class NecropolisMorgueUI
         bool isInHideout = HideoutCatalog.ByArea(player.Layout.Hash) is not null;
         int invCount = CountInventoryCoffins(player);
         _lastInventoryCoffinCount[player] = invCount;
-        var (autoDeleteEnabled, autoDeleteRules) = _service.GetAutoDeleteFilter(player);
+        var (autoDeleteEnabled, autoDeleteRules, autoDeleteMinLevel) = _service.GetAutoDeleteFilter(player);
 
         var msg = new MorgueStateSyncMsg(
             LockerCoffins: lockerDtos,
@@ -632,7 +653,9 @@ public sealed partial class NecropolisMorgueUI
             ShowHideoutWidget: _service.GetShowHideoutWidget(),
             AutoDeleteEnabled: autoDeleteEnabled,
             AutoDeleteRules: autoDeleteRules,
-            AdjacencyEffectMultiplier: _service.GetAdjacencyEffectMultiplier());
+            AdjacencyEffectMultiplier: _service.GetAdjacencyEffectMultiplier(),
+            AutoDeleteMinItemLevel: autoDeleteMinLevel,
+            Simulation: simulationDto);
 
         await _bridge.TrySendAsync(player, msg, NecropolisProtocol.MsgMorgueState);
     }
@@ -758,6 +781,14 @@ public sealed partial class NecropolisMorgueUI
             _ => rawClass.Replace('_', ' '),
         };
     }
+
+    static bool ShouldAutoDeleteCoffin(
+        NecropolisCoffinData data,
+        NecropolisCatalogSnapshot catalog,
+        IReadOnlyList<string> rules,
+        int minItemLevel) =>
+        (minItemLevel > 1 && data.CorpseLevel < minItemLevel) ||
+        (rules.Count > 0 && NecropolisCoffinFilter.MatchesAnyRule(data.CraftingModId, FormatModText(data, catalog), rules));
 
     static string FormatMonsterName(string varietyId)
     {

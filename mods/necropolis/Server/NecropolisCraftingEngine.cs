@@ -280,10 +280,7 @@ public static class NecropolisCraftingEngine
                 if (WeightStatToTag.TryGetValue(statId, out string? wTag))
                     AddDict(tagWeightBonus, wTag, scaled);
                 else if (RarerStatToTag.TryGetValue(statId, out string? rTag))
-                {
                     AddDict(tagTierRating, rTag, scaled);
-                    globalTierRating += scaled * 0.25;
-                }
                 else if (CondensingStatToTag.TryGetValue(statId, out string? cTag))
                     AddDict(tagCondensing, cTag, scaled);
                 else if (TryMatchCorpseNotConsumedStat(statId, out string? preserveType))
@@ -594,6 +591,280 @@ public static class NecropolisCraftingEngine
         return new NecropolisCraftResult(summary, output, preservedSlots);
     }
 
+    /// <summary>
+    /// Runs <paramref name="iterations"/> dry Monte Carlo craft simulations using the exact same
+    /// base pool, mod pool weights, Tier Rating culling, Scarcer/Prefix/Suffix multipliers,
+    /// Explicit Modifier Count, and ModGroup mutual-exclusion rules as <see cref="ExecuteCraft"/>,
+    /// without creating items or touching the database.
+    /// </summary>
+    public static MorgueSimulationDto? SimulateCraft(
+        CraftSummary summary,
+        NecropolisCatalogSnapshot catalog,
+        ItemCatalog itemCatalog,
+        ItemRolls itemRolls,
+        int iterations = 200)
+    {
+        if (summary.CorpseCount <= 0 || iterations <= 0)
+            return null;
+
+        var boostedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (tag, bonus) in summary.TagWeightBonusPct)
+        {
+            if (bonus > 0.01) boostedTags.Add(tag);
+        }
+        foreach (var (tag, tr) in summary.TagTierRating)
+        {
+            if (tr > 0.01) boostedTags.Add(tag);
+        }
+        foreach (var (tag, cond) in summary.TagCondensingPct)
+        {
+            if (cond > 0.01) boostedTags.Add(tag);
+        }
+
+        var weightedBases = BuildWeightedBasePool(summary, catalog, itemCatalog);
+        if (weightedBases.Count == 0)
+            return null;
+
+        string[] tagList = boostedTags.ToArray();
+        string[] normalizedTags = new string[tagList.Length];
+        for (int t = 0; t < tagList.Length; t++)
+            normalizedTags[t] = NormalizeCraftingTag(tagList[t]);
+
+        int[] count1Plus = new int[tagList.Length];
+        int[] count2Plus = new int[tagList.Length];
+        int[] count3Plus = new int[tagList.Length];
+        int[] perIterCounts = new int[tagList.Length];
+        long totalExplicitMods = 0;
+
+        // Pre-allocate reusable buffers outside the 200-iteration simulation loop
+        var chosenBuffer = new List<ModCatalog.Mod>(8);
+        var usedHashesBuffer = new HashSet<uint>(8);
+        var usedFamiliesBuffer = new HashSet<int>(16);
+
+        var poolCache = new Dictionary<(int BaseRow, ItemInfluence Influences), (List<(ModCatalog.Mod Mod, double Weight)> Pool, int MaxPrefix, int MaxSuffix)>();
+        Dictionary<int, List<ModCatalog.Mod>>? extendedByDomain = summary.ReplaceWithRandomModChancePct > 0
+            ? new Dictionary<int, List<ModCatalog.Mod>>()
+            : null;
+
+        int seed = HashCode.Combine(
+            summary.CorpseCount,
+            summary.FinalItemLevel,
+            summary.TargetCraftItemTypeRow,
+            summary.ExplicitModDelta,
+            summary.GlobalTierRating,
+            tagList.Length,
+            summary.GraveEffects.Count);
+        var rng = new Random(seed);
+
+        for (int iter = 0; iter < iterations; iter++)
+        {
+            var baseType = RollBaseType(weightedBases, summary.RollBaseHigherLevelCount, rng);
+
+            ItemInfluence influences = ItemInfluence.None;
+            if (summary.AddShaperOrElderInfluence)
+                influences |= rng.Next(2) == 0 ? ItemInfluence.Shaper : ItemInfluence.Elder;
+            if (summary.AddConquerorInfluence)
+            {
+                ItemInfluence[] conqs = [ItemInfluence.Crusader, ItemInfluence.Redeemer, ItemInfluence.Hunter, ItemInfluence.Warlord];
+                influences |= conqs[rng.Next(conqs.Length)];
+            }
+
+            var cacheKey = (baseType.Row, influences);
+            if (!poolCache.TryGetValue(cacheKey, out var cachedPool))
+            {
+                var dummy = ItemCatalog.Create(baseType) with
+                {
+                    ItemLevel = (byte)summary.FinalItemLevel,
+                    Rarity = ItemRarity.Rare,
+                    Identified = true,
+                    Influences = influences,
+                };
+                var rawPool = itemRolls.Pool(baseType, summary.FinalItemLevel, influences);
+                var weightedPool = ApplyModPoolModifiers(rawPool, summary, baseType, itemCatalog);
+                var (maxPrefix, maxSuffix) = itemRolls.RareMaxAffixes(dummy);
+                cachedPool = (weightedPool, maxPrefix, maxSuffix);
+                poolCache[cacheKey] = cachedPool;
+            }
+
+            List<ModCatalog.Mod>? extendedMods = null;
+            if (extendedByDomain is not null && !extendedByDomain.TryGetValue(baseType.ModDomain, out extendedMods))
+            {
+                extendedMods = itemCatalog.Mods.All
+                    .Where(m => m.Domain == baseType.ModDomain &&
+                                m.GenerationType is ItemRolls.Prefix or ItemRolls.Suffix &&
+                                m.Level <= summary.FinalItemLevel &&
+                                !m.EssenceOnly)
+                    .ToList();
+                extendedByDomain[baseType.ModDomain] = extendedMods;
+            }
+
+            var chosen = RollExplicitModDefs(
+                baseType,
+                summary,
+                itemCatalog,
+                cachedPool.Pool,
+                cachedPool.MaxPrefix,
+                cachedPool.MaxSuffix,
+                rng,
+                extendedMods,
+                chosenBuffer,
+                usedHashesBuffer,
+                usedFamiliesBuffer);
+
+            totalExplicitMods += chosen.Count;
+            Array.Clear(perIterCounts);
+            for (int m = 0; m < chosen.Count; m++)
+            {
+                var mod = chosen[m];
+                for (int t = 0; t < normalizedTags.Length; t++)
+                {
+                    if (ModHasNormalizedTag(mod, normalizedTags[t]))
+                        perIterCounts[t]++;
+                }
+            }
+
+            for (int t = 0; t < tagList.Length; t++)
+            {
+                int c = perIterCounts[t];
+                if (c >= 1) count1Plus[t]++;
+                if (c >= 2) count2Plus[t]++;
+                if (c >= 3) count3Plus[t]++;
+            }
+        }
+
+        var tagOdds = new List<MorgueTagSimOddsDto>(tagList.Length);
+        for (int t = 0; t < tagList.Length; t++)
+        {
+            tagOdds.Add(new MorgueTagSimOddsDto(
+                Tag: tagList[t],
+                Chance1PlusPct: Math.Round(count1Plus[t] * 100.0 / iterations, 1),
+                Chance2PlusPct: Math.Round(count2Plus[t] * 100.0 / iterations, 1),
+                Chance3PlusPct: Math.Round(count3Plus[t] * 100.0 / iterations, 1)));
+        }
+
+        tagOdds.Sort((a, b) =>
+        {
+            int c1 = b.Chance1PlusPct.CompareTo(a.Chance1PlusPct);
+            if (c1 != 0) return c1;
+            int c2 = b.Chance2PlusPct.CompareTo(a.Chance2PlusPct);
+            return c2 != 0 ? c2 : string.Compare(a.Tag, b.Tag, StringComparison.OrdinalIgnoreCase);
+        });
+
+        return new MorgueSimulationDto(
+            Iterations: iterations,
+            AvgExplicitMods: Math.Round(totalExplicitMods / (double)iterations, 1),
+            TagOdds: tagOdds);
+    }
+
+    static List<ModCatalog.Mod> RollExplicitModDefs(
+        ItemCatalog.BaseType baseType,
+        CraftSummary summary,
+        ItemCatalog itemCatalog,
+        List<(ModCatalog.Mod Mod, double Weight)> weightedPool,
+        int maxPrefix,
+        int maxSuffix,
+        Random rng,
+        List<ModCatalog.Mod>? extendedModsCache = null,
+        List<ModCatalog.Mod>? chosenBuffer = null,
+        HashSet<uint>? usedHashesBuffer = null,
+        HashSet<int>? usedFamiliesBuffer = null)
+    {
+        int baseCount = baseType.Class.Contains("Jewel", StringComparison.OrdinalIgnoreCase)
+            ? (rng.NextDouble() < 0.65 ? 3 : 4)
+            : (rng.NextDouble() < 0.667 ? 4 : rng.NextDouble() < 0.75 ? 5 : 6);
+        int targetExplicits = Math.Clamp(baseCount + summary.ExplicitModDelta, 1, maxPrefix + maxSuffix);
+
+        var chosen = chosenBuffer ?? new List<ModCatalog.Mod>(targetExplicits);
+        chosen.Clear();
+        var usedHashes = usedHashesBuffer ?? new HashSet<uint>();
+        usedHashes.Clear();
+        var usedFamilies = usedFamiliesBuffer ?? new HashSet<int>();
+        usedFamilies.Clear();
+        int prefixes = 0, suffixes = 0;
+
+        bool Fits(ModCatalog.Mod mod)
+        {
+            if (mod.GenerationType == ItemRolls.Prefix ? prefixes >= maxPrefix : suffixes >= maxSuffix)
+                return false;
+            if (usedHashes.Contains(mod.Hash))
+                return false;
+            foreach (int fam in mod.Families)
+                if (usedFamilies.Contains(fam))
+                    return false;
+            return true;
+        }
+
+        while (chosen.Count < targetExplicits)
+        {
+            double totalWeight = 0;
+            for (int i = 0; i < weightedPool.Count; i++)
+            {
+                if (Fits(weightedPool[i].Mod))
+                    totalWeight += weightedPool[i].Weight;
+            }
+            if (totalWeight <= 0) break;
+
+            double pick = rng.NextDouble() * totalWeight;
+            ModCatalog.Mod? picked = null;
+            for (int i = 0; i < weightedPool.Count; i++)
+            {
+                var entry = weightedPool[i];
+                if (!Fits(entry.Mod)) continue;
+                picked = entry.Mod;
+                if (pick < entry.Weight) break;
+                pick -= entry.Weight;
+            }
+            if (picked is null) break;
+
+            chosen.Add(picked);
+            usedHashes.Add(picked.Hash);
+            if (picked.GenerationType == ItemRolls.Prefix) prefixes++;
+            else if (picked.GenerationType == ItemRolls.Suffix) suffixes++;
+            foreach (int fam in picked.Families) usedFamilies.Add(fam);
+        }
+
+        // Replace With Random Mod (from extended mod pool ignoring tag restrictions)
+        if (summary.ReplaceWithRandomModChancePct > 0 && chosen.Count > 0)
+        {
+            int replaceCount = (int)(summary.ReplaceWithRandomModChancePct / 100.0);
+            if (rng.NextDouble() * 100.0 < (summary.ReplaceWithRandomModChancePct % 100.0))
+                replaceCount++;
+            replaceCount = Math.Min(replaceCount, chosen.Count);
+
+            if (replaceCount > 0)
+            {
+                var extendedMods = extendedModsCache ?? itemCatalog.Mods.All
+                    .Where(m => m.Domain == baseType.ModDomain &&
+                                m.GenerationType is ItemRolls.Prefix or ItemRolls.Suffix &&
+                                m.Level <= summary.FinalItemLevel &&
+                                !m.EssenceOnly)
+                    .ToList();
+
+                for (int r = 0; r < replaceCount && extendedMods.Count > 0; r++)
+                {
+                    int idx = rng.Next(chosen.Count);
+                    var oldMod = chosen[idx];
+                    var candidates = extendedMods
+                        .Where(m => m.GenerationType == oldMod.GenerationType &&
+                                    !usedHashes.Contains(m.Hash) &&
+                                    !m.Families.Any(f => usedFamilies.Contains(f) && !oldMod.Families.Contains(f)))
+                        .ToList();
+                    if (candidates.Count == 0)
+                        continue;
+
+                    var replacement = candidates[rng.Next(candidates.Count)];
+                    usedHashes.Remove(oldMod.Hash);
+                    foreach (int fam in oldMod.Families) usedFamilies.Remove(fam);
+                    chosen[idx] = replacement;
+                    usedHashes.Add(replacement.Hash);
+                    foreach (int fam in replacement.Families) usedFamilies.Add(fam);
+                }
+            }
+        }
+
+        return chosen;
+    }
+
     static Item CreateRareItem(
         ItemCatalog.BaseType baseType,
         CraftSummary summary,
@@ -664,95 +935,7 @@ public static class NecropolisCraftingEngine
         var weightedPool = ApplyModPoolModifiers(rawPool, summary, baseType, itemCatalog);
 
         var (maxPrefix, maxSuffix) = itemRolls.RareMaxAffixes(item);
-        int baseCount = baseType.Class.Contains("Jewel", StringComparison.OrdinalIgnoreCase)
-            ? (rng.NextDouble() < 0.65 ? 3 : 4)
-            : (rng.NextDouble() < 0.667 ? 4 : rng.NextDouble() < 0.75 ? 5 : 6);
-        int targetExplicits = Math.Clamp(baseCount + summary.ExplicitModDelta, 1, maxPrefix + maxSuffix);
-
-        var chosen = new List<ModCatalog.Mod>(targetExplicits);
-        var usedHashes = new HashSet<uint>();
-        var usedFamilies = new HashSet<int>();
-        int prefixes = 0, suffixes = 0;
-
-        bool Fits(ModCatalog.Mod mod)
-        {
-            if (mod.GenerationType == ItemRolls.Prefix ? prefixes >= maxPrefix : suffixes >= maxSuffix)
-                return false;
-            if (usedHashes.Contains(mod.Hash))
-                return false;
-            foreach (int fam in mod.Families)
-                if (usedFamilies.Contains(fam))
-                    return false;
-            return true;
-        }
-
-        while (chosen.Count < targetExplicits)
-        {
-            double totalWeight = 0;
-            for (int i = 0; i < weightedPool.Count; i++)
-            {
-                if (Fits(weightedPool[i].Mod))
-                    totalWeight += weightedPool[i].Weight;
-            }
-            if (totalWeight <= 0) break;
-
-            double pick = rng.NextDouble() * totalWeight;
-            ModCatalog.Mod? picked = null;
-            for (int i = 0; i < weightedPool.Count; i++)
-            {
-                var entry = weightedPool[i];
-                if (!Fits(entry.Mod)) continue;
-                picked = entry.Mod;
-                if (pick < entry.Weight) break;
-                pick -= entry.Weight;
-            }
-            if (picked is null) break;
-
-            chosen.Add(picked);
-            usedHashes.Add(picked.Hash);
-            if (picked.GenerationType == ItemRolls.Prefix) prefixes++;
-            else if (picked.GenerationType == ItemRolls.Suffix) suffixes++;
-            foreach (int fam in picked.Families) usedFamilies.Add(fam);
-        }
-
-        // 5b. Replace With Random Mod (from extended mod pool ignoring tag restrictions)
-        if (summary.ReplaceWithRandomModChancePct > 0 && chosen.Count > 0)
-        {
-            int replaceCount = (int)(summary.ReplaceWithRandomModChancePct / 100.0);
-            if (rng.NextDouble() * 100.0 < (summary.ReplaceWithRandomModChancePct % 100.0))
-                replaceCount++;
-            replaceCount = Math.Min(replaceCount, chosen.Count);
-
-            if (replaceCount > 0)
-            {
-                var extendedMods = itemCatalog.Mods.All
-                    .Where(m => m.Domain == baseType.ModDomain &&
-                                m.GenerationType is ItemRolls.Prefix or ItemRolls.Suffix &&
-                                m.Level <= summary.FinalItemLevel &&
-                                !m.EssenceOnly)
-                    .ToList();
-
-                for (int r = 0; r < replaceCount && extendedMods.Count > 0; r++)
-                {
-                    int idx = rng.Next(chosen.Count);
-                    var oldMod = chosen[idx];
-                    var candidates = extendedMods
-                        .Where(m => m.GenerationType == oldMod.GenerationType &&
-                                    !usedHashes.Contains(m.Hash) &&
-                                    !m.Families.Any(f => usedFamilies.Contains(f) && !oldMod.Families.Contains(f)))
-                        .ToList();
-                    if (candidates.Count == 0)
-                        continue;
-
-                    var replacement = candidates[rng.Next(candidates.Count)];
-                    usedHashes.Remove(oldMod.Hash);
-                    foreach (int fam in oldMod.Families) usedFamilies.Remove(fam);
-                    chosen[idx] = replacement;
-                    usedHashes.Add(replacement.Hash);
-                    foreach (int fam in replacement.Families) usedFamilies.Add(fam);
-                }
-            }
-        }
+        var chosen = RollExplicitModDefs(baseType, summary, itemCatalog, weightedPool, maxPrefix, maxSuffix, rng);
 
         // Order prefixes first, then suffixes, and roll lucky values.
         var rolledExplicits = chosen
@@ -806,6 +989,137 @@ public static class NecropolisCraftingEngine
         return item;
     }
 
+    static string GetModGroupStem(string id)
+    {
+        int end = id.Length;
+        while (end > 0 && id[end - 1] == '_')
+            end--;
+        while (end > 0 && char.IsAsciiDigit(id[end - 1]))
+            end--;
+        return end == id.Length ? id : id[..end];
+    }
+
+    static void ComputeFamilyTierCulling(
+        IReadOnlyList<(ModCatalog.Mod Mod, int Weight)> rawPool,
+        CraftSummary summary,
+        Action<List<ModCatalog.Mod>, int> onFamilyCulled)
+    {
+        if (summary.GlobalTierRating <= 0 && summary.TagTierRating.Count == 0)
+            return;
+
+        var byGroup = new Dictionary<(int GenType, int Family, string Stem), List<ModCatalog.Mod>>();
+        foreach (var (mod, _) in rawPool)
+        {
+            int fam = mod.Families.Count > 0 ? mod.Families[0] : 0;
+            var key = (mod.GenerationType, fam, GetModGroupStem(mod.Id));
+            if (!byGroup.TryGetValue(key, out var list))
+            {
+                list = [];
+                byGroup[key] = list;
+            }
+            list.Add(mod);
+        }
+
+        foreach (var list in byGroup.Values)
+        {
+            if (list.Count <= 1) continue;
+            list.Sort((a, b) => a.Level.CompareTo(b.Level));
+
+            double maxRating = summary.GlobalTierRating;
+            foreach (var mod in list)
+            {
+                foreach (string tag in mod.Tags)
+                {
+                    if (summary.TagTierRating.TryGetValue(tag, out double tr) && tr > maxRating)
+                        maxRating = tr;
+                }
+            }
+            if (maxRating <= 0) continue;
+
+            double cullFraction = Math.Clamp(maxRating / (maxRating + 200.0), 0.0, 0.85);
+            int cullCount = (int)Math.Floor((list.Count - 1) * cullFraction);
+            if (cullCount > 0)
+                onFamilyCulled(list, cullCount);
+        }
+    }
+
+    public static (string? GlobalHint, Dictionary<string, string> TagHints) ComputeTierCutHints(
+        CraftSummary summary,
+        ItemCatalog.BaseType? baseType,
+        ItemRolls itemRolls)
+    {
+        var tagHints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (baseType is null || (summary.GlobalTierRating <= 0 && summary.TagTierRating.Count == 0))
+            return (null, tagHints);
+
+        var rawPool = itemRolls.Pool(baseType, summary.FinalItemLevel, ItemInfluence.None);
+        var globalThresholds = new List<int>();
+        var tagThresholds = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+
+        ComputeFamilyTierCulling(rawPool, summary, (list, cullCount) =>
+        {
+            int bestCulledTier = list.Count - cullCount + 1;
+            globalThresholds.Add(bestCulledTier);
+
+            var familyTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var mod in list)
+            {
+                foreach (string tag in mod.Tags)
+                    familyTags.Add(tag);
+            }
+
+            foreach (string tag in familyTags)
+            {
+                if (summary.GlobalTierRating <= 0 && !summary.TagTierRating.ContainsKey(tag))
+                    continue;
+                if (!tagThresholds.TryGetValue(tag, out var set))
+                {
+                    set = [];
+                    tagThresholds[tag] = set;
+                }
+                set.Add(bestCulledTier);
+            }
+        });
+
+        string? globalHint = summary.GlobalTierRating > 0
+            ? FormatGlobalTierCutRanges(globalThresholds, summary.GlobalTierRating)
+            : null;
+        foreach (var (tag, rating) in summary.TagTierRating)
+        {
+            if (rating <= 0.01) continue;
+            tagHints[tag] = tagThresholds.TryGetValue(tag, out var set)
+                ? FormatTagTierCutThreshold(set)
+                : "cuts none";
+        }
+        return (globalHint, tagHints);
+    }
+
+    static string FormatTagTierCutThreshold(HashSet<int> thresholds)
+    {
+        if (thresholds.Count == 0)
+            return "cuts none";
+
+        int minT = int.MaxValue;
+        int maxT = int.MinValue;
+        foreach (int t in thresholds)
+        {
+            if (t < minT) minT = t;
+            if (t > maxT) maxT = t;
+        }
+        return minT == maxT ? $"cuts up to T{minT}" : $"cuts up to T{minT}-T{maxT}";
+    }
+
+    static string FormatGlobalTierCutRanges(List<int> thresholds, double globalRating)
+    {
+        if (thresholds.Count == 0)
+            return "cuts none";
+
+        thresholds.Sort();
+        int medianT = thresholds[thresholds.Count / 2];
+        double pct = Math.Clamp(globalRating / (globalRating + 200.0), 0.0, 0.85) * 100.0;
+        return $"cuts up to ~T{medianT} / ~{pct:0}% lowest tiers";
+    }
+
     static List<(ModCatalog.Mod Mod, double Weight)> ApplyModPoolModifiers(
         IReadOnlyList<(ModCatalog.Mod Mod, int Weight)> rawPool,
         CraftSummary summary,
@@ -814,42 +1128,11 @@ public static class NecropolisCraftingEngine
     {
         // Group mods by primary family to apply Tier Rating culling of lowest tiers.
         var culledByTier = new HashSet<uint>();
-        if (summary.GlobalTierRating > 0 || summary.TagTierRating.Count > 0)
+        ComputeFamilyTierCulling(rawPool, summary, (list, cullCount) =>
         {
-            var byFamily = new Dictionary<int, List<ModCatalog.Mod>>();
-            foreach (var (mod, _) in rawPool)
-            {
-                int fam = mod.Families.Count > 0 ? mod.Families[0] : -mod.Row;
-                if (!byFamily.TryGetValue(fam, out var list))
-                {
-                    list = [];
-                    byFamily[fam] = list;
-                }
-                list.Add(mod);
-            }
-
-            foreach (var list in byFamily.Values)
-            {
-                if (list.Count <= 1) continue;
-                list.Sort((a, b) => a.Level.CompareTo(b.Level));
-
-                double maxRating = summary.GlobalTierRating;
-                foreach (var mod in list)
-                {
-                    foreach (string tag in mod.Tags)
-                    {
-                        if (summary.TagTierRating.TryGetValue(tag, out double tr) && tr > maxRating)
-                            maxRating = tr;
-                    }
-                }
-                if (maxRating <= 0) continue;
-
-                double cullFraction = Math.Clamp(maxRating / (maxRating + 200.0), 0.0, 0.85);
-                int cullCount = (int)Math.Floor((list.Count - 1) * cullFraction);
-                for (int i = 0; i < cullCount; i++)
-                    culledByTier.Add(list[i].Hash);
-            }
-        }
+            for (int i = 0; i < cullCount; i++)
+                culledByTier.Add(list[i].Hash);
+        });
 
         var result = new List<(ModCatalog.Mod, double)>(rawPool.Count);
         foreach (var (mod, baseWeight) in rawPool)
@@ -861,29 +1144,37 @@ public static class NecropolisCraftingEngine
 
             // Prefix / Suffix weighting
             if (mod.GenerationType == ItemRolls.Prefix && summary.PrefixWeightBonusPct != 0)
-                w *= Math.Max(0.1, 1.0 + summary.PrefixWeightBonusPct / 100.0);
+                w *= summary.PrefixWeightBonusPct >= 0
+                    ? (1.0 + summary.PrefixWeightBonusPct / 100.0)
+                    : (100.0 / (100.0 - summary.PrefixWeightBonusPct));
             else if (mod.GenerationType == ItemRolls.Suffix && summary.SuffixWeightBonusPct != 0)
-                w *= Math.Max(0.1, 1.0 + summary.SuffixWeightBonusPct / 100.0);
+                w *= summary.SuffixWeightBonusPct >= 0
+                    ? (1.0 + summary.SuffixWeightBonusPct / 100.0)
+                    : (100.0 / (100.0 - summary.SuffixWeightBonusPct));
 
-            // Tag weight bonuses
-            double tagBonusPct = 0;
+            // Tag weight bonuses (Increased) and Scarcer (necropolis_*_mod_condensing_% / negative weight):
+            // Canonical PoE Necropolis formula: (1 + max(0, I) / 100) / (1 + max(0, S) / 100)
+            double increasedPct = 0;
+            double scarcerPct = 0;
             foreach (var (tag, bonus) in summary.TagWeightBonusPct)
             {
-                if (ModHasTag(mod, tag))
-                    tagBonusPct += bonus;
+                if (!ModHasTag(mod, tag))
+                    continue;
+                if (bonus >= 0)
+                    increasedPct += bonus;
+                else
+                    scarcerPct += -bonus;
             }
-            if (tagBonusPct != 0)
-                w *= Math.Max(0.05, 1.0 + tagBonusPct / 100.0);
-
-            // Tag condensing (reduces weight of mods lacking the condensed tag)
-            double offTagCondensing = summary.GlobalCondensingPct;
             foreach (var (tag, condPct) in summary.TagCondensingPct)
             {
-                if (!ModHasTag(mod, tag))
-                    offTagCondensing += condPct;
+                if (condPct > 0 && ModHasTag(mod, tag))
+                    scarcerPct += condPct;
             }
-            if (offTagCondensing > 0)
-                w *= 100.0 / (100.0 + offTagCondensing);
+            if (increasedPct > 0 || scarcerPct > 0)
+                w *= (1.0 + increasedPct / 100.0) / (1.0 + scarcerPct / 100.0);
+
+            if (summary.GlobalCondensingPct > 0)
+                w *= 100.0 / (100.0 + summary.GlobalCondensingPct);
 
             if (w > 0.01)
                 result.Add((mod, w));
@@ -916,9 +1207,11 @@ public static class NecropolisCraftingEngine
         return result;
     }
 
-    static bool ModHasTag(ModCatalog.Mod mod, string rawTag)
+    static bool ModHasTag(ModCatalog.Mod mod, string rawTag) =>
+        ModHasNormalizedTag(mod, NormalizeCraftingTag(rawTag));
+
+    static bool ModHasNormalizedTag(ModCatalog.Mod mod, string normalized)
     {
-        string normalized = NormalizeCraftingTag(rawTag);
         if (mod.Tags.Contains(normalized))
             return true;
         foreach (string t in mod.Tags)
@@ -998,7 +1291,7 @@ public static class NecropolisCraftingEngine
         var reqs = itemCatalog.Requirements(baseType);
         var sockets = new ItemSocket[socketCount];
         for (int i = 0; i < socketCount; i++)
-            sockets[i] = new ItemSocket(RollSocketColour(reqs, rng));
+            sockets[i] = new ItemSocket(SocketColours.Roll(reqs, item.ItemLevel, item.Quality, rng));
 
         int bestLinkSize = 1;
         if (socketCount > 1)
@@ -1056,17 +1349,6 @@ public static class NecropolisCraftingEngine
             else break;
         }
         return Math.Min(link, socketCount);
-    }
-
-    static SocketColour RollSocketColour((int Str, int Dex, int Int) reqs, Random rng)
-    {
-        int wR = Math.Max(10, reqs.Str + 10);
-        int wG = Math.Max(10, reqs.Dex + 10);
-        int wB = Math.Max(10, reqs.Int + 10);
-        int pick = rng.Next(wR + wG + wB);
-        if (pick < wR) return SocketColour.Red;
-        if (pick < wR + wG) return SocketColour.Green;
-        return SocketColour.Blue;
     }
 
     static (Item First, Item? Second) SplitItem(

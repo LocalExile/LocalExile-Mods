@@ -30,6 +30,7 @@ public static class NecropolisProtocol
     public const string MsgSetToastDuration = "SetToastDuration";
     public const string MsgSetAutoDeleteFilter = "SetAutoDeleteFilter";
     public const string MsgDeleteCoffins = "DeleteCoffins";
+    public const string MsgEstimateCraftResult = "EstimateCraftResult";
 }
 
 // -------------------------------------------------------------------------
@@ -56,9 +57,11 @@ public sealed record MorgueSetAutoLootMsg(bool Enabled);
 
 public sealed record MorgueSetToastDurationMsg(float DurationSec);
 
-public sealed record MorgueSetAutoDeleteFilterMsg(bool Enabled, List<string> Rules);
+public sealed record MorgueSetAutoDeleteFilterMsg(bool Enabled, List<string> Rules, int MinItemLevel = 0);
 
 public sealed record MorgueDeleteCoffinsMsg(List<long>? LockerIds = null, List<string>? FilterRules = null);
+
+public sealed record MorgueEstimateCraftResultMsg(string? ArchetypeOverride = null);
 
 // -------------------------------------------------------------------------
 // Server -> Client state sync
@@ -100,7 +103,8 @@ public sealed record MorgueTagEffectDto(
     string Tag,
     double WeightBonusPct,
     double TierRating,
-    double CondensingPct);
+    double CondensingPct,
+    string? TierCutHint = null);
 
 public sealed record MorguePreviewDto(
     int CorpseCount,
@@ -131,7 +135,19 @@ public sealed record MorguePreviewDto(
     int LinkRerolls = 0,
     int MinLinkedSockets = 0,
     int RollBaseHigherLevelCount = 0,
-    List<string>? SpecialEffects = null);
+    List<string>? SpecialEffects = null,
+    string? GlobalTierCutHint = null);
+
+public sealed record MorgueTagSimOddsDto(
+    string Tag,
+    double Chance1PlusPct,
+    double Chance2PlusPct,
+    double Chance3PlusPct);
+
+public sealed record MorgueSimulationDto(
+    int Iterations,
+    double AvgExplicitMods,
+    List<MorgueTagSimOddsDto> TagOdds);
 
 public sealed record MorgueTrayItemDto(
     long Id,
@@ -162,4 +178,6 @@ public sealed record MorgueStateSyncMsg(
     bool ShowHideoutWidget = true,
     bool AutoDeleteEnabled = false,
     IReadOnlyList<string>? AutoDeleteRules = null,
-    double AdjacencyEffectMultiplier = 1.0);
+    double AdjacencyEffectMultiplier = 1.0,
+    int AutoDeleteMinItemLevel = 0,
+    MorgueSimulationDto? Simulation = null);
