@@ -132,25 +132,26 @@ static partial class GmCommandsRules
         return h.Life == 0 || m.ThresholdReached;
     }
 
-    // /god [on | off | immune]: the toggle as before; immune also takes no damage (hits and ailments). Both are kept per
-    // character for the Gateway's lifetime (GodCharacters, ImmuneCharacters), so area changes and relogs keep them.
+    // /god [on | off]: the stat boosts and no damage or life loss to enemies or the area (Player.Immune; own costs
+    // still apply), so a god cannot die. "immune" is the old name for on and still accepted. Kept per character for
+    // the Gateway's lifetime (GodCharacters, ImmuneCharacters), so area changes and relogs keep it.
     internal static async Task GodCommand(Player player, string[] args)
     {
         string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
         bool on = mode switch
         {
             "" => !player.God, "on" or "immune" => true, "off" => false,
-            _ => throw new ArgumentException("on, off or immune"),
+            _ => throw new ArgumentException("on or off"),
         };
-        bool immune = on && (mode == "immune" || (mode == "on" && player.Immune));
+        player.Immune = on;
         // The Righteous Fire burning now, before this command's own sends: the relight below is for that one only.
-        player.Immune = immune;
         RighteousFireState? burning = player.RighteousFire;
-        if (immune) ImmuneCharacters[CharacterName(player)] = true; else ImmuneCharacters.TryRemove(CharacterName(player), out _);
+        if (on) ImmuneCharacters[CharacterName(player)] = true;
+        else ImmuneCharacters.TryRemove(CharacterName(player), out _);
         await SetGod(player, on);
         // A burning Righteous Fire takes its radius when lit: light it again with the new area.
         await RelightRighteousFire(player, "/god", burning);
-        await player.Commands!.Reply(on ? immune ? "God mode on, immune to damage." : "God mode on." : "God mode off.");
+        await player.Commands!.Reply(on ? "God mode on, immune to damage." : "God mode off.");
     }
 
     // /state's JSON (the schema is in Agents/docs/dev/campaign-automation.md).
