@@ -9,8 +9,11 @@ With magnetic Auto-Collect enabled in the settings, Filled Coffins are automatic
 ## Features
 
 - **64-Plot Morgue Graveyard:** Place Filled Coffins into an interactive 14×7 graveyard grid with adjacency, row, and column effect chains, smart auto-bury clustering, live `Tier Rating`, `Active Craft Modifiers`, and top base item probability previews.
+- **Drag-and-Drop with Live Adjacency Preview:** Drag coffins directly from the Morgue Craft locker sidebar onto graveyard plots with real-time highlights of affected neighbors/rows/columns and live green bonus calculations `(+N)` / `(+N%)`.
+- **Quick Deposit ("Paint" Mode):** Select a coffin stack and hold Left Mouse Button while dragging across empty graveyard plots to rapidly bury one coffin per slot.
 - **Adaptive Coffin Locker:** Full-width responsive grid with multi-layer filtering (search, corpse category, base tags, modifier types `All`/`More`/`Rarer`/`Tier`/`Cond`, and `▼ More` tag/global filters), bulk selection/withdraw, and stash deposit.
 - **Magnetic Auto-Collect:** Automatically collects dropped Filled Coffins within a configurable radius directly into your Coffin Locker and displays a customizable HUD toast (`+ Coffin Stored: ...`).
+- **Instant Morgue Access & `Esc` Navigation:** Click the HUD coffin icon next to the skill bar to open Morgue Craft directly, and press `Esc` at any time to close modal windows cleanly and return focus to the game.
 - **Hideout Integration:** Talk to **Undertaker Arimor** (`Visit Necropolis` / `View Necropolis Corpses`), use the compact coffin widget next to the Skill Bar, or use `/necro_morgue` / `/necro_locker`.
 - **Reward Tray:** Persistent crafted item output supporting Fractured, Split, Mirrored, and Additional Copy outcomes.
 
@@ -50,18 +53,18 @@ Editable in **Waypoint** (with live two-way sync to ImGui and `world.db`):
 ## Installation
 
 ### Via Waypoint
-1. Add the mod repository URL in Waypoint's **Browse** panel (or install `necropolis-1.0.2.zip` from disk).
+1. Add the mod repository URL in Waypoint's **Browse** panel (or install `necropolis-1.0.3.zip` from disk).
 2. Enable **Necropolis Craft & Coffins** on the **Mods** page.
 3. Start or restart the server so the `sql/updates/world/` migrations are applied.
 
 ### Manual Installation
-1. Extract `necropolis-1.0.2.zip` into `Mods/Binaries/necropolis/` in your LocalExile directory (so `mod.json`, `necropolis.dll`, `necropolis.Client.dll`, `settings.json`, `icon.png`, `README.md`, and `sql/` sit inside `Mods/Binaries/necropolis/`).
+1. Extract `necropolis-1.0.3.zip` into `Mods/Binaries/necropolis/` in your LocalExile directory (so `mod.json`, `necropolis.dll`, `necropolis.Client.dll`, `settings.json`, `icon.png`, `README.md`, and `sql/` sit inside `Mods/Binaries/necropolis/`).
 2. Start or restart LocalExile (`LocalExile.exe`) so the Gateway loads the mod and applies `sql/updates/world/` migrations.
 3. For the 2D in-game UI, ensure **LECE (NativeMods)** is enabled in Waypoint (`sdkVersionRange: >=1.6.0 <2.0.0`, client builds `3.29.3c` / `3.29.3d`).
 
 ### Troubleshooting Client UI (Manual Client Setup)
 Waypoint occasionally installs only the server files and skips the client folder. If the 2D Morgue/Locker interface does not open in-game:
-- **From Release / Binaries:** Copy `necropolis.Client.dll` (and `necropolis.Client.pdb` if present) from `LocalExile/Mods/Binaries/necropolis/` (or from `necropolis-1.0.2.zip`) into `LocalExile/Client/Mods/necropolis/` so the final path is `LocalExile/Client/Mods/necropolis/necropolis.Client.dll`.
+- **From Release / Binaries:** Copy `necropolis.Client.dll` (and `necropolis.Client.pdb` if present) from `LocalExile/Mods/Binaries/necropolis/` (or from `necropolis-1.0.3.zip`) into `LocalExile/Client/Mods/necropolis/` so the final path is `LocalExile/Client/Mods/necropolis/necropolis.Client.dll`.
 - **From Source:** Run `dotnet build Mods/Source/necropolis/Client/necropolis.Client.csproj -c Release` and copy the compiled `necropolis.Client.dll` into `LocalExile/Client/Mods/necropolis/`.
 
 ## Compatibility

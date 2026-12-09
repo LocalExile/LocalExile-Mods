@@ -28,6 +28,8 @@ public static class NecropolisProtocol
     public const string MsgClaimReward = "ClaimReward";
     public const string MsgSetAutoLoot = "SetAutoLoot";
     public const string MsgSetToastDuration = "SetToastDuration";
+    public const string MsgSetAutoDeleteFilter = "SetAutoDeleteFilter";
+    public const string MsgDeleteCoffins = "DeleteCoffins";
 }
 
 // -------------------------------------------------------------------------
@@ -54,6 +56,10 @@ public sealed record MorgueSetAutoLootMsg(bool Enabled);
 
 public sealed record MorgueSetToastDurationMsg(float DurationSec);
 
+public sealed record MorgueSetAutoDeleteFilterMsg(bool Enabled, List<string> Rules);
+
+public sealed record MorgueDeleteCoffinsMsg(List<long>? LockerIds = null, List<string>? FilterRules = null);
+
 // -------------------------------------------------------------------------
 // Server -> Client state sync
 // -------------------------------------------------------------------------
@@ -64,7 +70,9 @@ public sealed record CoffinToastMsg(
     int ItemLevel,
     string Category,
     string Tag,
-    string SummaryText);
+    string SummaryText,
+    bool IsDeleted = false,
+    int OwnedCount = 0);
 
 public sealed record MorgueLockerItemDto(
     long Id,
@@ -151,4 +159,7 @@ public sealed record MorgueStateSyncMsg(
     bool IsInHideout = false,
     bool AutoCollectEnabled = true,
     float ToastDurationSec = 3.5f,
-    bool ShowHideoutWidget = true);
+    bool ShowHideoutWidget = true,
+    bool AutoDeleteEnabled = false,
+    IReadOnlyList<string>? AutoDeleteRules = null,
+    double AdjacencyEffectMultiplier = 1.0);

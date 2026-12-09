@@ -66,6 +66,28 @@ public sealed partial class NecropolisMorgueUI
             await PushMorgueStateAsync(player);
         }, NecropolisProtocol.MsgSetToastDuration));
 
+        mod.Lifetime.Own(bridge.On<MorgueSetAutoDeleteFilterMsg>(async (player, req) =>
+        {
+            _service.SetAutoDeleteFilter(player, req.Enabled, req.Rules);
+            string toast = req.Enabled
+                ? $"Auto-Delete Filtered Coffins: ON ({req.Rules?.Count ?? 0} rule(s))"
+                : "Auto-Delete Filtered Coffins: OFF";
+            await PushMorgueStateAsync(player, toast);
+        }, NecropolisProtocol.MsgSetAutoDeleteFilter));
+
+        mod.Lifetime.Own(bridge.On<MorgueDeleteCoffinsMsg>(async (player, req) =>
+        {
+            var catalog = NecropolisCatalog.Current;
+            int deleted = 0;
+            if (req.LockerIds is { Count: > 0 } ids)
+                deleted += await _service.DeleteCoffinsBatchAsync(player, ids);
+            if (req.FilterRules is { Count: > 0 } rules)
+                deleted += await _service.DeleteCoffinsByFilterAsync(player, rules, d => FormatModText(d, catalog));
+
+            if (deleted > 0)
+                await PushMorgueStateAsync(player, $"Deleted {deleted} coffin(s) from Coffin Locker.");
+        }, NecropolisProtocol.MsgDeleteCoffins));
+
         mod.Lifetime.Own(bridge.On<MorgueBuryMsg>(async (player, req) =>
         {
             var (ok, msg) = await _service.BuryCoffinAsync(player, req.SlotId, req.LockerId > 0 ? req.LockerId : null);
@@ -217,7 +239,14 @@ public sealed partial class NecropolisMorgueUI
             if (nearby.Count == 0)
                 return;
 
-            var collected = new List<NecropolisCoffinData>();
+            var catalog = NecropolisCatalog.Current;
+            var (autoDeleteEnabled, autoDeleteRules) = _service.GetAutoDeleteFilter(player);
+            bool checkDelete = autoDeleteEnabled && autoDeleteRules.Count > 0;
+
+            var collected = new List<NecropolisCoffinData>(nearby.Count);
+            var deleted = new List<NecropolisCoffinData>();
+            var batchItems = new List<(Item Coffin, NecropolisCoffinData Data)>(nearby.Count);
+            var removedGroundIds = new List<uint>(nearby.Count);
             foreach (var (groundId, ground) in nearby)
             {
                 if (instance.Ground.AllocatedToOther(groundId, player))
@@ -229,16 +258,31 @@ public sealed partial class NecropolisMorgueUI
                 if (instance.Ground.Take(groundId, ground) is null)
                     continue;
 
-                _service.AddCoffinToLocker(player, ground.Item, data);
-                collected.Add(data);
-                await global::Game.SendWorldRemoval(player, groundId, $"0x02bd magnetic auto-loot Filled Coffin 0x{groundId:x}");
+                removedGroundIds.Add(groundId);
+                if (checkDelete && NecropolisCoffinFilter.MatchesAnyRule(data.CraftingModId, FormatModText(data, catalog), autoDeleteRules))
+                {
+                    deleted.Add(data);
+                }
+                else
+                {
+                    batchItems.Add((ground.Item, data));
+                    collected.Add(data);
+                }
             }
 
-            if (collected.Count > 0)
+            if (removedGroundIds.Count > 0)
             {
-                await _service.SyncNativeLockerInventoryAsync(player);
+                if (batchItems.Count > 0)
+                    _service.AddCoffinsToLockerBatch(player, batchItems);
+                foreach (uint groundId in removedGroundIds)
+                    await global::Game.SendWorldRemoval(player, groundId, $"0x02bd magnetic auto-loot Filled Coffin 0x{groundId:x}");
+                if (batchItems.Count > 0)
+                    await _service.SyncNativeLockerInventoryAsync(player);
                 await PushMorgueStateAsync(player);
-                await SendCoffinToastsAsync(player, collected);
+                if (collected.Count > 0)
+                    await SendCoffinToastsAsync(player, collected, isDeleted: false);
+                if (deleted.Count > 0)
+                    await SendCoffinToastsAsync(player, deleted, isDeleted: true);
             }
         }
         finally
@@ -252,11 +296,13 @@ public sealed partial class NecropolisMorgueUI
         if (row is not (PlayerInventories.MainInventory or PlayerInventories.ExpandedInventory))
             return;
 
-        // In Hideout or when auto-collect is disabled, still sync InventoryCoffinCount to the client
-        // so destroying or dropping coffins immediately updates the widget and Deposit Coffins button.
+        // In Hideout or when auto-collect is disabled, only push if InventoryCoffinCount actually changed
+        // so moving flasks/currency/gear does not spam full MorgueStateSyncMsg snapshots.
         if (HideoutCatalog.ByArea(player.Layout.Hash) is not null || !_service.GetAutoLootEnabled())
         {
-            await PushMorgueStateAsync(player);
+            int count = CountInventoryCoffins(player);
+            if (!_lastInventoryCoffinCount.TryGetValue(player, out int prev) || prev != count)
+                await PushMorgueStateAsync(player);
             return;
         }
 
@@ -265,10 +311,32 @@ public sealed partial class NecropolisMorgueUI
 
         try
         {
-            var collected = await _service.CollectCoffinsWithDetailsAsync(player);
-            await PushMorgueStateAsync(player);
-            if (collected.Count > 0)
-                await SendCoffinToastsAsync(player, collected);
+            var catalog = NecropolisCatalog.Current;
+            var (autoDeleteEnabled, autoDeleteRules) = _service.GetAutoDeleteFilter(player);
+            bool checkDelete = autoDeleteEnabled && autoDeleteRules.Count > 0;
+            var deleted = checkDelete ? new List<NecropolisCoffinData>() : null;
+
+            var collected = await _service.CollectCoffinsWithDetailsAsync(
+                player,
+                shouldAutoDelete: checkDelete
+                    ? d => NecropolisCoffinFilter.MatchesAnyRule(d.CraftingModId, FormatModText(d, catalog), autoDeleteRules)
+                    : null,
+                deletedOut: deleted);
+
+            if (collected.Count > 0 || (deleted is { Count: > 0 }))
+            {
+                await PushMorgueStateAsync(player);
+                if (collected.Count > 0)
+                    await SendCoffinToastsAsync(player, collected, isDeleted: false);
+                if (deleted is { Count: > 0 })
+                    await SendCoffinToastsAsync(player, deleted, isDeleted: true);
+            }
+            else
+            {
+                int count = CountInventoryCoffins(player);
+                if (!_lastInventoryCoffinCount.TryGetValue(player, out int prev) || prev != count)
+                    await PushMorgueStateAsync(player);
+            }
         }
         finally
         {
@@ -276,28 +344,58 @@ public sealed partial class NecropolisMorgueUI
         }
     }
 
-    async Task SendCoffinToastsAsync(Player player, IReadOnlyList<NecropolisCoffinData> collected)
+    async Task SendCoffinToastsAsync(Player player, IReadOnlyList<NecropolisCoffinData> collected, bool isDeleted = false)
     {
         if (collected.Count == 0 || _bridge?.IsPluginReady(player) != true)
             return;
 
         var catalog = NecropolisCatalog.Current;
+        var locker = _service.GetLockerCoffins(player);
+        var lockerCounts = new Dictionary<(int Level, string Type, string ModText), int>(locker.Count);
+        foreach (var entry in locker)
+        {
+            var key = (entry.Data.CorpseLevel, entry.Data.CorpseType, FormatModText(entry.Data, catalog));
+            lockerCounts[key] = lockerCounts.GetValueOrDefault(key) + 1;
+        }
+
+        Dictionary<(int Level, string Type, string ModText), int>? batchTotals = null;
+        Dictionary<(int Level, string Type, string ModText), int>? seenInBatch = null;
+        if (!isDeleted)
+        {
+            batchTotals = new Dictionary<(int Level, string Type, string ModText), int>(collected.Count);
+            foreach (var c in collected)
+            {
+                var key = (c.CorpseLevel, c.CorpseType, FormatModText(c, catalog));
+                batchTotals[key] = batchTotals.GetValueOrDefault(key) + 1;
+            }
+            seenInBatch = new Dictionary<(int Level, string Type, string ModText), int>(batchTotals.Count);
+        }
+
         foreach (var c in collected.Take(4))
         {
-            var (tag, summary) = BuildToastTagAndSummary(c, catalog);
+            string rawMod = FormatModText(c, catalog);
+            var key = (c.CorpseLevel, c.CorpseType, rawMod);
+            int ownedCount;
+            if (!isDeleted && batchTotals is not null && seenInBatch is not null)
+            {
+                int postCount = lockerCounts.GetValueOrDefault(key);
+                int preCount = Math.Max(0, postCount - batchTotals.GetValueOrDefault(key));
+                int nextSeen = seenInBatch.GetValueOrDefault(key) + 1;
+                seenInBatch[key] = nextSeen;
+                ownedCount = preCount + nextSeen;
+            }
+            else
+            {
+                ownedCount = lockerCounts.GetValueOrDefault(key);
+            }
+
+            string tag = ResolveShortTag(c.CraftingModId, rawMod);
+            string summary = FormatCompactToastSummary(c, catalog, rawMod);
             await _bridge.TrySendAsync(
                 player,
-                new CoffinToastMsg(c.CorpseLevel, c.CorpseType, tag, summary),
+                new CoffinToastMsg(c.CorpseLevel, c.CorpseType, tag, summary, isDeleted, ownedCount),
                 NecropolisProtocol.MsgCoffinToast);
         }
-    }
-
-    static (string Tag, string Summary) BuildToastTagAndSummary(NecropolisCoffinData data, NecropolisCatalogSnapshot catalog)
-    {
-        string rawMod = FormatModText(data, catalog);
-        string tag = ResolveShortTag(data.CraftingModId, rawMod);
-        string summary = FormatCompactToastSummary(data, catalog, rawMod);
-        return (tag, summary);
     }
 
     static string ResolveShortTag(string modId, string modText)
@@ -515,6 +613,10 @@ public sealed partial class NecropolisMorgueUI
         }
 
         bool isInHideout = HideoutCatalog.ByArea(player.Layout.Hash) is not null;
+        int invCount = CountInventoryCoffins(player);
+        _lastInventoryCoffinCount[player] = invCount;
+        var (autoDeleteEnabled, autoDeleteRules) = _service.GetAutoDeleteFilter(player);
+
         var msg = new MorgueStateSyncMsg(
             LockerCoffins: lockerDtos,
             BuriedGraves: graveDtos,
@@ -523,11 +625,14 @@ public sealed partial class NecropolisMorgueUI
             SelectedArchetype: selectedArch,
             AvailableArchetypes: archetypes,
             StatusToast: toast,
-            InventoryCoffinCount: CountInventoryCoffins(player),
+            InventoryCoffinCount: invCount,
             IsInHideout: isInHideout,
             AutoCollectEnabled: _service.GetAutoLootEnabled(),
             ToastDurationSec: _service.GetToastDurationSec(),
-            ShowHideoutWidget: _service.GetShowHideoutWidget());
+            ShowHideoutWidget: _service.GetShowHideoutWidget(),
+            AutoDeleteEnabled: autoDeleteEnabled,
+            AutoDeleteRules: autoDeleteRules,
+            AdjacencyEffectMultiplier: _service.GetAdjacencyEffectMultiplier());
 
         await _bridge.TrySendAsync(player, msg, NecropolisProtocol.MsgMorgueState);
     }
