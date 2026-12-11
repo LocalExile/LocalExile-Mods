@@ -21,6 +21,40 @@ static class GmCommands
 
     internal const int StashAddMax = 10;
 
+    /// <summary>The tab types /stash_add makes: the word that picks one, the StashType row, the new tabs' name and colour
+    /// (the starter tabs'). The Breach tab is left out: 3.29's has no layout, and the server keeps nothing in it.</summary>
+    internal static readonly (string Word, byte Type, string Name, byte R, byte G, byte B)[] StashAddTypes =
+    [
+        ("normal", 0, "Normal", 0x7c, 0x54, 0x36), ("premium", 1, "Premium", 0x2c, 0x6e, 0xc8), ("quad", 7, "Quad", 0x8a, 0x2b, 0xe2),
+        ("merchant", StashRules.Trade, "Merchant", 0xc8, 0x8c, 0x1e),
+        ("currency", StashRules.Currency, "Currency", 0xd2, 0xb4, 0x28), ("essence", StashRules.Essence, "Essence", 0x3c, 0xb4, 0x50),
+        ("fragment", StashRules.Fragment, "Fragment", 0xa0, 0x3c, 0x3c), ("divination", StashRules.Divination, "Divination", 0x3c, 0x78, 0xc8),
+        ("delve", StashRules.Delve, "Delve", 0x8c, 0x64, 0x3c), ("blight", StashRules.Blight, "Blight", 0x5a, 0xa0, 0x3c),
+        ("ultimatum", StashRules.Ultimatum, "Ultimatum", 0xb4, 0x8c, 0x3c), ("delirium", StashRules.Delirium, "Delirium", 0x78, 0x78, 0x78),
+        ("flask", StashRules.Flask, "Flask", 0xb4, 0x28, 0x28), ("gem", StashRules.Gem, "Gem", 0x28, 0xa0, 0x78),
+        ("map", StashRules.Map, "Map", 0x50, 0x82, 0xb4), ("unique", StashRules.Unique, "Unique", 0xaf, 0x60, 0x25),
+    ];
+
+    /// <summary>A /stash_add tab type by its word, a few common other names (frag, div, trade...) or its StashType row number.</summary>
+    internal static (string Word, byte Type, string Name, byte R, byte G, byte B)? StashAddType(string text)
+    {
+        string word = text.ToLowerInvariant() switch
+        {
+            "frag" or "fragments" => "fragment",
+            "div" or "divcard" or "cards" => "divination",
+            "trade" => "merchant",
+            "flasks" => "flask",
+            "gems" => "gem",
+            "maps" => "map",
+            "uniques" => "unique",
+            "essences" => "essence",
+            var w => w,
+        };
+        foreach (var t in StashAddTypes)
+            if (t.Word == word || byte.TryParse(word, out byte row) && row == t.Type) return t;
+        return null;
+    }
+
     /// <summary>The /stash command: Game_STASH_PROBE=0 turns it off without a rebuild (the map case is unverified).</summary>
     internal static readonly bool StashProbe = Environment.GetEnvironmentVariable("Game_STASH_PROBE") != "0";
 
@@ -84,6 +118,7 @@ static class GmCommands
         .Add("raw","/raw <hex> (send one S→C message)", async args =>
         {
             byte[] m = ChatCommands.ParseHex(args);
+            if (m.Length < 2) throw new ArgumentException("a message id and its bytes, in hex");
             await Send(player, m, $"0x{m[0] << 8 | m[1]:x4} raw ({m.Length} bytes)");
         })
         .Add("set_speed", "/set_speed <percent> | off (100 = normal: adds percent - 100 to movement_velocity_+% while in this area)", async args =>
@@ -104,6 +139,7 @@ static class GmCommands
         })
         .Add("set_stat", "/set_stat <stat name or client key> <value|off> (adds the value to the stat while in this area; off takes it away)", async args =>
         {
+            if (args.Length != 2) throw new ArgumentException("a stat and a value, or off");
             uint stat = Stats.Key(args[0]) ?? throw new ArgumentException($"unknown stat {args[0]}");
             bool off = args[1].Equals("off", StringComparison.OrdinalIgnoreCase);
             int? value = off ? null : int.Parse(args[1]);
@@ -413,36 +449,39 @@ static class GmCommands
                 (fill.Full > 0 ? $"; {fill.Full} slot(s) already full" : "") +
                 (fill.Skipped > 0 ? $"; {fill.Skipped} type(s) skipped (the server can't create them or has no cell for their slot)" : ""));
         })
-        .Add("stash_add", $"/stash_add <normal|premium|quad> [count] (dev: append 1-{StashAddMax} general stash tabs, at most {StashTabCap} in all; re-enter the area or relog to see them)", async args =>
+        .Add("stash_add", $"/stash_add <{string.Join('|', StashAddTypes.Select(t => t.Word))}> [count] (dev: append 1-{StashAddMax} stash tabs of that type, at most {StashTabCap} in all; map and unique: one, when the stash has none; re-enter the area or relog to see them)", async args =>
         {
-            if (args.Length is < 1 or > 2) throw new ArgumentException("/stash_add <normal|premium|quad> [count]");
-            byte type = args[0].ToLowerInvariant() switch
-            {
-                "normal" or "0" => 0,
-                "premium" or "1" => 1,
-                "quad" or "7" => 7,
-                _ => throw new ArgumentException($"only the general tabs: normal, premium, quad (not \"{args[0]}\"); the special tabs hold one kind of item"),
-            };
+            string usage = $"/stash_add <{string.Join('|', StashAddTypes.Select(t => t.Word))}> [count]";
+            if (args.Length is < 1 or > 2) throw new ArgumentException(usage);
+            var tabType = StashAddType(args[0]) ?? throw new ArgumentException(
+                $"no tab type \"{args[0]}\"; one of {string.Join(", ", StashAddTypes.Select(t => t.Word))}");
             int count = 1;
             if (args.Length == 2 && (!int.TryParse(args[1], out count) || count is < 1 or > StashAddMax))
                 throw new ArgumentException($"count is 1-{StashAddMax}");
             var stash = PersonalStashOf(player);
+            // The map and unique tabs keep their items in hidden pages under the tab. The stash builds the pages of its first
+            // map tab and, when it loads, of each unique tab: a second one of either would stay without them.
+            bool paged = tabType.Type is StashRules.Map or StashRules.Unique;
+            if (paged && count != 1) throw new ArgumentException($"one {tabType.Word} tab at a time");
+            if (paged && Enumerable.Range(0, stash.Count).Any(t => stash.IsShownTab(t) && stash.TabType(t) == tabType.Type))
+            {
+                await player.Commands!.Reply($"Refused: the stash has a {tabType.Name} tab already, and a second one would have no pages to hold its items.");
+                return;
+            }
             if (stash.VisibleCount + count > StashTabCap)
             {
                 await player.Commands!.Reply($"Refused: the stash has {stash.VisibleCount} visible tab(s) and at most {StashTabCap} are allowed (asked for {count}).");
                 return;
             }
-            // The tab's name and colour are this command's choice, not the stash's.
-            (string Name, byte R, byte G, byte B) look = type switch
-            {
-                0 => ("Normal", (byte)0x7c, (byte)0x54, (byte)0x36),
-                1 => ("Premium", (byte)0x2c, (byte)0x6e, (byte)0xc8),
-                _ => ("Quad", (byte)0x8a, (byte)0x2b, (byte)0xe2),
-            };
-            var added = stash.AddTabs(type, count, look.Name, look.R, look.G, look.B);
-            string kind = type switch { 0 => "NormalStash", 1 => "PremiumStash", _ => "QuadStash" };
+            var added = stash.AddTabs(tabType.Type, count, tabType.Name, tabType.R, tabType.G, tabType.B);
+            string kind = AccountStash.Types[tabType.Type].Name;
+            string note = "";
+            if (tabType.Type == StashRules.Map) stash.EnsureMapChildren();
+            // The unique tab's category pages are built when the stash loads (AccountStash.EnsureUniqueChildren).
+            else if (tabType.Type == StashRules.Unique && stash.UniqueChildren(added[0]).Count == 0)
+                note = " Restart LocalExile before opening it: its category pages are made when the stash loads.";
             Console.WriteLine($"[gateway] {player.Connection.Remote} /stash_add {kind} {count} -> tabs {string.Join(",", added)} ({stash.VisibleCount} visible in all, account {player.Character.Account ?? CharacterName(player)}, league {player.Character.League ?? "Standard"})");
-            await player.Commands!.Reply($"Added {added.Count} {kind} tab(s) {string.Join(", ", added)}; {stash.VisibleCount}/{StashTabCap} tabs. Re-enter the area (or relog) to see them.");
+            await player.Commands!.Reply($"Added {added.Count} {kind} tab(s) {string.Join(", ", added)}; {stash.VisibleCount}/{StashTabCap} tabs. Re-enter the area (or relog) to see them.{note}");
         })
         .Add("stash", "/stash (open the stash panel where the character stands: S→C 0x7b kind 1 on the area's stash object)", async args =>
         {
@@ -640,11 +679,7 @@ static class GmCommands
                 "large" => 2,
                 _ => -1,
             } : -1;
-            if (size < 0)
-            {
-                await player.Commands!.Reply("small, medium or large");
-                return;
-            }
+            if (size < 0) throw new ArgumentException("small, medium or large");
             int passives = args.Length > 1 && int.TryParse(args[1], out int p) ? p : size switch { 2 => 8, 1 => 4, _ => 3 };
             int sockets = args.Length > 2 && int.TryParse(args[1], out _) && int.TryParse(args[2], out int s) ? s : size switch { 2 => 2, 1 => 1, _ => 0 };
             // The numbers may be left out: every word that is not one is a theme or a mod.
@@ -1154,9 +1189,9 @@ static class GmCommands
         })
         .Add("suppression_luck", "/suppression_luck <lucky|unlucky|off> (dev: force a lucky/unlucky suppression roll)", async args =>
         {
-            string mode = args.Length == 0 ? "" : args[0].ToLowerInvariant();
+            string mode = args.Length == 1 ? args[0].ToLowerInvariant() : "";
             bool lucky = mode == "lucky", unlucky = mode == "unlucky";
-            if (mode is not ("lucky" or "unlucky" or "off" or "")) throw new ArgumentException("lucky, unlucky or off");
+            if (mode is not ("lucky" or "unlucky" or "off")) throw new ArgumentException("lucky, unlucky or off");
             player.ForceSpellSuppressionLucky = lucky;
             player.ForceSpellSuppressionUnlucky = unlucky;
             player.Pools = PoolsFor(player, player.Pools.Level);
@@ -1269,9 +1304,9 @@ static class GmCommands
         })
         .Add("block_luck", "/block_luck <attack|spell|both|off> (dev: force lucky block)", async args =>
         {
-            string mode = args.Length == 0 ? "" : args[0].ToLowerInvariant();
+            string mode = args.Length == 1 ? args[0].ToLowerInvariant() : "";
             bool attack = mode is "attack" or "both", spell = mode is "spell" or "both";
-            if (mode is not ("attack" or "spell" or "both" or "off" or "")) throw new ArgumentException("attack, spell, both or off");
+            if (mode is not ("attack" or "spell" or "both" or "off")) throw new ArgumentException("attack, spell, both or off");
             player.ForceAttackBlockLucky = attack;
             player.ForceSpellBlockLucky = spell;
             player.Pools = PoolsFor(player, player.Pools.Level);
@@ -1339,6 +1374,9 @@ static class GmCommands
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string? what = args.Length > 0 ? args[0] : null;
             string[] rest = args.Skip(1).ToArray();
+            if (what is not (null or "pos" or "rot" or "z" or "model" or "index")) throw new ArgumentException($"pos, rot, z, model or index (not \"{what}\")");
+            if (what is not null && rest.Length == 0) throw new ArgumentException($"{what} needs a value");
+            if (what == "pos" && rest[0] != "here" && rest.Length != 2) throw new ArgumentException("pos here | x y | +dx +dy");
             AreaTransitionObject? changed = what switch
             {
                 "pos" when rest.Length > 0 => rest[0] == "here" ? at with { GridX = px, GridY = py }
@@ -1502,6 +1540,9 @@ static class GmCommands
         .Add("goto", "/goto <area id or name> [seed] (dev: change area as if through an area transition, e.g. /goto 1_1_3; with a seed, a new instance at that seed, e.g. /goto 1_1_5 1384217569)", async args =>
         {
             // A last number is the seed: a new instance at it, as the capture tour's stops (towns keep seed 1).
+            // Nothing named: an empty target matched the atlas's nameless placeholder areas (InvasionBoss,
+            // AnyCorruptedSideArea, AnyUberTabTrial), which have no level, and the client crashed entering one.
+            if (args.Length == 0) throw new ArgumentException("which area?");
             uint seed = args.Length > 1 && uint.TryParse(args[^1], out var s) && s != 0 ? s : 0;
             string target = string.Join(' ', seed != 0 ? args[..^1] : args);
             if (AreaTransitionCatalog.HashOf(target) is not { } hash) { await player.Commands!.Reply($"Unknown area \"{target}\" (needs data/area-transitions.json)."); return; }
@@ -1534,9 +1575,12 @@ static class GmCommands
         })
         .Add("hideout_keys", "/hideout_keys <a> <b> (dev: the Player component's two Hideouts.dat keys, HASH16 hex or a hideout area id)", async args =>
         {
+            // Both keys are needed: a missing or unreadable one used to be sent as 0, clearing the player's hideout key.
+            if (args.Length != 2) throw new ArgumentException("two keys");
             ushort Key(string s) => HideoutCatalog.Hideouts.FirstOrDefault(h => h.AreaId.Equals(s, StringComparison.OrdinalIgnoreCase)) is { } h ? h.Hash16
-                : ushort.TryParse(s.Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out var k) ? k : (ushort)0;
-            ushort a = args.Length > 0 ? Key(args[0]) : (ushort)0, b = args.Length > 1 ? Key(args[1]) : (ushort)0;
+                : ushort.TryParse(s.Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out var k) ? k
+                : throw new ArgumentException($"\"{s}\" is neither a hideout area id nor a HASH16");
+            ushort a = Key(args[0]), b = Key(args[1]);
             await Send(player, InstanceEntities.PlayerHideoutsUpdate(player.Id, a, b), $"0x02bc player hideout keys 0x{a:x4} 0x{b:x4}");
             await Send(player, InstanceChat.ChatLine($"Hideout keys 0x{a:x4} 0x{b:x4}."), "0x0017 chat line: hideout keys");
         })
@@ -1645,6 +1689,7 @@ static class GmCommands
             List<uint> ids = args.Length == 0 ? [.. player.Area.Monsters.Keys.Concat(MonsterEmerge.Buried(player).Keys).OrderBy(k => k).TakeLast(1)]
                 : args[0].Equals("all", StringComparison.OrdinalIgnoreCase) ? [.. player.Area.Monsters.Keys, .. MonsterEmerge.Buried(player).Keys]
                 : [Convert.ToUInt32(args[0], args[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? 16 : 10)];
+            if (ids.Count == 0) { await player.Commands!.Reply("No monsters."); return; }
             foreach (uint id in ids)
             {
                 bool removed = player.Area.Monsters.Remove(id) || MonsterEmerge.Buried(player).Remove(id);

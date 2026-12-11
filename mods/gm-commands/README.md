@@ -53,7 +53,18 @@ item crafter send these commands: install this mod for them.
 
 `/item_tab` fills (slotted, Flask and Gem tabs) refresh unloaded inventories before publishing their changes, including tabs kept in the client cache. Existing items are preserved; quantities are added only once.
 
-Works with: 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354). 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578). 1.6.0 requires LocalExile v0.6.0-beta (`Player`, `GameArea`, `AreaStatBuffs`, LocalExile/LocalExile#1040).
+**Stash tabs.** `/stash_add <type> [count]` appends 1 to 10 tabs of one type: `normal`, `premium`, `quad`, `merchant`,
+or a special tab, `currency`, `essence`, `fragment`, `divination`, `delve`, `blight`, `ultimatum`, `delirium`, `flask`,
+`gem`, `map` or `unique` (`frag`, `div` and plurals work too). A map or unique tab keeps its items in hidden pages, so
+it is one at a time and only when the stash has none: a new map tab gets its pages at once, a new unique tab when the
+stash next loads (restart LocalExile before opening it). The Breach tab is not offered: 3.29's has no layout. Re-enter
+the area or relog to see new tabs.
+
+**Missing arguments.** A command missing an argument it needs answers with its usage instead of running anyway. From
+1.8.5 a bare `/goto` no longer sends the character into one of the atlas's nameless placeholder areas, which crashed
+the client, and a bare `/hideout_keys` no longer clears the hideout keys.
+
+Works with: 1.8.5 works with LocalExile v0.7.3-beta. 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354). 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578). 1.6.0 requires LocalExile v0.6.0-beta (`Player`, `GameArea`, `AreaStatBuffs`, LocalExile/LocalExile#1040).
 1.5.0, 1.4.1 and 1.4.0 need LocalExile v0.5.2-beta (from 1.4.1 `/god` and `/set_aoe` relight a
 burning Righteous Fire through its `RelightRighteousFire`, LocalExile/LocalExile#1070; `/cluster_jewel` uses its
 `ClusterJewels`, LocalExile/LocalExile#948). 1.3.0 needs LocalExile v0.5.1-beta (`/stash_add` uses LocalExile/LocalExile#891, and the server's monster calls
