@@ -157,6 +157,8 @@ public static class CrucibleDrops
         var random = Random.Shared;
         if (!titans)
         {
+            // 3.21: Forge monsters dropped nothing but geodes and the Crucible uniques (Maxroll week 1, forum 3367893).
+            roll.Cancel = true;
             RollKill(new(encounterKill.Rarity, encounterKill.AreaLevel, encounterKill.Charge, false,
                 Quantity(roll, encounterKill.Body, encounterKill.AreaLevel)), GeodeDropRate, random, roll.Stacks, roll.Items);
             return;

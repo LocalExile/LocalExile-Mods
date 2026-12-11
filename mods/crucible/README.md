@@ -26,6 +26,9 @@ Brings back the **Crucible (3.21)** league as a selectable league (`Crucible`) w
 Crucible's own drops roll in each kill's loot (`GameEvents.Drops`), so map rules such as "Monsters drop no Items" apply to
 them. GGG never published most of these rates: every number marked *mod estimate* is ours and may change.
 
+Monsters released by an in-map Crucible Forge drop no ordinary loot (items, currency, gold, maps), as in 3.21: only the
+geodes and Crucible uniques below. Forge of the Titans monsters keep their ordinary loot.
+
 - **Igneous Geode**: each kill of a monster released by an in-map Crucible Forge, in areas of level 68 or higher. More in
   higher-tier maps, and item quantity applies. Never in the Forge of the Titans.
   *Mod estimate:* chance `0.003 × rarity × (1 + 0.05 × (area level − 68)) × quantity × geodeDropRate`, with rarity 1
