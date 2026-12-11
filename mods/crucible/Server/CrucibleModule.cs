@@ -28,7 +28,7 @@ public sealed class CrucibleModule : IModule
             CrucibleTables.Clear();
             CrucibleMonsters.Clear();
         }));
-        (CrucibleEncounter.ExperienceMultiplier, CrucibleEncounter.GeodeDropRate) = (choices.ExperienceMultiplier, choices.GeodeDropRate);
+        (CrucibleEncounter.ExperienceMultiplier, CrucibleDrops.GeodeDropRate) = (choices.ExperienceMultiplier, choices.GeodeDropRate);
 
         // 1. Generic item hooks (#1718): bit-7 Mods wire record, allocated hidden mods, and granted passives.
         GameEvents.ItemModsWire.Add(id, CrucibleTreeStorage.ResolveWire);
@@ -138,6 +138,8 @@ public sealed class CrucibleModule : IModule
         GameEvents.ObjectUse.Add(id, CrucibleForgeOfTheTitans.UseObject);
         GameEvents.AreaTick.Add(id, start => CrucibleEncounter.HasForgeInLayout(start) ? CrucibleEncounter.Tick : null);
         GameEvents.Kill.Add(id, CrucibleEncounter.OnKill);
+        // 12. Crucible's own drops in the kill's loot: geodes, Crucible uniques and the Remnant's drop modifiers.
+        GameEvents.Drops.Add(id, CrucibleDrops.Drops);
         GameEvents.PlayerLeaving.Add(id, (player, _) => CrucibleEncounter.OnPlayerLeaving(player));
     }
 }
