@@ -133,8 +133,8 @@ static partial class GmCommandsRules
     }
 
     // /god [on | stats | off]: on is the stat boosts and no damage from enemies or the area (Player.Immune; skill costs
-    // still apply); stats is the boosts alone, taking real damage. "immune" is the old name for on and still accepted. Kept per character for the Gateway's lifetime
-    // (GodCharacters, ImmuneCharacters), so area changes and relogs keep it.
+    // still apply); stats is the boosts alone, taking real damage. "immune" is the old name for on and still accepted.
+    // Kept per character for the Gateway's lifetime (GodCharacters, ImmuneCharacters), so area changes and relogs keep it.
     internal static async Task GodCommand(Player player, string[] args)
     {
         string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";

@@ -49,9 +49,12 @@ stat as a buff on the character in its area (no icon; the character panel shows 
 counts, and the buff is gone in the next area. `off` takes it away.
 
 **God mode.** `/god` (or `/god on`) makes the character take no damage and lose no life or energy shield to enemies or
-the area (skill life and mana costs still apply), on top of its stat boosts; `/god stats` gives the stat boosts alone,
-so the character still takes real damage; `/god off` ends it, and it is kept across area changes and relogs. `/god immune` is the old name for `/god on` and still works.
-Disabling or unloading the mod ends god mode for everyone.
+the area (skill life and mana costs still apply), on top of its stat boosts. On LocalExile releases up to 0.7.3-beta a
+few core paths still take life (executes, map hit mods, Essence Drain); later builds guard them (LocalExile#2113).
+`/god stats` gives the stat boosts alone, so the character still takes real damage; `/god off` ends it, and it is kept
+across area changes and relogs. `/god immune` is the old name for `/god on` and still works. Disabling, reloading or
+rebuilding the mod (and any reload of LocalExile's Game module, which reloads it) ends god mode for everyone: send
+`/god on` again.
 
 LocalExile's own dev scripts (the campaign driver, the level generator's tour loop, `client_control.py`) and Waypoint's
 item crafter send these commands: install this mod for them.

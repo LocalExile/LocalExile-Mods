@@ -23,7 +23,13 @@ public sealed class GmCommandsMod : IMod, IDisposable
             if (player.Closed || player.LeavingArea) { player.God = false; continue; }
             _ = player.Frames.Run(async () =>
             {
-                try { await GmCommandsRules.SetGod(player, false); }
+                try
+                {
+                    // As /god off: a burning Righteous Fire takes its radius when lit, so light it again without the boosts.
+                    RighteousFireState? burning = player.RighteousFire;
+                    await GmCommandsRules.SetGod(player, false);
+                    await RelightRighteousFire(player, "gm-commands unload", burning);
+                }
                 catch (Exception e) { Console.WriteLine($"[gm-commands] god off on unload: {e.GetType().Name}: {e.Message}"); }
             });
         }
