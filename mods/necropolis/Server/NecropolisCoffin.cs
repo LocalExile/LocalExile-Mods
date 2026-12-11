@@ -1,0 +1,140 @@
+using System.Globalization;
+using System.Text.Json;
+using GameServer.Core.Protocol.Instance;
+
+namespace Necropolis;
+
+public sealed record NecropolisStatValue(int Stat, int Value);
+
+public sealed record NecropolisCoffinData(
+    int CorpseLevel,
+    string CorpseType,
+    int CorpseTypeRow,
+    string MonsterVarietyId,
+    int CraftingModRow,
+    string CraftingModId,
+    IReadOnlyList<NecropolisStatValue> Stats);
+
+/// <summary>
+/// Creates and reads <c>Filled Coffin</c> (<c>BaseItemTypes _row = 54</c>, <c>HASH32 = 2677579197</c>) items.
+/// Persists corpse metadata in <see cref="Item.ContentData"/> (saved in <c>characters.db</c> <c>items.content_data</c>)
+/// and sets <see cref="Item.Note"/> on the <c>Base</c> component so the properties are visible on the client tooltip.
+/// </summary>
+public static class NecropolisCoffin
+{
+    public const string FilledCoffinBaseId = "Metadata/Items/Currency/CurrencyItemisedNecropolisCorpse";
+    public const uint FilledCoffinTypeHash = 2677579197u;
+    public const int FilledCoffinBaseRow = 54;
+    public const string NecropolisCorpseComponent = "NecropolisCorpse";
+
+    public const string KeyCorpseLevel = "necropolis.corpse_level";
+    public const string KeyCorpseType = "necropolis.corpse_type";
+    public const string KeyCorpseTypeRow = "necropolis.corpse_type_row";
+    public const string KeyMonsterVariety = "necropolis.monster_variety";
+    public const string KeyMonsterVarietyHash16 = "necropolis.monster_variety_hash16";
+    public const string KeyCraftingModRow = "necropolis.crafting_mod_row";
+    public const string KeyCraftingModKey = "necropolis.crafting_mod_key";
+    public const string KeyCraftingModId = "necropolis.crafting_mod_id";
+    public const string KeyCraftingStats = "necropolis.crafting_stats";
+
+    static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    /// <summary>
+    /// Ensures <see cref="Item.CanSerialize"/> accepts <c>NecropolisCorpse</c> without modifying <c>src/</c>.
+    /// Note: native <c>NecropolisCorpse</c> component wire bytes (client vtable <c>0x1424fea80</c>) are not yet
+    /// implemented in <c>InstanceItems.Payload()</c>, so <see cref="Item.Note"/> and <see cref="Item.ContentData"/>
+    /// carry the corpse properties across ground drop, inventory, stash, and relog.
+    /// </summary>
+    public static void RegisterItemSupport() => Item.Supported.Add(NecropolisCorpseComponent);
+
+    public static ItemCatalog.BaseType? ResolveBaseType(ItemCatalog items) =>
+        items.ByHash(FilledCoffinTypeHash) ?? items.ById(FilledCoffinBaseId);
+
+    public static Item Create(
+        ItemCatalog items,
+        int corpseLevel,
+        CorpseTypeTagEntry corpseType,
+        string monsterVarietyId,
+        ushort monsterVarietyHash16,
+        NecropolisCraftingModEntry mod)
+    {
+        var baseType = ResolveBaseType(items)
+            ?? throw new InvalidOperationException($"Filled Coffin base type '{FilledCoffinBaseId}' ({FilledCoffinTypeHash}) not found in ItemCatalog.");
+
+        int clampedLevel = Math.Clamp(corpseLevel, 1, 100);
+        var stats = BuildStats(mod);
+        string statsJson = JsonSerializer.Serialize(stats, JsonOpts);
+
+        var contentData = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [KeyCorpseLevel] = clampedLevel.ToString(CultureInfo.InvariantCulture),
+            [KeyCorpseType] = corpseType.Name,
+            [KeyCorpseTypeRow] = corpseType.Row.ToString(CultureInfo.InvariantCulture),
+            [KeyMonsterVariety] = monsterVarietyId,
+            [KeyMonsterVarietyHash16] = monsterVarietyHash16.ToString(CultureInfo.InvariantCulture),
+            [KeyCraftingModRow] = mod.Row.ToString(CultureInfo.InvariantCulture),
+            [KeyCraftingModKey] = mod.Key.ToString(CultureInfo.InvariantCulture),
+            [KeyCraftingModId] = mod.Id,
+            [KeyCraftingStats] = statsJson,
+        };
+
+        var item = ItemCatalog.Create(baseType);
+        return item with
+        {
+            ItemLevel = (byte)clampedLevel,
+            StackSize = 1,
+            ContentData = contentData,
+            Note = null,
+        };
+    }
+
+    public static bool TryRead(Item item, out NecropolisCoffinData? data)
+    {
+        data = null;
+        if (item.TypeHash != FilledCoffinTypeHash || item.ContentData is not { } cd)
+            return false;
+        if (!cd.TryGetValue(KeyCraftingModRow, out string? modRowText) || !int.TryParse(modRowText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int modRow))
+            return false;
+
+        int level = cd.TryGetValue(KeyCorpseLevel, out string? lvlText) && int.TryParse(lvlText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLevel)
+            ? parsedLevel
+            : item.ItemLevel;
+        string corpseType = cd.GetValueOrDefault(KeyCorpseType, "Undead");
+        int corpseTypeRow = cd.TryGetValue(KeyCorpseTypeRow, out string? ctRowText) && int.TryParse(ctRowText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedCtRow)
+            ? parsedCtRow
+            : 3;
+        string varietyId = cd.GetValueOrDefault(KeyMonsterVariety, "");
+        string modId = cd.GetValueOrDefault(KeyCraftingModId, "");
+
+        IReadOnlyList<NecropolisStatValue> stats = [];
+        if (cd.TryGetValue(KeyCraftingStats, out string? statsJson) && !string.IsNullOrEmpty(statsJson))
+        {
+            try { stats = JsonSerializer.Deserialize<List<NecropolisStatValue>>(statsJson, JsonOpts) ?? []; }
+            catch (JsonException) { stats = []; }
+        }
+
+        data = new NecropolisCoffinData(level, corpseType, corpseTypeRow, varietyId, modRow, modId, stats);
+        return true;
+    }
+
+    public static IReadOnlyList<NecropolisStatValue> BuildStats(NecropolisCraftingModEntry mod)
+    {
+        int count = Math.Min(mod.StatIds.Length, mod.StatValues.Length);
+        if (count == 0) return [];
+        var list = new NecropolisStatValue[count];
+        for (int i = 0; i < count; i++)
+            list[i] = new NecropolisStatValue(mod.StatIds[i], mod.StatValues[i]);
+        return list;
+    }
+
+    public static string FormatNote(int corpseLevel, string corpseType, string modId, IReadOnlyList<NecropolisStatValue> stats)
+    {
+        if (stats.Count == 0)
+            return $"[Corpse Lv.{corpseLevel} | {corpseType}] {modId}";
+        string statText = string.Join(", ", stats.Select(s => $"{s.Stat}={s.Value}"));
+        return $"[Corpse Lv.{corpseLevel} | {corpseType}] {modId} ({statText})";
+    }
+}
