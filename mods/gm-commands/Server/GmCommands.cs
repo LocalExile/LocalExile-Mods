@@ -1595,13 +1595,14 @@ static class GmCommands
             if (Npcs.Find(query) is not { } npc) { await player.Commands!.Reply($"No NPC {query}."); return; }
             if (!npc.Supported) { await player.Commands!.Reply(NpcUnsupported(npc)); return; }
             var (x, y) = NextToPlayer(player);
-            await SpawnNpc(player, npc, x, y, (deg ?? 0) * MathF.PI / 180);
+            await SpawnNpc(player, npc, x, y, (deg ?? 0) % 360 * MathF.PI / 180);   // % 360: a huge finite angle (3e38) would overflow to Infinity
         }, "npc")
         // Turns an NPC: it is created again with the new facing (0x2bd, then 0x2bb).
         .Add("npc_place", "/npc_place <name> <x> <y> <degrees> (dev: move and turn an NPC here)", async args =>
         {
             if (args.Length < 4 || !int.TryParse(args[^3], out int x) || !int.TryParse(args[^2], out int y)) throw new ArgumentException("/npc_place <name> <x> <y> <degrees>");
             float deg = float.Parse(args[^1], System.Globalization.CultureInfo.InvariantCulture);
+            if (!float.IsFinite(deg)) throw new ArgumentException("degrees: a finite number");
             string name = string.Join(' ', args[..^3]);
             KeyValuePair<uint, SpawnedNpc> found;
             lock (player.Npcs) found = player.Npcs.FirstOrDefault(n => n.Value.Npc.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
@@ -1609,13 +1610,14 @@ static class GmCommands
             lock (player.Npcs) player.Npcs.Remove(found.Key);
             player.RemoveBlocker(found.Key);
             await Send(player, InstanceProtocol.RemoveObject(found.Key), $"0x02bd remove npc 0x{found.Key:x} {npc.Npc.Name}");
-            await SpawnNpc(player, npc.Npc, x, y, deg * MathF.PI / 180);
+            await SpawnNpc(player, npc.Npc, x, y, deg % 360 * MathF.PI / 180);
             await player.Commands!.Reply($"{npc.Npc.Name} at ({x}, {y}), {deg}°");
         })
         .Add("npc_face", "/npc_face <name> <degrees> (turn an NPC here)", async args =>
         {
             if (args.Length < 2) throw new ArgumentException("name and degrees");
             float deg = float.Parse(args[^1], System.Globalization.CultureInfo.InvariantCulture);
+            if (!float.IsFinite(deg)) throw new ArgumentException("degrees: a finite number");
             string name = string.Join(' ', args[..^1]);
             KeyValuePair<uint, SpawnedNpc> found;
             lock (player.Npcs) found = player.Npcs.FirstOrDefault(n => n.Value.Npc.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
@@ -1623,7 +1625,7 @@ static class GmCommands
             lock (player.Npcs) player.Npcs.Remove(found.Key);
             player.RemoveBlocker(found.Key);
             await Send(player, InstanceProtocol.RemoveObject(found.Key), $"0x02bd remove npc 0x{found.Key:x} {npc.Npc.Name}");
-            float rad = deg * MathF.PI / 180;
+            float rad = deg % 360 * MathF.PI / 180;
             await SpawnNpc(player, npc.Npc, npc.X, npc.Y, rad);
             await player.Commands!.Reply($"{npc.Npc.Name} at ({npc.X}, {npc.Y}) faces {deg}° ({rad:0.###} rad).");
         })
