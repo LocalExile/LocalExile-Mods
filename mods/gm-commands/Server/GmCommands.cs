@@ -68,6 +68,23 @@ static class GmCommands
     // source and gone with the area. One owner per command, so /set_speed and /set_aoe never undo /set_stat's stats.
     static readonly object StatBuff = new(), SpeedBuff = new(), AoeBuff = new();
 
+    /// <summary>Why /item or /gem can't make a type the server doesn't support (BaseType.Supported is false).</summary>
+    internal static string Unsupported(string name, ItemCatalog.BaseType type)
+    {
+        // Unwritable components first: they are a reason on every core, Transformed only on one that refuses it.
+        var unwritable = type.Components.Where(c => !Item.Supported.Contains(c)).Distinct(StringComparer.Ordinal).ToList();
+        if (unwritable.Count > 0)
+            return $"{name} has components the server cannot write yet: {string.Join(", ", unwritable)}.";
+        // A Transformed type is only an item together with the item it was made from (in the game data today: the Energy
+        // Blades).
+        if (type.Components.Contains("Transformed"))
+            return $"{name} only exists as another item transformed by a skill (e.g. Energy Blade), not on its own.";
+        if (type.Components.Count == 0)
+            return $"{name} has no item components in the game data, so the server can't make it.";
+        // The fallback covers any rule BaseType.Supported gains later without naming a wrong reason.
+        return $"{name} isn't supported by the server ({string.Join(", ", type.Components)}).";
+    }
+
     static void SetBuffStat(Player player, object owner, uint stat, int? value)
     {
         if (player.Frames.Area is not { } area) throw new InvalidOperationException("not in an area");
@@ -232,7 +249,7 @@ static class GmCommands
             if (ItemsFor(player).Find(query) is not { } type) { await player.Commands!.Reply($"No item type \"{query}\""); return; }
             if (!type.Supported)
             {
-                await player.Commands!.Reply($"{type} has components the server cannot write yet: {string.Join(", ", type.Components.Where(c => !Item.Supported.Contains(c)))}");
+                await player.Commands!.Reply(Unsupported($"{type}", type));
                 return;
             }
             var items = ItemsOf(player);
@@ -685,7 +702,7 @@ static class GmCommands
             if (ItemsFor(player).FindGem(query) is not var (type, variant) || ItemsFor(player).Gem(type) is not { } gem) { await player.Commands!.Reply($"No gem \"{query}\""); return; }
             if (!type.Supported)
             {
-                await player.Commands!.Reply($"{variant.Name} has components the server cannot write yet: {string.Join(", ", type.Components.Where(c => !Item.Supported.Contains(c)))}");
+                await player.Commands!.Reply(Unsupported(variant.Name, type));
                 return;
             }
             int level = numbers.Count > 0 ? numbers[0] : 1, quality = numbers.Count > 1 ? numbers[1] : 0;
