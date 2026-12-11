@@ -53,15 +53,14 @@ static class GmCommands
         if (npc.Components is not { } components)
             return $"{npc} has no object type under Metadata/NPC/ in the game data, so the server has no components for it and can't spawn it.";
         // NpcObject.CanSerialize needs the NPC component; with it, a component alone is writable when this is true.
-        var unwritable = components.Where(c => !NpcObject.CanSerialize(["NPC", c], haveStateMachine: true)).ToList();
-        if (unwritable.Count > 0)
-            return $"{npc} has components the server cannot write: {string.Join(", ", unwritable)}"
-                + (components.Contains("NPC") ? "." : ", and no NPC component.");
-        if (!components.Contains("NPC"))
-            return $"{npc} has no NPC component, so the server can't spawn it as an NPC.";
-        if (components.Contains("StateMachine") && npc.StateMachine is null)
-            return $"{npc} has a StateMachine component but no state machine data, so the server can't write it.";
-        return $"{npc} can't be spawned by the server.";
+        // Every reason is listed: fixing one must not reveal the next only on the following try.
+        var unwritable = components.Where(c => !NpcObject.CanSerialize(["NPC", c], haveStateMachine: true)).Distinct(StringComparer.Ordinal).ToList();
+        var reasons = new List<string>();
+        if (unwritable.Count > 0) reasons.Add($"has components the server cannot write: {string.Join(", ", unwritable)}");
+        if (!components.Contains("NPC")) reasons.Add("has no NPC component");
+        if (components.Contains("StateMachine") && npc.StateMachine is null) reasons.Add("has a StateMachine component but no state machine data");
+        return reasons.Count > 0 ? $"{npc} can't be spawned by the server: it {string.Join("; it ", reasons)}."
+            : $"{npc} can't be spawned by the server.";
     }
 
     /// <summary>The item specs of an /item_give line: one JSON object, or every element of a JSON array in order.</summary>
@@ -1591,7 +1590,7 @@ static class GmCommands
         {
             if (args.Length == 0) throw new ArgumentException("which NPC");
             if (Npcs.Error is { } error) { await player.Commands!.Reply(error); return; }
-            float? deg = args.Length > 1 && float.TryParse(args[^1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : null;
+            float? deg = args.Length > 1 && float.TryParse(args[^1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d) && float.IsFinite(d) ? d : null;
             string query = string.Join(' ', deg is null ? args : args[..^1]);
             if (Npcs.Find(query) is not { } npc) { await player.Commands!.Reply($"No NPC {query}."); return; }
             if (!npc.Supported) { await player.Commands!.Reply(NpcUnsupported(npc)); return; }
