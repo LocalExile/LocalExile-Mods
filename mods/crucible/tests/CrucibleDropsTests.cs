@@ -161,11 +161,15 @@ public sealed class CrucibleDropsTests
         Assert.Equal(item.Links, CrucibleDrops.WeaponsAndShieldsFound(item, sword, 0, 0, 0, null!, null!, new Random(8)).Links);
     }
 
+    static SpawnedMonster Body() => new("Forge monster", new PlayerWalk(0, 0, 0), 0, 0, 1);
+
     [Fact]
     public void Ordinary_kills_get_nothing_and_allocate_nothing()
     {
+        // An instance whose Forge has a released monster's kill waiting: the lookup runs and finds nothing for this one.
         var layout = new AreaLayout(0x1111, "MapWorldsStrand", 64, 64, 32, 32, (_, _) => true, []);
-        var player = new Player(layout, 1, 1);
+        var player = new Player(layout, 1, 1) { Instance = new InstanceState() };
+        CrucibleEncounter.RecordKill(player.Instance, 7, new(Body(), MonsterRarity.Rare, 80, 1f));
         var roll = new DropRoll(player, new MonsterInfo("Metadata/Monsters/Zombies/ZombieBoneStandard", "Zombie", 80,
             MonsterRarity.Rare, 10, 10) { ObjectId = 42 });
         CrucibleDrops.Drops(roll);
@@ -177,5 +181,28 @@ public sealed class CrucibleDropsTests
         Assert.Empty(roll.Made);
         Assert.False(roll.HasTransforms);
         Assert.Empty(roll.Changes);
+        Assert.False(roll.Cancel);
+        Assert.True(CrucibleEncounter.TakeKill(player, 7, out _));
+    }
+
+    [Fact]
+    public void A_recorded_kill_is_taken_once()
+    {
+        var layout = new AreaLayout(0x1111, "MapWorldsStrand", 64, 64, 32, 32, (_, _) => true, []);
+        var player = new Player(layout, 1, 1) { Instance = new InstanceState() };
+        var body = Body();
+        CrucibleEncounter.RecordKill(player.Instance, 7, new(body, MonsterRarity.Unique, 83, 0.75f));
+
+        CrucibleEncounter.TakeKill(player, 8, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.False(CrucibleEncounter.TakeKill(player, 8, out _));
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        Assert.True(CrucibleEncounter.TakeKill(player, 7, out var kill));
+        Assert.Same(body, kill.Body);
+        Assert.Equal(MonsterRarity.Unique, kill.Rarity);
+        Assert.Equal(83, kill.AreaLevel);
+        Assert.Equal(0.75f, kill.Charge);
+        Assert.False(CrucibleEncounter.TakeKill(player, 7, out _));
     }
 }
