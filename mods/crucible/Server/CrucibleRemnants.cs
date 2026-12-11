@@ -146,18 +146,4 @@ public static class CrucibleRemnants
         request.Opening = opening with { Mods = updatedMods };
         request.ReturnToSource = true;
     }
-
-    // Our own numbers: GGG never published the geodes' drop rate or levels.
-    const double GeodeChance = 0.18;
-    const int GeodeAreaLevel = 68, CrystallineAreaLevel = 81;
-
-    /// <summary>The geode of a completed Forge in a map, one roll per encounter: Crystalline only from a full channel.</summary>
-    public static Item? RollGeodeDrop(ItemCatalog catalog, int areaLevel, bool fullCharge, double dropRate, Random random)
-    {
-        if (areaLevel < GeodeAreaLevel || dropRate <= 0) return null;
-        if (random.NextDouble() >= Math.Clamp(GeodeChance * dropRate, 0, 1)) return null;
-        bool uber = fullCharge && areaLevel >= CrystallineAreaLevel;
-        string id = uber ? CrucibleTables.CrystallineGeodeId : CrucibleTables.IgneousGeodeId;
-        return catalog.Find(id) is { Supported: true } type ? ItemCatalog.Create(type) : null;
-    }
 }
