@@ -110,8 +110,17 @@ public static class CrucibleEncounter
         public Dictionary<uint, CrucibleKill> Kills = [];
     }
 
-    /// <summary>A released Forge monster's kill, as its loot rolls it: the charge is the encounter's.</summary>
-    internal readonly record struct CrucibleKill(MonsterRarity Rarity, int AreaLevel, float Charge);
+    /// <summary>A released Forge monster's kill, as its loot rolls it: the charge is the encounter's. The body is kept
+    /// because a shattered or consumed corpse is already gone from the area's monsters when the loot rolls.</summary>
+    internal readonly record struct CrucibleKill(SpawnedMonster Body, MonsterRarity Rarity, int AreaLevel, float Charge);
+
+    /// <summary>Records a released Forge monster's kill for <see cref="TakeKill"/> (<see cref="OnKill"/>, and the tests).</summary>
+    internal static void RecordKill(InstanceState instance, uint objectId, in CrucibleKill kill)
+    {
+        if (objectId == 0) return;
+        var encounter = Instances.GetOrCreateValue(instance);
+        lock (encounter.Kills) encounter.Kills[objectId] = kill;
+    }
 
     /// <summary>Takes the kill <see cref="OnKill"/> recorded for this monster, if it was a released Forge monster.
     /// Allocates nothing.</summary>
@@ -1080,9 +1089,7 @@ public static class CrucibleEncounter
             finished = encounter.Monsters.Count == 0;
         }
         // The loot rolls after this (GameEvents.Drops), when the monster is no longer the encounter's.
-        if (kill.Monster.ObjectId != 0)
-            lock (encounter.Kills)
-                encounter.Kills[kill.Monster.ObjectId] = new(kill.Monster.Rarity, encounter.AreaLevel, encounter.Charge);
+        RecordKill(player.Instance, kill.Monster.ObjectId, new(kill.Monster, kill.Monster.Rarity, encounter.AreaLevel, encounter.Charge));
         if (finished)
             kill.Later(() => Complete(player, encounter));
     }

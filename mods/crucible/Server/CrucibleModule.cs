@@ -137,7 +137,11 @@ public sealed class CrucibleModule : IModule
 
         GameEvents.ObjectUse.Add(id, CrucibleForgeOfTheTitans.UseObject);
         GameEvents.AreaTick.Add(id, start => CrucibleEncounter.HasForgeInLayout(start) ? CrucibleEncounter.Tick : null);
-        GameEvents.Kill.Add(id, CrucibleEncounter.OnKill);
+        GameEvents.Kill.Add(id, kill =>
+        {
+            CrucibleEncounter.OnKill(kill);
+            CrucibleForgeOfTheTitans.OnKill(kill);
+        });
         // 12. Crucible's own drops in the kill's loot: geodes, Crucible uniques and the Remnant's drop modifiers.
         GameEvents.Drops.Add(id, CrucibleDrops.Drops);
         GameEvents.PlayerLeaving.Add(id, (player, _) => CrucibleEncounter.OnPlayerLeaving(player));

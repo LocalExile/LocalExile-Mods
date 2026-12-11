@@ -143,6 +143,8 @@ public static class CrucibleDrops
 
     static bool Chance(int percent, Random random) => percent > 0 && (percent >= 100 || random.Next(100) < percent);
 
+    internal const string CrucibleMonsterPrefix = "Metadata/Monsters/LeagueCrucible/";
+
     /// <summary><see cref="GameEvents.Drops"/>: a released in-map Forge monster's kill (<see cref="CrucibleEncounter.OnKill"/>
     /// recorded it), or any kill in the Forge of the Titans. Other kills return at once and allocate nothing.</summary>
     public static void Drops(DropRoll roll)
@@ -153,20 +155,20 @@ public static class CrucibleDrops
         if (!titans && !CrucibleEncounter.TakeKill(player, roll.Monster.ObjectId, out encounterKill)) return;
 
         var random = Random.Shared;
-        var monster = player.Area.Monsters.TryGetValue(roll.Monster.ObjectId, out var body) ? body : null;
         if (!titans)
         {
             RollKill(new(encounterKill.Rarity, encounterKill.AreaLevel, encounterKill.Charge, false,
-                Quantity(roll, monster, encounterKill.AreaLevel)), GeodeDropRate, random, roll.Stacks, roll.Items);
+                Quantity(roll, encounterKill.Body, encounterKill.AreaLevel)), GeodeDropRate, random, roll.Stacks, roll.Items);
             return;
         }
 
         var mods = MapModsOf(player) ?? MapMods.None;
         // B8: the Remnant's monster drops are the Crucible monsters' (poewiki): not the Beyond demons' of its Beyond mod.
-        if (roll.Monster.VarietyId.StartsWith("Metadata/Monsters/LeagueCrucible/", StringComparison.Ordinal))
+        if (roll.Monster.VarietyId.StartsWith(CrucibleMonsterPrefix, StringComparison.Ordinal))
         {
             int level = roll.Monster.Level;
-            RollKill(new(roll.Monster.Rarity, level, 0, true, Quantity(roll, monster, level)), GeodeDropRate, random,
+            var body = CrucibleForgeOfTheTitans.TakeKill(player, roll.Monster.ObjectId);
+            RollKill(new(roll.Monster.Rarity, level, 0, true, Quantity(roll, body, level)), GeodeDropRate, random,
                 roll.Stacks, roll.Items);
             var remnantDrops = new List<RemnantDrop>();
             RollRemnantDrops(mods, roll.Monster.Rarity, random, remnantDrops);

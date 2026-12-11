@@ -38,6 +38,8 @@ public static class CrucibleForgeOfTheTitans
         public bool PacksSpawned;
         /// <summary>Who the bench opened its window for: only they can combine.</summary>
         public HashSet<Player> Opened = [];
+        /// <summary>Crucible monsters killed whose loot is still to roll (<see cref="CrucibleDrops"/>), by object id.</summary>
+        public Dictionary<uint, SpawnedMonster> Kills = [];
     }
 
     static readonly ConditionalWeakTable<InstanceState, ForgeAreaState> Areas = new();
@@ -46,6 +48,21 @@ public static class CrucibleForgeOfTheTitans
     const int EmptySpawnerPercent = 30;
 
     public static void Clear() => Areas.Clear();
+
+    /// <summary><see cref="GameEvents.Kill"/>: records a Crucible monster's body for its loot roll, which comes after.</summary>
+    public static void OnKill(KillContext kill)
+    {
+        if (kill.Monster.ObjectId == 0 || kill.Player.Instance is not { } instance || !Areas.TryGetValue(instance, out var area)
+            || !kill.VarietyId.StartsWith(CrucibleDrops.CrucibleMonsterPrefix, StringComparison.Ordinal)) return;
+        lock (area.Kills) area.Kills[kill.Monster.ObjectId] = kill.Monster;
+    }
+
+    /// <summary>Takes the body <see cref="OnKill"/> recorded for this monster. Allocates nothing.</summary>
+    internal static SpawnedMonster? TakeKill(Player player, uint objectId)
+    {
+        if (objectId == 0 || player.Instance is not { } instance || !Areas.TryGetValue(instance, out var area)) return null;
+        lock (area.Kills) return area.Kills.Remove(objectId, out var body) ? body : null;
+    }
 
     /// <summary>Populates Forge of the Titans once on <see cref="GameEvents.AreaGenerated"/>.</summary>
     public static async Task OnAreaGenerated(Player player)
