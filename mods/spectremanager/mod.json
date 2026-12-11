@@ -1,0 +1,37 @@
+{
+  "id": "spectremanager",
+  "name": "Spectre Manager",
+  "description": "Remembers every spectre you raise, corpse-item spectres included, and raises, replaces or unsummons them from a window (Alt+L, needs LECE) or with /spectres in chat.",
+  "author": "PonyWarrior",
+  "version": "0.1.0",
+  "compatibleClientVersions": [
+    "0.7.3-beta"
+  ],
+  "kind": "feature",
+  "leagues": "all",
+  "depends": [
+    "Game"
+  ],
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.6.11 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d"
+    ],
+    "assembly": "spectremanager.Client.dll",
+    "payloadDir": "client-assets",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "spectremanager",
+      "minVersion": "0.1.0",
+      "supportsGracefulFallback": true,
+      "channelName": "spectremanager"
+    }
+  }
+}
