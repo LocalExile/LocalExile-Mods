@@ -71,17 +71,18 @@ static class GmCommands
     /// <summary>Why /item or /gem can't make a type the server doesn't support (BaseType.Supported is false).</summary>
     internal static string Unsupported(string name, ItemCatalog.BaseType type)
     {
+        // Unwritable components first: they are a reason on every core, Transformed only on one that refuses it.
+        var unwritable = type.Components.Where(c => !Item.Supported.Contains(c)).Distinct(StringComparer.Ordinal).ToList();
+        if (unwritable.Count > 0)
+            return $"{name} has components the server cannot write yet: {string.Join(", ", unwritable)}.";
         // A Transformed type is only an item together with the item it was made from (in the game data today: the Energy
         // Blades).
         if (type.Components.Contains("Transformed"))
             return $"{name} only exists as another item transformed by a skill (e.g. Energy Blade), not on its own.";
         if (type.Components.Count == 0)
             return $"{name} has no item components in the game data, so the server can't make it.";
-        var unwritable = type.Components.Where(c => !Item.Supported.Contains(c)).Distinct(StringComparer.Ordinal).ToList();
         // The fallback covers any rule BaseType.Supported gains later without naming a wrong reason.
-        return unwritable.Count > 0
-            ? $"{name} has components the server cannot write yet: {string.Join(", ", unwritable)}."
-            : $"{name} isn't supported by the server ({string.Join(", ", type.Components)}).";
+        return $"{name} isn't supported by the server ({string.Join(", ", type.Components)}).";
     }
 
     static void SetBuffStat(Player player, object owner, uint stat, int? value)
