@@ -25,6 +25,14 @@ public static class CrucibleForgeOfTheTitans
         public Dictionary<string, int> States = [];
     }
 
+    sealed class FurnaceEntry
+    {
+        public uint ObjectId;
+        /// <summary>0 = Antique Furnace (uncorrupted Unique), 1 = Antique Furnace (any Unique, corrupted ok), 2 = Scouring Furnace (remove tree from non-Unique).</summary>
+        public byte Mode;
+        public volatile bool Used;
+    }
+
     sealed class ForgeAreaState
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
@@ -34,6 +42,8 @@ public static class CrucibleForgeOfTheTitans
         public CrucibleTreeEngine.CombineModifiers CombineMods = CrucibleTreeEngine.CombineModifiers.From(MapMods.None);
         public uint CombiningBenchId;
         public bool CombiningUsed;
+        public List<FurnaceEntry> Furnaces = [];
+        public Dictionary<Player, FurnaceEntry> ActiveFurnace = [];
         public List<WorldObject> Objects = [];
         public bool PacksSpawned;
         /// <summary>Who the bench opened its window for: only they can combine.</summary>
@@ -98,11 +108,13 @@ public static class CrucibleForgeOfTheTitans
     {
         area.Uber = CrucibleTables.IsUberForgeArea(player.Layout.Id);
         var mapRun = MapRunOf(player);
+        var mapMods = mapRun?.Mods ?? MapMods.None;
         area.Level = mapRun?.Area.Level is > 0 ? mapRun.Area.Level : ServerLevels.AreaLevel(player.Layout.Id);
-        area.CombineMods = CrucibleTreeEngine.CombineModifiers.From(mapRun?.Mods ?? MapMods.None);
+        area.CombineMods = CrucibleTreeEngine.CombineModifiers.From(mapMods);
 
         // CrucibleCombiningBench from arena_01.tmd (TileQuestObjects). The 3.29 client creates it, though no table of
         // its object register names it (seen live on 3.29.3d).
+        int anchorX = player.Layout.SpawnX, anchorY = player.Layout.SpawnY;
         if (level.TileQuestObjects.FirstOrDefault(o =>
             o.Type.Equals(CrucibleTables.CombiningBenchType, StringComparison.OrdinalIgnoreCase)) is { } bp)
         {
@@ -117,6 +129,63 @@ public static class CrucibleForgeOfTheTitans
             };
             area.CombiningBenchId = bench.Id;
             area.Objects.Add(bench);
+            anchorX = bench.X;
+            anchorY = bench.Y;
+        }
+
+        // Antique Furnace (adds a Crucible tree to a Unique item) and/or Scouring Furnace (removes a tree from a
+        // non-Unique item) when rolled on the Remnant (Mods 6266/6267/6268).
+        var furnaceModes = new List<byte>();
+        int addUnique = mapMods.Get(Stat.MapCrucibleContainsForgeThatCanApplyWeaponTreeToUnique);
+        if (addUnique > 0) furnaceModes.Add((byte)(addUnique >= 2 ? 1 : 0));
+        if (mapMods.Get(Stat.MapCrucibleContainsForgeThatCanRemoveWeaponTree) > 0) furnaceModes.Add(2);
+
+        var uniqueForgeMarkers = level.RoomObjects
+            .Where(o => o.Type.Equals(CrucibleTables.UniqueForgeType, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        (int Dx, int Dy)[] offsets = [(22, 0), (-22, 0), (0, 22), (0, -22), (18, 18), (-18, 18), (18, -18), (-18, -18)];
+        var occupied = new List<(int X, int Y)> { (anchorX, anchorY) };
+        for (int idx = 0; idx < furnaceModes.Count; idx++)
+        {
+            byte mode = furnaceModes[idx];
+            (int X, int Y) spot;
+            float rotation;
+            if (idx < uniqueForgeMarkers.Count)
+            {
+                var marker = uniqueForgeMarkers[idx];
+                spot = player.Layout.Near((marker.X, marker.Y));
+                rotation = marker.Rotation;
+            }
+            else
+            {
+                spot = (X: anchorX, Y: anchorY);
+                foreach (var (dx, dy) in offsets)
+                {
+                    var candidate = player.Layout.Near((anchorX + dx, anchorY + dy));
+                    if (occupied.All(o => (candidate.X - o.X) * (candidate.X - o.X) + (candidate.Y - o.Y) * (candidate.Y - o.Y) >= 14 * 14))
+                    {
+                        spot = candidate;
+                        break;
+                    }
+                }
+                if (spot.X == anchorX && spot.Y == anchorY)
+                    spot = player.Layout.Near((anchorX + 20, anchorY));
+                rotation = 0f;
+            }
+            occupied.Add(spot);
+
+            var furnaceObj = new WorldObject
+            {
+                Id = player.Instance.World.NewMonsterId(),
+                Type = CrucibleTables.UniqueForgeType,
+                X = spot.X,
+                Y = spot.Y,
+                Rotation = rotation,
+                TransitionState = 1,
+                States = new() { ["removetreeforge"] = mode == 2 ? 1 : 0 },
+            };
+            area.Objects.Add(furnaceObj);
+            area.Furnaces.Add(new FurnaceEntry { ObjectId = furnaceObj.Id, Mode = mode });
         }
 
         // CrucibleEndgameMonstersSpawnerBase pool visuals along the walkway.
@@ -136,7 +205,7 @@ public static class CrucibleForgeOfTheTitans
         }
 
         Console.WriteLine($"[crucible] Forge of the Titans ({player.Layout.Id}, lvl {area.Level}, uber={area.Uber}): "
-            + $"bench=0x{area.CombiningBenchId:x}"
+            + $"bench=0x{area.CombiningBenchId:x}, furnaces={area.Furnaces.Count}"
             + $", spawners={area.Objects.Count(o => o.Type == CrucibleTables.SpawnerBaseType)}");
     }
 
@@ -227,22 +296,37 @@ public static class CrucibleForgeOfTheTitans
             $"0x02bc crucible {obj.Type.Split('/')[^1]} transitioned (used)");
     }
 
-    /// <summary>A click on the unused <c>CrucibleCombiningBench</c> opens the combining window.</summary>
+    /// <summary>A click on the unused <c>CrucibleCombiningBench</c> or <c>CrucibleUniqueForge</c> opens its crafting window.</summary>
     public static async Task<bool> UseObject(Player player, InstanceTransfer.UseSkillOnObject use, double requestedAt)
     {
         if (!CrucibleTables.IsForgeArea(player.Layout.Id) || player.Instance is null || !Areas.TryGetValue(player.Instance, out var area))
             return false;
 
-        if (use.TargetId != area.CombiningBenchId || area.CombiningUsed
-            || area.Objects.FirstOrDefault(o => o.Id == use.TargetId) is not { } bench)
-            return false;
-        if (!await WorldOf(player).WalkUpTo(bench.X, bench.Y, 16, requestedAt))
-            return true;
+        if (use.TargetId == area.CombiningBenchId && !area.CombiningUsed
+            && area.Objects.FirstOrDefault(o => o.Id == use.TargetId) is { } bench)
+        {
+            if (!await WorldOf(player).WalkUpTo(bench.X, bench.Y, 16, requestedAt))
+                return true;
 
-        lock (area.Opened) area.Opened.Add(player);
-        await Send(player, CrucibleProtocol.OpenCombiningUi(area.Uber),
-            $"0x007b open CrucibleCombiningWindow (uber={area.Uber})");
-        return true;
+            lock (area.Opened) area.Opened.Add(player);
+            await Send(player, CrucibleProtocol.OpenCombiningUi(area.Uber),
+                $"0x007b open CrucibleCombiningWindow (uber={area.Uber})");
+            return true;
+        }
+
+        if (area.Furnaces.FirstOrDefault(f => f.ObjectId == use.TargetId && !f.Used) is { } furnace
+            && area.Objects.FirstOrDefault(o => o.Id == use.TargetId) is { } furnaceObj)
+        {
+            if (!await WorldOf(player).WalkUpTo(furnaceObj.X, furnaceObj.Y, 18, requestedAt))
+                return true;
+
+            lock (area.ActiveFurnace) area.ActiveFurnace[player] = furnace;
+            await Send(player, CrucibleProtocol.OpenFurnaceUi(furnace.Mode),
+                $"0x007b open CrucibleAddWeaponTreeToItemWindow (mode={furnace.Mode})");
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Handles C→S <c>0x0299</c>: combine the top item's tree into the bottom item's at the bench. The window
@@ -329,6 +413,97 @@ public static class CrucibleForgeOfTheTitans
             await SendModelIfHandsChanged(player);
 
         Console.WriteLine($"[crucible] {CharacterName(player)} combined {topType.Name} into {botType.Name} ({mutations.Count} changed skill(s))");
+        return true;
+    }
+
+    /// <summary>
+    /// Handles C→S <c>0x029b</c>: Antique Furnace (add a Crucible Passive Skill Tree to a Unique item; mode 0
+    /// uncorrupted, mode 1 corrupted ok) or Scouring Furnace (mode 2: remove a tree from a non-Unique item).
+    /// </summary>
+    public static async Task<bool> HandleFurnaceCraft(Player player, byte[] bytes)
+    {
+        var req = CrucibleProtocol.ReadFurnaceCraftRequest(bytes);
+        if (player.Instance is null || !Areas.TryGetValue(player.Instance, out var area))
+            return true;
+
+        FurnaceEntry? furnace;
+        lock (area.ActiveFurnace) area.ActiveFurnace.TryGetValue(player, out furnace);
+        if (furnace is null || furnace.Used) return true;
+
+        var items = ItemsOf(player);
+        var catalog = ItemsFor(player);
+        if (PlayerInventories.Row(req.InventoryId) is not byte row || row == PlayerInventories.Cursor
+            || items.Items(row).FirstOrDefault(i => i.Id == req.ItemId) is not { } targetItem
+            || catalog.ByHash(targetItem.Item.TypeHash) is not { } targetType)
+        {
+            Console.WriteLine($"[crucible] {CharacterName(player)} furnace craft refused: no item at inventory {req.InventoryId} id {req.ItemId}");
+            return true;
+        }
+
+        if (targetItem.Item.SkinTransferSource is not null
+            || targetType.Components.Contains("Transformed")
+            || targetType.Unmodifiable
+            || !targetItem.Item.Components.Contains("Mods")
+            || !targetItem.Item.Identified)
+        {
+            Console.WriteLine($"[crucible] {CharacterName(player)} furnace craft (mode={furnace.Mode}) refused for ineligible item {targetType.Name}");
+            return true;
+        }
+
+        var existingTree = CrucibleTreeStorage.GetTree(targetItem.Item, catalog.Mods);
+        bool valid = furnace.Mode switch
+        {
+            0 => targetItem.Item.Rarity == ItemRarity.Unique && !targetItem.Item.Corrupted && !targetItem.Item.Mirrored
+                && CrucibleTreeEngine.CanHaveTree(targetItem.Item, targetType, catalog.Mods)
+                && existingTree is not { HasTree: true, Layout: not 0 },
+            1 => targetItem.Item.Rarity == ItemRarity.Unique && !targetItem.Item.Mirrored
+                && CrucibleTreeEngine.CanHaveTree(targetItem.Item, targetType, catalog.Mods)
+                && existingTree is not { HasTree: true, Layout: not 0 },
+            2 => targetItem.Item.Rarity != ItemRarity.Unique && !targetItem.Item.Corrupted && !targetItem.Item.Mirrored
+                && existingTree is { HasTree: true, Layout: not 0 },
+            _ => false,
+        };
+        if (!valid)
+        {
+            Console.WriteLine($"[crucible] {CharacterName(player)} furnace craft (mode={furnace.Mode}) refused for {targetType.Name}");
+            return true;
+        }
+
+        InventoryItem? updatedItem;
+        bool hardMode = LeagueFor(player).HardMode;
+        await area.Gate.WaitAsync();
+        try
+        {
+            if (furnace.Used) return true;
+            Item crafted = furnace.Mode == 2
+                ? CrucibleTreeStorage.WithTree(targetItem.Item, null, catalog.Mods)
+                : CrucibleTreeStorage.WithTree(
+                    targetItem.Item,
+                    CrucibleTreeEngine.GenerateTree(targetItem.Item, targetType, catalog.Mods, Random.Shared, hardMode),
+                    catalog.Mods);
+            updatedItem = Saves.Atomically(() => items.Change(row, targetItem.Id, _ => crafted));
+            if (updatedItem is null) return true;
+            furnace.Used = true;
+        }
+        finally { area.Gate.Release(); }
+
+        uint invId = PlayerInventories.InventoryId(row);
+        await Send(player,
+            InstanceItems.InventoryChange(invId, items.NextRevision(row), [targetItem.Id], [updatedItem]),
+            $"0x00bf inventory {invId}: Crucible furnace (mode={furnace.Mode}) updated {updatedItem.Id}");
+        await Send(player, CrucibleProtocol.FurnaceCraftResult(invId, updatedItem.Id),
+            $"0x029c Crucible furnace result inv={invId} item={updatedItem.Id}");
+
+        if (area.Objects.FirstOrDefault(o => o.Id == furnace.ObjectId) is { } furnaceObj)
+            await TransitionUsed(player, furnaceObj);
+
+        if (CrucibleItemActions.IsEquipmentRow(row))
+        {
+            player.MarkStatsDirty(StatInput.Items);
+            await WorldOf(player).RefreshStats();
+        }
+
+        Console.WriteLine($"[crucible] {CharacterName(player)} used {(furnace.Mode == 2 ? "Scouring Furnace" : "Antique Furnace")} (mode={furnace.Mode}) on {targetType.Name}");
         return true;
     }
 }
