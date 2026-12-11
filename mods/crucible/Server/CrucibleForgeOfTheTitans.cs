@@ -151,6 +151,10 @@ public static class CrucibleForgeOfTheTitans
         var tables = CrucibleTables.Current;
         var scaling = CrucibleMonsters.ScalingMods(area.Level);
         byte monsterLevel = (byte)Math.Clamp(area.Level, 1, 100);
+        // B3 (CrucibleDrops): the Remnant's "more Rare Monsters" and "more Unique Crucible Monsters" scale the packs.
+        var mods = MapModsOf(player) ?? MapMods.None;
+        int rarePercent = (int)Math.Round(CrucibleDrops.ForgeRarePercent * Math.Max(0, 1 + mods.Get(Stat.MapNumberOfRarePacksPlusPct) / 100.0));
+        double uniqueFactor = 1 + mods.Get(Stat.MapCrucibleUniqueMonstersPlusPct) / 100.0;
 
         int totalSpawned = 0;
 
@@ -161,7 +165,7 @@ public static class CrucibleForgeOfTheTitans
 
             // Ours: a random theme per spawner.
             var theme = CrucibleMonsters.ThemeFor(rng.Next(Math.Max(1, CrucibleMonsters.Pools.Count)), rng);
-            var pack = CrucibleMonsters.RollEndgamePack(tables, theme, rng);
+            var pack = CrucibleMonsters.RollEndgamePack(tables, theme, rng, rarePercent, uniqueFactor);
 
             for (int k = 0; k < pack.Count; k++)
             {
