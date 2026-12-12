@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GameServer.Modding;
 
 namespace LocalExile.Mods.FastCampaign;
@@ -8,11 +9,11 @@ namespace LocalExile.Mods.FastCampaign;
 /// Its settings (settings.json), the language of its chat lines included, are the user's; /fast_xp, /fast_speed and
 /// /fast_lang save them, which reloads the mod, and the new load reads them back.
 /// </summary>
-public sealed class FastCampaignMod : IMod
+public sealed class FastCampaignMod : IMod, IDisposable
 {
     // Before its settings were settings.json: read once into the user's values, then removed.
     const string OldSettingsFile = "settings.txt";
-    const uint SpeedStat = Stat.BaseMovementVelocityPlusPct;
+    const uint SpeedStat = Stat.MovementVelocityPlusPct;
     const int MaxExperience = 100, MaxSpeed = 300;
 
     sealed record Choices(int Experience, int Speed, string Language);
@@ -21,6 +22,9 @@ public sealed class FastCampaignMod : IMod
     int _speed;
     int _language;
     IModContext _mod = null!;
+    readonly object _speedSource = new();
+    readonly ConcurrentDictionary<Player, (GameArea Area, int Speed)> _applied = new();
+    readonly object _speedGate = new();
 
     public void Load(IModContext mod)
     {
@@ -35,10 +39,12 @@ public sealed class FastCampaignMod : IMod
             ulong times = (ulong)Volatile.Read(ref _experience);
             if (times > 1) gain.Experience = (uint)Math.Min(uint.MaxValue, gain.Experience * times);
         });
-        GameEvents.Stats.Add(id, sheet =>
+        GameEvents.AreaTick.Add(id, GameEvents.Always((player, _) => ApplyCurrentSpeed(player)));
+        GameEvents.PlayerLeaving.Add(id, (player, _) =>
         {
-            int speed = Volatile.Read(ref _speed);
-            if (speed != 0) sheet.Add(SpeedStat, speed);
+            lock (_speedGate)
+                if (_applied.TryRemove(player, out var prior)) prior.Area.RemoveStatBuff(new EntityId(player.Id), _speedSource);
+            return Task.CompletedTask;
         });
 
         GameEvents.Command(id, "fast", "/fast (faster campaign: its settings, and the commands that skip ahead)", (conn, args) => conn.Commands!.Reply(Help()));
@@ -48,6 +54,35 @@ public sealed class FastCampaignMod : IMod
             (conn, args) => SetNumber(conn, args, "fast_speed", ref _speed, 0, MaxSpeed, Text.SpeedSet));
         GameEvents.Command(id, "fast_lang", $"/fast_lang <{string.Join(" | ", Text.Languages)}> (the language of /fast)", SetLanguage);
         mod.Log($"experience x{_experience}, movement speed +{_speed}%, language {Text.Languages[_language]}");
+    }
+
+    Task ApplyCurrentSpeed(Player player)
+    {
+        int speed = Volatile.Read(ref _speed);
+        if (player.Closed || player.LeavingArea || player.Frames.Area is not { } area ||
+            (_applied.TryGetValue(player, out var prior) && prior == (area, speed))) return Task.CompletedTask;
+        lock (_speedGate)
+        {
+            if (!_mod.Lifetime.IsActive || player.LeavingArea || player.Closed) return Task.CompletedTask;
+            if (_applied.TryGetValue(player, out prior) && prior == (area, speed)) return Task.CompletedTask;
+            _applied[player] = (area, speed);
+            area.ChangeStatBuff(new EntityId(player.Id), _speedSource, stats =>
+            {
+                if (speed == 0) stats.Remove(SpeedStat);
+                else stats[SpeedStat] = speed;
+            });
+        }
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        lock (_speedGate)
+        {
+            foreach (var (player, applied) in _applied)
+                applied.Area.RemoveStatBuff(new EntityId(player.Id), _speedSource);
+            _applied.Clear();
+        }
     }
 
     string Help() => string.Format(Text.Help[Volatile.Read(ref _language)], Volatile.Read(ref _experience), Volatile.Read(ref _speed));
@@ -151,9 +186,9 @@ public sealed class FastCampaignMod : IMod
 
         public static readonly string[] SpeedSet =
         [
-            "Extra movement speed is now +{0}%, from the next area.",
-            "额外移动速度已设为 +{0}%，进入下一个区域后生效。",
-            "額外移動速度已設為 +{0}%，進入下一個區域後生效。",
+            "Extra movement speed is now +{0}%.",
+            "额外移动速度已设为 +{0}%。",
+            "額外移動速度已設為 +{0}%。",
         ];
 
         public static readonly string[] LanguageSet =
