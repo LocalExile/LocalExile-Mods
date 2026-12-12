@@ -107,6 +107,35 @@ public sealed partial class EndlessStrandMod
         catch (Exception e) { _mod.Log($"endlessstrand: milestones failed: {e.GetBaseException().Message}"); }
     }
 
+    // The league has no campaign, so Act 2's "Safe and Sound" (the normal hideout unlock) can never happen: without this a fresh
+    // account has no hideout at all (/hideout, the clear portal and warp-home all refuse). The account keeps its current home
+    // if it has one (another league's, an MTX one); else it gets the default. Account-wide unlock + this league's flags, so new
+    // accounts and prestige resets are covered. Same steps as core NpcScripts.CreateHideoutForPlayer, minus its warp.
+    async Task EnsureHideout(Player player)
+    {
+        if (Game.HasPersonalHideout(player) || Game.HardcoreProgressBlocked(player)) return;
+        var hideout = Game.HomeHideout(player);
+        if (hideout is null)
+        {
+            if (Game.CreateAccountHideout(player, HideoutCatalog.DefaultArea) is not { } area || HideoutCatalog.ByAreaId(area) is not { } made)
+            {
+                _mod.Log($"endlessstrand {Name(player)}: default hideout could not be created");
+                return;
+            }
+            hideout = made;
+        }
+        await Game.SetLeagueQuestFlags(player, [Quests.League.UnlockedHideouts, Quests.League.HaveHideout]);
+        if (player.Connection.PlayerSent && !player.Closed && !player.LeavingArea)
+        {
+            await Program.PlayerOf(player).Send(InstanceMicrotransactions.HideoutUnlocks(Game.AccountCampaignHideoutRows(player)),
+                "0x01f6 hideout unlocks (Endless Strand)");
+            await Game.SendWorldRecord(player, player.Id,
+                InstanceEntities.PlayerHideoutsUpdate(player.Id, hideout.Hash16, GameEvents.ResolveGuildHideoutHash(player) ?? 0),
+                $"0x02bc personal hideout: {hideout.Name} (Endless Strand)");
+        }
+        _mod.Log($"endlessstrand {Name(player)}: hideout granted: {hideout.AreaId}");
+    }
+
     static bool AscendancyPending(Player player) =>
         player.Character.MainAscendancy.Selection is null && player.Character.MainAscendancy.EarnedAwards.Count > 0;
 

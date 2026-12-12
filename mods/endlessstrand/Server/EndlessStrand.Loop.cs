@@ -325,6 +325,7 @@ public sealed partial class EndlessStrandMod
     {
         GameEvents.PlayerEntered.Add(id, async player =>
         {
+            await EnsureHideout(player);     // first: everything below (and the warp home) needs it
             await GrantMilestones(player);   // catch-up: old characters, a login mid-run, /strand depth tests
             if (Game.OwnHideout(player))
             {
