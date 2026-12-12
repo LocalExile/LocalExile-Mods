@@ -6,15 +6,21 @@ using LocalExile.Client.Sdk.Engine;
 namespace LocalExile.Mods.LootTools.Client;
 
 /// <summary>
-/// Client half of <c>loottools</c> targeting <c>LocalExile.Client.Sdk</c> (<c>&gt;=1.2.3 &lt;2.0.0</c>).
+/// Client half of <c>loottools</c> targeting <c>LocalExile.Client.Sdk</c> (<c>&gt;=1.5.0 &lt;2.0.0</c>).
 /// Implements filter-aware Loot Magnet (<c>Alt+M</c>), AoE Pickup (<c>Alt+G</c>),
 /// Ground Loot Merger (<c>Alt+R</c> + optional auto-merge toggle), and quick Item Filter reload (<c>Alt+F</c>)
-/// with HUD toolbar controls in <see cref="ScreenSlot.HudTopRight"/> and <c>LootToolsPanel.ui</c> (<c>Alt+L</c>).
+/// with HUD toolbar controls in <see cref="ScreenSlot.HudTopRight"/> and a LECE overlay window (<c>Alt+L</c>).
 /// </summary>
 public sealed class LootToolsClientMod : IClientMod
 {
     private IClientContext? _context;
-    private IUiWindow? _panelWindow;
+    private bool _panelOpen;
+    private string _panelStatus = "Ready.";
+    private int _draftMagnetRadius;
+    private int _draftPickupRadius;
+    private int _draftMergeRadius;
+    private bool _draftAutoMerge;
+    private bool _draftScopeMerge;
     private bool _unloading;
 
     private int _magnetRadiusCells = LootToolsProtocol.DefaultMagnetRadiusCells;
@@ -33,7 +39,6 @@ public sealed class LootToolsClientMod : IClientMod
     private int _filterReloadNotificationCount;
     private LootToolsToastNotification? _lastToast;
 
-    public IUiWindow? PanelWindow => _panelWindow;
     public int MagnetRadiusCells => _magnetRadiusCells;
     public int PickupRadiusCells => _pickupRadiusCells;
     public int MergeRadiusCells => _mergeRadiusCells;
@@ -56,7 +61,8 @@ public sealed class LootToolsClientMod : IClientMod
         IGameServices game = context.Game;
 
         LoadInitialSettings(context.ModDirectory);
-        EnsureVirtualUiFallback(context, game);
+        context.TrackDisposable(game.Overlay.RegisterRenderer(
+            "loottools.panel", DrawPanel, priority: 20, drawWhenHidden: true));
 
         // 1. Register compact HUD toolbar controls in conflict-free ScreenSlot.HudTopRight.
         context.TrackDisposable(game.Screens.RegisterSlotButton(
@@ -168,119 +174,95 @@ public sealed class LootToolsClientMod : IClientMod
         _context = null;
     }
 
-    public void TogglePanel()
+    public void TogglePanel() => DispatchOnGameThread(() =>
     {
-        if (_unloading || _context is null)
+        if (_panelOpen)
+            ClosePanel();
+        else
+            OpenPanel();
+    });
+
+    private void OpenPanel()
+    {
+        if (_context is not { } ctx || _panelOpen)
+            return;
+
+        if (!ctx.Game.Overlay.IsAvailable)
         {
+            ctx.Game.Toasts.Show("Loot Tools",
+                "The settings panel needs DirectX 12 or Vulkan. Use /loottools help for chat controls.",
+                ToastSeverity.Info);
             return;
         }
 
-        DispatchOnGameThread(() =>
-        {
-            if (_unloading)
-            {
-                return;
-            }
+        _draftMagnetRadius = _magnetRadiusCells;
+        _draftPickupRadius = _pickupRadiusCells;
+        _draftMergeRadius = _mergeRadiusCells;
+        _draftAutoMerge = _autoMergeEnabled;
+        _draftScopeMerge = _scopeMergeToFilter;
+        _panelRefreshElapsed = 0;
+        RefreshFilterAndAreaSnapshot(ctx.Game);
+        _panelOpen = true;
+    }
 
-            if (_panelWindow is { IsOpen: true })
-            {
+    private void ClosePanel() => _panelOpen = false;
+
+    private void DrawPanel(IOverlayDraw ui)
+    {
+        if (_unloading || !_panelOpen)
+            return;
+
+        ui.SetNextWindowSize(460 * ui.Scale, 365 * ui.Scale, OverlayCond.FirstUseEver);
+        bool open = true;
+        ui.BeginWindow("Loot Tools##loottools.settings", ref open, OverlayWindowFlags.NoCollapse);
+        try
+        {
+            if (!open)
+                return;
+
+            ui.TextWrapped($"Area: {_activeAreaId}");
+            ui.TextWrapped($"Filter: {_activeFilterName}");
+            ui.Text($"Visible ground items: {_lastVisibleItemCount}");
+            ui.Separator();
+
+            DrawRadius(ui, "Magnet radius", ref _draftMagnetRadius);
+            DrawRadius(ui, "Pickup radius", ref _draftPickupRadius);
+            DrawRadius(ui, "Merge radius", ref _draftMergeRadius);
+            ui.Checkbox("Auto-merge ground stacks", ref _draftAutoMerge);
+            ui.Checkbox("Limit manual merge to filter-visible items", ref _draftScopeMerge);
+            if (ui.Button("Apply Settings"))
+                ApplySettingsFromPanel();
+            ui.SameLine();
+            if (ui.Button("Close"))
+                open = false;
+
+            ui.Separator();
+            if (ui.Button("Magnet (Alt+M)"))
+                TriggerLootMagnet();
+            ui.SameLine();
+            if (ui.Button("Pickup (Alt+G)"))
+                TriggerAoePickup();
+            if (ui.Button("Merge (Alt+R)"))
+                TriggerLootMerge();
+            ui.SameLine();
+            if (ui.Button("Reload Filter (Alt+F)"))
+                TriggerFilterReload();
+
+            ui.TextWrapped(_panelStatus);
+        }
+        finally
+        {
+            ui.EndWindow();
+            if (!open)
                 ClosePanel();
-            }
-            else
-            {
-                OpenPanel();
-            }
-        });
+        }
     }
 
-    public void OpenPanel()
+    private static void DrawRadius(IOverlayDraw ui, string label, ref int radius)
     {
-        if (_unloading || _context is not { } ctx)
-        {
-            return;
-        }
-
-        DispatchOnGameThread(() =>
-        {
-            if (_unloading || _context is null)
-            {
-                return;
-            }
-
-            if (_panelWindow is { IsOpen: true })
-            {
-                _panelWindow.Visible = true;
-                SyncPanelControlsFromState();
-                return;
-            }
-
-            IUiWindow window = ctx.Game.Ui.Load(LootToolsProtocol.PanelUiPath, LootToolsProtocol.PanelWindowId);
-            _panelWindow = window;
-            window.Closed += () =>
-            {
-                if (ReferenceEquals(_panelWindow, window))
-                {
-                    _panelWindow = null;
-                }
-            };
-
-            if (window.Find<IButton>("close_button") is { } closeBtn)
-            {
-                closeBtn.Clicked += ClosePanel;
-            }
-
-            if (window.Find<IButton>("close_footer_button") is { } closeFooterBtn)
-            {
-                closeFooterBtn.Clicked += ClosePanel;
-            }
-
-            if (window.Find<IButton>("reload_filter_button") is { } reloadBtn)
-            {
-                reloadBtn.Clicked += TriggerFilterReload;
-            }
-
-            if (window.Find<IButton>("magnet_now_button") is { } magnetBtn)
-            {
-                magnetBtn.Clicked += TriggerLootMagnet;
-            }
-
-            if (window.Find<IButton>("pickup_now_button") is { } pickupBtn)
-            {
-                pickupBtn.Clicked += TriggerAoePickup;
-            }
-
-            if (window.Find<IButton>("merge_now_button") is { } mergeBtn)
-            {
-                mergeBtn.Clicked += TriggerLootMerge;
-            }
-
-            if (window.Find<IButton>("apply_settings_button") is { } applyBtn)
-            {
-                applyBtn.Clicked += ApplySettingsFromPanel;
-            }
-
-            if (window.Find<ICheckBox>("auto_merge_checkbox") is { } autoMergeBox)
-            {
-                autoMergeBox.CheckedChanged += OnAutoMergeCheckBoxChanged;
-            }
-
-            if (window.Find<ICheckBox>("scope_merge_filter_checkbox") is { } scopeFilterBox)
-            {
-                scopeFilterBox.CheckedChanged += isChecked => _scopeMergeToFilter = isChecked;
-            }
-
-            SyncPanelControlsFromState();
-        });
-    }
-
-    public void ClosePanel()
-    {
-        IUiWindow? window = _panelWindow;
-        _panelWindow = null;
-        if (window is { IsOpen: true })
-        {
-            window.Close();
-        }
+        ui.SetNextItemWidth(135 * ui.Scale);
+        if (ui.InputInt(label, ref radius, 1))
+            radius = Math.Clamp(radius, LootToolsProtocol.MinRadiusCells, LootToolsProtocol.MaxRadiusCells);
     }
 
     public void TriggerLootMagnet()
@@ -299,7 +281,6 @@ public sealed class LootToolsClientMod : IClientMod
 
             uint[] entityIds = QueryFilterVisibleGroundItemIds(ctx.Game, _magnetRadiusCells);
             _lastVisibleItemCount = entityIds.Length;
-            UpdateVisibleCountLabel();
 
             if (entityIds.Length == 0)
             {
@@ -328,7 +309,6 @@ public sealed class LootToolsClientMod : IClientMod
 
             uint[] entityIds = QueryFilterVisibleGroundItemIds(ctx.Game, _pickupRadiusCells);
             _lastVisibleItemCount = entityIds.Length;
-            UpdateVisibleCountLabel();
 
             if (entityIds.Length == 0)
             {
@@ -472,38 +452,23 @@ public sealed class LootToolsClientMod : IClientMod
 
     private void ApplySettingsFromPanel()
     {
-        if (_unloading || _context is not { } ctx || _panelWindow is not { IsOpen: true } window)
-        {
+        if (_unloading || _context is not { } ctx || !_panelOpen)
             return;
-        }
 
-        _magnetRadiusCells = ParseClampedInt(window.Find<ITextBox>("magnet_radius_textbox")?.Text, _magnetRadiusCells, LootToolsProtocol.MinRadiusCells, LootToolsProtocol.MaxRadiusCells);
-        _pickupRadiusCells = ParseClampedInt(window.Find<ITextBox>("pickup_radius_textbox")?.Text, _pickupRadiusCells, LootToolsProtocol.MinRadiusCells, LootToolsProtocol.MaxRadiusCells);
-        _mergeRadiusCells = ParseClampedInt(window.Find<ITextBox>("merge_radius_textbox")?.Text, _mergeRadiusCells, LootToolsProtocol.MinRadiusCells, LootToolsProtocol.MaxRadiusCells);
-        _autoMergeEnabled = window.Find<ICheckBox>("auto_merge_checkbox")?.IsChecked ?? _autoMergeEnabled;
-        _scopeMergeToFilter = window.Find<ICheckBox>("scope_merge_filter_checkbox")?.IsChecked ?? _scopeMergeToFilter;
-
+        _magnetRadiusCells = _draftMagnetRadius;
+        _pickupRadiusCells = _draftPickupRadius;
+        _mergeRadiusCells = _draftMergeRadius;
+        _autoMergeEnabled = _draftAutoMerge;
+        _scopeMergeToFilter = _draftScopeMerge;
+        _autoMergeElapsed = 0f;
         ctx.Net.Send(new LootToolsSetAutoMergeRequest(_autoMergeEnabled, _mergeRadiusCells));
 
-        SyncPanelControlsFromState();
+        RefreshFilterAndAreaSnapshot(ctx.Game);
         string summary = string.Create(
             CultureInfo.InvariantCulture,
             $"Applied: Magnet {_magnetRadiusCells}, Pickup {_pickupRadiusCells}, Merge {_mergeRadiusCells}.");
         SetPanelStatus(summary);
         ctx.Game.Toasts.Show("Loot Tools", summary, ToastSeverity.Success);
-    }
-
-    private void OnAutoMergeCheckBoxChanged(bool isChecked)
-    {
-        if (_unloading || _context is not { } ctx)
-        {
-            return;
-        }
-
-        _autoMergeEnabled = isChecked;
-        _autoMergeElapsed = 0f;
-        ctx.Net.Send(new LootToolsSetAutoMergeRequest(_autoMergeEnabled, _mergeRadiusCells));
-        SetPanelStatus(_autoMergeEnabled ? "Auto-merge enabled." : "Auto-merge disabled.");
     }
 
     private void OnItemFilterReloaded(ItemFilterReloadedEventArgs args)
@@ -519,7 +484,6 @@ public sealed class LootToolsClientMod : IClientMod
             _activeFilterName = FormatFilterName(args.State);
             _lastVisibleItemCount = ctx.Game.World.GetWorldItems(filterVisibleOnly: true, maxDistance: _magnetRadiusCells * LootToolsProtocol.WorldUnitsPerGridCell).Count;
 
-            SyncPanelStatusLabels();
             string message = string.IsNullOrWhiteSpace(args.StatusMessage)
                 ? (args.Succeeded ? $"Loaded filter '{_activeFilterName}'." : "Item filter reload failed.")
                 : args.StatusMessage;
@@ -546,7 +510,6 @@ public sealed class LootToolsClientMod : IClientMod
             _activeAreaId = args.Area?.AreaName is { Length: > 0 } name ? $"{name} ({args.AreaId})" : args.AreaId;
             RefreshFilterAndAreaSnapshot(ctx.Game);
 
-            SyncPanelStatusLabels();
             SetPanelStatus($"Entered {_activeAreaId}. Ready.");
         });
     }
@@ -566,7 +529,6 @@ public sealed class LootToolsClientMod : IClientMod
             _panelRefreshElapsed = 0f;
             _activeAreaId = string.Empty;
             _lastVisibleItemCount = 0;
-            SyncPanelStatusLabels();
             SetPanelStatus("Left area. Cooldowns reset.");
         });
     }
@@ -595,14 +557,13 @@ public sealed class LootToolsClientMod : IClientMod
             return;
         }
 
-        if (_panelWindow is { IsOpen: true })
+        if (_panelOpen)
         {
             _panelRefreshElapsed += deltaSeconds;
             if (_panelRefreshElapsed >= 0.25f)
             {
                 _panelRefreshElapsed = 0f;
                 RefreshFilterAndAreaSnapshot(ctx.Game);
-                SyncPanelStatusLabels();
             }
         }
 
@@ -689,81 +650,7 @@ public sealed class LootToolsClientMod : IClientMod
         _lastVisibleItemCount = game.World.GetWorldItems(filterVisibleOnly: true, maxDistance: maxWorldDist).Count;
     }
 
-    private void SyncPanelControlsFromState()
-    {
-        if (_panelWindow is not { IsOpen: true } window)
-        {
-            return;
-        }
-
-        if (_context is { } ctx)
-        {
-            RefreshFilterAndAreaSnapshot(ctx.Game);
-        }
-
-        if (window.Find<ITextBox>("magnet_radius_textbox") is { } magnetBox)
-        {
-            magnetBox.Text = _magnetRadiusCells.ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (window.Find<ITextBox>("pickup_radius_textbox") is { } pickupBox)
-        {
-            pickupBox.Text = _pickupRadiusCells.ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (window.Find<ITextBox>("merge_radius_textbox") is { } mergeBox)
-        {
-            mergeBox.Text = _mergeRadiusCells.ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (window.Find<ICheckBox>("auto_merge_checkbox") is { } autoMergeBox)
-        {
-            autoMergeBox.IsChecked = _autoMergeEnabled;
-        }
-
-        if (window.Find<ICheckBox>("scope_merge_filter_checkbox") is { } scopeBox)
-        {
-            scopeBox.IsChecked = _scopeMergeToFilter;
-        }
-
-        SyncPanelStatusLabels();
-    }
-
-    private void SyncPanelStatusLabels()
-    {
-        if (_panelWindow is not { IsOpen: true } window)
-        {
-            return;
-        }
-
-        if (window.Find<ILabel>("filter_name_label") is { } filterLabel)
-        {
-            filterLabel.Text = $"Filter: {_activeFilterName}";
-        }
-
-        UpdateVisibleCountLabel();
-
-        if (window.Find<ILabel>("area_status_label") is { } areaLabel)
-        {
-            areaLabel.Text = string.IsNullOrWhiteSpace(_activeAreaId) ? "Area: None" : $"Area: {_activeAreaId}";
-        }
-    }
-
-    private void UpdateVisibleCountLabel()
-    {
-        if (_panelWindow is { IsOpen: true } window && window.Find<ILabel>("visible_items_label") is { } label)
-        {
-            label.Text = $"Visible Ground Items: {_lastVisibleItemCount}";
-        }
-    }
-
-    private void SetPanelStatus(string message)
-    {
-        if (_panelWindow is { IsOpen: true } window && window.Find<ILabel>("status_label") is { } label)
-        {
-            label.Text = message;
-        }
-    }
+    private void SetPanelStatus(string message) => _panelStatus = message;
 
     private void DispatchOnGameThread(Action action)
     {
@@ -921,11 +808,6 @@ public sealed class LootToolsClientMod : IClientMod
         return "Default";
     }
 
-    private static int ParseClampedInt(string? text, int fallback, int min, int max) =>
-        !string.IsNullOrWhiteSpace(text) && int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
-            ? Math.Clamp(parsed, min, max)
-            : fallback;
-
     private static ToastSeverity ParseSeverity(string severity) => severity.ToUpperInvariant() switch
     {
         "SUCCESS" => ToastSeverity.Success,
@@ -933,88 +815,4 @@ public sealed class LootToolsClientMod : IClientMod
         "ERROR" => ToastSeverity.Error,
         _ => ToastSeverity.Info,
     };
-
-    private static void EnsureVirtualUiFallback(IClientContext context, IGameServices game)
-    {
-        if (!game.Files.Exists(LootToolsProtocol.PanelUiPath))
-        {
-            context.TrackDisposable(game.Files.RegisterVirtualTextFile(
-                LootToolsProtocol.PanelUiPath,
-                FallbackPanelUi,
-                priority: 50));
-        }
-    }
-
-    private const string FallbackPanelUi = """
-// Fallback Loot Tools UI
-<DEFINITIONS>
-begin Frame
-	id = loottools_panel;
-	size = 560, 484;
-	begin Label
-		id = filter_name_label;
-		text = "Filter: None";
-	end
-	begin Label
-		id = visible_items_label;
-		text = "Visible Ground Items: 0";
-	end
-	begin Label
-		id = area_status_label;
-		text = "Area: None";
-	end
-	begin BasicButton
-		id = reload_filter_button;
-		text = "Reload Filter";
-	end
-	begin TextBox
-		id = magnet_radius_textbox;
-		text = "60";
-	end
-	begin TextBox
-		id = pickup_radius_textbox;
-		text = "50";
-	end
-	begin TextBox
-		id = merge_radius_textbox;
-		text = "60";
-	end
-	begin CheckBox
-		id = auto_merge_checkbox;
-		checked = false;
-	end
-	begin CheckBox
-		id = scope_merge_filter_checkbox;
-		checked = false;
-	end
-	begin BasicButton
-		id = magnet_now_button;
-		text = "Magnet (Alt+M)";
-	end
-	begin BasicButton
-		id = pickup_now_button;
-		text = "Pickup (Alt+G)";
-	end
-	begin BasicButton
-		id = merge_now_button;
-		text = "Merge (Alt+R)";
-	end
-	begin BasicButton
-		id = apply_settings_button;
-		text = "Apply Settings";
-	end
-	begin BasicButton
-		id = close_footer_button;
-		text = "Close";
-	end
-	begin BasicButton
-		id = close_button;
-		text = "X";
-	end
-	begin Label
-		id = status_label;
-		text = "Ready.";
-	end
-end
-""";
 }

@@ -9,8 +9,6 @@ public static class LootToolsProtocol
     public const string ModId = "loottools";
     public const string ChannelName = "loottools";
 
-    public const string PanelUiPath = "Metadata/UI/Mods/LootTools/LootToolsPanel.ui";
-    public const string PanelWindowId = "loottools_panel";
 
     public const string MagnetKeybindId = "loottools.magnet";
     public const string AoePickupKeybindId = "loottools.aoe_pickup";
@@ -79,7 +77,7 @@ public sealed record LootToolsSetAutoMergeRequest(
     int RadiusCells = LootToolsProtocol.DefaultMergeRadiusCells);
 
 /// <summary>
-/// Server-to-client execution summary displayed via <c>IToastService</c> and <c>LootToolsPanel.ui</c>.
+/// Server-to-client execution summary displayed in a toast and the Loot Tools panel.
 /// </summary>
 public sealed record LootToolsToastNotification(
     string Feature,
