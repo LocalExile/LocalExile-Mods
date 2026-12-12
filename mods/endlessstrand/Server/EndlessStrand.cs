@@ -34,8 +34,13 @@ public sealed partial class EndlessStrandMod : IMod, IDisposable
         LoadSaves();
         LoadState();   // a reload keeps the open run (State)
         foreach (var (name, baseId, mods, implicits) in DescentUniques)
-            _overlays.Add(UniqueCatalog.RegisterOverlay(_mod.Manifest.Id,
-                new UniqueCatalog.Definition(name, "Metadata/Items/" + baseId, mods, ItemLevel: 1, Implicits: implicits), dropWeight: 0));
+        {
+            var buff = DescentBuffs.GetValueOrDefault(name);   // Dec 12: buffed starters (Loot.cs)
+            var def = new UniqueCatalog.Definition(name, "Metadata/Items/" + baseId, [.. mods, .. (buff.Add ?? [])], ItemLevel: 1, Implicits: implicits,
+                Ranges: buff.Ranges ?? []);
+            _overlays.Add(UniqueCatalog.RegisterOverlay(_mod.Manifest.Id, def, dropWeight: 0));
+            if (Game.Uniques?.Create(def, new Random(1)) is { } made) _mod.Log($"endlessstrand descent {name}: {made.Mods.Count} mods{(buff.Add is null ? "" : " (buffed)")}");
+        }
         RegisterEndlessUniques();   // Phase 13b (EndlessUniques)
         string id = _mod.Manifest.Id;
         // The league's rules: gem vendors (hideout Lilly) follow the character's level (core LeagueRules.GemVendorsFollowLevel).

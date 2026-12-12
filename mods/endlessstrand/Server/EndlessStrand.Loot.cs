@@ -35,6 +35,27 @@ public sealed partial class EndlessStrandMod
         ("Slivers of Providence", "Quivers/Quiver1", ["AllResistancesDescentUniqueQuiver1", "ChanceToFreezeShockIgniteDescentUniqueQuiver1", "WeaponPhysicalDamageAddedAsRandomElementDescentUniqueQuiver1", "ElementalStatusAilmentDurationDescentUniqueQuiver1"], ["AddedPhysicalDamageImplicitQuiverDescent"]),
     ];
 
+    // Dec 12 (design): the Descent uniques were sized for a level-1 race; buffed to carry the first ~5 Depths.
+    // Every weapon +1 socketed gem levels, flat damage about doubled, armour pieces get life/res. Values ride on Ranges.
+    const string DescentGemLevel = "LocalIncreaseSocketedGemLevelUnique__4";
+    static UniqueCatalog.RollRange DescentRange(string mod, int stat, int v) => new(mod, stat, v, v);
+    static readonly Dictionary<string, (string[] Add, UniqueCatalog.RollRange[] Ranges)> DescentBuffs = new()
+    {
+        ["Blood of Summer"] = ([DescentGemLevel], [DescentRange("LocalAddedPhysicalDamageUniqueDescentOneHandSword1", 0, 4), DescentRange("LocalAddedPhysicalDamageUniqueDescentOneHandSword1", 1, 10)]),
+        ["Rust of Winter"] = ([DescentGemLevel], [DescentRange("LocalAddedPhysicalDamageUniqueDescentOneHandAxe1", 0, 4), DescentRange("LocalAddedPhysicalDamageUniqueDescentOneHandAxe1", 1, 7), DescentRange("LocalAddedColdDamageUniqueDescentOneHandAxe1", 0, 4), DescentRange("LocalAddedColdDamageUniqueDescentOneHandAxe1", 1, 7)]),
+        ["Ashes of the Sun"] = ([DescentGemLevel], [DescentRange("LocalAddedFireDamageUniqueDescentOneHandMace1", 0, 5), DescentRange("LocalAddedFireDamageUniqueDescentOneHandMace1", 1, 11)]),
+        ["Fragment of Eternity"] = ([DescentGemLevel], [DescentRange("LocalAddedPhysicalDamageUniqueDescentDagger1", 0, 3), DescentRange("LocalAddedPhysicalDamageUniqueDescentDagger1", 1, 7)]),
+        ["Splinter of the Moon"] = ([DescentGemLevel], [DescentRange("SpellDamageUniqueDescentWand1", 0, 30), DescentRange("IncreasedCastSpeedUniqueDescentWand1", 0, 15)]),
+        ["Vestige of Divinity"] = ([DescentGemLevel], [DescentRange("LocalAddedPhysicalDamageUniqueDescentStaff1", 0, 5), DescentRange("LocalAddedPhysicalDamageUniqueDescentStaff1", 1, 9)]),
+        ["Thunder of the Dawn"] = ([DescentGemLevel], [DescentRange("LocalAddedLightningDamageUniqueDescentTwoHandSword1_", 0, 2), DescentRange("LocalAddedLightningDamageUniqueDescentTwoHandSword1_", 1, 16)]),
+        ["Relic of the Cycle"] = ([DescentGemLevel, "LocalAddedPhysicalDamageUniqueDescentOneHandSword1"], [DescentRange("LocalAddedPhysicalDamageUniqueDescentOneHandSword1", 0, 2), DescentRange("LocalAddedPhysicalDamageUniqueDescentOneHandSword1", 1, 5)]),
+        ["Scar of Fate"] = ([DescentGemLevel], [DescentRange("LocalAddedPhysicalDamageUniqueDescentClaw1", 0, 4), DescentRange("LocalAddedPhysicalDamageUniqueDescentClaw1", 1, 9)]),
+        ["Tear of Entropy"] = ([], [DescentRange("IncreasedLifeUniqueDescentHelmet1", 0, 30)]),
+        ["Remnant of Empires"] = ([], [DescentRange("IncreasedLifeUniqueDescentShield1", 0, 30)]),
+        ["Chains of Time"] = (["IncreasedLifeUniqueRing1"], [DescentRange("IncreasedLifeUniqueRing1", 0, 20)]),
+        ["Slivers of Providence"] = ([], [DescentRange("AllResistancesDescentUniqueQuiver1", 0, 15)]),
+    };
+
     // The 3 in each class's starting chest; the other 10 drop one per boss chest at Depth 3, 6, 9 ... (new heights).
     static readonly string[][] ClassUniques =
     [
