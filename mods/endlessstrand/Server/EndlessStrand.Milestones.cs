@@ -155,14 +155,32 @@ public sealed partial class EndlessStrandMod
     {
         // Every crafting bench recipe from the start (design, Dec 10): no plaques to hunt in a Strand-only league. Unlocks are
         // league quest flags (core BenchCrafting.UnlockFlags); the recipes' own item level rules are unchanged. Checked on
-        // each hideout entry, so new characters, prestige resets and older characters all get them once.
-        GameEvents.PlayerEntered.Add(id, async player =>
+        // every area entry, so new characters, prestige resets and older characters all get them once. Written silently (saved,
+        // no flag packet): a live flag update makes the client show one "recipe unlocked" pop-up per recipe, while the next
+        // area's player record (Player.cs: LeagueQuestFlags) carries them quietly. A new character is in the Strand first, so
+        // its hideout already has every recipe.
+        GameEvents.PlayerEntered.Add(id, player =>
         {
-            if (!Game.OwnHideout(player) || Program.Bench is null) return;
+            if (Program.Bench is null || Game.HardcoreProgressBlocked(player)) return Task.CompletedTask;
             var missing = Program.Bench.UnlockFlags.Where(f => !player.Character.LeagueQuestFlags.Contains(f)).ToList();
-            if (missing.Count == 0) return;
-            await Game.SetLeagueQuestFlags(player, missing);
-            _mod.Log($"endlessstrand {Name(player)}: crafting bench: {missing.Count} recipe(s) unlocked");
+            if (missing.Count == 0) return Task.CompletedTask;
+            Game.PersonalStashOf(player).ChangeLeagueQuestFlags(missing);
+            player.Character.LeagueQuestFlags.UnionWith(missing);
+            _mod.Log($"endlessstrand {Name(player)}: crafting bench: {missing.Count} recipe(s) unlocked (silent)");
+            return Task.CompletedTask;
+        });
+
+        // The client shows a "recipe unlocked" pop-up for every league flag that is new since its last player record, even when
+        // the flags only arrive with the next area (tested Dec 12: 130 pop-ups at the first hideout). Flags it already has at
+        // its first area never pop (logging in with them is silent), so a new character gets them in its league stash here,
+        // before Auth assigns its first area. The area-entry write above stays for older characters and prestige resets.
+        GameEvents.CharacterCreated.Add(id, ctx =>
+        {
+            if (Program.Bench is null) return Task.CompletedTask;
+            string account = string.IsNullOrWhiteSpace(ctx.Account) ? ctx.Name : ctx.Account;
+            if (AccountStash.For(AccountStash.Key(account, ctx.League), Program.Items).ChangeLeagueQuestFlags(Program.Bench.UnlockFlags))
+                _mod.Log($"endlessstrand {ctx.Name}: crafting bench: every recipe unlocked at character creation");
+            return Task.CompletedTask;
         });
 
         // Quest gem rewards at hideout Lilly: every campaign quest that rewards gems (the starting chest has a1q1's), unlocked
