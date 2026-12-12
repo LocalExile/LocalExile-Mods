@@ -106,7 +106,8 @@ public sealed class AfflictionRelicsMod : IMod
     public static readonly string[] PrimalistFlags =
         ["AzmeriArePrimalist", "PrimalistPassivePoints1", "PrimalistPassivePoints2", "PrimalistPassivePoints3", "PrimalistPassivePoints4"];
 
-    /// <summary>The other Wildwood classes' class flags: one Azmeri class at a time.</summary>
+    /// <summary>The other Wildwood classes' class flags (gm-commands' /descendancy sets them). The mod only reads them:
+    /// /wildwood refuses while one is on, as the client's handling of two Azmeri classes at once is unknown.</summary>
     static readonly string[] OtherWildwoodClassFlags = ["AzmeriAreWarden", "AzmeriAreVoodooShaman"];
 
     static byte PrimalistRow() =>
@@ -131,8 +132,14 @@ public sealed class AfflictionRelicsMod : IMod
                 "then /wildwood again (the Primalist takes its place).");
             return;
         }
-        string[] stale = [.. OtherWildwoodClassFlags.Where(player.Character.HasQuestFlag)];
-        if (stale.Length > 0) await Game.SetQuestFlags(player, stale, on: false);
+        if (OtherWildwoodClassFlags.Any(player.Character.HasQuestFlag))
+        {
+            await player.Commands!.Reply("This character has another Wildwood class (Warden or Voodoo Shaman). Clear it first " +
+                "(gm-commands: /descendancy none), then /wildwood again. Nothing was changed.");
+            return;
+        }
+        // Only the Primalist's own flags: closing the selector, or /wildwood remove, leaves the character as it was apart
+        // from the Primalist.
         await Game.SetQuestFlags(player, PrimalistFlags);
         await Game.OpenDescendancySelector(player, row);
         await player.Commands!.Reply("Choose the Wildwood Primalist in the window that opened. The area reloads with its tree: " +
@@ -148,6 +155,9 @@ public sealed class AfflictionRelicsMod : IMod
             await player.Commands!.Reply("You are not a Wildwood Primalist.");
             return;
         }
+        // Row 0 (no second layer): Game.SelectDescendancy takes only an offered row, so clearing the layer goes through
+        // SelectDescendancyForDevelopment, as gm-commands' /descendancy none does. Stopped after this line, the character
+        // has no layer and keeps the Primalist flags: /wildwood offers it again.
         Game.SelectDescendancyForDevelopment(player, 0);
         await Game.SetQuestFlags(player, PrimalistFlags, on: false);
         await player.Commands!.Reply("You left the Wildwood Primalist. Reloading the area.");
@@ -161,7 +171,7 @@ public sealed class AfflictionRelicsMod : IMod
         {
             EncounterOnly = false,
             JewelLimit = 1,
-            MinDropLevel = choices.TwwtMinAreaLevel > 0 ? choices.TwwtMinAreaLevel : stock?.MinDropLevel,
+            MinDropLevel = choices.TwwtMinAreaLevel > 0 ? choices.TwwtMinAreaLevel : stock is null ? TwwtGameDataFloor : stock.MinDropLevel,
         };
 
     /// <summary>Charm modifiers (Mods.dat domain 35) are the pool of both charms and That Which Was Taken.</summary>
@@ -227,6 +237,8 @@ public sealed class AfflictionRelicsMod : IMod
 
     /// <summary>A charm rolled magic: one modifier (the server's own charm rule, as in Affliction), or with
     /// <paramref name="twoModifiers"/> one or two, half each, as a magic item's affix count.</summary>
+    /// <remarks>The shape (count, 1) is ItemRolls' fixed affix plan: that many modifiers, at most one prefix and one
+    /// suffix. The hooks pass Random.Shared; tests pass their own seeded Random.</remarks>
     public static Item MagicCharm(Item charm, ItemRolls rolls, Random rng, bool twoModifiers = true) =>
         (twoModifiers ? rolls.Roll(charm, ItemRarity.Magic, rng, (rng.Next(1, 3), 1)) : rolls.Roll(charm, ItemRarity.Magic, rng))
             with { Identified = false };

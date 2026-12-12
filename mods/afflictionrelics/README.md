@@ -21,9 +21,12 @@ Was Taken is encounter-only again and charms stop dropping (items already found 
 - `/afflictionrelics`: what is on, and That Which Was Taken's weight and whether it can drop at the current area level.
 - `/wildwood`: unlocks the Wildwood Primalist for the character (its Azmeri class flag and its four point flags) and opens
   the game's own Descendancy class selector on it. After the area reloads, its tree has eight points of its own; the
-  three Charm Sockets take all eight. It takes the place of a Bloodline (one second ascendancy layer). The choice is the
+  three Charm Sockets take all eight. It takes the place of a Bloodline (one second ascendancy layer). Only the
+  Primalist's own flags are set. A character with another Wildwood class's flag (Warden or Voodoo Shaman, which
+  gm-commands' `/descendancy` gives) is refused until that class is cleared (`/descendancy none`). The choice is the
   character's and stays when the mod is off.
-- `/wildwood remove`: leaves the Wildwood Primalist (its passives go; charms in its sockets go back to the inventory).
+- `/wildwood remove`: leaves the Wildwood Primalist (its passives go; charms in its sockets go back to the inventory) and
+  takes its flags off again.
 
 ## Settings
 
@@ -37,7 +40,7 @@ Was Taken is encounter-only again and charms stop dropping (items already found 
 | `charmDropRate` | `0.002` | chance per kill (times its item quantity), chest or strongbox |
 | `charmMinAreaLevel` | `0` | 0: everywhere; 68: maps only |
 | `charmTwoModifiers` | `true` | **mod addition**: charms drop with one or two modifiers; off: one, as in Affliction |
-| `excludeInertModifiers` | `true` | the 9 charm modifiers whose stats the server does not implement yet (6 stats: Banner, Maim vs Blinded, Berserker rage, …) never roll on new charms, That Which Was Taken or with currency; items that have one keep it. Checked against LocalExile 0.7.3-beta and its main branch of 2026-12-11 |
+| `excludeInertModifiers` | `true` | the 9 charm modifiers whose stats the server does not implement yet (6 stats: Banner, Maim vs Blinded, Berserker rage, …) never roll on new charms, That Which Was Taken or with currency; items that have one keep it. Checked against LocalExile 0.7.3-beta and its main branch of 2026-12-11: four more charm modifiers (flask charges from enemies with ailments, Guardian's no charges, Link beam ailments, corpse life) roll and work from the LocalExile release after 0.7.3-beta; on 0.7.3-beta they roll but do nothing yet |
 
 Neither changes how many uniques drop. Item Quantity raises the charm chance from kills; Item Rarity does not touch charms
 (they are always magic).
