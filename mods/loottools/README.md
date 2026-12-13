@@ -15,15 +15,17 @@ Filter-aware **Loot Magnet**, **AoE Pickup**, atomic **Ground Loot Merger**, and
    - Groups nearby compatible partial ground stacks by strict item identity and ownership (never merging private items into shared piles or across owners).
    - Atomically claims every pile in a group before summing so concurrent pickups never duplicate items, then re-emits minimal consolidated stacks (`justDropped: false`).
    - Supports optional throttled `AreaTick` auto-merge (`/loottools automerge [on|off]` or panel checkbox).
-4. **Quick Item Filter Reload & Status (`Alt+F` / `LootToolsPanel.ui`)**
+4. **Quick Item Filter Reload & Status (`Alt+F` / Loot Tools panel)**
    - Reloads the active local `.filter` file on demand via `game.ItemFilter.Reload()` and displays the active filter filename, current area, and nearby filter-visible ground item count in the Loot Tools panel (`Alt+L`).
 
 ## Optional LECE Client Plugin
 
 This is a **dual mod** for LECE, the LocalExile Client Extender (`nativeClient.required = false`, zero `rawAccess` required):
 
-- **With LECE 1.2.3 or later (`Client/` → `loottools.Client.dll` + `client-assets/`):**
-  - Adds compact **Magnet**, **Pickup**, **Merge**, **Filter**, and **Loot Tools** toolbar buttons to `ScreenSlot.HudTopRight`, plus the native `LootToolsPanel.ui` settings & status panel.
+- **With LECE 1.5.0 or later (`Client/` → `loottools.Client.dll`):**
+  - Adds **Magnet**, **Pickup**, **Merge**, **Filter**, and **Loot Tools** toolbar buttons to `ScreenSlot.HudTopRight`.
+  - The settings panel uses the LECE overlay on DirectX 12 or Vulkan. Close it with **Close**, the title-bar **X**, or `Alt+L`.
+  - **Apply Settings** applies the panel's radius and merge choices. Use Waypoint to change startup defaults.
   - Registers centralized keybinds (automatically ignored while typing in chat or text inputs):
 
 | Keybind | Action |
@@ -64,4 +66,4 @@ Editable in Waypoint or `data/mods/loottools.json`:
 
 ## Compatibility
 
-Works with LocalExile **0.7.1-beta** (zero server modifications required). For filter-aware magnet/pickup, HUD toolbar controls, keybinds, and quick item filter reload, enable LECE (`LocalExile.Client.Sdk >=1.2.3 <2.0.0`).
+Works with LocalExile **0.7.1-beta** or later releases listed in the manifest. For filter-aware magnet/pickup, HUD toolbar controls, keybinds, and quick item filter reload, enable LECE (`LocalExile.Client.Sdk >=1.5.0 <2.0.0`).
