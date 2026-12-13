@@ -1,0 +1,18 @@
+{
+  "id": "aetherdeck",
+  "name": "Aether Deck",
+  "description": "Deckbuilding over maps: collect Arcane Cards, build a 15-20 card deck, draw a hand per map and play up to 3 cards (budgeted by Aether) that reshape the map's loot, monsters and risks, with suit, position and retrigger synergies.",
+  "author": "Rap-Git00",
+  "version": "0.1.0",
+  "compatibleClientVersions": [
+    "0.7.2-beta",
+    "0.7.3-beta",
+    "0.8.0-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": false
+}

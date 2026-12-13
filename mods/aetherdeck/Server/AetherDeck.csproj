@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Aether Deck: deckbuilding cards played into maps (README.md). Everything else is in Directory.Build.props. -->
+
+</Project>

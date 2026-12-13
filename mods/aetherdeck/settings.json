@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "settings": {
+    "aetherPerMap": {
+      "type": "integer", "default": 3, "min": 1, "max": 10,
+      "label": "Aether per map",
+      "description": "How much Aether you can spend on cards played into one map. Glass Cannon and Void Bargain generate extra Aether on top of this."
+    },
+    "cardDropChance": {
+      "type": "number", "default": 1, "min": 0, "max": 10, "format": "multiplier",
+      "label": "Card drop chance",
+      "description": "Multiplier on the chance for a killed monster in a map to drop a random Arcane Card into your collection. 0 turns card drops off (you keep your starter deck)."
+    },
+    "resonanceEnabled": {
+      "type": "bool", "default": true,
+      "label": "Suit resonance",
+      "description": "Playing three cards of the same suit in one map grants that suit's resonance bonus."
+    }
+  }
+}
