@@ -292,7 +292,7 @@ public sealed class ExpandedCurrenciesMod : IMod, IDisposable
             return ("Omens", 1500);
         if (id.Contains("Tattoo", StringComparison.OrdinalIgnoreCase))
             return ("Tattoos", 1600);
-        if (id.StartsWith("Metadata/Items/Currency/LocalExile", StringComparison.OrdinalIgnoreCase))
+        if (IsModCurrencyId(id))
             return ("Mod Orbs", 500);
         if (id.StartsWith("Metadata/Items/Currency/SentinelCurrency", StringComparison.OrdinalIgnoreCase)
             || id.StartsWith("Metadata/Items/Currency/ReflectiveMist", StringComparison.OrdinalIgnoreCase)
@@ -303,6 +303,28 @@ public sealed class ExpandedCurrenciesMod : IMod, IDisposable
             return ("Special", 1200);
         return ("Special", 1250);
     }
+
+    static bool IsModCurrencyId(string id) =>
+        id.StartsWith("Metadata/Items/Currency/LocalExile", StringComparison.OrdinalIgnoreCase)
+        || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase);
+
+    static string ExtractModId(string id)
+    {
+        const string modsPrefix = "Metadata/Items/Currency/Mods/";
+        if (id.StartsWith(modsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            int slash = id.IndexOf('/', modsPrefix.Length);
+            if (slash > modsPrefix.Length)
+                return id[modsPrefix.Length..slash];
+        }
+        return "mod";
+    }
+
+    static bool IsNonFungibleModCurrency(ItemCatalog.BaseType bt) =>
+        NonFungibleCurrencyIds.Contains(bt.Id)
+        || bt.Id.EndsWith("Test", StringComparison.OrdinalIgnoreCase)
+        || bt.MaxStack <= 1
+        || bt.Components.Any(c => string.Equals(c, "Mods", StringComparison.OrdinalIgnoreCase));
 
     static bool IsExcludedVanillaId(string id, string name)
     {
@@ -385,16 +407,16 @@ public sealed class ExpandedCurrenciesMod : IMod, IDisposable
             AddModMap(SharedModMap(ModsMapKey));
             AddModMap(SharedModMap(LegacyModsMapKey));
 
-            // 2. Any other LocalExile custom stackable currencies + unspecialized vanilla currencies.
+            // 2. Any other custom mod stackable currencies + unspecialized vanilla currencies.
             foreach (var bt in catalog.All)
             {
                 if (!bt.Supported || byId.ContainsKey(bt.Id)) continue;
                 if (bt.Width != 1 || bt.Height != 1) continue;
-                if (bt.Id.StartsWith("Metadata/Items/Currency/LocalExile", StringComparison.OrdinalIgnoreCase))
+                if (IsModCurrencyId(bt.Id))
                 {
-                    if (NonFungibleCurrencyIds.Contains(bt.Id) || bt.Id.EndsWith("Test", StringComparison.OrdinalIgnoreCase))
+                    if (IsNonFungibleModCurrency(bt))
                         continue;
-                    AddSlot(bt, "mod", bt.Name, "Mod Orbs", "", 500);
+                    AddSlot(bt, ExtractModId(bt.Id), bt.Name, "Mod Orbs", "", 500);
                     continue;
                 }
 

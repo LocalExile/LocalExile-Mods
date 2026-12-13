@@ -61,6 +61,7 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
     // Built and used on the game thread. LECE owns the tables and indexes BaseItemTypes by Id.
     IDatTable? _baseTypes;
     IDatTable? _currencyItems;
+    IDatTable? _visuals;
     Dictionary<ulong, string> _descriptions = [];
     bool _isZh;
     bool _currencyTabVisible;
@@ -230,7 +231,7 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
         _btnParentHandle = 0;
         ReplaceReg(ref _btnFileReg, null);
         _ctx = null;
-        _baseTypes = _currencyItems = null;
+        _baseTypes = _currencyItems = _visuals = null;
         _descriptions = [];
         _filteredScratch.Clear();
         _isZh = _currencyTabVisible = _refreshLocalization = false;
@@ -1273,10 +1274,17 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
             catch (Exception) { return null; }
         }
 
-        return Probe("CurrencyRerollRare")
-                is "混沌石" or "混沌宝珠" or "混沌寶珠"
-            || Probe("CurrencyIdentification")
-                is "知识卷轴" or "知識卷軸" or "智慧卷軸" or "智慧卷轴";
+        static bool MatchesAny(string? value, params string[] tokens)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            for (int i = 0; i < tokens.Length; i++)
+                if (value.Contains(tokens[i], StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        // Support plain Chinese ("混沌石") and bilingual patches ("混沌石(Chaos Orb)", "Chaos Orb (混沌石)", etc.).
+        return MatchesAny(Probe("CurrencyRerollRare"), "混沌石", "混沌宝珠", "混沌寶珠")
+            || MatchesAny(Probe("CurrencyIdentification"), "知识卷轴", "知識卷軸", "智慧卷軸", "智慧卷轴");
     }
 
     void RefreshLocalization()
@@ -1284,6 +1292,7 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
         if (_unloading || _ctx is not { } ctx) return;
         IDatTable? items = null;
         IDatTable? currencies = null;
+        IDatTable? visuals = null;
         bool zh = false;
         Dictionary<ulong, string> descriptions = [];
         try
@@ -1299,12 +1308,14 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
                 if (currencies is not null)
                     descriptions = ReferenceEquals(currencies, _currencyItems)
                         ? _descriptions : ReadDescriptions(currencies);
+                visuals = tables.GetTable("ItemVisualIdentity", language);
             }
         }
         catch (Exception ex)
         {
             // Keep names available even if CurrencyItems failed. Retry on the next open.
             currencies = null;
+            visuals = null;
             descriptions = [];
             ctx.Logger.Warn($"expandedcurrencies: client localization unavailable: {ex.Message}");
         }
@@ -1312,6 +1323,7 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
         if (_unloading || _ctx != ctx) return;
         _baseTypes = items;
         _currencyItems = currencies;
+        _visuals = visuals;
         _descriptions = descriptions;
         if (_isZh != zh && _panelWindow is not null)
             ClosePanel(); // Static labels and control widths belong to the previous language.
@@ -1343,27 +1355,46 @@ public sealed class ExpandedCurrenciesClientMod : IClientMod
         return text.Length == 0 ? null : text;
     }
 
+    static bool IsCustomModCurrencyPath(string id) =>
+        id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)
+        || id.StartsWith("Metadata/Items/Currency/LocalExile", StringComparison.OrdinalIgnoreCase);
+
     DisplaySlot MakeDisplaySlot(ExpandedSlotMeta s, long count)
     {
         string rawName = string.IsNullOrWhiteSpace(s.Name) ? s.Id : s.Name;
         string rawDesc = s.Desc ?? "";
         string name = rawName, desc = rawDesc;
-        // A registered mod may override a stock base type with its own name and effect.
-        if (string.Equals(s.Mod, "vanilla", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(s.Mod, "saved", StringComparison.OrdinalIgnoreCase))
+        string icon = s.Icon ?? "";
+        // A registered mod may override a stock base type with its own name and effect;
+        // custom mod currency paths (Mods/<modId>/ or LocalExile*) have their own datpatch rows.
+        bool localizeFromClient = string.Equals(s.Mod, "vanilla", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(s.Mod, "saved", StringComparison.OrdinalIgnoreCase)
+            || IsCustomModCurrencyPath(s.Id);
+        if (localizeFromClient || string.IsNullOrWhiteSpace(icon))
         {
             try
             {
                 if (_baseTypes?.FindById(s.Id) is { } row)
                 {
-                    if (_descriptions.TryGetValue((ulong)row.RowIndex, out string? localized))
-                        desc = localized;
-                    name = CleanText(row.GetString("Name")) ?? rawName;
+                    if (localizeFromClient)
+                    {
+                        if (_descriptions.TryGetValue((ulong)row.RowIndex, out string? localized))
+                            desc = localized;
+                        name = CleanText(row.GetString("Name")) ?? rawName;
+                    }
+                    if (string.IsNullOrWhiteSpace(icon)
+                        && _visuals is not null
+                        && row.GetForeignRow("ItemVisualIdentity") is ulong visIndex
+                        && visIndex < (ulong)_visuals.RowCount)
+                    {
+                        string? dds = CleanText(_visuals.GetRow((int)visIndex)?.GetString("DDSFile"));
+                        if (dds is not null) icon = dds;
+                    }
                 }
             }
             catch (Exception) { /* Fall back to the synced fields for this item. */ }
         }
-        return new DisplaySlot(s.Id, name, s.Cat ?? "", s.Mod ?? "", s.Icon ?? "", desc,
+        return new DisplaySlot(s.Id, name, s.Cat ?? "", s.Mod ?? "", icon, desc,
             s.MaxStack, count, rawName, rawDesc);
     }
 
