@@ -1,9 +1,9 @@
 {
   "id": "wasd",
   "name": "WASD Movement",
-  "description": "Mouse-free WASD movement for Lockstep and Predictive, with optional PoE2-style cursor facing, so the cursor stays free to aim skills while you move.",
+  "description": "Experimental: mouse-free WASD movement for Lockstep and Predictive, with optional PoE2-style cursor facing, so the cursor stays free to aim skills while you move.",
   "author": "Tippz",
-  "version": "1.0.0",
+  "version": "0.9.0",
   "compatibleClientVersions": [
     "0.8.0-beta"
   ],

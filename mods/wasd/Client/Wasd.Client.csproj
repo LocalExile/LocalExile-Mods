@@ -48,6 +48,7 @@
     <!-- Copy mod.json and icon.png alongside wasd.Client.dll for the LECE ClientModLoader. -->
     <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\icon.png" Link="icon.png" Condition="Exists('..\icon.png')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\settings.json" Link="settings.json" Condition="Exists('..\settings.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "settings": {
+    "faceCursor": {
+      "type": "bool",
+      "default": false,
+      "label": "Face the cursor",
+      "description": "PoE2-style: in WASD mode your character turns to face the cursor while standing and walking. Visual only; skills still aim where the game aims them.",
+      "applies": "now"
+    },
+    "skillKeyOnF": {
+      "type": "bool",
+      "default": false,
+      "label": "Move the W skill key to F",
+      "description": "In WASD mode the skill bound to W moves to F (and whatever was on F moves to W). Switching to Click to Move, turning this off, or disabling the mod puts it back.",
+      "applies": "now"
+    }
+  }
+}

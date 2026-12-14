@@ -15,9 +15,9 @@ public sealed class WasdSettings
     public int UpdateIntervalMs { get; set; } = 30;
 
     /// <summary>PoE2-style: the idle character turns to face the cursor (client-side only).</summary>
-    public bool FaceCursor { get; set; } = true;
+    public bool FaceCursor { get; set; }
     /// <summary>In WASD mode the game's W skill-bar key is rebound to F (W is movement); back to W in Click to Move.</summary>
-    public bool SkillKeyOnF { get; set; } = true;
+    public bool SkillKeyOnF { get; set; }
     /// <summary>Actions this mod moved from W to F, so only those go back.</summary>
     public List<int> SkillKeyMovedActions { get; set; } = new();
     /// <summary>Actions that held F and were swapped onto W, so they go back to F.</summary>
@@ -92,6 +92,9 @@ public sealed class WasdClientMod : IClientMod
     bool _wDown, _aDown, _sDown, _dDown;
     SkillKeySwap? _skillKeys;
     bool? _skillKeysOnF;
+    // Set when the Mod Configuration Menu (or anything else) changes the settings file; applied on the next frame.
+    volatile bool _settingsChanged;
+    bool _facingFailed;
     bool _wSuppressed, _aSuppressed, _sSuppressed, _dSuppressed;
     bool _lmbSuppressed;
     bool _canCancelDoubleClick;
@@ -183,6 +186,11 @@ public sealed class WasdClientMod : IClientMod
         var game = context.Game;
         _skillKeys = SkillKeySwap.TryCreate(context.Logger, context.Addresses.ImageBase);
         _facing = new CursorFacing(context.Logger, _settings, SaveSettings, context.Addresses.ImageBase, context.Addresses.BuildVersion);
+
+        // The two toggles in settings.json show in the client's Mod Configuration Menu and apply live.
+        Action onSettingsChanged = () => _settingsChanged = true;
+        context.Settings.Changed += onSettingsChanged;
+        context.TrackDisposable(new CallbackDisposable(() => context.Settings.Changed -= onSettingsChanged));
 
         // Register rebindable toggle keybind (default F7) in Options > Input.
         context.TrackDisposable(game.Input.Keybinds.Register(
@@ -533,6 +541,11 @@ public sealed class WasdClientMod : IClientMod
         _frame++;
         _sinceLastSend += delta;
         _sinceSuppressedLmb += delta;
+        if (_settingsChanged)
+        {
+            _settingsChanged = false;
+            ApplyMenuSettings();
+        }
         SyncSkillKey();
 
         if (_pendingInputPanelPtr != IntPtr.Zero)
@@ -585,7 +598,7 @@ public sealed class WasdClientMod : IClientMod
 
     void UpdateFacing(IGameServices game, double dt)
     {
-        if (_facing is null || !_settings.FaceCursor) return;
+        if (_facing is null || !_settings.FaceCursor || _facingFailed) return;
         if (!game.Screens.IsInGame || LocalPlayer(game) is not { } player) return;
 
         ReadActor(game, out bool executing, out bool actorMoving);
@@ -611,7 +624,8 @@ public sealed class WasdClientMod : IClientMod
         catch (Exception ex)
         {
             // Never let a cosmetic feature take the mod down: switch it off for this session.
-            _settings.FaceCursor = false;
+            _facingFailed = true;
+            _facing.Release();
             _ctx?.Logger.Warn($"Cursor facing disabled after an error: {ex.Message}");
         }
     }
@@ -1036,6 +1050,41 @@ public sealed class WasdClientMod : IClientMod
             case VkD: was = _dSuppressed; _dSuppressed = false; return was;
             default: return false;
         }
+    }
+
+    /// <summary>
+    /// Picks up the menu toggles from the settings file (game thread). Only the toggles are taken: the swap
+    /// bookkeeping stays the in-memory copy, so a "Reset to defaults" in the menu can't lose which actions to put back.
+    /// </summary>
+    void ApplyMenuSettings()
+    {
+        if (_ctx is null) return;
+        WasdSettings file;
+        try { file = _ctx.Settings.Load<WasdSettings>(); }
+        catch (Exception ex)
+        {
+            _ctx.Logger.Warn($"WASD: could not read changed settings: {ex.Message}");
+            return;
+        }
+
+        if (file.FaceCursor != _settings.FaceCursor)
+        {
+            _settings.FaceCursor = file.FaceCursor;
+            if (!file.FaceCursor) _facing?.Release();
+            _ctx.Logger.Info($"WASD: cursor facing {(file.FaceCursor ? "on" : "off")}.");
+        }
+        if (file.SkillKeyOnF != _settings.SkillKeyOnF)
+        {
+            _settings.SkillKeyOnF = file.SkillKeyOnF;
+            _ctx.Logger.Info($"WASD: skill key on F {(file.SkillKeyOnF ? "on" : "off")}.");
+        }
+
+        // A reset wipes the bookkeeping from the file; write the in-memory copy back (this raises Changed once more,
+        // which then finds nothing to do).
+        if (!file.SkillKeyMovedActions.SequenceEqual(_settings.SkillKeyMovedActions)
+            || !file.SkillKeyDisplacedActions.SequenceEqual(_settings.SkillKeyDisplacedActions)
+            || file.Enabled != _settings.Enabled)
+            SaveSettings();
     }
 
     /// <summary>Keeps the game's skill-bar key off W while WASD is on (game thread).</summary>
