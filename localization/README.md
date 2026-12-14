@@ -2,7 +2,7 @@
 
 [waypoint.json](waypoint.json) supplies Simplified Chinese and Russian translations
 for English text missing from [Waypoint](https://github.com/LocalExile/Waypoint)
-at revision `8fa51d0`. It covers mod names and descriptions, league text, setting
+at revision `28200dc`. It covers mod names and descriptions, league text, setting
 labels, descriptions, units and choices. Entries already shipped by Waypoint are
 omitted. Identical English text uses one translation across mods.
 
