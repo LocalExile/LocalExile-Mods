@@ -15,7 +15,7 @@ public sealed class WasdSettings
     public int UpdateIntervalMs { get; set; } = 30;
 
     /// <summary>PoE2-style: the idle character turns to face the cursor (client-side only).</summary>
-    public bool FaceCursor { get; set; }
+    public bool FaceCursor { get; set; } = true;
     /// <summary>In WASD mode the game's W skill-bar key is rebound to F (W is movement); back to W in Click to Move.</summary>
     public bool SkillKeyOnF { get; set; }
     /// <summary>Actions this mod moved from W to F, so only those go back.</summary>

@@ -3,7 +3,7 @@
   "settings": {
     "faceCursor": {
       "type": "bool",
-      "default": false,
+      "default": true,
       "label": "Face the cursor",
       "description": "PoE2-style: in WASD mode your character turns to face the cursor while standing and walking. Visual only; skills still aim where the game aims them.",
       "applies": "now"
