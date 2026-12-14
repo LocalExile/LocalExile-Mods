@@ -53,7 +53,7 @@
         "markup": {
           "type": "bool",
           "default": false,
-          "label": "Allow < > { }",
+          "label": "Allow angle brackets and braces",
           "description": "The game's text markup characters. Off: they are taken out of a name.",
           "advanced": true,
           "applies": "now"
