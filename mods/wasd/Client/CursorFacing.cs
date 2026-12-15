@@ -29,6 +29,9 @@ internal sealed unsafe class CursorFacing
     const double YawOffset = Math.PI / 2;     // yaw = atan2(dy, dx) + π/2 (measured, exact)
     const double MinCursorPixels = 28.0;      // dead zone around the character
     const double RefindCooldownSec = 0.5;     // never scan memory more than twice a second
+    // VirtualQuery is a kernel call that costs ~100 us in a game this size; a bound entity's components live as long
+    // as the entity, so their pages are re-checked a few times a second instead of on every frame.
+    const double RecheckSec = 0.25;
 
     // 3.29.3c (build 327984) layout: Positioned vtable (Agents/docs/re/010-live-login-to-instance.md) and the turning
     // component's vtable and yaw-pair offset (found with the facing probe). Trusted only on that build; any other
@@ -48,6 +51,8 @@ internal sealed unsafe class CursorFacing
     IntPtr _positioned;
     IntPtr _turnerYaw;                        // address of the first of the two yaw floats
     double _sinceRefind = RefindCooldownSec;
+    double _sinceRecheck;
+    bool _pagesOk;
     bool _reportedMissingTurner;
     bool _reportedAmbiguous;
 
@@ -66,6 +71,7 @@ internal sealed unsafe class CursorFacing
         _positioned = IntPtr.Zero;
         _turnerYaw = IntPtr.Zero;
         _sinceRefind = RefindCooldownSec;
+        _pagesOk = false;
     }
 
     /// <summary>Turns the idle player toward the cursor. Returns true when it wrote a yaw this frame.</summary>
@@ -105,7 +111,7 @@ internal sealed unsafe class CursorFacing
             return true;
         }
 
-        if (!TurnerPlausible(_turnerYaw)) return false; // skip this frame, keep the binding
+        if (!TurnerValuesPlausible(_turnerYaw)) return false; // skip this frame, keep the binding
         float* first = (float*)_turnerYaw;
         float* second = first + 1;
         if (!_hasShown)
@@ -128,6 +134,7 @@ internal sealed unsafe class CursorFacing
     bool Resolve(WorldEntitySnapshot player, double dt)
     {
         _sinceRefind += dt;
+        _sinceRecheck += dt;
         IntPtr entity = player.EntityHandle;
         if (entity == IntPtr.Zero) return false;
 
@@ -139,13 +146,20 @@ internal sealed unsafe class CursorFacing
             if (_turnerYaw == IntPtr.Zero && _sinceRefind >= RefindCooldownSec)
             {
                 _sinceRefind = 0;
-                if (TryReadComponents(entity, out var again)) FindTurner(again);
+                if (TryReadComponents(entity, out var again)) { FindTurner(again); _pagesOk = false; }
             }
-            return Mem.IsReadable(_positioned + RotationOffset, 4);
+            if (!_pagesOk || _sinceRecheck >= RecheckSec)
+            {
+                _sinceRecheck = 0;
+                _pagesOk = Mem.IsReadable(_positioned + RotationOffset, 4)
+                    && (_turnerYaw == IntPtr.Zero || Mem.IsReadable(_turnerYaw, 8));
+            }
+            return _pagesOk;
         }
 
         _positioned = IntPtr.Zero;
         _turnerYaw = IntPtr.Zero;
+        _pagesOk = false;
         _entity = entity;
         if (_sinceRefind < RefindCooldownSec) return false;
         _sinceRefind = 0;
@@ -168,6 +182,8 @@ internal sealed unsafe class CursorFacing
         if (_positioned == IntPtr.Zero) return false;
 
         FindTurner(components);
+        _pagesOk = true; // every pointer above was page-checked as it was found
+        _sinceRecheck = 0;
         return true;
     }
 
@@ -247,9 +263,11 @@ internal sealed unsafe class CursorFacing
     }
 
     // Both turner floats stay angles in [0, 2π).
-    static bool TurnerPlausible(IntPtr yawPair)
+    static bool TurnerPlausible(IntPtr yawPair) => Mem.IsReadable(yawPair, 8) && TurnerValuesPlausible(yawPair);
+
+    // The same check without the page query, for a binding whose pages Resolve checked recently.
+    static bool TurnerValuesPlausible(IntPtr yawPair)
     {
-        if (!Mem.IsReadable(yawPair, 8)) return false;
         float a = *(float*)yawPair, b = *((float*)yawPair + 1);
         return a is >= 0 and < (float)TwoPi + 0.01f && b is >= 0 and < (float)TwoPi + 0.01f;
     }
