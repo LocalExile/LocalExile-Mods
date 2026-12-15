@@ -1,1030 +1,450 @@
 {
-  "0 keeps the game data's own floor (level 20). 68 requires area level 68 or higher. Its modifiers' tiers still follow the item level.": {
-    "zh-CN": "设为 0 时沿用游戏的最低等级 20。设为 68 时仅在 68 级及以上区域掉落。词缀阶级仍取决于物品等级。",
-    "ru": "При 0 сохраняется игровой минимум 20. При 68 требуется область уровня 68 или выше. Ранги свойств по-прежнему зависят от уровня предмета."
-  },
-  "0: charms drop everywhere. 68 requires area level 68 or higher. A charm's modifier tiers follow its item level.": {
-    "zh-CN": "设为 0 时所有区域均可掉落咒语。设为 68 时仅限 68 级及以上区域。咒语词缀阶级取决于物品等级。",
-    "ru": "При 0 обереги выпадают везде, при 68 — только в областях уровня 68 и выше. Ранги свойств зависят от уровня оберега."
-  },
-  "0: no upper bound.": {
-    "zh-CN": "0 表示无上限。",
-    "ru": "При 0 верхней границы нет."
-  },
-  "A Charged Orb used on an item with this many extra implicits replaces one of them (you choose).": {
-    "zh-CN": "对达到此额外固定词缀数量的物品使用充能石时，由你选择一条进行替换。",
-    "ru": "Если на предмете уже столько дополнительных собственных свойств, заряженная сфера заменит одно из них по вашему выбору."
-  },
-  "A Path of Exile 2 style Death Summary for PoE1: after you die, see how much damage you took and how fast, each damage type taken and mitigated with paired DoTs, numbered scrollable attackers, active ailments and debuffs, and the killing blow. Alt+D toggles the panel (LECE); /recap prints it in chat. Lightweight and tested on a live client for performance checks.": {
-    "zh-CN": "为 PoE1 提供类似《流放之路 2》的死亡总结。死亡后可查看承伤总量和速度、各类型伤害的承受量与减免量及对应的持续伤害、可滚动的攻击者编号列表、异常状态、减益和致命一击。按 Alt+D 切换面板（需 LECE），或用 /recap 在聊天中查看。模组轻量，已在实际客户端进行性能测试。",
-    "ru": "Сводка о смерти в стиле Path of Exile 2 для PoE1. Показывает объём и скорость получения урона, полученный и предотвращённый урон каждого типа с соответствующим постепенным уроном, прокручиваемый список нападавших с номерами, состояния, ослабления и смертельный удар. Alt+D открывает и закрывает панель LECE, /recap выводит сводку в чат. Производительность лёгкого мода проверена в игровом клиенте."
-  },
-  "A league with no campaign: one map from level 1 to 100, picks that stack until you die, Pacts, a Forge, Endless runs and Prestige.": {
-    "zh-CN": "无需跑剧情的赛季，从 1 级到 100 级只刷一张地图。选择的加成可叠加至死亡，还有契约、熔炉、无尽挑战和声望系统。",
-    "ru": "Лига без кампании с одной картой с 1-го по 100-й уровень. Выбранные усиления складываются до смерти. Доступны договоры, кузница, бесконечные забеги и престиж."
-  },
-  "A modifier is as likely as the most common unique that has it drops (NoMoreT0's weights included). Off: every one alike.": {
-    "zh-CN": "词缀权重取拥有该词缀的最常见传奇物品的掉落权重，包含 NoMoreT0 的调整。关闭后所有词缀等概率。",
-    "ru": "Вес свойства равен весу самого частого уникального предмета с ним с учётом NoMoreT0. Если выключено, все свойства равновероятны."
-  },
-  "A stored prefix may replace a suffix (or a suffix a prefix) while the item stays within its prefix and suffix caps.": {
-    "zh-CN": "只要不超过物品的前缀和后缀上限，已存储的前缀可替换后缀，后缀也可替换前缀。",
-    "ru": "Сохранённый префикс может заменить суффикс и наоборот, если не превышены пределы префиксов и суффиксов предмета."
-  },
-  "Adds Orb of Siphoning and Charged Orb of Siphoning custom currencies with a native Recombinator-style modifier picker UI to steal an explicit modifier from one Magic or Rare item and imbue it onto another.": {
-    "zh-CN": "新增虹吸石和充能虹吸石，通过类似重组器的原生词缀选择界面，从一件魔法或稀有物品提取一条非固定词缀并赋予另一件物品。",
-    "ru": "Добавляет сферу поглощения и заряженную сферу поглощения. В штатном окне выбора свойств в стиле рекомбинатора можно извлечь явное свойство волшебного или редкого предмета и перенести его на другой."
-  },
-  "Adds an opt-in Skip Campaign toggle to character creation (with LECE) and /skipcampaign fallback so eligible characters start directly in Karui Shores with campaign quest flags, Pantheon gods, Lilly Roth unlocks, passive and refund books, Kitava penalties, waypoints, refund points, and ascendancy trials applied.": {
-    "zh-CN": "创建角色时可勾选跳过剧情（需 LECE），也可使用 /skipcampaign。符合条件的角色直接从卡鲁海岸开始，应用剧情任务标记、万神殿神祇、莉莉·罗斯解锁项、天赋与返还书、奇塔弗惩罚、传送点、返还点和升华试炼进度。",
-    "ru": "Добавляет пропуск кампании при создании персонажа (LECE) и запасную команду /skipcampaign. Подходящий персонаж начинает на Берегу Каруи с отметками заданий, богами Пантеона, доступом к Лилли Рот, книгами умений и возврата, штрафами Китавы, путевыми точками, очками возврата и пройденными испытаниями Восхождения."
-  },
-  "Adds an optional stash action rail, affinity deposits, inventory sorting, bulk sales and upgrades, regex crafting, stack use and Path of Building passive plans.": {
-    "zh-CN": "新增可选仓库侧边操作栏、按归类规则存入、背包整理、批量出售和升级、正则表达式工艺、堆叠使用及 Path of Building 天赋方案。",
-    "ru": "Добавляет боковую панель тайника по желанию, распределение по назначенным секциям, сортировку инвентаря, массовую продажу и улучшение, ремесло по регулярным выражениям, использование стопок и планы пассивных умений Path of Building."
-  },
-  "Adjacency Effect Multiplier": {
-    "zh-CN": "邻接效果倍率",
-    "ru": "Множитель эффекта соседства"
-  },
-  "Affliction Relics": {
-    "zh-CN": "荒林遗物",
-    "ru": "Реликвии Заклятия"
-  },
-  "All of the account's characters in the same league": {
-    "zh-CN": "账号下同一赛季的所有角色共享",
-    "ru": "Все персонажи учётной записи в одной лиге"
-  },
-  "Allow Cross-Item-Class Imbuing": {
-    "zh-CN": "允许跨物品类别赋予词缀",
-    "ru": "Разрешить перенос свойств между классами предметов"
-  },
-  "Allow character edits": {
-    "zh-CN": "允许编辑角色",
-    "ru": "Разрешить изменение персонажа"
-  },
-  "Allow console and help commands": {
-    "zh-CN": "允许控制台和帮助命令",
-    "ru": "Разрешить команды консоли и справки"
-  },
-  "Allow minimap teleport": {
-    "zh-CN": "允许小地图传送",
-    "ru": "Разрешить телепортацию по мини-карте"
-  },
-  "Allow permanent mercenaries to equip identified unique body armour. Existing armour stays active when disabled. Use /merc326 equip without LECE or while you have a temporary recruit.": {
-    "zh-CN": "允许永久佣兵穿戴已鉴定的传奇胸甲。关闭后已装备的胸甲仍生效。没有 LECE 或有临时佣兵时可使用 /merc326 equip。",
-    "ru": "Позволяет постоянным наёмникам носить опознанные уникальные нательные доспехи. После отключения надетые доспехи продолжают действовать. Без LECE или с временным наёмником используйте /merc326 equip."
-  },
-  "Allow slain monsters to drop Filled Coffins with Necropolis crafting mods.": {
-    "zh-CN": "允许被击杀的怪物掉落带有死寂亡城工艺词缀的装有尸体的棺柩。",
-    "ru": "Разрешить выпадение из убитых монстров заполненных гробов с ремесленными свойствами Некрополя."
-  },
-  "Allow world travel and quest actions": {
-    "zh-CN": "允许世界旅行和任务操作",
-    "ru": "Разрешить перемещение по миру и действия с заданиями"
-  },
-  "Allowed accounts (optional CSV)": {
-    "zh-CN": "允许的账号（可选，逗号分隔）",
-    "ru": "Разрешённые учётные записи (необязательно, через запятую)"
-  },
-  "Also pick up the other fragments: Sacrifice and Mortal fragments, Shaper, Elder and Uber Elder fragments, Yriel's Key, crests, emblems, Breachstones, Maven and other invitations, Reliquary Keys, Allflame Embers and Echoes.": {
-    "zh-CN": "也拾取其他碎片，包括奉献和凡人碎片、塑界者、异界尊师和终极尊师碎片、伊瑞的钥匙、徽记、印记、裂隙石、释界及其他邀请函、宝库钥匙、余烬与回响。",
-    "ru": "Также подбирать фрагменты жертвы и смертных, Создателя, Древнего и Убер-Древнего, ключ Ириэля, гербы, эмблемы, камни Разлома, приглашения Мейвен и другие приглашения, ключи от реликвария, угли и отголоски Всепламени."
-  },
-  "Amulets": {
-    "zh-CN": "项链",
-    "ru": "Амулеты"
-  },
-  "An addition by this mod's author, not Affliction's rule. On: a dropped charm is magic with one or two modifiers (one prefix and/or one suffix). Off: one modifier, as in Affliction and the server's own charm rule. Charms already found keep theirs.": {
-    "zh-CN": "这是模组新增的规则。开启后，掉落的魔法咒语可带 1 或 2 条词缀（前缀和后缀各最多 1 条）。关闭后按原赛季及服务器规则只带 1 条。已有咒语不受影响。",
-    "ru": "Дополнение автора мода. Если включено, на выпавшем волшебном обереге бывает одно или два свойства (до одного префикса и одного суффикса). Если выключено, остаётся одно свойство, как в лиге Заклятие и на сервере. Найденные обереги не меняются."
-  },
-  "An endless run of Strand maps from level 1 to 100. Every boss drops a chest.": {
-    "zh-CN": "从 1 级到 100 级不断挑战致命岩滩地图，每个首领都会掉落一个宝箱。",
-    "ru": "Бесконечная серия карт взморья с 1-го по 100-й уровень. Из каждого босса выпадает сундук."
-  },
-  "An item with this many empowered modifiers (Exciting Items' count too) takes no more.": {
-    "zh-CN": "每件物品达到此强化词缀数量后便无法继续添加，惊喜装备强化的词缀也计入。",
-    "ru": "При таком числе усиленных свойств новые добавить нельзя. Учитываются и усиления от мода «Необычные предметы»."
-  },
-  "Applies all Acts 1-10 campaign Book of Skill (+23 passive points) and refund-only Book of Regrets quest flags (Bandits are left open so you can still choose).": {
-    "zh-CN": "应用第 1–10 章所有技能之书（+23 天赋点）及仅奖励返还点的后悔之书任务标记。盗贼任务保持未完成，可自行选择。",
-    "ru": "Устанавливает отметки заданий актов 1–10 для всех книг умений (+23 очка пассивных умений) и книг сожалений, дающих только очки возврата. Выбор в задании разбойников остаётся за вами."
-  },
-  "Applies customizable guaranteed outcomes (Max Level +1, 23% Quality, Vaal variant) when corrupting a Skill Gem with a Vaal Orb.": {
-    "zh-CN": "使用瓦尔宝珠污染技能宝石时，可设置必定获得的结果，包括最高等级 +1、23% 品质和瓦尔版本。",
-    "ru": "Позволяет задать гарантированные результаты осквернения камня умения сферой ваал, включая максимальный уровень +1, качество 23% и версию ваал."
-  },
-  "Apply 30% less Mercenary and Minion Damage to all classes. Turning this off also removes the penalty from Luminaries who allocated Noble Blood.": {
-    "zh-CN": "所有职业的佣兵和召唤物造成的伤害总降 30%。关闭后，已分配贵族血统的光耀者也会移除此惩罚。",
-    "ru": "Наёмники и приспешники всех классов наносят на 30% меньше урона. Отключение снимает штраф и со Светочей с умением «Благородная кровь»."
-  },
-  "At the limit the orb rerolls the percent of one modifier it empowered, from its values before (never stacking).": {
-    "zh-CN": "达到上限后，对一条由强化石强化的词缀按初始数值重骰强化比例，效果不叠加。",
-    "ru": "При достижении предела сфера заново выбирает процент для одного ранее усиленного ею свойства. Расчёт идёт от исходных значений без накопления."
-  },
-  "Auto Identify": {
-    "zh-CN": "自动鉴定",
-    "ru": "Автоматическое опознание"
-  },
-  "Auto-Collect Coffins in Radius": {
-    "zh-CN": "自动收集范围内的棺柩",
-    "ru": "Автосбор гробов в радиусе"
-  },
-  "Auto-Collect Pickup Radius": {
-    "zh-CN": "自动收集半径",
-    "ru": "Радиус автосбора"
-  },
-  "Auto-Collect Toast Duration (sec)": {
-    "zh-CN": "自动收集提示时长（秒）",
-    "ru": "Длительность уведомления об автосборе (с)"
-  },
-  "Auto-loots currency, and optionally divination cards, scarabs and fragments, near you like gold, with an optional delay so you still see the drops land.": {
-    "zh-CN": "像拾取金币一样自动拾取附近的通货，也可选择拾取命运卡、圣甲虫和碎片。可设置延迟，以便先看到物品落地。",
-    "ru": "Автоматически подбирает валюту рядом с вами, как золото. Можно добавить гадальные карты, скарабеев и фрагменты, а также задержку, чтобы успеть увидеть добычу."
-  },
-  "Automatically pick up dropped Filled Coffins within radius around your character directly into the Coffin Locker.": {
-    "zh-CN": "自动拾取角色周围范围内掉落的装有尸体的棺柩，直接存入棺柩储物柜。",
-    "ru": "Автоматически подбирать заполненные гробы рядом с персонажем и отправлять их прямо в хранилище гробов."
-  },
-  "Base Filled Coffin drop chance (%)": {
-    "zh-CN": "装有尸体的棺柩基础掉落几率（%）",
-    "ru": "Базовый шанс выпадения заполненного гроба (%)"
-  },
-  "Base Item Percentile": {
-    "zh-CN": "物品基础防御百分位",
-    "ru": "Процентиль базовой защиты предмета"
-  },
-  "Base percentage chance for a normal monster to drop a Filled Coffin (scaled by monster rarity).": {
-    "zh-CN": "普通怪物掉落装有尸体的棺柩的基础百分比几率，按怪物稀有度调整。",
-    "ru": "Базовый шанс выпадения заполненного гроба из обычного монстра в процентах. Меняется с редкостью монстра."
-  },
-  "Belts": {
-    "zh-CN": "腰带",
-    "ru": "Пояса"
-  },
-  "Besides the jewel unique pool (the weight above, where it is very rare: jewel uniques themselves are), this chance of one from a kill (times its item quantity), chest or strongbox, from its minimum area level. 0.02% is about one in 5,000 kills, one in 500 with Item Quantity x10. 0: only the jewel unique pool.": {
-    "zh-CN": "除了从传奇珠宝池中抽取（见上方权重，传奇珠宝本身就很稀有），达到最低区域等级后，每次击杀（受物品数量加成）、开箱或开启保险箱还有此额外掉落几率。0.02% 约为每 5,000 次击杀掉落 1 颗，物品数量 ×10 时约为每 500 次 1 颗。设为 0 时仅从传奇珠宝池掉落。",
-    "ru": "Уникальные самоцветы сами по себе редки. Помимо обычного розыгрыша по весу выше, начиная с минимального уровня области есть дополнительный шанс при убийстве (с учётом количества предметов), открытии сундука или ларца. При 0.02% это примерно один самоцвет на 5 000 убийств или на 500 при количестве предметов ×10. При 0 действует только обычный розыгрыш."
-  },
-  "Body armours": {
-    "zh-CN": "胸甲",
-    "ru": "Нательные доспехи"
-  },
-  "Both keep the league's tiers by item level (tier 1 from 1, tier 2 from 45, tiers 3 and 4 from 68).": {
-    "zh-CN": "两种模式都按原赛季规则依物品等级开放阶级。1 级起可出现第 1 阶，45 级起第 2 阶，68 级起第 3 和第 4 阶。",
-    "ru": "Оба режима сохраняют зависимость ранга от уровня предмета в лиге. Ранг 1 доступен с уровня 1, ранг 2 — с 45, ранги 3 и 4 — с 68."
-  },
-  "Brings back Affliction's That Which Was Taken and Wildwood charms as natural drops (charm sockets come with the Wildwood Primalist).": {
-    "zh-CN": "让荒林赛季的「被夺走之物」（That Which Was Taken）和荒林咒语重新自然掉落。咒语插槽由荒林原力使提供。",
-    "ru": "Возвращает в обычную добычу самоцвет «То, что было отнято» и обереги Диколесья из лиги Заклятие. Гнёзда для оберегов даёт первобытник Диколесья."
-  },
-  "Charm drop chance": {
-    "zh-CN": "咒语掉落几率",
-    "ru": "Шанс выпадения оберега"
-  },
-  "Charm minimum area level": {
-    "zh-CN": "咒语最低区域等级",
-    "ru": "Минимальный уровень области для оберегов"
-  },
-  "Charms with up to two modifiers (mod addition)": {
-    "zh-CN": "咒语最多有两条词缀（模组新增）",
-    "ru": "До двух свойств на обереге (добавлено модом)"
-  },
-  "Choose one to replace": {
-    "zh-CN": "选择一条进行替换",
-    "ru": "Выбрать свойство для замены"
-  },
-  "Classic: a modifier goes only on the kind of item it comes from (any weapon for a weapon's, belts for a belt's ...)": {
-    "zh-CN": "经典模式仅限同类物品，例如武器词缀可转移到任意武器，腰带词缀仅可转移到腰带",
-    "ru": "Классический режим — только тот же тип предмета (с оружия на любое оружие, с пояса на пояс и т. д.)"
-  },
-  "Classic: the league's modifiers for the item's kind, by the league's weights": {
-    "zh-CN": "经典模式按原赛季的物品类型限制和权重选择词缀",
-    "ru": "Классический режим — свойства для этого типа предмета с весами лиги"
-  },
-  "Classic: the league's one-handed and two-handed variants on their own weapons": {
-    "zh-CN": "经典模式按原赛季规则区分单手与双手武器附魔",
-    "ru": "Классический режим — отдельные чары для одноручного и двуручного оружия по правилам лиги"
-  },
-  "Coffin Drop Rate Multiplier": {
-    "zh-CN": "棺柩掉落几率倍率",
-    "ru": "Множитель шанса выпадения гробов"
-  },
-  "Collect packet opcode counters": {
-    "zh-CN": "统计数据包操作码",
-    "ru": "Подсчитывать коды операций пакетов"
-  },
-  "Comma-separated account names allowed to use privileged overlay controls and cross-player snapshots (overlay UI filter only; does not restrict server chat). Leave blank to allow every account on a solo local server.": {
-    "zh-CN": "用逗号分隔可使用叠加层高级操作和跨玩家快照的账号名。只筛选叠加层界面，不限制服务器聊天。单人本地服务器留空表示允许所有账号。",
-    "ru": "Имена учётных записей через запятую для расширенного управления и снимков других игроков. Фильтр действует только в оверлее и не ограничивает чат сервера. На локальном сервере для одиночной игры оставьте пустым для доступа всем."
-  },
-  "Completes the Normal, Cruel and Merciless Trials of Ascendancy, synchronizes Labyrinth quest tracker and league trial flags, and awards those Labyrinths' ascendancy points (6 points) on first login. The ascendancy class is still chosen in a Labyrinth.": {
-    "zh-CN": "首次登录时完成普通、残酷和无情难度的升华试炼，同步迷宫任务追踪和赛季试炼标记，并发放这三座迷宫的 6 点升华点数。升华职业仍需在迷宫中选择。",
-    "ru": "При первом входе завершает испытания Восхождения обычного, жестокого и безжалостного Лабиринтов, синхронизирует задания и отметки испытаний лиги и выдаёт 6 очков Восхождения. Класс Восхождения по-прежнему выбирается в Лабиринте."
-  },
-  "Convert to Vaal Variant": {
-    "zh-CN": "转换为瓦尔版本",
-    "ru": "Превратить в версию ваал"
-  },
-  "Converts the skill gem into its creatable Vaal variant when one exists in the game (/vgm_vaal).": {
-    "zh-CN": "若游戏中存在可制作的瓦尔版本，将技能宝石转换为该版本（/vgm_vaal）。",
-    "ru": "Преобразует камень умения в версию ваал, если её можно создать в игре (/vgm_vaal)."
-  },
-  "Core Necropolis corpse-crafting in a 2D 64-plot Morgue & Coffin Locker UI with magnetic auto-collect and Undertaker Arimor.": {
-    "zh-CN": "还原死寂亡城的核心尸体工艺，提供含 64 个墓位的二维停尸间和棺柩储物柜界面，支持自动吸取及掘墓人阿里摩。",
-    "ru": "Возвращает основное ремесло Некрополя с трупами, плоской схемой морга на 64 места, хранилищем гробов, автоматическим притяжением и гробовщиком Аримором."
-  },
-  "Counts outgoing server-to-client opcodes while at least one overlay client is connected.": {
-    "zh-CN": "有至少一个叠加层客户端连接时，统计服务器发往客户端的操作码。",
-    "ru": "Подсчитывает коды операций пакетов от сервера к клиенту, пока подключён хотя бы один клиент оверлея."
-  },
-  "Crafting Bench": {
-    "zh-CN": "工艺台",
-    "ru": "Верстак"
-  },
-  "Crafting currencies that move, empower and add modifiers, among them unique items' modifiers, Necropolis, runesmithing and Scourge modifiers, and a Forbidden Orb of Siphoning beside Siphon Orb.": {
-    "zh-CN": "新增可转移、强化和添加词缀的工艺通货，支持传奇物品、死寂亡城、符文锻造和灾魇词缀，还加入可与虹吸石共存的禁忌虹吸石。",
-    "ru": "Добавляет валюту для переноса, усиления и добавления свойств, включая свойства уникальных предметов, Некрополя, рунной ковки и Нашествия. Запретная сфера поглощения работает наряду с обычной сферой поглощения."
-  },
-  "Dear ImGui and ImPlot in-game overlay and shared Mod-Tab Hub powered by LECE 1.5.0+ (DX12 and Vulkan). Includes live Status, Player, Entities, Mod Tabs, Console, Help command forms, World/Travel, Character tools, interactive server walkable Minimap with right-click teleport, Sync drift and Timing charts, Packet counters, Capture Checklist with click-through HUD strip, Log, and Settings. Insert toggles; /overlay prints a chat summary without LECE.": {
-    "zh-CN": "基于 LECE 1.5.0+（DX12 和 Vulkan）的 Dear ImGui 与 ImPlot 游戏内叠加层及共享模组标签页中心。提供实时状态、玩家、实体、模组标签页、控制台、帮助命令表单、世界与旅行、角色工具、可右键传送的服务器可行走区域小地图、同步偏差与耗时图表、数据包计数、带鼠标穿透 HUD 条的采集清单、日志和设置。按 Insert 切换，无 LECE 时可用 /overlay 在聊天中查看摘要。",
-    "ru": "Оверлей Dear ImGui и ImPlot с общими вкладками модов на базе LECE 1.5.0+ (DX12 и Vulkan). Показывает состояние, игрока, объекты и вкладки модов. Есть консоль, формы команд в справке, перемещение по миру, инструменты персонажа, мини-карта проходимости сервера с телепортацией правой кнопкой, графики рассинхронизации и времени, счётчики пакетов, список захвата с пропускающей щелчки полосой HUD, журнал и настройки. Insert переключает оверлей, без LECE команда /overlay выводит сводку в чат."
-  },
-  "Death Recap": {
-    "zh-CN": "死亡回顾",
-    "ru": "Сводка о смерти"
-  },
-  "Debug logging": {
-    "zh-CN": "调试日志",
-    "ru": "Журнал отладки"
-  },
-  "Drops and works: adds a random beneficial modifier of the Scourge league to a magic, rare or unique item, in its own Scourge layer (orange lines). Nothing else on the item changes and it is not corrupted.": {
-    "zh-CN": "允许掉落和使用。为魔法、稀有或传奇物品在独立灾魇层（橙色文字）添加一条随机有益灾魇词缀。物品不会腐化，其他属性保持不变。",
-    "ru": "Разрешает выпадение и применение. Добавляет случайное полезное свойство лиги Нашествие в отдельный слой (оранжевый текст) волшебного, редкого или уникального предмета. Предмет не оскверняется, остальные характеристики сохраняются."
-  },
-  "Drops and works: adds a random haunted modifier of the Necropolis league to a magic or rare helmet, body armour, gloves or boots with a free prefix or suffix, like an Exalted Orb.": {
-    "zh-CN": "允许掉落和使用。类似崇高石，为有空余前缀或后缀的魔法或稀有头盔、胸甲、手套或靴子添加一条随机死寂亡城闹鬼词缀。",
-    "ru": "Разрешает выпадение и применение. Подобно сфере возвышения добавляет случайное призрачное свойство Некрополя волшебному или редкому шлему, нательному доспеху, перчаткам или обуви со свободным префиксом или суффиксом."
-  },
-  "Drops and works: adds a unique item's modifier as an extra implicit, from Exciting Items' pool.": {
-    "zh-CN": "允许掉落和使用。从惊喜装备词缀池中选取一条传奇物品词缀，作为额外固定词缀添加。",
-    "ru": "Разрешает выпадение и применение. Добавляет свойство уникального предмета из набора мода «Необычные предметы» как дополнительное собственное свойство."
-  },
-  "Drops and works: empowers a random explicit modifier of a magic, rare or unique item, as Exciting Items does.": {
-    "zh-CN": "允许掉落和使用。与惊喜装备一样，随机强化魔法、稀有或传奇物品上的一条非固定词缀。",
-    "ru": "Разрешает выпадение и применение. Как и мод «Необычные предметы», усиливает случайное явное свойство волшебного, редкого или уникального предмета."
-  },
-  "Drops and works: enchants a magic, rare or unique weapon with a random runesmithing enchantment of the Settlers league, replacing the one it had from this orb.": {
-    "zh-CN": "允许掉落和使用。为魔法、稀有或传奇武器添加随机拓荒赛季符文锻造附魔，替换此前由此石添加的附魔。",
-    "ru": "Разрешает выпадение и применение. Накладывает на волшебное, редкое или уникальное оружие случайные чары рунной ковки из лиги Поселенцы, заменяя предыдущие чары этой сферы."
-  },
-  "Drops and works: moves an extra implicit from one item to another through a Charged Orb of Implicit Siphoning.": {
-    "zh-CN": "允许掉落和使用。通过充能固定词缀虹吸石，将一条额外固定词缀转移至另一件物品。",
-    "ru": "Разрешает выпадение и применение. Переносит дополнительное собственное свойство на другой предмет с помощью заряженной сферы поглощения собственных свойств."
-  },
-  "Drops and works: takes one explicit modifier (prefix or suffix) of a magic or rare item into a Charged Forbidden Orb of Siphoning, which replaces a chosen explicit modifier of another magic or rare item. Siphon Orb by mrnamwen as this mod's own orb, beside siphon-orb. Turned off, the orbs stay and nothing is spent.": {
-    "zh-CN": "允许掉落和使用。将魔法或稀有物品的一条非固定词缀（前缀或后缀）提取到充能禁忌虹吸石中，用它替换另一件魔法或稀有物品上选定的非固定词缀。基于 mrnamwen 的虹吸石制作，可与 siphon-orb 共存。关闭后保留已有通货且无消耗。",
-    "ru": "Разрешает выпадение и применение. Извлекает префикс или суффикс волшебного или редкого предмета в заряженную запретную сферу поглощения для замены выбранного явного свойства другого волшебного или редкого предмета. Это версия сферы от mrnamwen для данного мода, совместимая с siphon-orb. При отключении сферы сохраняются и ничего не расходуется."
-  },
-  "Drops and works: takes one explicit modifier of a unique item (it leaves the unique) into a Charged Orb of Unique Siphoning, which adds it to a magic or rare item as an explicit. The modifier keeps its values. It is neither a prefix nor a suffix, so the item's affixes stay free.": {
-    "zh-CN": "允许掉落和使用。从传奇物品移除一条非固定词缀，存入充能传奇虹吸石，再将其作为非固定词缀添加到魔法或稀有物品上。保留原数值，不占用前缀或后缀。",
-    "ru": "Разрешает выпадение и применение. Извлекает одно явное свойство из уникального предмета в заряженную сферу поглощения уникальных свойств. Сфера добавляет его как явное свойство волшебному или редкому предмету, сохраняя значения и не занимая префикс или суффикс."
-  },
-  "Duration in seconds of the popup toast notification when auto-collecting a coffin (0.0 disables toasts). Synced with ImGui.": {
-    "zh-CN": "自动收集棺柩时弹出提示的持续秒数。0.0 禁用提示。与 ImGui 同步。",
-    "ru": "Длительность уведомления при автосборе гроба в секундах. При 0.0 уведомления отключены. Синхронизируется с ImGui."
-  },
-  "Each character": {
-    "zh-CN": "每个角色独立",
-    "ru": "Отдельно для каждого персонажа"
-  },
-  "Easy mode: the orb also takes an item's own implicits (its base's, a unique's), not only extra ones.": {
-    "zh-CN": "简单模式下也可提取物品原有的固定词缀，包括基底和传奇物品自带的词缀。",
-    "ru": "В упрощённом режиме можно извлекать и исходные собственные свойства основы или уникального предмета."
-  },
-  "Enable Filled Coffin drops": {
-    "zh-CN": "启用装有尸体的棺柩掉落",
-    "ru": "Включить выпадение заполненных гробов"
-  },
-  "Enables or disables custom Vaal Orb gem corruption overrides (/vgm_toggle).": {
-    "zh-CN": "启用或禁用自定义瓦尔宝珠污染宝石的效果（/vgm_toggle）。",
-    "ru": "Включает или отключает особые результаты осквернения камней сферой ваал (/vgm_toggle)."
-  },
-  "Endless Strand": {
-    "zh-CN": "无尽岩滩",
-    "ru": "Бесконечное взморье"
-  },
-  "Every value of the chosen modifier goes up by a percent picked in this range (Exciting Items' own default is 10-100%).": {
-    "zh-CN": "在此范围内随机选取百分比，提高所选词缀的全部数值。惊喜装备原本默认为 10–100%。",
-    "ru": "Все значения выбранного свойства увеличиваются на случайный процент из этого диапазона. В моде «Необычные предметы» по умолчанию 10–100%."
-  },
-  "Exciting Items' modes for its unique implicits.": {
-    "zh-CN": "沿用惊喜装备为传奇固定词缀提供的模式。",
-    "ru": "Режимы выбора уникальных собственных свойств из мода «Необычные предметы»."
-  },
-  "Exclude": {
-    "zh-CN": "排除项",
-    "ru": "Исключения"
-  },
-  "Exclude Maps": {
-    "zh-CN": "排除地图",
-    "ru": "Исключить карты"
-  },
-  "Extra implicits Exciting Items added count too.": {
-    "zh-CN": "惊喜装备添加的额外固定词缀也计入。",
-    "ru": "Учитываются и дополнительные собственные свойства от мода «Необычные предметы»."
-  },
-  "Forbidden Crafting": {
-    "zh-CN": "禁忌工艺",
-    "ru": "Запретное ремесло"
-  },
-  "Forbidden Orb of Siphoning": {
-    "zh-CN": "禁忌虹吸石",
-    "ru": "Запретная сфера поглощения"
-  },
-  "Forbidden Orb of Siphoning drop sources": {
-    "zh-CN": "禁忌虹吸石掉落来源",
-    "ru": "Источники запретной сферы поглощения"
-  },
-  "Forbidden Orb of Siphoning drop weight": {
-    "zh-CN": "禁忌虹吸石掉落权重",
-    "ru": "Вес выпадения запретной сферы поглощения"
-  },
-  "Forbidden Orb of Siphoning drops": {
-    "zh-CN": "允许禁忌虹吸石掉落",
-    "ru": "Выпадение запретной сферы поглощения"
-  },
-  "Forbidden Orb of Siphoning keeps exact values": {
-    "zh-CN": "禁忌虹吸石保留原数值",
-    "ru": "Сохранять точные значения при запретном поглощении"
-  },
-  "Forbidden Orb of Siphoning maximum area level": {
-    "zh-CN": "禁忌虹吸石最高区域等级",
-    "ru": "Максимальный уровень области для запретной сферы поглощения"
-  },
-  "Forbidden Orb of Siphoning minimum area level": {
-    "zh-CN": "禁忌虹吸石最低区域等级",
-    "ru": "Минимальный уровень области для запретной сферы поглощения"
-  },
-  "Forbidden Orb of Siphoning monster rarities": {
-    "zh-CN": "可掉落禁忌虹吸石的怪物稀有度",
-    "ru": "Редкость монстров для выпадения запретной сферы поглощения"
-  },
-  "Forbidden Orb of Siphoning: a prefix may replace a suffix": {
-    "zh-CN": "禁忌虹吸石允许前后缀互换",
-    "ru": "Разрешить замену суффикса префиксом и наоборот запретной сферой поглощения"
-  },
-  "Force 23% Quality": {
-    "zh-CN": "强制 23% 品质",
-    "ru": "Гарантировать качество 23%"
-  },
-  "Force Max Level +1 (Level 21)": {
-    "zh-CN": "强制最高等级 +1（21 级）",
-    "ru": "Гарантировать максимум +1 (уровень 21)"
-  },
-  "Force eligible encounters from The Mud Flats onward. Campaign levels scale from the area level up to ten levels higher. Guaranteed encounters and Warrants keep their own level.": {
-    "zh-CN": "从炙热盐沼开始强制触发符合条件的遭遇。剧情中佣兵等级介于区域等级与区域等级加 10 之间。必定触发的遭遇和通缉令仍使用各自等级。",
-    "ru": "Гарантирует подходящие встречи начиная с Грязных низин. В кампании уровень равен уровню области или выше максимум на 10. Гарантированные встречи и ордера сохраняют свой уровень."
-  },
-  "Forces currency orbs (Alchemy, Alteration, Transmutation, Chaos, Regal, Exalted, etc.) on Magic/Rare items to roll the highest possible modifier tier allowed by the Item Level (/tto_items).": {
-    "zh-CN": "在魔法或稀有物品上使用炼金石、改造石、蜕变石、混沌石、富豪石、崇高石等通货时，词缀必为物品等级允许的最高阶（/tto_items）。",
-    "ru": "При использовании сфер алхимии, перемен, превращения, хаоса, царей, возвышения и другой валюты на волшебных и редких предметах выбирает высший доступный по уровню предмета ранг свойств (/tto_items)."
-  },
-  "Forces currency-crafted and/or ground-dropped modifiers to roll the highest tier allowed by the item's Item Level, grants independent perfect numeric rolls for Currency, Ground Loot, Crafting Bench, Uniques, Implicits, and Sacred Orb / Ground Base Item Defence Percentile, and excludes Maps.": {
-    "zh-CN": "让通货工艺或地面掉落物的词缀达到物品等级允许的最高阶。可分别为通货、地面掉落物、工艺台、传奇物品、固定词缀及圣玉和掉落装备的基础防御百分位设置满值，并排除地图。",
-    "ru": "Даёт свойствам предметов при применении валюты или выпадении высший доступный по уровню предмета ранг. Максимальные значения отдельно настраиваются для валюты, добычи, верстака, уникальных предметов, собственных свойств и процентиля базовой защиты при выпадении или применении священной сферы. Карты можно исключить."
-  },
-  "Fragments and keys": {
-    "zh-CN": "碎片和钥匙",
-    "ru": "Фрагменты и ключи"
-  },
-  "Gear": {
-    "zh-CN": "装备",
-    "ru": "Снаряжение"
-  },
-  "Gloves": {
-    "zh-CN": "手套",
-    "ru": "Перчатки"
-  },
-  "Gold credited atomically once per skipped character to the player's shared league stash on first login: players can repeat it with new characters. Set 0 on a shared server.": {
-    "zh-CN": "每个跳过剧情的角色首次登录时，金币会一次性存入玩家的赛季共享仓库。新建角色可重复领取。共享服务器请设为 0。",
-    "ru": "При первом входе каждого персонажа, пропустившего кампанию, золото одной операцией зачисляется в общий тайник игрока в лиге. Создание новых персонажей позволяет повторить получение. На общем сервере задайте 0."
-  },
-  "Grant Campaign Passive & Refund Books": {
-    "zh-CN": "发放剧情天赋书与返还书",
-    "ru": "Выдать сюжетные книги умений и возврата"
-  },
-  "Grant the five active Luminary small passives (+30% Mercenary and Minion maximum Life, +15% Mercenary and Minion Damage, +20% Link Skill Cast Speed, +25% Light Radius).": {
-    "zh-CN": "给予光耀者 5 个生效的小型天赋加成（佣兵和召唤物最大生命 +30%、伤害 +15%，连结技能施放速度 +20%，照亮范围 +25%）。",
-    "ru": "Даёт бонусы пяти действующих малых умений Светоча (+30% к максимуму здоровья и +15% к урону наёмников и приспешников, +20% к скорости сотворения умений связи, +25% к радиусу освещения)."
-  },
-  "Guarantee at least one Filled Coffin drops when slaying a map or act boss.": {
-    "zh-CN": "击杀地图或章节首领时至少掉落 1 个装有尸体的棺柩。",
-    "ru": "При убийстве босса карты или акта гарантирован как минимум один заполненный гроб."
-  },
-  "Guaranteed Coffin from Map/Act Bosses": {
-    "zh-CN": "地图和章节首领必掉棺柩",
-    "ru": "Гарантированный гроб с боссов карт и актов"
-  },
-  "Haunted modifiers (Mods Ids) the orb never adds. By default the ones the server does not run yet (all resistances, socket colour, resistances cannot be penetrated, Arcane Surge, accuracy per Dexterity) and two unverified ones (avoid ignite, avoid shock).": {
-    "zh-CN": "禁止添加的闹鬼词缀（Mods ID）。默认排除服务器尚未支持的全抗、插槽颜色、抗性无法被穿透、秘能波动、按敏捷提高命中等词缀，以及尚未验证的避免点燃、避免感电两条词缀。",
-    "ru": "Призрачные свойства, исключённые по ID из Mods. По умолчанию исключены неподдерживаемые свойства (все сопротивления, цвет гнёзд, невозможность пробить сопротивления, Колдовской выброс, меткость за ловкость) и два непроверенных (избежание поджога и шока)."
-  },
-  "Helmets": {
-    "zh-CN": "头盔",
-    "ru": "Шлемы"
-  },
-  "Hire permanent mercenaries on any class, duel to exile attribute types for ten encounters, and customize unique armour, encounter levels and Luminary bonuses.": {
-    "zh-CN": "任意职业均可雇用永久佣兵，通过决斗在接下来 10 次遭遇中排除指定属性类型，并可自定义传奇胸甲、遭遇等级和光耀者加成。",
-    "ru": "Нанимайте постоянных наёмников любым классом, исключайте типы характеристик на 10 встреч через дуэли и настраивайте уникальные доспехи, уровни встреч и бонусы Светоча."
-  },
-  "How long after an item drops (or first comes within about a screen of you) it is picked up, in 0.5 s steps.": {
-    "zh-CN": "物品掉落或首次进入约一屏范围后，等待多久再拾取，步长为 0.5 秒。",
-    "ru": "Время до подбора с момента выпадения или первого появления предмета примерно в пределах экрана. Шаг — 0.5 с."
-  },
-  "How many unique modifiers a magic or rare item can hold. They do not count as prefixes or suffixes.": {
-    "zh-CN": "魔法或稀有物品可拥有的传奇词缀数量。这些词缀不计入前后缀。",
-    "ru": "Сколько уникальных свойств может быть на волшебном или редком предмете. Они не считаются префиксами или суффиксами."
-  },
-  "How often the server sends authoritative position and character sync ticks to connected overlay clients.": {
-    "zh-CN": "服务器向已连接的叠加层客户端发送权威位置和角色同步信息的频率。",
-    "ru": "Как часто сервер отправляет подключённым клиентам оверлея эталонные координаты и данные синхронизации персонажа."
-  },
-  "In-Game Overlay": {
-    "zh-CN": "游戏内叠加层",
-    "ru": "Внутриигровой оверлей"
-  },
-  "Its weight among the jewel uniques once a jewel unique drops. 0.0605 is its tier in the game data (T3); 0.0109 is T2, 0.315 T4, 0.42 T5 (most common); above 1 for testing (100: nearly every jewel unique is this one). Does not change how many uniques drop.": {
-    "zh-CN": "已确定掉落传奇珠宝时，此珠宝在其中的权重。游戏数据中的 T3 权重为 0.0605，T2 为 0.0109，T4 为 0.315，最常见的 T5 为 0.42。测试时可设为大于 1 的值，设为 100 时几乎每颗传奇珠宝都是它。不会改变传奇物品掉落总量。",
-    "ru": "Вес среди уникальных самоцветов, когда уже выпал уникальный самоцвет. В игре его ранг T3 имеет вес 0.0605, T2 — 0.0109, T4 — 0.315, самый частый T5 — 0.42. Для проверки можно задать больше 1. При 100 почти все уникальные самоцветы будут такими. На число уникальных предметов не влияет."
-  },
-  "Its weight in the currency drop pool (higher drops more often).": {
-    "zh-CN": "在通货掉落池中的权重。数值越高，掉落越频繁。",
-    "ru": "Вес в общем наборе валюты. Чем он выше, тем чаще выпадает сфера."
-  },
-  "Jewels": {
-    "zh-CN": "珠宝",
-    "ru": "Самоцветы"
-  },
-  "Keep several named passive skill trees per character and switch between them from tabs on the passive tree (LECE) or with /tree, as the Atlas keeps its trees.": {
-    "zh-CN": "像异界天赋树一样，每个角色可保存多套命名天赋树，通过天赋树标签页（需 LECE）或 /tree 切换。",
-    "ru": "Как и в Атласе, у каждого персонажа можно хранить несколько именованных деревьев пассивных умений и менять их на вкладках дерева (LECE) или через /tree."
-  },
-  "Leave out modifiers that do nothing": {
-    "zh-CN": "排除尚未生效的词缀",
-    "ru": "Исключить неработающие свойства"
-  },
-  "Let me see drops first": {
-    "zh-CN": "先显示掉落物",
-    "ru": "Сначала показывать добычу"
-  },
-  "Lets /fc give put this mod's currency into the inventory, for testing (gm-commands gives items too).": {
-    "zh-CN": "允许使用 /fc give 将此模组的通货放入背包以供测试。gm-commands 也能发放物品。",
-    "ru": "Разрешает выдавать валюту мода в инвентарь для проверки через /fc give. Выдавать предметы можно и через gm-commands."
-  },
-  "Library": {
-    "zh-CN": "幽魂库",
-    "ru": "Библиотека призраков"
-  },
-  "Log Necropolis catalog loads and coffin drops to the Gateway console.": {
-    "zh-CN": "在 Gateway 控制台记录死寂亡城目录加载和棺柩掉落情况。",
-    "ru": "Записывать загрузку каталога Некрополя и выпадение гробов в консоль Gateway."
-  },
-  "Magic items": {
-    "zh-CN": "魔法物品",
-    "ru": "Волшебные предметы"
-  },
-  "Magic items drop identified.": {
-    "zh-CN": "魔法物品掉落时即已鉴定。",
-    "ru": "Волшебные предметы выпадают опознанными."
-  },
-  "Magic, rare and unique items drop already identified; pick which rarities in the settings.": {
-    "zh-CN": "魔法、稀有和传奇物品掉落时即已鉴定。可在设置中选择适用的稀有度。",
-    "ru": "Волшебные, редкие и уникальные предметы выпадают опознанными. Нужные категории редкости можно выбрать в настройках."
-  },
-  "Master switch to enable or disable the entire Top Tier Only mod (/tto_toggle).": {
-    "zh-CN": "控制整个「仅最高阶词缀」模组的总开关（/tto_toggle）。",
-    "ru": "Включает или выключает весь мод «Только высший ранг» (/tto_toggle)."
-  },
-  "Max Rolls": {
-    "zh-CN": "词缀数值取满",
-    "ru": "Максимальные значения"
-  },
-  "Maximizes base defence percentile rolls (Armour, Evasion, Energy Shield, Ward) when using a Sacred Orb, and on ground drops when ground loot options are active (/tto_base).": {
-    "zh-CN": "使用圣玉时将基础防御（护甲、闪避、能量护盾、守护）百分位取满。启用地面掉落选项时也适用于掉落物（/tto_base）。",
-    "ru": "Устанавливает максимальный процентиль базовой защиты (броня, уклонение, энергетический щит, оберег) при применении священной сферы, а при включённых настройках добычи и при выпадении (/tto_base)."
-  },
-  "Maximizes newly observed crafted modifiers on the same bench item (/tto_bench).": {
-    "zh-CN": "将工艺台上同一件物品新出现的工艺词缀数值取满（/tto_bench）。",
-    "ru": "Доводит до максимума новые ремесленные свойства на том же предмете на верстаке (/tto_bench)."
-  },
-  "Maximizes numeric stat rolls (like a built-in Divine Orb) on Magic/Rare items when crafting with currency orbs (/tto_maxroll).": {
-    "zh-CN": "使用通货制作魔法或稀有物品时，将词缀数值取满，效果类似内置神圣石（/tto_maxroll）。",
-    "ru": "При применении валюты к волшебным и редким предметам доводит числовые значения свойств до максимума, как встроенная божественная сфера (/tto_maxroll)."
-  },
-  "Maximizes numeric stat rolls on Magic/Rare items dropped on the ground (/tto_drops_maxroll).": {
-    "zh-CN": "将地面掉落的魔法和稀有物品的词缀数值取满（/tto_drops_maxroll）。",
-    "ru": "Доводит до максимума значения свойств выпавших волшебных и редких предметов (/tto_drops_maxroll)."
-  },
-  "Maximizes numeric values on Implicit modifiers (base, Vaal corrupted, Synthesis, etc.) when crafted or dropped (/tto_implicits).": {
-    "zh-CN": "制作或掉落时，将固定词缀（基底、瓦尔污染、追忆等）数值取满（/tto_implicits）。",
-    "ru": "При создании или выпадении доводит до максимума значения собственных свойств основы, осквернения ваал, Синтеза и других (/tto_implicits)."
-  },
-  "Maximizes numeric values on Unique item explicit modifiers when rolled with currency or dropped (/tto_uniques).": {
-    "zh-CN": "传奇物品掉落或使用通货重骰时，将非固定词缀数值取满（/tto_uniques）。",
-    "ru": "При выпадении уникальных предметов или изменении их валютой доводит до максимума значения явных свойств (/tto_uniques)."
-  },
-  "Maximum AoE Pickup Radius (Cells)": {
-    "zh-CN": "最大范围拾取半径（格）",
-    "ru": "Максимальный радиус массового подбора (клетки)"
-  },
-  "Maximum Loot Magnet Radius (Cells)": {
-    "zh-CN": "最大吸附半径（格）",
-    "ru": "Максимальный радиус притяжения (клетки)"
-  },
-  "Maximum Loot Merger Radius (Cells)": {
-    "zh-CN": "最大合并半径（格）",
-    "ru": "Максимальный радиус объединения (клетки)"
-  },
-  "Minimum passive refund points ensured for skipped characters on first login.": {
-    "zh-CN": "跳过剧情的角色首次登录时保证拥有的最低天赋返还点数。",
-    "ru": "Минимум очков возврата пассивных умений при первом входе после пропуска кампании."
-  },
-  "Mod Base": {
-    "zh-CN": "模组基本设置",
-    "ru": "Основные настройки мода"
-  },
-  "Multiplier applied to Weapon Passive Tree experience awarded by Crucible Forges. Magmatic Ore grants its stored amount.": {
-    "zh-CN": "调整熔炉给予的武器天赋树经验倍率。岩矿仍提供其中储存的经验。",
-    "ru": "Множитель опыта дерева пассивных умений оружия от кузниц Горнила. Магматическая руда даёт накопленный в ней опыт."
-  },
-  "Multiplier for graveyard adjacency, row, and column effect bonuses between buried coffins (1.0 = standard 25% / 40% neighbor bonuses).": {
-    "zh-CN": "调整墓地中已埋葬棺柩之间的相邻、同行和同列效果加成倍率（1.0 对应标准的 25% / 40% 邻接加成）。",
-    "ru": "Множитель бонусов от соседних гробов, рядов и столбцов на кладбище (1.0 — обычные бонусы соседства 25% / 40%)."
-  },
-  "Multiplier for the base Filled Coffin drop chance from monsters in maps and acts (1.0 = standard balance).": {
-    "zh-CN": "调整地图和剧情怪物掉落装有尸体的棺柩的基础几率倍率（1.0 为标准值）。",
-    "ru": "Множитель базового шанса выпадения заполненного гроба из монстров на картах и в кампании (1.0 — обычный баланс)."
-  },
-  "Multiplier for the per-monster Igneous and Crystalline Geode drop chance from Crucible monsters in maps (area level 68+). Item quantity also applies. 0 disables geode drops.": {
-    "zh-CN": "调整地图中每只熔炉怪物掉落火炎精晶和水晶精晶的几率（区域等级 68 以上）。物品数量也会影响几率。设为 0 禁用精晶掉落。",
-    "ru": "Множитель шанса получить огненную или кристаллическую жеоду с каждого монстра Горнила на картах уровня области 68 и выше. Учитывается и количество предметов. При 0 жеоды не выпадают."
-  },
-  "Necropolis Craft & Coffins": {
-    "zh-CN": "死寂亡城工艺与棺柩",
-    "ru": "Ремесло и гробы Некрополя"
-  },
-  "Necropolis Orb": {
-    "zh-CN": "亡城石",
-    "ru": "Сфера Некрополя"
-  },
-  "Necropolis Orb drop chance": {
-    "zh-CN": "亡城石掉落几率",
-    "ru": "Шанс выпадения сферы Некрополя"
-  },
-  "Necropolis Orb minimum area level": {
-    "zh-CN": "亡城石最低区域等级",
-    "ru": "Минимальный уровень области для сферы Некрополя"
-  },
-  "Necropolis Orb: left out of the pool": {
-    "zh-CN": "亡城石排除的词缀",
-    "ru": "Исключения для сферы Некрополя"
-  },
-  "Nine charm modifiers have no effect on this server yet (six stats: Banner, Maim vs Blinded, Berserker rage and others). On: charms, That Which Was Taken and currency never roll them; items that already have one keep it. Off: the full original pool.": {
-    "zh-CN": "服务器尚有 9 条咒语词缀未生效，涉及旗帜、对致盲敌人造成瘫痪、暴徒怒火等 6 项属性。开启后，咒语、被夺走之物和通货重骰均会跳过这些词缀，已有物品保留原词缀。关闭后使用完整词缀池。",
-    "ru": "На сервере пока не действуют 9 свойств оберегов с 6 параметрами, включая знамёна, увечье ослеплённых врагов и свирепость Берсерка. Если включено, эти свойства не появятся на оберегах и самоцвете «То, что было отнято», в том числе при применении валюты. Уже имеющиеся свойства сохраняются. Если выключено, доступен полный набор."
-  },
-  "NoLimit: a modifier goes on any equipment, except one that works only on its own item (local stats, sockets), which keeps to its kind": {
-    "zh-CN": "无限制模式可转移到任意装备，仅对物品本身生效的词缀（局部属性、插槽等）仍限同类物品",
-    "ru": "Без ограничений — любое снаряжение. Свойства самого предмета (локальные параметры, гнёзда) по-прежнему требуют тот же тип"
-  },
-  "NoLimit: any enchantment on any weapon": {
-    "zh-CN": "无限制模式允许任何武器获得任意附魔",
-    "ru": "Без ограничений — любые чары на любом оружии"
-  },
-  "NoLimit: any modifier on any equipment where it does something, by its own weight": {
-    "zh-CN": "无限制模式按词缀自身权重选择，可用于该词缀能生效的任意装备",
-    "ru": "Без ограничений — любое свойство с его весом на любом снаряжении, где оно действует"
-  },
-  "On Drop Ground Loot": {
-    "zh-CN": "物品掉落时",
-    "ru": "При выпадении добычи"
-  },
-  "Orb of Awakening": {
-    "zh-CN": "觉醒石",
-    "ru": "Сфера пробуждения"
-  },
-  "Orb of Awakening drop chance": {
-    "zh-CN": "觉醒石掉落几率",
-    "ru": "Шанс выпадения сферы пробуждения"
-  },
-  "Orb of Awakening minimum area level": {
-    "zh-CN": "觉醒石最低区域等级",
-    "ru": "Минимальный уровень области для сферы пробуждения"
-  },
-  "Orb of Awakening: at the limit": {
-    "zh-CN": "觉醒石达到上限时的操作",
-    "ru": "Действие сферы пробуждения при достижении предела"
-  },
-  "Orb of Awakening: extra implicits per item": {
-    "zh-CN": "觉醒石每件物品的额外固定词缀上限",
-    "ru": "Предел дополнительных собственных свойств для сферы пробуждения"
-  },
-  "Orb of Awakening: kinds of item": {
-    "zh-CN": "觉醒石适用的物品类型",
-    "ru": "Типы предметов для сферы пробуждения"
-  },
-  "Orb of Awakening: rarer uniques come up less": {
-    "zh-CN": "觉醒石降低稀有传奇物品词缀的出现几率",
-    "ru": "Реже выбирать свойства редких уникальных предметов сферой пробуждения"
-  },
-  "Orb of Awakening: which modifiers": {
-    "zh-CN": "觉醒石可选词缀",
-    "ru": "Свойства сферы пробуждения"
-  },
-  "Orb of Awakening: works on": {
-    "zh-CN": "觉醒石适用范围",
-    "ru": "Цели сферы пробуждения"
-  },
-  "Orb of Empowerment": {
-    "zh-CN": "强化石",
-    "ru": "Сфера усиления"
-  },
-  "Orb of Empowerment drop chance": {
-    "zh-CN": "强化石掉落几率",
-    "ru": "Шанс выпадения сферы усиления"
-  },
-  "Orb of Empowerment minimum area level": {
-    "zh-CN": "强化石最低区域等级",
-    "ru": "Минимальный уровень области для сферы усиления"
-  },
-  "Orb of Empowerment: Scourge modifiers too": {
-    "zh-CN": "强化石也可强化灾魇词缀",
-    "ru": "Усиливать и свойства Нашествия"
-  },
-  "Orb of Empowerment: empowered modifiers per item": {
-    "zh-CN": "强化石每件物品的强化词缀上限",
-    "ru": "Предел усиленных свойств на предмете для сферы усиления"
-  },
-  "Orb of Empowerment: how much stronger": {
-    "zh-CN": "强化石的强化幅度",
-    "ru": "Сила эффекта сферы усиления"
-  },
-  "Orb of Empowerment: reroll at the limit": {
-    "zh-CN": "强化石达到上限时重骰",
-    "ru": "Повторное усиление при достижении предела"
-  },
-  "Orb of Empowerment: works on": {
-    "zh-CN": "强化石适用范围",
-    "ru": "Цели сферы усиления"
-  },
-  "Orb of Implicit Siphoning": {
-    "zh-CN": "固定词缀虹吸石",
-    "ru": "Сфера поглощения собственных свойств"
-  },
-  "Orb of Implicit Siphoning drop chance": {
-    "zh-CN": "固定词缀虹吸石掉落几率",
-    "ru": "Шанс выпадения сферы поглощения собственных свойств"
-  },
-  "Orb of Implicit Siphoning minimum area level": {
-    "zh-CN": "固定词缀虹吸石最低区域等级",
-    "ru": "Минимальный уровень области для сферы поглощения собственных свойств"
-  },
-  "Orb of Implicit Siphoning: extra implicits per item": {
-    "zh-CN": "固定词缀虹吸石每件物品的额外固定词缀上限",
-    "ru": "Предел дополнительных собственных свойств для сферы поглощения"
-  },
-  "Orb of Implicit Siphoning: take any implicit": {
-    "zh-CN": "固定词缀虹吸石可提取任意固定词缀",
-    "ru": "Поглощать любое собственное свойство"
-  },
-  "Orb of Unique Siphoning": {
-    "zh-CN": "传奇虹吸石",
-    "ru": "Сфера поглощения уникальных свойств"
-  },
-  "Orb of Unique Siphoning drop chance": {
-    "zh-CN": "传奇虹吸石掉落几率",
-    "ru": "Шанс выпадения сферы поглощения уникальных свойств"
-  },
-  "Orb of Unique Siphoning minimum area level": {
-    "zh-CN": "传奇虹吸石最低区域等级",
-    "ru": "Минимальный уровень области для сферы поглощения уникальных свойств"
-  },
-  "Orb of Unique Siphoning: at the limit": {
-    "zh-CN": "传奇虹吸石达到上限时的操作",
-    "ru": "Действие сферы поглощения уникальных свойств при достижении предела"
-  },
-  "Orb of Unique Siphoning: items that can take a unique modifier": {
-    "zh-CN": "传奇虹吸石可赋予传奇词缀的物品",
-    "ru": "Предметы, на которые можно перенести уникальное свойство"
-  },
-  "Orb of Unique Siphoning: left out": {
-    "zh-CN": "传奇虹吸石排除的词缀",
-    "ru": "Исключения для сферы поглощения уникальных свойств"
-  },
-  "Orb of Unique Siphoning: unique modifiers per item": {
-    "zh-CN": "传奇虹吸石每件物品的传奇词缀上限",
-    "ru": "Предел уникальных свойств на предмете для сферы поглощения"
-  },
-  "Orb of Unique Siphoning: where modifiers go": {
-    "zh-CN": "传奇虹吸石词缀的转移范围",
-    "ru": "Перенос уникальных свойств между типами предметов"
-  },
-  "Orbs of Siphoning drop in the world, in the currency pool, as Siphon Orb has them.": {
-    "zh-CN": "与虹吸石模组一样，虹吸石可从世界通货掉落池中掉落。",
-    "ru": "Сферы поглощения выпадают в мире из общего набора валюты, как в моде «Сфера поглощения»."
-  },
-  "Overlay UI toggle for Character tab level, gold, passive refund points, and stat refresh controls. This is not server-wide access control.": {
-    "zh-CN": "控制叠加层「角色」中的等级、金币、天赋返还点和属性刷新操作。仅影响界面，不限制全服权限。",
-    "ru": "Управляет уровнем, золотом, очками возврата пассивных умений и обновлением характеристик на вкладке оверлея «Персонаж». Не меняет права на сервере."
-  },
-  "Overlay UI toggle for World / Travel area jumps, waypoint grants, and quest flags. This is not server-wide access control.": {
-    "zh-CN": "控制叠加层「世界与旅行」中的区域跳转、传送点解锁和任务标记操作。仅影响界面，不限制全服权限。",
-    "ru": "Управляет переходами, открытием путевых точек и отметками заданий в разделе оверлея «Мир и путешествия». Не меняет права на сервере."
-  },
-  "Overlay UI toggle for right-click teleporting on the walkable minimap. This is not server-wide access control.": {
-    "zh-CN": "控制叠加层中右键点击可行走区域小地图进行传送的功能。仅影响界面，不限制全服权限。",
-    "ru": "Управляет телепортацией по правому щелчку на мини-карте проходимости в оверлее. Не меняет права на сервере."
-  },
-  "Overlay UI toggle for running slash commands from Console/Help and triggering Save now or packet counter resets. This does not restrict built-in server chat commands.": {
-    "zh-CN": "控制叠加层中从控制台或帮助运行斜杠命令、立即保存及重置数据包计数的功能。不会限制服务器内置聊天命令。",
-    "ru": "Управляет запуском команд с косой чертой из консоли и справки, немедленным сохранением и сбросом счётчиков пакетов в оверлее. Не ограничивает встроенные команды чата сервера."
-  },
-  "Passive Loadouts": {
-    "zh-CN": "天赋树方案",
-    "ru": "Наборы пассивных умений"
-  },
-  "Phrecia": {
-    "zh-CN": "费西亚",
-    "ru": "Фреция"
-  },
-  "Pickup delay": {
-    "zh-CN": "拾取延迟",
-    "ru": "Задержка подбора"
-  },
-  "Prestige Rebirth": {
-    "zh-CN": "声望重生",
-    "ru": "Перерождение престижа"
-  },
-  "Prevents Top Tier Only and Max Roll rules from affecting Maps (/tto_maps).": {
-    "zh-CN": "排除地图，使最高阶词缀和数值取满规则对地图无效（/tto_maps）。",
-    "ru": "Исключает карты из правил высшего ранга и максимальных значений (/tto_maps)."
-  },
-  "Pull, pick up and merge nearby loot with /loottools or use the optional LECE toolbar for filter-aware actions and quick filter reloads.": {
-    "zh-CN": "用 /loottools 拉近、拾取和合并附近的掉落物，也可使用可选的 LECE 工具栏按过滤器操作并快速重载过滤器。",
-    "ru": "Притягивайте, подбирайте и объединяйте добычу рядом с помощью /loottools. Дополнительная панель LECE позволяет учитывать фильтр и быстро его перезагружать."
-  },
-  "Quivers": {
-    "zh-CN": "箭袋",
-    "ru": "Колчаны"
-  },
-  "Radius (in game units) for magnetic auto-collection of dropped Filled Coffins around your character.": {
-    "zh-CN": "自动吸取角色周围装有尸体的棺柩的半径，以游戏单位计。",
-    "ru": "Радиус автоматического притяжения выпавших заполненных гробов вокруг персонажа в игровых единицах."
-  },
-  "Raise natural map encounters to your level if higher than the map level. Does not affect Warrants or force extra encounters.": {
-    "zh-CN": "角色等级高于地图等级时，将地图中自然遭遇的佣兵提升至角色等级。不影响通缉令，也不会增加遭遇。",
-    "ru": "Если уровень игрока выше уровня карты, обычные наёмники на ней получают уровень игрока. Не влияет на ордера и не добавляет встреч."
-  },
-  "Rare items": {
-    "zh-CN": "稀有物品",
-    "ru": "Редкие предметы"
-  },
-  "Rare items drop identified.": {
-    "zh-CN": "稀有物品掉落时即已鉴定。",
-    "ru": "Редкие предметы выпадают опознанными."
-  },
-  "Refuse (nothing is spent)": {
-    "zh-CN": "拒绝操作（无消耗）",
-    "ru": "Отказаться без затрат"
-  },
-  "Remembers every spectre you raise, corpse-item spectres included, and lets you summon corpses with /spectres or manage your spectres from a window (Alt+L, needs LECE).": {
-    "zh-CN": "记录你唤醒过的所有幽魂，包括由尸体物品唤醒的幽魂。可用 /spectres 召唤尸体，或按 Alt+L 打开管理窗口（需 LECE）。",
-    "ru": "Запоминает всех поднятых призраков, включая созданных из предметов-трупов. Вызывайте трупы через /spectres или управляйте призраками в окне по Alt+L (нужен LECE)."
-  },
-  "Replace one extra implicit": {
-    "zh-CN": "替换一条额外固定词缀",
-    "ru": "Заменить одно дополнительное собственное свойство"
-  },
-  "Require Filter-Visible Stacks": {
-    "zh-CN": "仅合并过滤器显示的堆叠物",
-    "ru": "Объединять только видимые по фильтру стопки"
-  },
-  "Require filter-visible IDs from the Loot Tools client for every merge, including automatic merges and chat commands.": {
-    "zh-CN": "每次合并均要求拾取工具客户端提供过滤器可见的物品 ID，包括自动合并和聊天命令触发的合并。",
-    "ru": "При любом объединении, в том числе автоматическом и через чат, требовать от клиента Loot Tools идентификаторы предметов, видимых по фильтру."
-  },
-  "Reroll one Scourge modifier": {
-    "zh-CN": "重骰一条灾魇词缀",
-    "ru": "Заново выбрать одно свойство Нашествия"
-  },
-  "Restore the Crucible league with weapon and shield passive trees, league drops, Geodes, Remnants, the Forge of the Titans combining bench and furnaces, and an optional LECE plugin for the native Forge interface.": {
-    "zh-CN": "恢复熔火冥狱赛季，包括武器和盾牌天赋树、赛季掉落、精晶、遗迹、泰坦熔炉的合成台和熔炉，以及可选的 LECE 原生熔炉界面插件。",
-    "ru": "Возвращает лигу Горнило с деревьями пассивных умений оружия и щитов, добычей лиги, жеодами, останками, верстаком объединения и печами в Кузне титанов. Для штатного интерфейса кузни доступен плагин LECE."
-  },
-  "Rings": {
-    "zh-CN": "戒指",
-    "ru": "Кольца"
-  },
-  "Rune Orb": {
-    "zh-CN": "符文石",
-    "ru": "Рунная сфера"
-  },
-  "Rune Orb drop chance": {
-    "zh-CN": "符文石掉落几率",
-    "ru": "Шанс выпадения рунной сферы"
-  },
-  "Rune Orb minimum area level": {
-    "zh-CN": "符文石最低区域等级",
-    "ru": "Минимальный уровень области для рунной сферы"
-  },
-  "Rune Orb: left out of the pool": {
-    "zh-CN": "符文石排除的附魔",
-    "ru": "Исключения для рунной сферы"
-  },
-  "Rune Orb: which enchantments": {
-    "zh-CN": "符文石可选附魔",
-    "ru": "Чары рунной сферы"
-  },
-  "Runesmithing enchantments (Mods Ids) the orb never adds. By default the ones the server does not run yet and the unverified ones.": {
-    "zh-CN": "禁止添加的符文锻造附魔（Mods ID）。默认排除服务器尚未支持或未经验证的附魔。",
-    "ru": "Исключённые чары рунной ковки по ID из Mods. По умолчанию исключены неподдерживаемые сервером и непроверенные чары."
-  },
-  "Sanity: only modifiers uniques of that kind of item have": {
-    "zh-CN": "合理模式仅限同类传奇物品拥有的词缀",
-    "ru": "Строгий режим — только свойства уникальных предметов того же типа"
-  },
-  "Scale map mercenaries to player level": {
-    "zh-CN": "地图佣兵等级跟随玩家等级",
-    "ru": "Повышать уровень наёмников на картах до уровня игрока"
-  },
-  "Scourge Orb": {
-    "zh-CN": "灾魇石",
-    "ru": "Сфера Нашествия"
-  },
-  "Scourge Orb drop chance": {
-    "zh-CN": "灾魇石掉落几率",
-    "ru": "Шанс выпадения сферы Нашествия"
-  },
-  "Scourge Orb minimum area level": {
-    "zh-CN": "灾魇石最低区域等级",
-    "ru": "Минимальный уровень области для сферы Нашествия"
-  },
-  "Scourge Orb: Scourge modifiers per item": {
-    "zh-CN": "灾魇石每件物品的灾魇词缀上限",
-    "ru": "Предел свойств Нашествия на предмете"
-  },
-  "Scourge Orb: at the limit": {
-    "zh-CN": "灾魇石达到上限时的操作",
-    "ru": "Действие сферы Нашествия при достижении предела"
-  },
-  "Scourge Orb: left out of the pool": {
-    "zh-CN": "灾魇石排除的词缀",
-    "ru": "Исключения для сферы Нашествия"
-  },
-  "Scourge Orb: which modifiers": {
-    "zh-CN": "灾魇石可选词缀",
-    "ru": "Свойства сферы Нашествия"
-  },
-  "Scourge modifiers (Mods Ids) the orb never adds. By default the ones the server does not run yet and the unverified ones.": {
-    "zh-CN": "禁止添加的灾魇词缀（Mods ID）。默认排除服务器尚未支持或未经验证的词缀。",
-    "ru": "Исключённые свойства Нашествия по ID из Mods. По умолчанию исключены неподдерживаемые сервером и непроверенные свойства."
-  },
-  "Sets the corrupted gem to its maximum level +1, such as Level 21 for standard gems (/vgm_lvl).": {
-    "zh-CN": "将污染后的宝石等级设为其最高等级 +1，例如普通宝石为 21 级（/vgm_lvl）。",
-    "ru": "Устанавливает уровень осквернённого камня на 1 выше максимального, например 21 для обычных камней (/vgm_lvl)."
-  },
-  "Sets the corrupted gem's quality to 23% when supported (/vgm_qual).": {
-    "zh-CN": "若宝石支持，将污染后的品质设为 23%（/vgm_qual）。",
-    "ru": "Устанавливает качество осквернённого камня на 23%, если это возможно (/vgm_qual)."
-  },
-  "Shields": {
-    "zh-CN": "盾牌",
-    "ru": "Щиты"
-  },
-  "Show Hideout Coffin Widget": {
-    "zh-CN": "显示藏身处棺柩图标",
-    "ru": "Показывать значок гроба в убежище"
-  },
-  "Show the compact Necropolis coffin icon widget to the left of the Skill Bar in Hideout.": {
-    "zh-CN": "在藏身处的技能栏左侧显示小型死寂亡城棺柩图标。",
-    "ru": "Показывать в убежище компактный значок гроба Некрополя слева от панели умений."
-  },
-  "Spectre Manager": {
-    "zh-CN": "幽魂管理器",
-    "ru": "Управление призраками"
-  },
-  "Status": {
-    "zh-CN": "启用状态",
-    "ru": "Состояние"
-  },
-  "Sync tick interval": {
-    "zh-CN": "同步间隔",
-    "ru": "Интервал синхронизации"
-  },
-  "Test command /fc give": {
-    "zh-CN": "测试命令 /fc give",
-    "ru": "Тестовая команда /fc give"
-  },
-  "That Which Was Taken": {
-    "zh-CN": "被夺走之物（That Which Was Taken）",
-    "ru": "То, что было отнято"
-  },
-  "That Which Was Taken drop weight": {
-    "zh-CN": "被夺走之物掉落权重",
-    "ru": "Вес выпадения самоцвета «То, что было отнято»"
-  },
-  "That Which Was Taken extra drop chance": {
-    "zh-CN": "被夺走之物额外掉落几率",
-    "ru": "Дополнительный шанс выпадения самоцвета «То, что было отнято»"
-  },
-  "That Which Was Taken minimum area level": {
-    "zh-CN": "被夺走之物最低区域等级",
-    "ru": "Минимальный уровень области для самоцвета «То, что было отнято»"
-  },
-  "The chance of a charm from one kill (times its item quantity, so Item Quantity raises it), chest or strongbox. 0.2% is about one charm in 500 kills. Each base rolls independently at one third of the rate.": {
-    "zh-CN": "每次击杀（受物品数量加成）、开箱或开启保险箱时掉落咒语的几率。0.2% 约为每 500 次击杀掉落 1 个。每种基底分别以该几率的三分之一独立判定。",
-    "ru": "Шанс получить оберег при убийстве (растёт с количеством предметов), открытии сундука или ларца. При 0.2% это примерно один оберег на 500 убийств. Для каждой основы отдельно проверяется треть этого шанса."
-  },
-  "The chance of one from a kill (times its item quantity), chest or strongbox. 0.04% is about one in 2,500 kills, one in 250 with ten times the item quantity.": {
-    "zh-CN": "每次击杀（受物品数量加成）、开箱或开启保险箱时的掉落几率。0.04% 约为每 2,500 次击杀掉落 1 个，物品数量 ×10 时约为每 250 次 1 个。",
-    "ru": "Шанс выпадения при убийстве (с учётом количества предметов), открытии сундука или ларца. При 0.04% это примерно одна сфера на 2 500 убийств или на 250 при десятикратном количестве предметов."
-  },
-  "The jewel drops from monsters like any jewel unique: four random Wildwood charm modifiers, limited to 1. Off: it is encounter-only again, as in the game data.": {
-    "zh-CN": "这颗传奇珠宝可像其他传奇珠宝一样由怪物掉落，带有 4 条随机荒林咒语词缀，限定使用 1 颗。关闭后恢复游戏数据中的限定遭遇掉落。",
-    "ru": "Самоцвет выпадает из монстров наравне с другими уникальными самоцветами. У него 4 случайных свойства оберегов Диколесья, можно использовать только один. Если выключить, он снова выпадает лишь в заданном игрой событии."
-  },
-  "The modifier keeps the values it had (an empowered one stays empowered); off, they are rolled again in its range.": {
-    "zh-CN": "保留词缀原数值，包括强化效果。关闭后在词缀的数值范围内重骰。",
-    "ru": "Свойство сохраняет исходные значения, включая усиление. Если выключено, значения выбираются заново в пределах диапазона свойства."
-  },
-  "The orb may also choose a Scourge modifier (Scourge Orb's), not only an explicit one.": {
-    "zh-CN": "强化石也可选中灾魇石添加的灾魇词缀。",
-    "ru": "Помимо явных свойств можно выбрать свойство, добавленное сферой Нашествия."
-  },
-  "Top Tier Only": {
-    "zh-CN": "仅最高阶词缀",
-    "ru": "Только высший ранг"
-  },
-  "Unique items": {
-    "zh-CN": "传奇物品",
-    "ru": "Уникальные предметы"
-  },
-  "Unique items drop identified.": {
-    "zh-CN": "传奇物品掉落时即已鉴定。",
-    "ru": "Уникальные предметы выпадают опознанными."
-  },
-  "Unique modifiers (Mods Ids) the orb never takes or implants. By default the ones the server does not run, the technical ones (sockets, indexes, passive trees), the nearby auras and the partly working ones.": {
-    "zh-CN": "禁止提取或植入的传奇词缀（Mods ID）。默认排除服务器不支持的词缀、技术性词缀（插槽、索引、天赋树）、影响附近目标的光环和仅部分生效的词缀。",
-    "ru": "Уникальные свойства, запрещённые для извлечения и переноса по ID из Mods. По умолчанию исключены неподдерживаемые, технические (гнёзда, индексы, деревья умений) и частично работающие свойства, а также ауры поблизости."
-  },
-  "Upgrades explicit modifiers on Magic/Rare items dropped on the ground to the highest possible tier allowed by the Item Level (/tto_drops).": {
-    "zh-CN": "将地面掉落的魔法和稀有物品的非固定词缀提升至物品等级允许的最高阶（/tto_drops）。",
-    "ru": "Повышает ранг явных свойств выпавших волшебных и редких предметов до максимума для их уровня (/tto_drops)."
-  },
-  "Ursine, Lupine and Corvine Charms drop from monsters, chests and strongboxes: magic, one or two modifiers. They go in the Wildwood Primalist's Charm Sockets.": {
-    "zh-CN": "熊族、狼族和乌鸦咒语可从怪物、宝箱和保险箱掉落，均为魔法物品，带 1 或 2 条词缀。可放入荒林原力使的咒语插槽。",
-    "ru": "Медвежьи, волчьи и вороньи обереги выпадают из монстров, сундуков и ларцов. Это волшебные предметы с одним или двумя свойствами для гнёзд первобытника Диколесья."
-  },
-  "Using Currency": {
-    "zh-CN": "使用通货时",
-    "ru": "При применении валюты"
-  },
-  "Vaal Gem Max": {
-    "zh-CN": "瓦尔宝石最大化",
-    "ru": "Максимум камней ваал"
-  },
-  "Wait before picking an item up, so you see it drop (label, beam, sound) first. Off picks up at once.": {
-    "zh-CN": "拾取前稍作等待，先显示掉落标签、光柱并播放音效。关闭后立即拾取。",
-    "ru": "Подождать перед подбором, чтобы успеть увидеть подпись и луч и услышать звук выпадения. Если выключено, подбор мгновенный."
-  },
-  "Weapons": {
-    "zh-CN": "武器",
-    "ru": "Оружие"
-  },
-  "When enabled, requires at least one living character in the exact same league (respecting SSF and Hardcore death isolation) at or above the completion level, in Karui Shores, or in endgame maps (MapWorlds*).": {
-    "zh-CN": "开启后，同一赛季中须至少有一个存活角色满足以下任一条件，达到通关等级、位于卡鲁海岸或位于终局地图（MapWorlds*）。独狼和专家模式的死亡隔离规则仍生效。",
-    "ru": "В той же лиге нужен хотя бы один живой персонаж, достигший уровня завершения кампании, находящийся на Берегу Каруи или на картах Атласа (MapWorlds*). Учитывается разделение SSF и выбывших персонажей режима одной жизни."
-  },
-  "When false (default), Charged Orbs can only imbue modifiers onto destination items with compatible item classes, domains, and tags. Enabling this bypasses class, domain and tag checks. Item level, modifier groups, crafting restrictions and affix limits still apply.": {
-    "zh-CN": "默认关闭，充能虹吸石仅能用于物品类别、领域和标签兼容的目标。开启后跳过这三项检查，物品等级、词缀组、工艺限制及词缀数量上限仍生效。",
-    "ru": "По умолчанию выключено. Заряженные сферы требуют совместимых класса предмета, области действия и меток. Включение снимает эти три проверки. Уровень предмета, группы свойств, ограничения ремесла и число аффиксов по-прежнему учитываются."
-  },
-  "When true, Empty Orbs of Siphoning enter LocalExile's natural currency drop pool via DropDataProvider overlays (gated to clients with the siphon-orb LECE plugin).": {
-    "zh-CN": "开启后，空虹吸石通过 DropDataProvider 扩展加入 LocalExile 的自然通货掉落池，仅适用于装有 siphon-orb LECE 插件的客户端。",
-    "ru": "При включении пустые сферы поглощения добавляются в обычную добычу валюты LocalExile через дополнения DropDataProvider только для клиентов с плагином LECE siphon-orb."
-  },
-  "Whose spectres one library holds.": {
-    "zh-CN": "选择哪些角色共用同一个幽魂库。",
-    "ru": "Какие персонажи используют общую библиотеку призраков."
-  },
-  "Wild: any unique modifier, slot-bound ones only on their own kind of item": {
-    "zh-CN": "狂野模式可选任意传奇词缀，限定装备栏位的词缀只用于同类物品",
-    "ru": "Вольный режим — любые уникальные свойства, привязанные к ячейке только на предметах своего типа"
-  },
-  "Wildwood charms": {
-    "zh-CN": "荒林咒语",
-    "ru": "Обереги Диколесья"
+  "All white": {
+    "ru": "Все белые",
+    "zh-CN": "全白孔"
+  },
+  "All white makes every socket white so any gem colour fits. By attributes rolls red, green and blue weighted by the base item's Strength, Dexterity and Intelligence requirements.": {
+    "ru": "«Все белые» делает каждое гнездо белым, чтобы в него можно было вставить камень любого цвета. В режиме «По характеристикам» шансы красного, зелёного и синего цветов зависят от требований базового предмета к силе, ловкости и интеллекту.",
+    "zh-CN": "「全白孔」使所有插槽变为白色，可放入任意颜色的宝石。「按属性」根据物品基底的力量、敏捷和智慧需求，按权重随机生成红、绿、蓝色插槽。"
+  },
+  "Anomalies in each Mirage. One wakes when a player comes near, with a pack of Zarokh's monsters. The Wish for Meddling adds 12 more; a map's map_mirage_astral_anomalies_+% increases them (40 at most).": {
+    "ru": "Число аномалий в каждом мираже. Когда игрок приближается, аномалия пробуждается и появляется группа монстров Зароха. Желание вмешательства добавляет ещё 12 аномалий. Свойство карты map_mirage_astral_anomalies_+% увеличивает их число до предела в 40.",
+    "zh-CN": "每个幻境中的异常现象数量。玩家靠近时，异常现象会激活并出现一群扎洛卡的怪物。干涉之愿额外增加 12 个，地图属性 map_mirage_astral_anomalies_+% 也会增加数量，上限为 40 个。"
+  },
+  "Anomaly Monsters": {
+    "ru": "Монстры из аномалий",
+    "zh-CN": "异常现象中的怪物"
+  },
+  "As the pack has them": {
+    "ru": "Сохранить редкость монстров группы",
+    "zh-CN": "沿用怪群原有稀有度"
+  },
+  "At least Magic": {
+    "ru": "Не ниже волшебной",
+    "zh-CN": "至少为魔法"
+  },
+  "At least Rare": {
+    "ru": "Не ниже редкой",
+    "zh-CN": "至少为稀有"
+  },
+  "Auto / 自动检测": {
+    "ru": "Определять автоматически",
+    "zh-CN": "自动检测"
+  },
+  "Beam Effect / 地面光柱": {
+    "ru": "Луч над добычей",
+    "zh-CN": "地面光柱"
+  },
+  "Beam color / 光柱颜色": {
+    "ru": "Цвет луча",
+    "zh-CN": "光柱颜色"
+  },
+  "Blue / 蓝色": {
+    "ru": "Синий",
+    "zh-CN": "蓝色"
+  },
+  "Brown / 棕色": {
+    "ru": "Коричневый",
+    "zh-CN": "棕色"
+  },
+  "By attributes (red/green/blue)": {
+    "ru": "По характеристикам",
+    "zh-CN": "按属性（红、绿、蓝）"
+  },
+  "Caches for Breaking the Chain": {
+    "ru": "Число тайников за разрушение цепи",
+    "zh-CN": "打破锁链获得的宝箱数"
+  },
+  "Cap only (lower above upper bound)": {
+    "ru": "Только максимум",
+    "zh-CN": "仅封顶（高于上限时降低）"
+  },
+  "Captive Djinn Chance": {
+    "ru": "Шанс появления пленённого джинна",
+    "zh-CN": "受困巨灵出现几率"
+  },
+  "Cards per Wish": {
+    "ru": "Карт на выбор при каждом желании",
+    "zh-CN": "每次许愿的可选卡牌数"
+  },
+  "Chance for a map to hold a captive djinn guarded by Rotheld Wardens (Varashta's Wishes and a Mirage of the map). A map's map_mirage_chance_+% increases it.": {
+    "ru": "Шанс встретить на карте пленённого джинна под охраной гнилостных тюремщиков. Освобождение джинна открывает желания Варашты и мираж карты. Свойство карты map_mirage_chance_+% повышает этот шанс.",
+    "zh-CN": "地图中出现受困巨灵和罗斯尔德守卫的几率。解救巨灵后可向瓦拉煞许愿并进入该地图的幻境。地图属性 map_mirage_chance_+% 会提高此几率。"
+  },
+  "Chance for each anomaly to leave a Bronze, Silver or Golden Djinn's Cache. A map's map_mirage_djinn_cache_chance_+% increases it.": {
+    "ru": "Шанс появления бронзового, серебряного или золотого тайника джинна после каждой аномалии. Свойство карты map_mirage_djinn_cache_chance_+% повышает этот шанс.",
+    "zh-CN": "每个异常现象留下青铜、白银或黄金巨灵宝箱的几率。地图属性 map_mirage_djinn_cache_chance_+% 会提高此几率。"
+  },
+  "Chat Alert / 聊天框播报": {
+    "ru": "Оповещения в чате",
+    "zh-CN": "聊天提醒"
+  },
+  "Check all stash tabs / 检查全部仓库页": {
+    "ru": "Проверять все секции хранилища",
+    "zh-CN": "检查全部仓库页"
+  },
+  "Circle / 圆形": {
+    "ru": "Круг",
+    "zh-CN": "圆形"
+  },
+  "Control where the mod checks whether you already own a dropped unique item. / 设置检查“是否已拥有”的仓库与背包范围。": {
+    "ru": "Выберите, где искать предметы, чтобы определить, есть ли у вас выпавший уникальный предмет.",
+    "zh-CN": "选择检查哪些仓库页以及是否检查背包，以判断掉落的传奇物品是否已收藏。"
+  },
+  "Controls socket counts, link groups, and socket colours on dropped equipment, with configurable ranges, modes, and rarity filters.": {
+    "ru": "Настраивает число, связи и цвета гнёзд на выпадающем снаряжении. Можно задать диапазоны, режимы и фильтры редкости.",
+    "zh-CN": "调整掉落装备的插槽数量、连接分组和插槽颜色。可设置数值范围、调整模式和稀有度筛选条件。"
+  },
+  "Crafting currencies that move, empower and add modifiers, among them unique items' modifiers, Necropolis, runesmithing, Labyrinth enchantments and Scourge modifiers, and a Forbidden Orb of Siphoning beside Siphon Orb.": {
+    "ru": "Добавляет валюту для переноса, усиления и добавления свойств, включая свойства уникальных предметов, Некрополя, рунной ковки и Нашествия, а также зачарования Лабиринта. Запретная сфера поглощения работает наряду с обычной сферой поглощения.",
+    "zh-CN": "新增可转移、强化和添加词缀的工艺通货，支持传奇物品词缀、死寂亡城、符文锻造、迷宫附魔和灾魇词缀。还加入了可与虹吸石共存的禁忌虹吸石。"
+  },
+  "Cross / 十字": {
+    "ru": "Крест",
+    "zh-CN": "十字形"
+  },
+  "Cyan / 青色": {
+    "ru": "Голубой",
+    "zh-CN": "青色"
+  },
+  "Diamond / 菱形": {
+    "ru": "Ромб",
+    "zh-CN": "菱形"
+  },
+  "Djinn's Cache Chance": {
+    "ru": "Шанс появления тайника джинна",
+    "zh-CN": "巨灵宝箱出现几率"
+  },
+  "Djinn's Caches beside the Astral Chain once its wardens are dead. A map's map_mirage_additional_chain_caches adds more.": {
+    "ru": "Число тайников джинна, которые появятся у астральной цепи после гибели её стражей. Свойство карты map_mirage_additional_chain_caches добавляет тайники.",
+    "zh-CN": "消灭守卫后，星界锁链旁出现的巨灵宝箱数量。地图属性 map_mirage_additional_chain_caches 会增加宝箱数量。"
+  },
+  "Dropped sockets": {
+    "ru": "Число гнёзд на выпавших предметах",
+    "zh-CN": "掉落装备的插槽数"
+  },
+  "Drops and works: enchants a helmet, gloves, boots or belt with a random Labyrinth enchantment (Izaro's Divine Font), replacing the one it had from this orb.": {
+    "ru": "Разрешает выпадение и применение. Накладывает на шлем, перчатки, сапоги или пояс случайное зачарование Лабиринта из божественной купели Изария. Заменяет предыдущее зачарование от этой сферы.",
+    "zh-CN": "允许掉落和使用。为头盔、手套、鞋子或腰带随机赋予一条迷宫附魔（伊泽洛的神圣之泉），替换此前由迷宫石赋予的附魔。"
+  },
+  "Enable beam / 开启光柱": {
+    "ru": "Включить луч",
+    "zh-CN": "开启光柱"
+  },
+  "Enable chat alert / 开启聊天播报": {
+    "ru": "Включить оповещения в чате",
+    "zh-CN": "开启聊天提醒"
+  },
+  "Enable minimap icon / 开启小地图图标": {
+    "ru": "Включить значок на мини-карте",
+    "zh-CN": "开启小地图图标"
+  },
+  "English / 英文": {
+    "ru": "Английский",
+    "zh-CN": "英文"
+  },
+  "Fully linked": {
+    "ru": "Все связаны",
+    "zh-CN": "全连"
+  },
+  "Game's own link odds": {
+    "ru": "Обычные шансы игры",
+    "zh-CN": "游戏默认连接几率"
+  },
+  "Green / 绿色": {
+    "ru": "Зелёный",
+    "zh-CN": "绿色"
+  },
+  "Grey / 灰色": {
+    "ru": "Серый",
+    "zh-CN": "灰色"
+  },
+  "Hexagon / 六边形": {
+    "ru": "Шестиугольник",
+    "zh-CN": "六边形"
+  },
+  "Highlights dropped unique items missing from your Unique Stash Tab with configurable ground beams, minimap icons, and chat alerts (English & Chinese).": {
+    "ru": "Отмечает выпавшие уникальные предметы, которых нет в секции хранилища для уникальных предметов. Можно настроить лучи над добычей, значки на мини-карте и оповещения в чате на английском или китайском языке.",
+    "zh-CN": "掉落的传奇物品若尚未收录在传奇仓库页中，就会高亮显示。可设置地面光柱、小地图图标和中英文聊天提醒。"
+  },
+  "How many wishes Varashta grants: after each one a new window opens without the wishes already chosen, and the Mirage has all of them. A map's map_mirage_additional_wishes adds more.": {
+    "ru": "Сколько желаний исполнит Варашта. После каждого выбора открывается новое окно без уже выбранных желаний. В мираже действуют все выбранные желания. Свойство карты map_mirage_additional_wishes увеличивает их число.",
+    "zh-CN": "瓦拉煞可满足的愿望数量。每次许愿后都会打开新窗口，已选的愿望不再出现。所有已选愿望都会在幻境中生效。地图属性 map_mirage_additional_wishes 会增加许愿次数。"
+  },
+  "Icon color / 图标颜色": {
+    "ru": "Цвет значка",
+    "zh-CN": "图标颜色"
+  },
+  "Icon shape / 图标形状": {
+    "ru": "Форма значка",
+    "zh-CN": "图标形状"
+  },
+  "Icon size / 图标大小": {
+    "ru": "Размер значка",
+    "zh-CN": "图标大小"
+  },
+  "Include character inventory / 包含当前角色背包": {
+    "ru": "Учитывать инвентарь персонажа",
+    "zh-CN": "包含当前角色背包"
+  },
+  "Increased Effect of Wishes": {
+    "ru": "Усиление желаний",
+    "zh-CN": "愿望效果提高"
+  },
+  "Increases the percentages of the wishes (Wealth, Foreknowledge, Scarabs, Hordes, Gold, Knowledge). A map's map_mirage_wish_effect_+% adds to it.": {
+    "ru": "Повышает процентные бонусы желаний богатства, предвидения, скарабеев, полчищ, золота и знаний. Свойство карты map_mirage_wish_effect_+% дополнительно усиливает их.",
+    "zh-CN": "提高财富、先知、圣甲虫、群怪、金币和知识愿望的百分比效果。地图属性 map_mirage_wish_effect_+% 会进一步提高效果。"
+  },
+  "Kite / 菱盾": {
+    "ru": "Воздушный змей",
+    "zh-CN": "菱盾形"
+  },
+  "Labyrinth Orb": {
+    "ru": "Сфера Лабиринта",
+    "zh-CN": "迷宫石"
+  },
+  "Labyrinth Orb drop chance": {
+    "ru": "Шанс выпадения сферы Лабиринта",
+    "zh-CN": "迷宫石掉落几率"
+  },
+  "Labyrinth Orb minimum area level": {
+    "ru": "Минимальный уровень области для выпадения сферы Лабиринта",
+    "zh-CN": "迷宫石最低掉落区域等级"
+  },
+  "Labyrinth Orb: left out of the pool": {
+    "ru": "Сфера Лабиринта: исключённые зачарования",
+    "zh-CN": "迷宫石：排除的附魔"
+  },
+  "Labyrinth enchantments (Mods Ids) the orb never adds.": {
+    "ru": "Зачарования Лабиринта, которые сфера никогда не добавляет. Укажите идентификаторы из таблицы Mods.",
+    "zh-CN": "迷宫石不会赋予的迷宫附魔（填写 Mods 表中的 ID）。"
+  },
+  "Language / 提示语言": {
+    "ru": "Язык уведомлений",
+    "zh-CN": "提示语言"
+  },
+  "Language for chat alerts and /uniques commands. Auto detects Chinese from system locale or extracted client files. / 聊天播报与 /uniques 指令的显示语言，选择自动将根据系统或客户端汉化环境识别。": {
+    "ru": "Язык оповещений в чате и команд /uniques. При автоопределении китайский язык распознаётся по языку системы или извлечённым файлам клиента.",
+    "zh-CN": "聊天提醒和 /uniques 命令的显示语言。选择自动检测时，根据系统语言或已提取的客户端文件判断是否使用中文。"
+  },
+  "Language of the Endless Strand windows, HUD and messages. Needs the LECE client plugin.": {
+    "ru": "Язык окон, игрового интерфейса и сообщений «Бесконечного взморья». Нужен клиентский плагин LECE.",
+    "zh-CN": "无尽岩滩的窗口、界面和消息使用的语言。需要 LECE 客户端插件。"
+  },
+  "Large / 大": {
+    "ru": "Большой",
+    "zh-CN": "大"
+  },
+  "Largest link group": {
+    "ru": "Размер наибольшей группы связанных гнёзд",
+    "zh-CN": "最大连孔数"
+  },
+  "Link mode": {
+    "ru": "Режим связей",
+    "zh-CN": "连接模式"
+  },
+  "Links only (keep socket count and colours)": {
+    "ru": "Только связи",
+    "zh-CN": "仅重置连接（保留插槽数量和颜色）"
+  },
+  "Maximum empowered modifiers, including those from Exciting Items. At the limit, rerolling is optional.": {
+    "ru": "Максимум усиленных свойств, включая усиления от мода «Необычные предметы». При достижении предела можно разрешить повторный выбор свойства.",
+    "zh-CN": "可强化的词缀数量上限，包含「惊喜装备」强化的词缀。达到上限后可选择是否允许重掷。"
+  },
+  "Medium / 中": {
+    "ru": "Средний",
+    "zh-CN": "中"
+  },
+  "Minimap Icon / 小地图图标": {
+    "ru": "Значок на мини-карте",
+    "zh-CN": "小地图图标"
+  },
+  "Minimum only (raise below lower bound)": {
+    "ru": "Только минимум",
+    "zh-CN": "仅保底（低于下限时提高）"
+  },
+  "Mirage": {
+    "ru": "Мираж",
+    "zh-CN": "沙海幻境"
+  },
+  "Moon / 月亮": {
+    "ru": "Луна",
+    "zh-CN": "月亮"
+  },
+  "Off (default): only checks your Unique Stash Tab(s). On: checks every visible stash tab in the league. / 关闭（默认）：仅检查传奇仓库页；开启：检查当前联盟全部仓库页。": {
+    "ru": "По умолчанию проверяются только секции хранилища для уникальных предметов. При включении проверяются все видимые секции хранилища в текущей лиге.",
+    "zh-CN": "默认关闭，仅检查传奇仓库页。开启后检查当前联盟中所有可见的仓库页。"
+  },
+  "Orange / 橙色": {
+    "ru": "Оранжевый",
+    "zh-CN": "橙色"
+  },
+  "Orb of Empowerment: reroll the modifier too": {
+    "ru": "Сфера усиления: повторный выбор свойства",
+    "zh-CN": "强化石：允许重新选择强化词缀"
+  },
+  "Ownership Scope / 拥有判定范围": {
+    "ru": "Где проверять наличие предмета",
+    "zh-CN": "收藏判定范围"
+  },
+  "Pentagon / 五边形": {
+    "ru": "Пятиугольник",
+    "zh-CN": "五边形"
+  },
+  "Pink / 粉色": {
+    "ru": "Розовый",
+    "zh-CN": "粉色"
+  },
+  "Purple / 紫色": {
+    "ru": "Фиолетовый",
+    "zh-CN": "紫色"
+  },
+  "Raindrop / 水滴": {
+    "ru": "Капля",
+    "zh-CN": "水滴"
+  },
+  "Rarities": {
+    "ru": "Редкость предметов",
+    "zh-CN": "物品稀有度"
+  },
+  "Red / 红色": {
+    "ru": "Красный",
+    "zh-CN": "红色"
+  },
+  "Replace (roll in range)": {
+    "ru": "Заменить (случайно в диапазоне)",
+    "zh-CN": "重置（在范围内随机）"
+  },
+  "Replace rolls every dropped item within the socket range. Minimum only raises items below the lower bound while keeping higher rolls. Cap only lowers items above the upper bound. Links only keeps socket counts and colours untouched and rerolls links.": {
+    "ru": "«Заменить» заново определяет число гнёзд на каждом выпавшем предмете в заданном диапазоне. «Только минимум» повышает число гнёзд лишь до нижней границы, если их меньше. «Только максимум» снижает его до верхней границы, если их больше. «Только связи» меняет лишь связи, сохраняя число и цвета гнёзд.",
+    "zh-CN": "「重置」会为每件掉落装备在指定范围内重新生成插槽数量。「仅保底」只提高低于下限的数量。「仅封顶」只降低高于上限的数量。「仅重置连接」保留插槽数量和颜色，只重新生成连接。"
+  },
+  "Restore the old values and randomly empower an eligible modifier. The same modifier can be picked again. Each successful reroll costs one new orb.": {
+    "ru": "Восстанавливает исходные значения и случайно усиливает одно из подходящих свойств. Можно снова получить то же свойство. Каждый успешный повторный выбор расходует ещё одну сферу усиления.",
+    "zh-CN": "还原原有数值，再随机强化一条符合条件的词缀。可能再次选中同一条词缀。每次成功重掷消耗一颗新的强化石。"
+  },
+  "Reveal unique name / 显示传奇名称": {
+    "ru": "Показывать название уникального предмета",
+    "zh-CN": "显示传奇物品名称"
+  },
+  "Roll largest link group in range": {
+    "ru": "Случайный размер группы",
+    "zh-CN": "随机最大连孔数（在范围内）"
+  },
+  "Roll largest link group uses the Links range below. Game's own link odds uses standard link rolling. Fully linked connects all sockets into one group. Unlinked leaves every socket separate.": {
+    "ru": "В режиме «Случайный размер группы» размер наибольшей группы выбирается из диапазона ниже. «Обычные шансы игры» создаёт связи по правилам игры. «Все связаны» объединяет все гнёзда в одну группу. «Без связей» оставляет каждое гнездо отдельным.",
+    "zh-CN": "「随机最大连孔数」使用下方的连孔数范围。「游戏默认连接几率」按游戏原有规则生成连接。「全连」将全部插槽连成一组。「无连接」使每个插槽相互独立。"
+  },
+  "Send a chat message whenever an unowned unique drops. / 当未拥有的传奇掉落时在聊天栏发送提醒。": {
+    "ru": "Отправляет сообщение в чат при выпадении уникального предмета, которого нет в коллекции.",
+    "zh-CN": "每当尚未收藏的传奇物品掉落时，在聊天栏发送提醒。"
+  },
+  "Show a minimap and overlay map icon on unowned unique drops until picked up. / 在小地图与大地图上为未拥有传奇显示专属图标，拾取后自动消失。": {
+    "ru": "Показывает значок выпавшего уникального предмета, которого нет в коллекции, на мини-карте и на карте поверх игры, пока вы его не подберёте.",
+    "zh-CN": "尚未收藏的传奇物品掉落时，在小地图和大地图上显示图标，拾取后消失。"
+  },
+  "Show a persistent ground beam on unowned unique drops until picked up (no loot filter changes needed). / 在未拥有传奇装备的掉落位置显示常驻光柱，拾取后自动熄灭（无需修改过滤器）。": {
+    "ru": "Показывает луч над выпавшим уникальным предметом, которого нет в коллекции, пока вы его не подберёте. Менять фильтр предметов не нужно.",
+    "zh-CN": "尚未收藏的传奇物品掉落时，在地面显示光柱，拾取后消失。无需修改物品过滤器。"
+  },
+  "Show the unique item's name even while unidentified. Turn off to only show its base type. / 即使装备未鉴定也直接显示传奇名称；关闭则仅显示基底名。": {
+    "ru": "Показывает название даже неопознанного уникального предмета. Если отключить, будет виден только базовый тип предмета.",
+    "zh-CN": "即使传奇物品尚未鉴定，也显示其名称。关闭后只显示物品基底名称。"
+  },
+  "Size range for the largest linked group (e.g. 4 and 4 guarantees a 4-link, 6 and 6 guarantees a 6-link). Clamped to the item's actual socket count.": {
+    "ru": "Диапазон размера самой большой группы связанных гнёзд. Границы 4 и 4 гарантируют группу из четырёх гнёзд, а 6 и 6 — из шести. Размер ограничен числом гнёзд на предмете.",
+    "zh-CN": "最大一组相连插槽的数量范围。例如，上下限都设为 4 时保证四连，都设为 6 时保证六连。最多不超过物品的实际插槽数。"
+  },
+  "Small / 小": {
+    "ru": "Маленький",
+    "zh-CN": "小"
+  },
+  "Socket Control": {
+    "ru": "Управление гнёздами",
+    "zh-CN": "插槽控制"
+  },
+  "Socket colours": {
+    "ru": "Цвета гнёзд",
+    "zh-CN": "插槽颜色"
+  },
+  "Socket count range for dropped items. Set both ends equal for a fixed count (e.g. 6 and 6 for always 6 sockets). Respects item class and grid size limits (1-wide staves, one-handed weapons and shields hold at most 3).": {
+    "ru": "Диапазон числа гнёзд на выпавших предметах. Чтобы задать фиксированное число, укажите одинаковые границы (например, 6 и 6 для шести гнёзд). Действуют ограничения класса и размера предмета. У посохов шириной в одну клетку, одноручного оружия и щитов не более трёх гнёзд.",
+    "zh-CN": "掉落装备的插槽数量范围。上下限相同即可固定数量，例如都设为 6 即固定为 6 孔。仍受物品类别和占格大小限制，宽度为一格的长杖、单手武器和盾牌最多有 3 个插槽。"
+  },
+  "Socket mode": {
+    "ru": "Режим гнёзд",
+    "zh-CN": "插槽模式"
+  },
+  "Square / 正方形": {
+    "ru": "Квадрат",
+    "zh-CN": "正方形"
+  },
+  "Star / 星星": {
+    "ru": "Звезда",
+    "zh-CN": "星形"
+  },
+  "The Mirage league (3.28): Faridun's captive djinn, Wishes and mirage areas in maps, in every league and Standard.": {
+    "ru": "Лига «Мираж» (3.28). Пленённые фаридунцами джинны, желания и области миражей на картах всех лиг, включая Стандартную.",
+    "zh-CN": "沙海幻境联盟（3.28）。在所有联盟（包括标准联盟）的地图中加入被法里顿囚禁的巨灵、许愿和幻境区域。"
+  },
+  "The least rarity of the anomalies' monsters. A map's map_mirage_astral_anomaly_monsters_are_at_least_magic (or _rare) raises it.": {
+    "ru": "Минимальная редкость монстров из аномалий. Свойство карты map_mirage_astral_anomaly_monsters_are_at_least_magic (или _rare) повышает этот минимум.",
+    "zh-CN": "异常现象产生的怪物的最低稀有度。地图属性 map_mirage_astral_anomaly_monsters_are_at_least_magic（或 _rare）会提高下限。"
+  },
+  "Triangle / 三角形": {
+    "ru": "Треугольник",
+    "zh-CN": "三角形"
+  },
+  "Unique Collection Tracker": {
+    "ru": "Отслеживание коллекции уникальных предметов",
+    "zh-CN": "传奇收藏追踪器"
+  },
+  "Unlinked": {
+    "ru": "Без связей",
+    "zh-CN": "无连接"
+  },
+  "UpsideDownHouse / 倒屋": {
+    "ru": "Перевёрнутый дом",
+    "zh-CN": "倒置房屋"
+  },
+  "When enabled, uniques currently carried in your inventory (not yet stashed) are also counted as owned. / 开启后，当前背包中已捡起但尚未存仓的同名传奇也会视作已拥有，不再重复提醒。": {
+    "ru": "Учитывает и те уникальные предметы, которые персонаж уже подобрал, но ещё не положил в хранилище. Повторных уведомлений о них не будет.",
+    "zh-CN": "开启后，角色背包中尚未存入仓库的传奇物品也会视为已收藏，不再重复提醒。"
+  },
+  "Which item rarities are modified. All four are checked by default; leaving none selected applies to all rarities.": {
+    "ru": "Выберите редкость предметов для изменения. По умолчанию отмечены все четыре варианта. Если снять все отметки, изменения также затронут предметы любой редкости.",
+    "zh-CN": "选择要调整的物品稀有度。默认勾选四种稀有度，全部取消勾选时也会应用于所有稀有度。"
+  },
+  "White / 白色": {
+    "ru": "Белый",
+    "zh-CN": "白色"
+  },
+  "Wishes per Captive Djinn": {
+    "ru": "Число желаний на одного пленённого джинна",
+    "zh-CN": "每解救一个巨灵可许愿的次数"
+  },
+  "Wishes to choose from in each window. A map's map_mirage_additional_wish_choices adds more, up to the window's three places.": {
+    "ru": "Число желаний на выбор в каждом окне. Свойство карты map_mirage_additional_wish_choices добавляет варианты. В окне помещается до трёх карт.",
+    "zh-CN": "每次许愿时可选的愿望数量。地图属性 map_mirage_additional_wish_choices 会增加选项，每个窗口最多显示三张卡。"
+  },
+  "Yellow / 黄色": {
+    "ru": "Жёлтый",
+    "zh-CN": "黄色"
+  },
+  "Zarokh Anomalies per Mirage": {
+    "ru": "Аномалии Зароха в каждом мираже",
+    "zh-CN": "每个幻境中的扎洛卡异常现象数量"
+  },
+  "Русский (Russian)": {
+    "ru": "Русский",
+    "zh-CN": "俄语"
+  },
+  "中文 / Chinese": {
+    "ru": "Китайский",
+    "zh-CN": "中文"
+  },
+  "简体中文 (Simplified Chinese)": {
+    "ru": "Китайский (упрощённый)",
+    "zh-CN": "简体中文"
   }
 }

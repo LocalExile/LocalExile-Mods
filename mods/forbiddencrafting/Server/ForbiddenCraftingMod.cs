@@ -19,18 +19,21 @@ public sealed class ForbiddenCraftingMod : IMod
         int ImplicitSiphoningMaxImplicits, bool ImplicitSiphoningCoreImplicits,
         bool EnableNecropolis, double NecropolisDropChance, int NecropolisMinAreaLevel, string[] NecropolisExcluded,
         bool EnableRune, double RuneDropChance, int RuneMinAreaLevel, string RuneMode, string[] RuneExcluded,
+        bool EnableLabyrinth, double LabyrinthDropChance, int LabyrinthMinAreaLevel, string[] LabyrinthExcluded,
         bool EnableScourge, double ScourgeDropChance, int ScourgeMinAreaLevel, string ScourgeMode, int ScourgeMaxMods, string ScourgeAtLimit,
         string[] ScourgeExcluded, bool EmpowermentScourge,
         bool EnableUniqueSiphoning, double UniqueSiphoningDropChance, int UniqueSiphoningMinAreaLevel, string UniqueSiphoningMode,
         int UniqueSiphoningMaxMods, string UniqueSiphoningAtLimit, string[] UniqueSiphoningExcluded, string[] UniqueSiphoningItems,
         bool EnableSiphon = true, bool SiphonDrops = true, double SiphonDropWeight = 25, int SiphonMinAreaLevel = 45, int SiphonMaxAreaLevel = 0,
         string[]? SiphonSources = null, string[]? SiphonMonsterRarity = null, bool SiphonCrossSlot = true, bool SiphonExactValues = true,
-        bool AllowGiveCommand = false);
+        bool AllowGiveCommand = false, bool EmpowermentReselect = false);
 
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
         var choices = mod.Settings<Choices>();
+        if (choices.EnableEmpowerment && choices.EmpowermentReroll && choices.EmpowermentReselect)
+            mod.Log($"Empowerment: reroll modifier and percent at limit {choices.EmpowermentMaxPerItem}");
         foreach (var c in Currencies.All)
         {
             var type = Currencies.BaseType(c);
@@ -92,6 +95,17 @@ public sealed class ForbiddenCraftingMod : IMod
                 }
                 refusal = $"{c.Name}: {outcome.Message}";
             }
+            else if (c == Currencies.Labyrinth)
+            {
+                var outcome = Labyrinth.Apply(ctx.Target, Game.ItemsFor(ctx.Player), LabyrinthRules(choices), ctx.Random);
+                if (outcome.Item is { } done)
+                {
+                    ctx.Result = done;
+                    if (!ctx.Preview) { mod.Log($"{c.Name}: {outcome.Message}"); await ctx.ModPlayer.Tell($"{c.Name}: {outcome.Message}"); }
+                    return;
+                }
+                refusal = $"{c.Name}: {outcome.Message}";
+            }
             else if (c == Currencies.Rune || c == Currencies.Scourge)
             {
                 var outcome = c == Currencies.Rune ? Rune.Apply(ctx.Target, Game.ItemsFor(ctx.Player), RuneRules(choices), ctx.Random)
@@ -124,7 +138,7 @@ public sealed class ForbiddenCraftingMod : IMod
         });
 
         GameEvents.Command(id, "fc", "/fc pick <number> | /fc cancel (Forbidden Crafting: siphoning choices)" + (choices.AllowGiveCommand
-            ? " | /fc give <empowerment|awakening|siphoning|necropolis|rune|scourge|unique|siphon|all> [count] (test currency)" : ""),
+            ? " | /fc give <empowerment|awakening|siphoning|necropolis|rune|labyrinth|scourge|unique|siphon|all> [count] (test currency)" : ""),
             async (player, args) =>
             {
                 var modPlayer = Program.PlayerOf(player);
@@ -141,7 +155,7 @@ public sealed class ForbiddenCraftingMod : IMod
                 if (args.Length == 0 || !args[0].Equals("give", StringComparison.OrdinalIgnoreCase))
                 {
                     await modPlayer.Tell("Forbidden Crafting: /fc pick <number>, /fc cancel" + (choices.AllowGiveCommand
-                        ? ", /fc give <empowerment|awakening|siphoning|necropolis|rune|scourge|unique|siphon|all> [count]" : ""));
+                        ? ", /fc give <empowerment|awakening|siphoning|necropolis|rune|labyrinth|scourge|unique|siphon|all> [count]" : ""));
                     return;
                 }
                 // Test currency is a dev tool: off unless the player turns it on (gm-commands is the usual way).
@@ -172,7 +186,8 @@ public sealed class ForbiddenCraftingMod : IMod
         int low = Math.Clamp(c.EmpowermentPercent?.ElementAtOrDefault(0) ?? 200, 1, 1000);
         int high = Math.Clamp(Math.Max(low, c.EmpowermentPercent?.ElementAtOrDefault(1) ?? 1000), low, 1000);
         return new(low, high, Math.Clamp(c.EmpowermentMaxPerItem, 1, 6), c.EmpowermentReroll,
-            c.EmpowermentRarities is { Length: > 0 } r ? r : ["magic", "rare", "unique"], c.EmpowermentScourge);
+            c.EmpowermentRarities is { Length: > 0 } r ? r : ["magic", "rare", "unique"], c.EmpowermentScourge,
+            c.EmpowermentReselect);
     }
 
     public static Awakening.Rules AwakeningRules(Choices c) => new(
@@ -187,6 +202,8 @@ public sealed class ForbiddenCraftingMod : IMod
     public static Necropolis.Rules NecropolisRules(Choices c) => new(c.NecropolisExcluded ?? []);
 
     public static Rune.Rules RuneRules(Choices c) => new(c.RuneMode ?? "classic", c.RuneExcluded ?? []);
+
+    public static Labyrinth.Rules LabyrinthRules(Choices c) => new(c.LabyrinthExcluded ?? []);
 
     public static Scourge.Rules ScourgeRules(Choices c) =>
         new(c.ScourgeMode ?? "classic", Math.Clamp(c.ScourgeMaxMods, 1, 3), c.ScourgeAtLimit != "refuse", c.ScourgeExcluded ?? []);
@@ -231,6 +248,7 @@ public sealed class ForbiddenCraftingMod : IMod
         "siphon" or "chargedsiphon" => choices.EnableSiphon,
         "unique" or "chargedunique" => choices.EnableUniqueSiphoning,
         "rune" => choices.EnableRune,
+        "labyrinth" => choices.EnableLabyrinth,
         "scourge" => choices.EnableScourge,
         "empowerment" => choices.EnableEmpowerment,
         "awakening" => choices.EnableAwakening,
@@ -254,6 +272,7 @@ public sealed class ForbiddenCraftingMod : IMod
         if (c.EnableImplicitSiphoning && c.ImplicitSiphoningDropChance > 0) list.Add(Entry(Currencies.ImplicitSiphoning, c.ImplicitSiphoningDropChance, c.ImplicitSiphoningMinAreaLevel));
         if (c.EnableNecropolis && c.NecropolisDropChance > 0) list.Add(Entry(Currencies.Necropolis, c.NecropolisDropChance, c.NecropolisMinAreaLevel));
         if (c.EnableRune && c.RuneDropChance > 0) list.Add(Entry(Currencies.Rune, c.RuneDropChance, c.RuneMinAreaLevel));
+        if (c.EnableLabyrinth && c.LabyrinthDropChance > 0) list.Add(Entry(Currencies.Labyrinth, c.LabyrinthDropChance, c.LabyrinthMinAreaLevel));
         if (c.EnableScourge && c.ScourgeDropChance > 0) list.Add(Entry(Currencies.Scourge, c.ScourgeDropChance, c.ScourgeMinAreaLevel));
         if (c.EnableUniqueSiphoning && c.UniqueSiphoningDropChance > 0) list.Add(Entry(Currencies.UniqueSiphoning, c.UniqueSiphoningDropChance, c.UniqueSiphoningMinAreaLevel));
         return list;

@@ -10,6 +10,7 @@ Necropolis league's haunted modifiers, the Settlers league's runesmithing enchan
 - **Orb of Implicit Siphoning** moves an extra implicit to another item through a **Charged Orb of Implicit Siphoning**.
 - **Necropolis Orb** adds a random haunted modifier, like an Exalted Orb.
 - **Rune Orb** enchants a weapon with a random runesmithing enchantment.
+- **Labyrinth Orb** enchants a helmet, gloves, boots or belt with a random Labyrinth enchantment (Izaro's Divine Font).
 - **Scourge Orb** adds a random beneficial Scourge modifier to an item, in its own Scourge layer.
 - **Orb of Unique Siphoning** takes an explicit modifier out of a unique item into a **Charged Orb of Unique Siphoning**,
   which adds it to a magic or rare item.
@@ -54,8 +55,11 @@ Supported by Level X") is never chosen: the game takes the level from the skill'
   it (kept in the item's data) or when a value is past what the modifier can roll (Exciting Items' drops).
 - No modifier is ever empowered twice. With `empowermentReroll` on, an item at the limit has one of this orb's
   modifiers rerolled from its values before, never stacking.
-- Nothing is spent when the item cannot take it (no modifier to empower, at the limit, corrupted, unidentified, a
-  rarity that is off); the chat says why.
+- With both `empowermentReroll` and `empowermentReselect` on, the orb restores one previous empowerment and
+  rolls a fresh percentage on a random eligible modifier. The same modifier and even the same result can recur.
+  At a limit of one, a bow with empowered critical chance can regain its original critical chance and gain
+  empowered fire damage instead. Other modifiers keep their values. Each successful use costs one orb.
+- A refusal costs nothing. The chat explains why, for example when no matching original roll is available.
 
 ## Orb of Awakening (0.3.0)
 
@@ -117,6 +121,16 @@ replaces the enchant this orb gave; other enchants, the explicits, implicits, so
 own kind of weapon; NoLimit puts any of them on any weapon. `runeExcluded` leaves out the enchantments the server does
 not run yet and the unverified ones (48 by default; 114 remain).
 
+## Labyrinth Orb (0.6.0)
+
+Right click the orb, then left click an identified, uncorrupted, unmirrored helmet, gloves, boots or belt: it gets one
+of the Lord's Labyrinth's enchantments (the game's GenerationType 10 item modifiers with a helmet, gloves, boots or belt
+spawn tag, the Divine Font's pool), for its kind and item level, by their own spawn weights. A second use replaces the
+enchantment this orb gave; other enchants, explicits, implicits, sockets and the Crucible tree stay. Helmets use their
+skill enchantments (item level 66 and 75), gloves their on-hit/on-kill Word–Commandment enchantments (32–75), boots
+their enchantments (53–75), and belts the 15 Eternal Labyrinth enchantments (item level 83).
+`labyrinthExcluded` leaves out enchantments (Mods Ids) by name.
+
 ## Scourge Orb (0.5.6; icon 0.5.7)
 
 Right click the orb, then left click a magic, rare or unique item: it gets one of the Scourge league's beneficial
@@ -155,7 +169,7 @@ left click a magic or rare item: the modifier becomes one of its explicits, afte
 ## Commands
 
 - `/fc pick <number>`, `/fc cancel`: answer an Orb of Implicit or Unique Siphoning's choice.
-- `/fc give <empowerment|awakening|siphoning|necropolis|rune|scourge|unique|siphon|all> [count]`: test currency in the inventory (`siphon`: Forbidden Orb of Siphoning, `siphoning`: Orb of Implicit Siphoning); only on a loopback connection while `allowGiveCommand` is on.
+- `/fc give <empowerment|awakening|siphoning|necropolis|rune|labyrinth|scourge|unique|siphon|all> [count]`: test currency in the inventory (`siphon`: Forbidden Orb of Siphoning, `siphoning`: Orb of Implicit Siphoning); only on a loopback connection while `allowGiveCommand` is on.
 
 ## Settings
 
@@ -163,11 +177,14 @@ left click a magic or rare item: the modifier becomes one of its explicits, afte
 |---|---|---|
 | `enableEmpowerment`, `enableAwakening`, `enableImplicitSiphoning` | `true` | each currency drops and works |
 | `empowermentDropChance` | `0.0004` | chance per kill (times its item quantity), chest or strongbox: about 1 in 2,500 kills, 1 in 250 at ten times the item quantity |
-| `awakeningDropChance`, `implicitSiphoningDropChance` | `0.0004` | as above |
+| `awakeningDropChance`, `implicitSiphoningDropChance`, `labyrinthDropChance` | `0.0004` | as above |
+| `enableLabyrinth` | `true` | Labyrinth Orb drops and works |
+| `labyrinthExcluded` | none | Labyrinth enchantments (Mods Ids) never added |
 | `*MinAreaLevel` | `1` | the lowest area level it drops in |
 | `empowermentPercent` | `200`-`1000` | how much stronger, picked in this range per use |
 | `empowermentMaxPerItem` | `1` | empowered modifiers an item can have |
 | `empowermentReroll` | `false` | at the limit, reroll one of the orb's modifiers instead of refusing |
+| `empowermentReselect` | `false` | with rerolls enabled, pick the modifier again as well as the percentage |
 | `empowermentRarities` | magic, rare, unique | the items it works on |
 | `empowermentScourge` | `true` | the orb may also empower a Scourge modifier |
 | `awakeningMode` | `wild` | which unique modifiers fit an item (Exciting Items' modes) |
@@ -195,6 +212,11 @@ left click a magic or rare item: the modifier becomes one of its explicits, afte
 
 Icons (see `docs/PROVENANCE.md`): since 0.5.15 every orb, Orbs of Siphoning and of Implicit Siphoning included, has its
 own icon, and since 0.5.17 the mod has its own image in Waypoint (`icon.png`), each generated with ChatGPT on Gerden's account and free to use; the mod holds no art of the game or of another mod.
+
+## Localization
+
+- **Picker UI**: automatically switches to Chinese when the client uses a Chinese locale or a community Chinese patch (detected from `BaseItemTypes` via LECE); English clients remain unchanged.
+- **Picker modifier text (optional)**: by default, modifier lines in the siphoning picker use the server's English `stat_descriptions`. If your client uses a translation patch that replaces the default block of `Metadata/StatDescriptions/stat_descriptions.txt`, extract that file from `Client/Content.ggpk` (for example with VisualGGPK3) and place it at `Client/Metadata/StatDescriptions/stat_descriptions.txt`. Restart the server and the picker will automatically load and cache the localized modifier lines.
 
 ## License
 

@@ -1,15 +1,28 @@
 # Official mod translations for Waypoint
 
-[waypoint.json](waypoint.json) supplies Simplified Chinese and Russian translations
-for English text missing from [Waypoint](https://github.com/LocalExile/Waypoint)
-at revision `28200dc`. It covers mod names and descriptions, league text, setting
-labels, descriptions, units and choices. Entries already shipped by Waypoint are
-omitted. Identical English text uses one translation across mods.
+[waypoint.json](waypoint.json) contains the 112 display strings missing from
+[Waypoint `7ac4617`](https://github.com/LocalExile/Waypoint/tree/7ac46170e949d95e84facd36c02c5f7ac4a4783e)
+for the 44 official mods at `a490306`. Each source has Simplified Chinese and
+Russian translations. The batch omits the earlier 257 translations shipped in
+[Waypoint #92](https://github.com/LocalExile/Waypoint/pull/92).
+
+| Mod | New or revised display strings |
+| --- | ---: |
+| Unique Collection Tracker | 54 |
+| Socket Control | 24 |
+| Mirage | 21 |
+| Forbidden Crafting | 10 |
+| Endless Strand | 3 |
+
+Waypoint looks up the exact source text. A revised description can fall back
+to English even when the title still appears in the selected language.
+Some sources already contain two languages. Keep the whole source as the key
+so the launcher can show the selected translation.
 
 ## Import into Waypoint
 
 From a Waypoint checkout with this repository beside it, run the
-[Waypoint translation tools](https://github.com/LocalExile/Waypoint/blob/main/docs/localization.md)
+[translation tools](https://github.com/LocalExile/Waypoint/blob/main/docs/localization.md)
 and review the resource diff before building the launcher.
 
 ```sh
@@ -18,19 +31,19 @@ python tools/missing-translations.py
 git diff -- src/Launcher.Core/Resources
 ```
 
-The importer can update existing translations. When importing into a newer
-Waypoint revision, check the diff for text already translated upstream.
-Waypoint embeds the resources at build time. Installing a mod alone leaves
+On the revision above, each catalog gains 112 entries with no overwrites.
+On newer revisions, check for translations already present before importing.
+Waypoint embeds its resources at build time. Installing a mod alone leaves
 the launcher, in-game panels and chat language unchanged.
 
 ## Updating the batch
 
-Use the exact English display string as the key, including case, punctuation
-and spacing. Read names and summaries from the manifests and follow nested
-groups, list items and map values in `settings.json`. When a choice has no label,
-Waypoint displays its value. Translate that display text only. Keep saved values,
-command syntax, paths and placeholders intact.
+Read titles and descriptions from mod and league manifests. Follow nested
+groups, list items and map values in `settings.json`. Include labels, units,
+descriptions and choices. When a choice has no label, Waypoint displays its
+value. Preserve saved values, command syntax, stat IDs and placeholders.
 
-Each entry needs both `zh-CN` and `ru`. Keep keys sorted and check the import
-with Waypoint's `tests/Launcher.Checks`. Its format checks parse every string
-as a .NET composite format, so spell out literal braces in setting labels.
+Keep English source keys sorted and unique, with both `zh-CN` and `ru`.
+Validate the import with Waypoint's `tests/Launcher.Checks` and compare the
+catalogs with the mod declarations. The launcher's source scan alone cannot
+detect new display strings from external mods.
