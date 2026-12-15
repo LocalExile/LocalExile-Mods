@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- GM Commands Plus: /quest_all and /item_all (README.md). Everything else is in Directory.Build.props. -->
+
+  <!-- The server's own assemblies reach the output through the referenced projects; the Gateway already has them, and a
+       released mod carries only its own dll. -->
+  <Target Name="DropServerAssemblies" AfterTargets="Build">
+    <ItemGroup>
+      <_ServerCopies Include="$(OutputPath)GameServer.*.dll;$(OutputPath)GameServer.*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_ServerCopies)" />
+  </Target>
+
+</Project>
