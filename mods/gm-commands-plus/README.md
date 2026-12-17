@@ -153,7 +153,8 @@ nothing opens. Chat only: it is not bound to the Portal key.
 ## /item_fill
 
 Adds a Quad tab named after the item (24 x 24 cells) and fills it: `/item_fill Nightmare Map`, `/item_fill Chaos Orb`,
-`/item_fill Map (Tier 16) 100`. The name is looked up as `/item` does (exact name, metadata id, then part of an id).
+`/item_fill Map (Tier 16) 100`. The name is looked up as an exact name or metadata id, then as part of an item's name
+(`/item_fill Mirror` is the Mirror of Kalandra; the reply names a few other items that also match), then as part of an id.
 
 - A map base fills with its best corrupted maps, as `/item_all map` makes them, cycling through up to 12 affix sets.
   `plain` gives identified unrolled maps instead.

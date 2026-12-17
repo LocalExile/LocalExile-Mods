@@ -31,7 +31,7 @@ static class ItemFill
         var catalog = ItemsFor(player);
         if (catalog.Error is { } error) { await player.Commands!.Reply(error); return; }
         string query = string.Join(' ', words);
-        if (catalog.Find(query) is not { Supported: true } type)
+        if (Lookup(catalog, query, out var others) is not { Supported: true } type)
         {
             await player.Commands!.Reply($"/item_fill: no item the server can make is called \"{query}\".");
             return;
@@ -69,7 +69,29 @@ static class ItemFill
         Track(stash, tab);
         Console.WriteLine($"[gm-commands-plus] /item_fill: {CharacterName(player)} tab {tab} \"{type.Name}\", {put} {kind}");
         await player.Commands!.Reply($"/item_fill: a new tab \"{type.Name}\" with {put} {kind}. Re-enter the area or relog to see it; " +
-            "it is removed once you take the last item out.");
+            "it is removed once you take the last item out." + (others.Count > 0 ? $" \"{query}\" also names: {string.Join(", ", others)}." : ""));
+    }
+
+    // The item a query names: an exact name or id first (ItemCatalog.Find's own first steps), then part of an item's name
+    // (one starting with it, then the shortest), and only then part of an id, where ItemCatalog.Find would go straight
+    // from the exact matches (so "Mirror" is the Mirror of Kalandra, not a Fossil whose id holds the word). Others: a
+    // few more items whose names hold the query, to name in the reply.
+    static ItemCatalog.BaseType? Lookup(ItemCatalog catalog, string query, out List<string> others)
+    {
+        others = [];
+        var found = catalog.Find(query);
+        if (found is not null && (found.Name.Equals(query, StringComparison.OrdinalIgnoreCase)
+            || found.Name.EndsWith("(" + query + ")", StringComparison.OrdinalIgnoreCase)
+            || found.Id.Equals(query, StringComparison.OrdinalIgnoreCase) || found.Id.EndsWith("/" + query, StringComparison.OrdinalIgnoreCase)))
+            return found;
+        var named = catalog.All.Where(t => t.Supported && t.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(t => t.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(t => t.Name.Length).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
+        if (named.Count == 0) return found;
+        others = [.. named.Skip(1).Take(5).Select(t => t.Name)];
+        if (named.Count > 6) others.Add($"{named.Count - 6} more");
+        return named[0];
     }
 
     // What one item of the fill is (by its index): best corrupted maps cycling through varied affix sets, full stacks, or a
