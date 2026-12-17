@@ -10,6 +10,10 @@ Commands never touches it. It works in every league and lists `Game` in `depends
 | `/item_all map [unique\|corrupt\|rare\|normal] [quality] [count] [clear]` | The Map tab alone: by default every page full of each base's best corrupted map and of each unique map; or only one of those parts, rare or plain maps. |
 | `/kingsmarch_all [amount]` | Raises every Kingsmarch resource (ore to mine, mined ore, smelted bars, crops, Thaumaturgic Dust) to `amount` (default 1,000,000). Saved. |
 | `/imbue <support \| none \| list [text]>` | Imbues a support into the skill gem on the cursor, or takes it out; `list` names the supports that can be imbued. |
+| `/portal` | Opens a town portal where you stand, as a Portal Scroll does, without needing or spending a scroll. |
+| `/item_fill <item> [count] [plain]` | A new Quad tab full of one item (a map base's best corrupted maps, full stacks, or copies). The tab removes itself once emptied. |
+| `/discard [all] [confirm]` | Deletes every item in the main inventory (`all`: the expanded inventory too), keeping Portal Scrolls, Scrolls of Wisdom and quest items. |
+| `/stash_remove <tab name \| #number \| list> [confirm]` | Removes a personal stash tab with everything in it. Two tabs of one name are listed, never guessed between. |
 
 ## /quest_all
 
@@ -138,6 +142,45 @@ the text. `/imbue none` takes the support out; `/imbue list charge` names the im
   socketed.
 - Needs a LocalExile that saves the imbued support with the gem (the `support_gem_index` item column) and applies it when
   it builds the skill; without that the imbue shows but is lost at the next save and does nothing.
+
+## /portal
+
+Opens a town portal where you stand without a Portal Scroll, through the server's own portal request, so a scroll's rules
+hold: from a map it leads to the hideout, anywhere else to the area's town, and it replaces the portal you had. In a town, a
+hideout or an area where portals can't be opened (Sanctum, Heist, the Labyrinth, a map with no portals) it says so and
+nothing opens. Chat only: it is not bound to the Portal key.
+
+## /item_fill
+
+Adds a Quad tab named after the item (24 x 24 cells) and fills it: `/item_fill Nightmare Map`, `/item_fill Chaos Orb`,
+`/item_fill Map (Tier 16) 100`. The name is looked up as `/item` does (exact name, metadata id, then part of an id).
+
+- A map base fills with its best corrupted maps, as `/item_all map` makes them, cycling through up to 12 affix sets.
+  `plain` gives identified unrolled maps instead.
+- A stackable fills with full stacks; anything else with copies of the plain base item.
+- `count` caps how many items (or stacks) go in.
+- **The tab is temporary.** Once you take the last item out (by hand, Ctrl + click, or anything else), the tab is removed
+  and the stash's tab list refreshes. Checked after every client action and on entering an area.
+- A new tab shows after you re-enter the area or relog.
+
+## /stash_remove
+
+Removes a personal stash tab and everything in it: `/stash_remove Fractured Fossil`, `/stash_remove #12`.
+
+- **It asks first.** Without `confirm` it only says which tab would go and how many items would be deleted, and gives the
+  exact command to remove it: `/stash_remove #12 confirm`. Deleted items are gone.
+- The tab is named by its name (exact, case ignored; else part of a name) or by its `#number`. `/stash_remove list`
+  shows every tab with its number, type and item count. The number is the command's own, not the tab's place in the panel.
+- **Two tabs with the same name** (two `/item_fill` tabs, say) are never guessed between: the command lists both with
+  their numbers and removes nothing. Name the one you mean by its number.
+- A Map or Unique tab's pages go with it. A folder is removed with nothing deleted: its tabs move out of it.
+- Your only tab stays. Other tabs keep their places. If the tab list has not changed, re-enter the area or relog.
+
+## /discard
+
+`/discard` counts what it would delete; `/discard confirm` deletes it. Every item in the main inventory goes, except
+Portal Scrolls, Scrolls of Wisdom and quest items. `/discard all confirm` empties the expanded inventory (the Wildwood
+backpack) too. Deleted items are gone for good.
 
 ## Versions
 
