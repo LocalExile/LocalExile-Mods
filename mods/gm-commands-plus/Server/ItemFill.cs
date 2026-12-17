@@ -41,34 +41,33 @@ static class ItemFill
         if (make is null) { await player.Commands!.Reply($"/item_fill: the server can't make {type.Name}."); return; }
 
         var stash = PersonalStashOf(player);
-        var (tab, refused) = Saves.Atomically(() =>
+        // The tab, its items and its place in the temporary tabs' list in one save: a failure leaves none of them.
+        var (tab, put, refused) = Saves.Atomically(() =>
         {
-            if (stash.InventoryOf(stash.Count) + 1 > AccountStash.GuildFirstInventoryId) return (-1, "the stash has no room for another tab.");
+            if (stash.VisibleCount + 1 > ItemAll.TabCap) return (-1, 0, $"the stash has {stash.VisibleCount} visible tabs, at most {ItemAll.TabCap}.");
+            if (stash.InventoryOf(stash.Count) + 1 > AccountStash.GuildFirstInventoryId) return (-1, 0, "the stash has no room for another tab.");
             var added = stash.AddTabs(QuadType, 1, type.Name, 0x8a, 0x2b, 0xe2);
-            if (added.Count == 0) return (-1, "the stash refused a new tab (too many tabs?).");
-            stash.Rename(added[0], type.Name);
-            return (added[0], (string?)null);
+            if (added.Count == 0) return (-1, 0, "the stash refused a new tab (too many tabs?).");
+            int tab = added[0];
+            stash.Rename(tab, type.Name);
+            int put = 0, limit = count ?? int.MaxValue;
+            for (int y = 0; y < QuadSize && put < limit; y++)
+                for (int x = 0; x < QuadSize && put < limit; x++)
+                {
+                    if (stash.Inventory(tab).Items.Any(i => x >= i.X && y >= i.Y && ShapeOf(i.Item) is { } s && x < i.X + s.Width && y < i.Y + s.Height))
+                        continue;
+                    var item = make(put);
+                    if (stash.Place(tab, x, y, new InventoryItem(stash.NewItemId(), (byte)x, (byte)y, item), ShapeOf, out _) is not null) put++;
+                }
+            if (put == 0) stash.RemoveTab(tab);
+            else Track(stash, tab);
+            return (tab, put, (string?)null);
         });
         if (refused is not null) { await player.Commands!.Reply($"/item_fill: {refused}"); return; }
-
-        int put = 0, limit = count ?? int.MaxValue;
-        for (int y = 0; y < QuadSize && put < limit; y++)
-            for (int x = 0; x < QuadSize && put < limit; x++)
-            {
-                if (stash.Inventory(tab).Items.Any(i => x >= i.X && y >= i.Y && ShapeOf(i.Item) is { } s && x < i.X + s.Width && y < i.Y + s.Height))
-                    continue;
-                var item = make(put);
-                if (stash.Place(tab, x, y, new InventoryItem(stash.NewItemId(), (byte)x, (byte)y, item), ShapeOf, out _) is not null) put++;
-            }
-        if (put == 0)
-        {
-            stash.RemoveTab(tab);
-            await player.Commands!.Reply($"/item_fill: no {type.Name} fit in a Quad tab; nothing added.");
-            return;
-        }
-        Track(stash, tab);
+        if (put == 0) { await player.Commands!.Reply($"/item_fill: no {type.Name} fit in a Quad tab; nothing added."); return; }
+        await SendTabListAgain(player, InstanceStash.Personal);
         Console.WriteLine($"[gm-commands-plus] /item_fill: {CharacterName(player)} tab {tab} \"{type.Name}\", {put} {kind}");
-        await player.Commands!.Reply($"/item_fill: a new tab \"{type.Name}\" with {put} {kind}. Re-enter the area or relog to see it; " +
+        await player.Commands!.Reply($"/item_fill: a new tab \"{type.Name}\" with {put} {kind}. Re-enter the area or relog if it does not show; " +
             "it is removed once you take the last item out." + (others.Count > 0 ? $" \"{query}\" also names: {string.Join(", ", others)}." : ""));
     }
 

@@ -1,7 +1,8 @@
 # GM Commands Plus
 
 Extra development chat commands beside [GM Commands](../gm-commands/README.md). It is a mod of its own, so updating GM
-Commands never touches it. It works in every league and lists `Game` in `depends`: it reloads whenever the Game module does.
+Commands never touches it. It works in every league and lists `Game`, `Atlas` (for `/quest_all`) and `Portals` (for `/portal`) in `depends`: it
+reloads whenever one of them does.
 
 | Command | What it does |
 |---|---|
@@ -22,7 +23,10 @@ those flags stand for, as GM Commands' `/quest_preset` does for one act. Everyth
 its own: the passive, refund and ascendancy points of the quest books, the bandit's reward, Kitava's resistance penalties.
 
 - **Bandits.** `kill` (default) kills all three lords for Eramir's reward; `alira`, `oak` or `kraityn` helps that lord. Only
-  the chosen allegiance's flags are set, even where another quest's completion names a lord's reward.
+  the chosen allegiance's flags are set, even where another quest's completion names a lord's reward. Flags of another
+  choice left by an earlier run (`alira`, then `kill`) are cleared first.
+- **The endgame:** `EndGameAvailable` too (Kitava's last heart, on no quest's completion row), without which the client
+  refuses to open an Atlas map.
 - **League and endgame quests:** then the league NPCs' quests (Strange Growths, which unlocks anointing; Einhar's, Niko's,
   Alva's, Kingsmarch's and the rest, which open their league areas), the hideout's and the endgame's (the Atlas, the Maven,
   the Elder, the Searing Exarch, the Eater of Worlds). Most of them complete with league quest flags, which the account
@@ -36,9 +40,9 @@ its own: the passive, refund and ascendancy points of the quest books, the bandi
   Tujen, Gwennen, Rog, Dannig, Sister Cassia, Tane, the Necropolis keeper, the Kingsmarch mayor and Ailith (Helena is
   always there). Re-enter the hideout to see them. NPCs the server does not place in a hideout yet do not come.
 - **The Atlas** (also left out by `campaign`): every map completed with its bonus, through the Atlas module's own
-  `/atlas_complete all`, which also gives their Atlas passive points. The Voidstones not yet socketed go into the
-  inventory: open the Atlas and click each one to socket it (the Atlas module sets their flags, as for a dropped one).
-- **Map device slots** (also left out by `campaign`): the 5th and 6th slots, the last two scarab slots below the map,
+  `/atlas_complete all`, which also gives their Atlas passive points. The Voidstones neither socketed nor held anywhere
+  (any inventory, equipped or the stash) go into the inventory: open the Atlas and click each one to socket it (the Atlas module sets their flags, as for a dropped one).
+- **Map device** (also left out by `campaign`): the Atlas, the map device and Kirac unlocked, and the 5th and 6th slots, the last two scarab slots below the map,
   which stay red until their league flags are saved for the account. Re-enter the hideout (or relog) to see them unlocked.
 - **Left out:** the Trials of Ascendancy (use GM Commands' `/trials on`), the Labyrinth, the masters' missions and the
   Heist contracts.
@@ -76,9 +80,9 @@ panel updates at once.
   Insanity, Horror and Delirium.
 - Fragment: besides its slots, the Eldritch page (72 cells) half Incandescent Invitations (the Searing Exarch) and half
   Screaming Invitations (the Eater of Worlds); any other item there is replaced.
-- The Delirium map row, the Eldritch page and the Beyond Scarab of Corruption slot need a LocalExile with those in its
-  StashRules (the server knew neither the row nor the page, and gave the Haemophilia and Corruption scarabs, which the
-  client's layout names crosswise, one slot). On an older one the command says so and leaves them.
+- The Delirium map row, the Eldritch page and the Beyond Scarab of Corruption slot need LocalExile 0.9.0-beta, whose
+  StashRules has them (0.8.0-beta knew neither the row nor the page, and gave the Haemophilia and Corruption scarabs,
+  which the client's layout names crosswise, one slot).
 - Flask: one of each flask and tincture base and unique flask, then the tab (the client's 250 x 4 grid) full: more copies
   of the flasks there, spread evenly.
 - Gem: one of each gem variant, transfigured and Vaal included. A Gem tab is the client's 250 x 2 grid (500 gems) and
@@ -162,7 +166,8 @@ Adds a Quad tab named after the item (24 x 24 cells) and fills it: `/item_fill N
 - `count` caps how many items (or stacks) go in.
 - **The tab is temporary.** Once you take the last item out (by hand, Ctrl + click, or anything else), the tab is removed
   and the stash's tab list refreshes. Checked after every client action and on entering an area.
-- A new tab shows after you re-enter the area or relog.
+- The stash keeps at most 40 visible tabs (`Game_STASH_TAB_CAP`), as GM Commands and `/item_all` do; the tab and its
+  items are saved together. The new tab shows in the tab list at once (re-enter the area or relog if it does not).
 
 ## /stash_remove
 
@@ -180,9 +185,11 @@ Removes a personal stash tab and everything in it: `/stash_remove Fractured Foss
 ## /discard
 
 `/discard` counts what it would delete; `/discard confirm` deletes it. Every item in the main inventory goes, except
-Portal Scrolls, Scrolls of Wisdom and quest items. `/discard all confirm` empties the expanded inventory (the Wildwood
+Portal Scrolls, Scrolls of Wisdom and quest items (as LocalExile's vendors tell them: Labyrinth Trinkets, Cursed Ducats
+and contracts stay too, and so does anything the item catalog does not know). `/discard all confirm` empties the expanded inventory (the Wildwood
 backpack) too. Deleted items are gone for good.
 
 ## Versions
 
-Built against LocalExile `v0.8.0-beta` and later `main`.
+Needs LocalExile 0.9.0-beta: `/item_all` uses the stash rules of LocalExile/LocalExile#2435 (the Eldritch page and the
+Delirium map row), and `/imbue` the `support_gem_index` item column. It does not work on 0.8.0-beta.

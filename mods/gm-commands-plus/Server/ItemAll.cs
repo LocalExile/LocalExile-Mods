@@ -15,7 +15,7 @@ static class ItemAll
     // Without a count each slot is filled as far as it holds; with one, what the slot cannot hold spills into more tabs.
     internal const int MaxCount = 100000;
     // The most visible tabs, as GM Commands' /stash_add (Game_STASH_TAB_CAP overrides it).
-    static readonly int TabCap =
+    internal static readonly int TabCap =
         int.TryParse(Environment.GetEnvironmentVariable("Game_STASH_TAB_CAP"), out int cap) && cap > 0 ? cap : 40;
 
     enum Fill { Slots, Flasks, Gems, Uniques, Maps, Breach }
@@ -115,6 +115,8 @@ static class ItemAll
                 var (made, refused) = AddTab(player, stash, t.Type, t.Name, t.R, t.G, t.B);
                 if (refused is not null) { lines.Add($"{t.Name}: {refused}"); continue; }
                 tab = made;
+                // The client's tab list gets the new tab before the fill sends its items (0x00bf) to it.
+                await SendTabListAgain(player, InstanceStash.Personal);
                 // A Unique tab's pages load when the servers start: it is filled by the next /item_all after a restart.
                 if (t.Fill == Fill.Uniques) { lines.Add($"{t.Name}: tab added; restart LocalExile, then run /item_all again to fill it."); restart = true; continue; }
                 relog = true;

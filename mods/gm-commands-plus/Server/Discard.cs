@@ -24,9 +24,13 @@ static class Discard
         if (player.Closed || player.LeavingArea) return;
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
+        if (catalog.Error is { } error) { await player.Commands!.Reply($"/discard: {error}"); return; }
         byte[] rows = all ? [PlayerInventories.MainInventory, PlayerInventories.ExpandedInventory] : [PlayerInventories.MainInventory];
-        bool Goes(InventoryItem i) => catalog.ByHash(i.Item.TypeHash) is not { } t
-            || !Kept.Contains(t.Name) && !t.Class.StartsWith("Quest", StringComparison.OrdinalIgnoreCase);
+        // Quest items as LocalExile tells them (vendors, the Bestiary altar): a Quest component or the stash's quest item
+        // rule, which takes in Labyrinth Trinkets, Cursed Ducats and contracts. An item of a type the catalog does not know
+        // stays too.
+        bool Goes(InventoryItem i) => catalog.ByHash(i.Item.TypeHash) is { } t && !Kept.Contains(t.Name)
+            && !i.Item.Components.Contains("Quest") && !catalog.Stash.IsQuestItem(i.Item.TypeHash);
         var doomed = rows.Select(r => (Row: r, Items: items.Items(r).Where(Goes).ToList())).ToList();
         int total = doomed.Sum(d => d.Items.Count);
         string where = all ? "main and expanded inventory" : "main inventory";
@@ -41,7 +45,14 @@ static class Discard
         foreach (var (row, list) in doomed)
         {
             if (list.Count == 0) continue;
-            var removed = Saves.Atomically(() => list.Where(i => items.Remove(row, i.Id) is not null).Select(i => i.Id).ToList());
+            List<uint> removed;
+            try { removed = Saves.Atomically(() => list.Where(i => items.Remove(row, i.Id) is not null).Select(i => i.Id).ToList()); }
+            catch (IOException e)
+            {
+                Console.WriteLine($"[gm-commands-plus] /discard save failed: {e.Message}");
+                await player.Commands!.Reply($"/discard: could not save the inventory (see the Gateway log); {gone} item(s) deleted before that.");
+                return;
+            }
             if (removed.Count == 0) continue;
             gone += removed.Count;
             uint inventoryId = PlayerInventories.InventoryId(row);
