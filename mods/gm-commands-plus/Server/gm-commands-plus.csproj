@@ -2,6 +2,16 @@
 
   <!-- GM Commands Plus: /quest_all and /item_all (README.md). Everything else is in Directory.Build.props. -->
 
+  <!-- The content modules whose makers /item_all uses: Blighted maps (Blight), Wombgifts (Breach), delirious maps (Delirium), the village (Settlers), Inscribed Ultimatums
+       (Ultimatum). They load with the Gateway; mod.json lists them in depends. -->
+  <ItemGroup>
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Blight\Blight.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Breach\Breach.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Delirium\Delirium.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Settlers\Settlers.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Ultimatum\Ultimatum.csproj" Private="false" />
+  </ItemGroup>
+
   <!-- The server's own assemblies reach the output through the referenced projects; the Gateway already has them, and a
        released mod carries only its own dll. -->
   <Target Name="DropServerAssemblies" AfterTargets="Build">

@@ -3,12 +3,17 @@
   "name": "GM Commands Plus",
   "description": "Extra development chat commands beside GM Commands: finish every campaign quest at once, fill the stash with every item and imbue supports into skill gems.",
   "author": "chaudohoang",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "compatibleClientVersions": [
     "0.8.0-beta"
   ],
   "kind": "feature",
   "depends": [
-    "Game"
+    "Game",
+    "Blight",
+    "Breach",
+    "Delirium",
+    "Settlers",
+    "Ultimatum"
   ]
 }

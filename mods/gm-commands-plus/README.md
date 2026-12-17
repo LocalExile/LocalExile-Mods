@@ -5,8 +5,10 @@ Commands never touches it. It works in every league and lists `Game` in `depends
 
 | Command | What it does |
 |---|---|
-| `/quest_all [kill\|alira\|oak\|kraityn]` | Completes every story and side quest of Acts 1-10 and the epilogue, and activates every waypoint. Saved. |
+| `/quest_all [kill\|alira\|oak\|kraityn] [campaign]` | Completes every story and side quest of Acts 1-10 and the epilogue, the league NPCs' and the endgame's quests, completes the Atlas and hands out the Voidstones, and activates every waypoint. Saved. |
 | `/item_all [tab] [count]` | Fills the personal stash's special tabs (or only the one named) with every item the server can create. Missing tabs are added first. |
+| `/item_all map [unique\|corrupt\|rare\|normal] [quality] [count] [clear]` | The Map tab alone: by default every page full of each base's best corrupted map and of each unique map; or only one of those parts, rare or plain maps. |
+| `/kingsmarch_all [amount]` | Raises every Kingsmarch resource (ore to mine, mined ore, smelted bars, crops, Thaumaturgic Dust) to `amount` (default 1,000,000). Saved. |
 | `/imbue <support \| none \| list [text]>` | Imbues a support into the skill gem on the cursor, or takes it out; `list` names the supports that can be imbued. |
 
 ## /quest_all
@@ -17,14 +19,37 @@ its own: the passive, refund and ascendancy points of the quest books, the bandi
 
 - **Bandits.** `kill` (default) kills all three lords for Eramir's reward; `alira`, `oak` or `kraityn` helps that lord. Only
   the chosen allegiance's flags are set, even where another quest's completion names a lord's reward.
-- **Left out:** the Trials of Ascendancy (use GM Commands' `/trials on`), missions and league tutorial quests.
+- **League and endgame quests:** then the league NPCs' quests (Strange Growths, which unlocks anointing; Einhar's, Niko's,
+  Alva's, Kingsmarch's and the rest, which open their league areas), the hideout's and the endgame's (the Atlas, the Maven,
+  the Elder, the Searing Exarch, the Eater of Worlds). Most of them complete with league quest flags, which the account
+  keeps for every character of the league. `campaign` leaves all of these out.
+- **World panel league pins** (also left out by `campaign`): the flags each league location's pin on the World panel
+  shows with (SpecialMapPins): the Mine Encampment, the Forbidden Sanctum, the Rogue Harbour, the Monastery of the
+  Keepers, Deepwater and the others besides the Menagerie and Kingsmarch. A pin of another league's category may still
+  stay hidden in this league.
+- **Hideout NPCs** (also left out by `campaign`): every NPC the server places in a hideout is invited (the league
+  stash's "Invite to Hideout" list) and given its league flag: Niko, Kirac, Lilly, Einhar, Faustus, Eagon, Alva, Jun,
+  Tujen, Gwennen, Rog, Dannig, Sister Cassia, Tane, the Necropolis keeper, the Kingsmarch mayor and Ailith (Helena is
+  always there). Re-enter the hideout to see them. NPCs the server does not place in a hideout yet do not come.
+- **The Atlas** (also left out by `campaign`): every map completed with its bonus, through the Atlas module's own
+  `/atlas_complete all`, which also gives their Atlas passive points. The Voidstones not yet socketed go into the
+  inventory: open the Atlas and click each one to socket it (the Atlas module sets their flags, as for a dropped one).
+- **Left out:** the Trials of Ascendancy (use GM Commands' `/trials on`), the Labyrinth, the masters' missions and the
+  Heist contracts.
 - Waypoints already active stay; every waypoint area is added and every World panel pin is visited.
 - Re-enter the area or relog to see NPCs and the quest log catch up.
+
+## /kingsmarch_all
+
+Raises each of the 21 resources of the character's Kingsmarch (the account's village in its league) to `amount` (default
+1,000,000, at most 100,000,000): ore to mine and mined ore of the five ores, the five smelted bars, the five crops and
+Thaumaturgic Dust. A resource already higher keeps its amount; the treasury gold is not touched. Saved, and the village
+panel updates at once.
 
 ## /item_all
 
 `tab` is one of `currency`, `fragment`, `essence`, `divination`, `delve`, `blight`, `delirium`, `ultimatum`, `flask`, `gem`,
-`unique`, `map` (also `div`, `frag`, `gems`, `maps`, …); without it every tab is filled. The same fillers as GM Commands'
+`unique`, `map`, `breach` (also `div`, `frag`, `gems`, `maps`, …); without it every tab is filled. The same fillers as GM Commands'
 `/item_tab`:
 
 - Currency, Fragment, Essence, Divination, Delve, Blight, Delirium and Ultimatum: without `count`, each item type's slot in
@@ -32,18 +57,67 @@ its own: the passive, refund and ascendancy points of the quest books, the bandi
   type: what its slot cannot hold goes into the same slot of the next tab of that type, and when there is none the command
   adds one right after the last, named with a number ("Currency 2", "Currency 3", …). At most 5 new tabs per type a run;
   what is left over is reported. New tabs show their items after a relog. `/item_all currency 20000`.
-- Flask: one of each flask and tincture base and unique flask.
+- Blight: besides its slots, the map row (60 cells) full of tier-16 maps, Blight-ravaged and Blighted in turn, as the
+  Blight module makes them; a map of a lower tier there is replaced.
+- Ultimatum: besides its slots, the trial grid (12 x 5) full of Inscribed Ultimatums, the Ultimatum module's rewards at
+  area level 83.
+- Breach: every one of the tab's 24 Wombgift pages (six of each kind) full of its Wombgift, as the Breach module makes
+  them, at item level 84 (with `count`, until the tab holds that many of each). Without a Breach tab the command says
+  so: add one with GM Commands' `/stash_add breach` and restart first. Relog to see the pages.
+- Delirium: besides its slots, the map row (60 cells) full of delirious tier-16 maps: the best corrupted maps (below) with
+  five Delirium Orbs of different rewards applied, as the Delirium module applies them (100% delirious).
+- Essence: besides its slots, the four spare cells under the essences each a full stack (5,000) of Essence of Hysteria,
+  Insanity, Horror and Delirium.
+- Fragment: besides its slots, the Eldritch page (72 cells) half Incandescent Invitations (the Searing Exarch) and half
+  Screaming Invitations (the Eater of Worlds); any other item there is replaced.
+- The Delirium map row, the Eldritch page and the Beyond Scarab of Corruption slot need a LocalExile with those in its
+  StashRules (the server knew neither the row nor the page, and gave the Haemophilia and Corruption scarabs, which the
+  client's layout names crosswise, one slot). On an older one the command says so and leaves them.
+- Flask: one of each flask and tincture base and unique flask, then the tab (the client's 250 x 4 grid) full: more copies
+  of the flasks there, spread evenly.
 - Gem: one of each gem variant, transfigured and Vaal included. A Gem tab is the client's 250 x 2 grid (500 gems) and
   there are over a thousand variants, so the rest go into further Gem tabs ("Gem 2", "Gem 3", at most 4 Gem tabs) that
-  the command adds right after the last Gem tab. A gem already in any Gem tab is not added again. New Gem tabs show their
-  gems after a relog.
+  the command adds right after the last Gem tab. A gem already in any Gem tab is not added again. Then all four Gem tabs
+  are filled: more copies of the variants, spread evenly over the tabs (about two of each). New Gem tabs show their gems
+  after a relog.
 - Unique: one of each unique in the collection tab. The Sanctum relics (Curio of …, The Original Scripture, …) are
   listed as unavailable: the server cannot create them. A Unique tab added by the command loads its pages only after
   LocalExile restarts: restart, then run `/item_all` again.
-- Map: normal maps of each map base the Map tab has pages for (the 16 tier bases and the special maps), on the base's
-  own six pages (the page the game puts a map dropped on the tab into). Without `count` every page of every base is filled;
-  with it, until the tab holds `count` of each base (`/item_all map 3`). Unique, conqueror and guardian maps are not
-  included. Relog to see them.
+- Map: each unique map's own page full of it (`count` of each with a count), then each map base the Map tab has pages
+  for (the 16 tier bases, Nightmare, Vaal Temple, Valdo and Shaper Guardian maps) at its best, corrupted (see below), on
+  the base's own six pages (the page the game puts a map dropped on the tab into). Without `count` every page of every
+  base is filled; with it, until the tab holds `count` maps of each base (`/item_all map 3`). The four conquerors' maps
+  (Baran, Veritania, Al-Hezmin, Drox) and the four elder guardians' (Enslaver, Eradicator, Constrictor, Purifier) fill
+  their own pages the same way: a tier-16 map with the guardian's implicit, as the server drops them. Relog to see them.
+
+### /item_all map unique, corrupt, rare and normal
+
+- `unique`: only the unique maps: the catalogue's (with their own mods; The Beachhead on each of its three bases) and the
+  named maps it does not list. The Map tab has pages for 23 of them; the others (the Replicas, The Beachhead, Infused
+  Beachhead, The Tower of Ordeals, The Perandus Manor, Untainted Paradise) go into the first normal, premium or quad tab
+  with room, one of each (`count` with a count), unless it is in such a tab already.
+- `corrupt`: only the best maps, as a plain `/item_all` makes them: every page full, or until the tab holds `count` of
+  each base. Each is rare, identified, item level 84 and corrupted, with four prefixes and four suffixes and the
+  corruption implicit that adds the most (in practice 20% more effect of all the affixes). The game never gives eight
+  affixes and a corruption implicit together, nor eight on a Nightmare or Valdo Map: these are development maps, not
+  drops. The maps of a base are up to 12 different sets of affixes in turn, the best and others within about 8% of its
+  score (below), so the pages do not show one map over and over.
+- The affixes are the set that gives the most together, or one close to it. A map's loot grows with quantity times pack size (more
+  monsters, each dropping more), so the set is scored as a product, the sum of each kind's weight times ln(1 + its
+  total): quantity and pack size 1, the tier-17 currency, scarab and map chances ½, rarity 0.3, more magic or rare packs
+  0.2, experience 0.1. That spreads the affixes over the kinds instead of stacking one (a tier-17 set comes to about
+  146% quantity, 82% pack size, 167% rarity, 144% more currency, 136% more scarabs and 96% more maps). Each affix is at
+  the top of its range; no two share a mod family.
+- `rare`: the same with six affixes, not corrupted.
+- `normal`: plain normal maps of each base and the unique maps, as before 1.7.0.
+- A tier-16 map and the Nightmare Map also get the Originator's implicit ("Area is Influenced by the Originator's
+  Memories"), which opens the tier-17 affixes to the tier-16 map.
+- `clear` (any mode, also plain `/item_all map clear`): empties every page of the Map tab first, then fills. The maps that
+  were there are deleted for good; the unique maps in other tabs stay. `/item_all map corrupt clear`.
+- Quality: 20%, of the kind named: `quantity` (default), `rarity`, `pack`, `currency`, `scarab` or `div`.
+  `/item_all map corrupt rarity 5`.
+- The mods are chosen for reward, not safety: reflect, no regeneration and the like are taken when they give the most.
+  Valdo Maps get ordinary map affixes; their Reliquary reward is not modelled by the server.
 
 A missing tab is added with its plain name (at most 40 visible tabs, or `Game_STASH_TAB_CAP`); re-enter the area or relog
 to see it.
