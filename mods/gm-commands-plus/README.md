@@ -34,6 +34,8 @@ its own: the passive, refund and ascendancy points of the quest books, the bandi
 - **The Atlas** (also left out by `campaign`): every map completed with its bonus, through the Atlas module's own
   `/atlas_complete all`, which also gives their Atlas passive points. The Voidstones not yet socketed go into the
   inventory: open the Atlas and click each one to socket it (the Atlas module sets their flags, as for a dropped one).
+- **Map device slots** (also left out by `campaign`): the 5th and 6th slots, the last two scarab slots below the map,
+  which stay red until their league flags are saved for the account. Re-enter the hideout (or relog) to see them unlocked.
 - **Left out:** the Trials of Ascendancy (use GM Commands' `/trials on`), the Labyrinth, the masters' missions and the
   Heist contracts.
 - Waypoints already active stay; every waypoint area is added and every World panel pin is visited.

@@ -70,7 +70,13 @@ static class QuestAll
         // (The Spirit Flame, Act 1's Deepwater quest, is a story quest that completes with one too.)
         // The hideout's NPCs that come with a league quest flag (Niko, Kirac, Lilly, Einhar, Faustus, Eagon).
         var hideoutFlags = campaignOnly ? [] : NpcCatalog.HideoutNpcs.Select(n => n.RequiredLeagueFlag).OfType<int>();
-        var leagueFlags = LeagueCompletionFlags(quests.Concat(league)).Concat(campaignOnly ? [] : PinLeagueFlags()).Concat(hideoutFlags).Distinct().Where(f => !player.Character.LeagueQuestFlags.Contains(f)).ToList();
+        // A flag the character has only in memory (the Atlas module puts some there) is saved too: the account's saved
+        // flags are what the next login reads, and the map device's locked cells are worked out from them.
+        var savedLeagueFlags = PersonalStashOf(player).LeagueQuestFlags.ToHashSet();
+        // The map device's 5th and 6th slots (the last two scarab slots), red until these are set.
+        int[] deviceFlags = campaignOnly ? [] : [Quests.League.Unlocked5thMapDeviceSlot, Quests.League.Unlocked6thMapDeviceSlot];
+        var leagueFlags = LeagueCompletionFlags(quests.Concat(league)).Concat(campaignOnly ? [] : PinLeagueFlags()).Concat(hideoutFlags).Concat(deviceFlags).Distinct()
+            .Where(f => !player.Character.LeagueQuestFlags.Contains(f) || !savedLeagueFlags.Contains(f)).ToList();
         if (leagueFlags.Count > 0) await SetLeagueQuestFlags(player, leagueFlags);
         int invited = campaignOnly ? 0 : InviteHideoutNpcs(player);
         int waypoints = await ActivateAllWaypoints(player);
