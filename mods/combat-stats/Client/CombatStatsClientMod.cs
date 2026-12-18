@@ -441,19 +441,32 @@ public sealed class CombatStatsClientMod : IClientMod
         }
     }
 
+    int _tab;
+
+    static bool TabButton(IOverlayDraw ui, string label, bool active)
+    {
+        ui.PushStyleColor(OverlayStyleColor.Button, active ? OverlayColors.Rgba(72, 52, 26, 255) : OverlayColors.Rgba(24, 21, 25, 240));
+        ui.PushStyleColor(OverlayStyleColor.ButtonHovered, active ? OverlayColors.Rgba(96, 70, 36, 255) : OverlayColors.Rgba(44, 37, 32, 245));
+        ui.PushStyleColor(OverlayStyleColor.Text, active ? OverlayColors.Gold : OverlayColors.Rgba(200, 180, 140, 255));
+        bool clicked = ui.Button(label, 110f, 26f);
+        ui.PopStyleColor(3);
+        return clicked;
+    }
+
     void DrawTab(IOverlayDraw ui)
     {
         lock (_gate)
         {
-            // The SDK balances every Begin with its End, whether or not the item is open.
-            ui.BeginTabBar("combat-tabs", 0u);
-            if (ui.BeginTabItem("Dealt", OverlayTabItemFlags.None)) DrawDealt(ui);
-            ui.EndTabItem();
-            if (ui.BeginTabItem("Taken", OverlayTabItemFlags.None)) DrawTaken(ui);
-            ui.EndTabItem();
-            if (ui.BeginTabItem("Recovery", OverlayTabItemFlags.None)) DrawRecovery(ui);
-            ui.EndTabItem();
-            ui.EndTabBar();
+            // Our own tab buttons: the SDK's tab bar reports a tab as open only on the frame after it is clicked.
+            if (TabButton(ui, "Dealt##combat-tab-dealt", _tab == 0)) _tab = 0;
+            ui.SameLine(0f, 6f);
+            if (TabButton(ui, "Taken##combat-tab-taken", _tab == 1)) _tab = 1;
+            ui.SameLine(0f, 6f);
+            if (TabButton(ui, "Recovery##combat-tab-recovery", _tab == 2)) _tab = 2;
+            ui.Separator();
+            if (_tab == 0) DrawDealt(ui);
+            else if (_tab == 1) DrawTaken(ui);
+            else DrawRecovery(ui);
         }
     }
 
