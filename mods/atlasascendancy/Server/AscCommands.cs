@@ -16,10 +16,10 @@ internal static class AscCommands
             return;
         }
 
-        // Points first, so a newly earned unlock is announced before the reply.
-        await service.RefreshAsync(player, "chat command");
-
         string verb = args.Length == 0 ? "status" : args[0].Trim().ToLowerInvariant();
+        // Points first, so a newly earned unlock is announced before the reply.
+        await service.RefreshAsync(player, "chat command", statusFollows: verb is "status" or "s");
+
         var rest = args.Skip(1).Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
         switch (verb)
         {

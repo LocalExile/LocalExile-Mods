@@ -19,7 +19,8 @@ internal static class AscText
 
     static string TreeName(int preset) => preset switch { 0 => "I", 1 => "II", 2 => "III", _ => (preset + 1).ToString(Inv) };
 
-    public static IEnumerable<string> Announcements(AscDefinitions defs, AscState state, int announce)
+    /// <summary>The lines for newly earned points; without the points line when a status (which has it) follows.</summary>
+    public static IEnumerable<string> Announcements(AscDefinitions defs, AscState state, int announce, bool statusFollows = false)
     {
         if ((announce & AscState.AnnouncedUnlock) != 0)
         {
@@ -30,7 +31,7 @@ internal static class AscText
         if ((announce & AscState.AnnouncedVoidstones) != 0)
             yield return $"Four voidstones socketed: +{Points(defs.Points.Voidstones)}.";
         int earned = AscRules.Earned(defs, state);
-        if (earned > 0)
+        if (earned > 0 && !statusFollows)
             yield return state.Choice is null
                 ? $"{Points(earned)} banked — choose an Atlas Ascendancy to use them."
                 : $"You have {Points(earned)} to spend: /atlasasc status.";

@@ -94,7 +94,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
 
     /// <summary>Recomputes the points (area entry, map completed, mod load, before a chat command) and announces new ones.
     /// A message is marked sent only here, and only while it can be sent; otherwise it stays due for the next refresh.</summary>
-    public async Task RefreshAsync(Player player, string reason)
+    public async Task RefreshAsync(Player player, string reason, bool statusFollows = false)
     {
         if (!mod.Lifetime.IsActive || !HasAtlas(player)) return;
         int announce;
@@ -118,7 +118,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         }
         if (announce == 0) return;
         mod.Log($"{Who(player)}: earned {AscRules.Earned(defs, state)} point(s) ({reason}), announced {announce}");
-        foreach (var line in AscText.Announcements(defs, state, announce))
+        foreach (var line in AscText.Announcements(defs, state, announce, statusFollows))
             await AscText.Tell(player, line);
     }
 
