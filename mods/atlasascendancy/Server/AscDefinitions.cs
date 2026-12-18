@@ -155,7 +155,7 @@ public sealed class AscDefinitions
         foreach (var a in ascList)
         {
             if (a is null) throw new FormatException("definitions.json: an ascendancy entry is null");
-            string aid = Required(a.Id, "ascendancy id");
+            string aid = Id(a.Id, "ascendancy id");
             string where = $"definitions.json: ascendancy {aid}";
             string key = Required(a.Key, $"{where}: key");
             string name = Required(a.Name, $"{where}: name");
@@ -175,7 +175,7 @@ public sealed class AscDefinitions
             if (nodeList.Any(n => n is null)) throw new FormatException($"{where}: a node entry is null");
             foreach (var n in nodeList)
             {
-                string nid = Required(n.Id, $"{where}: node id");
+                string nid = Id(n.Id, $"{where}: node id");
                 string nkey = Required(n.Key, $"{where}: node {nid}: key");
                 string nname = Required(n.Name, $"{where}: node {nid}: name");
                 if (!IsKey(nkey)) throw new FormatException($"{where}: node {nid}: key '{nkey}' must be lowercase letters, digits or '_'");
@@ -238,6 +238,12 @@ public sealed class AscDefinitions
 
     static string Required(string? value, string what) =>
         string.IsNullOrWhiteSpace(value) ? throw new FormatException($"{what} missing") : value.Trim();
+
+    /// <summary>An id the client half can name in its messages (the bridge refuses longer ones).</summary>
+    static string Id(string? value, string what) =>
+        Required(value, what) is { Length: <= AtlasAscProtocol.MaxIdLength } id
+            ? id
+            : throw new FormatException($"{what} longer than {AtlasAscProtocol.MaxIdLength} characters");
 
     static bool IsKey(string key) => key.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
 

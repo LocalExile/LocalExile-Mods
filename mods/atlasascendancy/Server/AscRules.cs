@@ -34,7 +34,7 @@ public static class AscCode
         NotActivePreset = "not_active_preset", NotAdjacent = "not_adjacent", NoPoints = "no_points",
         WouldDisconnect = "would_disconnect", NoRespec = "no_respec", NotEnoughGold = "not_enough_gold",
         NotEnoughCurrency = "not_enough_currency", ConfirmRequired = "confirm_required", BadVersion = "bad_version",
-        Internal = "internal";
+        Internal = "internal", Busy = "busy";
 }
 
 /// <summary>The rules' answer: a code, the new state when it is <see cref="AscCode.Ok"/>, and what to pay for it.</summary>

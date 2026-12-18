@@ -9,7 +9,13 @@ using GameServer.Core.Protocol.Instance;
 namespace LocalExile.Mods.AtlasAscendancy;
 
 /// <summary>A request read from the client half, already checked: its type and fields.</summary>
-internal sealed record AscClientMessage(string Type, string? Id = null, string? Pay = null, bool Confirm = false);
+internal sealed record AscClientMessage(string Type, string? Id = null, string? Pay = null, bool Confirm = false)
+{
+    /// <summary>A change sent within 100 ms of the previous one: not done, answered with <see cref="AscCode.Busy"/>.</summary>
+    public bool TooSoon { get; init; }
+
+    public bool IsChange => Type != nameof(AtlasAscRequest);
+}
 
 /// <summary>
 /// The LECE client half's transport: LECE's <c>NMOD</c> envelope in the host ruleset (<c>0xA0</c>) over
@@ -80,9 +86,10 @@ internal sealed class AscBridge
         long now = Environment.TickCount64;
         lock (seen)
         {
-            bool request = parsed.Type == nameof(AtlasAscRequest);
+            bool request = !parsed.IsChange;
             ref long last = ref request ? ref seen.LastRequest : ref seen.LastChange;
-            if (now - last < 100) return null;
+            // A request too soon is dropped (the client asks again); a change too soon gets a "busy" answer.
+            if (now - last < 100) return request ? null : parsed with { TooSoon = true };
             last = now;
             if (request) seen.DefinitionsHash = parsed.Id;
         }

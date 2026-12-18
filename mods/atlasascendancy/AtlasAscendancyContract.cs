@@ -17,6 +17,10 @@ public static class AtlasAscProtocol
     /// <summary><see cref="AtlasAscState.Status"/> values.</summary>
     public const string StatusOk = "ok", StatusNoAtlas = "no_atlas", StatusReadOnly = "read_only",
         StatusUnreadable = "unreadable", StatusHardcoreDead = "hardcore_dead";
+
+    /// <summary><see cref="AtlasAscState.Code"/> values of an answer that carries no state (only the code and the
+    /// message): the server failed, or dropped a change sent too soon after another. The client keeps the state it has.</summary>
+    public const string CodeInternal = "internal", CodeBusy = "busy";
 }
 
 /// <summary>Client to server: send me the state (the Atlas tree window opened). With the hash of the definitions the

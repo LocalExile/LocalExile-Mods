@@ -19,9 +19,14 @@ internal sealed class AscClient(IModContext mod, AscService service)
     public async Task<bool> OnPacket(Player player, byte[] message)
     {
         if (await _bridge.Read(player, message) is not { } request) return false;
-        // One request at a time per player; a click while the last one runs is dropped (the client shows the answer).
+        // One message at a time per player. A change while the last one runs (or too soon after it) is not done; it is
+        // answered "busy" so the client stops waiting. A request then is dropped: the running one answers it.
         var gate = _gates.GetValue(player, _ => new SemaphoreSlim(1, 1));
-        if (!gate.Wait(0)) return true;
+        if (request.TooSoon || !gate.Wait(0))
+        {
+            if (request.IsChange) await TrySend(player, () => SendNoState(player, AscCode.Busy, "Too fast: wait for the last change, then try again."));
+            return true;
+        }
         try
         {
             await HandleAsync(player, request);
@@ -29,8 +34,7 @@ internal sealed class AscClient(IModContext mod, AscService service)
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             mod.Log($"{AscService.Who(player)}: client request {request.Type} failed: {ex.Message}");
-            await TrySend(player, () => _bridge.SendState(player, service.Definitions, AtlasAscProtocol.StatusOk, null,
-                AscCode.Internal, "Something went wrong. Try again."));
+            await TrySend(player, () => SendNoState(player, AscCode.Internal, "Something went wrong. Try again."));
         }
         finally
         {
@@ -99,6 +103,11 @@ internal sealed class AscClient(IModContext mod, AscService service)
         };
         return _bridge.SendState(player, service.Definitions, status, view, code, message);
     }
+
+    /// <summary>An answer without a state (<see cref="AtlasAscProtocol.CodeInternal"/>, <see cref="AtlasAscProtocol.CodeBusy"/>):
+    /// the client keeps the state it has and shows the message.</summary>
+    Task SendNoState(Player player, string code, string message) =>
+        _bridge.SendState(player, service.Definitions, AtlasAscProtocol.StatusOk, null, code, message);
 
     async Task TrySend(Player player, Func<Task> send)
     {
