@@ -227,6 +227,36 @@ public sealed class DpsTrackerClientMod : IClientMod
         ui.EndTable();
     }
 
+    static void DrawSourceBar(IOverlayDraw ui, string id, Row r, float barW, float barH, float k)
+    {
+        uint fill = DarkenFill(TypeColor(r.MainType));
+        ui.BeginCanvas(id, barW, barH, OverlayColors.ChipBg);
+        ui.CanvasRect(0f, 0f, barW * (float)r.Share, barH, fill, true, 0f);
+        OutlinedCanvasText(ui, 6f * k, (barH - 14f * k) / 2f, OverlayColors.Rgba(255, 255, 255, 255),
+            $"{r.Name}  {Short(r.Dps)}  {Percent(r.Share)}");
+        ui.EndCanvas();
+    }
+
+    // Bar fills at about 75% brightness so light labels read on top of them. Alpha is kept.
+    static uint DarkenFill(uint abgr)
+    {
+        byte r = (byte)(abgr & 0xFF), g = (byte)((abgr >> 8) & 0xFF), b = (byte)((abgr >> 16) & 0xFF), a = (byte)(abgr >> 24);
+        return OverlayColors.Rgba((byte)(r * 3 / 4), (byte)(g * 3 / 4), (byte)(b * 3 / 4), a);
+    }
+
+    // Draws text with an outline: 8 copies at +-1 px in the outline colour, then the text on top.
+    // The outline is dark for light text and white for dark text, so the text stays legible on any fill.
+    static void OutlinedCanvasText(IOverlayDraw ui, float x, float y, uint color, string text)
+    {
+        byte r = (byte)(color & 0xFF), g = (byte)((color >> 8) & 0xFF), b = (byte)((color >> 16) & 0xFF);
+        double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+        uint outline = luminance > 0.5 ? OverlayColors.Rgba(0, 0, 0, 217) : OverlayColors.Rgba(255, 255, 255, 217);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                if (dx != 0 || dy != 0) ui.CanvasText(x + dx, y + dy, outline, text);
+        ui.CanvasText(x, y, color, text);
+    }
+
     static void StatPair(IOverlayDraw ui, string label, string value)
     {
         ui.TableNextColumn(); ui.TextDisabled(label);
@@ -279,11 +309,12 @@ public sealed class DpsTrackerClientMod : IClientMod
                     ui.Separator();
 
                     var sources = ReadRows(e, "source", total);
+                    float barW = w - 16f * k;
+                    float barH = 20f * k;
+                    int bar = 0;
                     foreach (var r in sources.Take(MeterSources))
                     {
-                        ui.PushStyleColor(OverlayStyleColor.PlotHistogram, TypeColor(r.MainType));
-                        ui.ProgressBar((float)r.Share, -1f, 20f * k, $"{r.Name}  {Short(r.Dps)}  {Percent(r.Share)}");
-                        ui.PopStyleColor(1);
+                        DrawSourceBar(ui, "dps-src-" + bar++, r, barW, barH, k);
                     }
                     if (sources.Count > MeterSources) ui.TextDisabled($"+{sources.Count - MeterSources} more sources");
                 }
