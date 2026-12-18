@@ -52,7 +52,9 @@ internal static class AscText
 
         var state = view.State;
         var p = defs.Points;
-        yield return $"Atlas: {N(view.MapsDone)}/{N(view.MapsTotal)} map bonus objectives{(state.AtlasCompleteAt is null ? "" : " (complete)")}; " +
+        // The unlock is a latch: after a GM reset the count can drop below the total while the unlock stays.
+        string atlasMark = state.AtlasCompleteAt is null ? "" : view.MapsDone >= view.MapsTotal ? " (complete)" : " (unlocked)";
+        yield return $"Atlas: {N(view.MapsDone)}/{N(view.MapsTotal)} map bonus objectives{atlasMark}; " +
             $"voidstones {view.Voidstones}/4{(state.Voidstones4At is null ? "" : " (done)")}.";
         yield return $"Points: {view.Earned}/{p.Max} (whole Atlas +{p.AtlasComplete}, four voidstones +{p.Voidstones}).";
 
@@ -73,7 +75,7 @@ internal static class AscText
         yield return $"{asc.Name} on {tree}: {alloc.Spent}/{view.Earned} spent, {alloc.Available} available.";
         foreach (var node in asc.Nodes)
         {
-            string mark = node.Start ? "start" : alloc.Active.Contains(node.Id) ? "allocated"
+            string mark = node.Start ? "always allocated" : alloc.Active.Contains(node.Id) ? "allocated"
                 : alloc.Valid.Any(n => n.Id == node.Id) ? "INACTIVE" : "-";
             yield return $"  {node.Key} {node.Name} [{mark}]";
         }
@@ -147,7 +149,7 @@ internal static class AscText
             AscCode.NotActivePreset => "Switch to that Atlas tree first.",
             AscCode.NotAdjacent => $"{node} must connect to the start or to an allocated passive.",
             AscCode.NoPoints => $"No Atlas Ascendancy Points left ({view.Allocation?.Spent ?? 0}/{view.Earned} spent).",
-            AscCode.WouldDisconnect => "Refund the passives that depend on this one first.",
+            AscCode.WouldDisconnect => $"Refund the passives that depend on {node} first.",
             AscCode.NoRespec => $"Not enough Atlas Refund Points (requires {N(c.RefundRespecPoints)}). Or pay gold: /atlasasc refund <passive> gold ({N(c.RefundGold)}).",
             AscCode.NotEnoughGold => $"Not enough gold (requires {N(d?.Ascendancy is null ? c.RefundGold : c.SwitchGold)}).",
             AscCode.NotEnoughCurrency => $"Not enough Orbs of Unmaking (requires {N(c.SwitchOrbs)}). Or pay gold: add 'gold' ({N(c.SwitchGold)}).",
@@ -161,9 +163,10 @@ internal static class AscText
     {
         string name = asc?.Name ?? "another Atlas Ascendancy";
         string key = asc?.Key ?? "<name>";
-        string cost = state.Switches == 0
-            ? "This first change is free."
-            : $"It costs {N(defs.Costs.SwitchOrbs)} Orbs of Unmaking (or {N(defs.Costs.SwitchGold)} gold with 'gold').";
-        return $"Changing to {name} refunds every Atlas Ascendancy passive on all Atlas trees. {cost} Type /atlasasc switch {key} confirm to proceed.";
+        string how = state.Switches == 0
+            ? $"This first change is free. Type /atlasasc switch {key} confirm to proceed."
+            : $"It costs {N(defs.Costs.SwitchOrbs)} Orbs of Unmaking: type /atlasasc switch {key} confirm. " +
+              $"To pay {N(defs.Costs.SwitchGold)} gold instead: /atlasasc switch {key} confirm gold.";
+        return $"Changing to {name} refunds every Atlas Ascendancy passive on all Atlas trees. {how}";
     }
 }

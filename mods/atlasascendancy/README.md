@@ -60,8 +60,10 @@ Each tree has a start passive (free) and three branches of two passives. Numbers
   (`atlasascendancy.state`); it never changes the Atlas keys, Atlas points or `AtlasPointRules.PointsHook`.
 - Map effects add to a map's Atlas stats when it opens, so they stack with Atlas passives and other mods that add map
   modifiers.
-- The client half will add gameplay tables (`PassiveSkills`, `Ascendancy`) and needs new LECE features (PLAN.md section
-  6.2); a server that installs it will admit only clients with the same LECE content.
+- The client half will add gameplay tables (`PassiveSkills`, `Ascendancy`) and needs new LECE features (PLAN.md sections
+  6.2 and 8.1: the stock client leaves ascendancy rows out of the Atlas tree); a server that installs it will admit only
+  clients with the same LECE content. The server already answers the client protocol on the mod channel
+  (`AtlasAscendancyContract.cs`); without a client half nothing is sent.
 - The mod does not use Atlas Tree Expansion.
 
 Requires LocalExile 0.9.1-beta or later.

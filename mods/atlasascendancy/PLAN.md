@@ -1,7 +1,9 @@
 # Atlas Ascendancy: design plan
 
 > Planning document. The server half (points, choice, allocation, refunds, changes, `/atlasasc` and the map effects of
-> sections 4.3-4.4) is implemented in `Server/`; the client half (sections 5-6.3) is not. README.md lists what works.
+> sections 4.3-4.4) is implemented in `Server/`, with the server end of the client protocol (section 6). Spike stage A
+> showed that the stock client does not draw ascendancy rows in the Atlas tree (section 8.1), so the native wheel
+> (sections 5-6.3) waits for new LECE rendering. README.md lists what works.
 >
 > Labels: **[code]** checked in source at the commits below; **[inferred]** follows from the code but was not run;
 > **[live]** needs the real 3.29.3d client; **[proposal]** a design choice. Numbers are balance placeholders unless
@@ -529,6 +531,28 @@ The spike ends with one table, "already in the client / must be written / what i
 panel in the Atlas, class binding, background from the row, geometry, native counter, points label, `0x3e`, implicit
 start, reload, selector for ascended characters.
 
+### 8.1 Stage A result (2026-12-18, 3.29.3d, LECE 1.8.1) [live]
+
+Seven robot runs with a drawn client. The variants were merged offline (LECE CLI `merge`: `PassiveSkills` 5706 → 5710
+rows, a new `.psg` group of 4 nodes on graph ids 45950-45953) and mounted through an overlay folder, so the shared
+client folder was never changed.
+
+| Run | Variant | Character | New nodes drawn | Ascendancy button or panel | Crash |
+|---|---|---|---|---|---|
+| 0, 6 | stock | Witch | - | no | no |
+| 1 | F1, no `AscendancyKey` | Witch | **yes** (the tree grows to fit the group) | no | no |
+| 2, 3 | F2, `AscendancyKey` = Elementalist | Witch, Marauder | no | no | no |
+| 4, 5 | F3, `AscendancyKey` = Hierophant | Templar, Marauder | no | no | no |
+
+- The overlay's Atlas graph and passive rows load and draw (F1). As soon as the rows carry an `AscendancyKey`, the Atlas
+  tree leaves them out for every class, and no ascendancy button or round panel appears: **FAIL-A3** on the "nodes
+  missing" branch, without a crash.
+- Not covered: the characters had not ascended, so a run with an ascended Elementalist (F2) and Hierophant (F3) would
+  rule out a button that only shows for the character's own ascendancy.
+- Consequence: the native wheel needs new LECE rendering (L2/L3), not only data. The client half waits for it: the
+  contingency of section 6.8 (a LECE-drawn panel) was built and tested locally but is not part of this mod, and an RFC
+  for drawing the ascendancy in the Atlas tree goes to LECE first. Until then the mod is played through `/atlasasc`.
+
 ## 9. Decisions
 
 ### 9.1 Decided
@@ -558,10 +582,14 @@ start, reload, selector for ascended characters.
 ## 10. Milestones
 
 - [x] Design plan and follow-up research (this PR)
-- [ ] Spike D0, baseline, protocol stage and **stage A**; result table
-- [ ] Server half: state, derived points, triggers, choose/allocate/refund/switch with payments, `/atlasasc`; full cycle
-      through chat on 3.29.3c and 3.29.3d
-- [ ] Effects: MA stats first, then MO nodes; exclusions (anomalies, pinnacles, invitations); party opener
+- [x] Spike D0 and **stage A** (section 8.1: FAIL-A3 without a crash); baseline and protocol stages not run
+- [x] Server half: state, derived points, triggers, choose/allocate/refund/switch with payments, `/atlasasc`; full cycle
+      through chat on 3.29.3d (3.29.3c not run)
+- [x] Effects: MA stats and MO nodes, party opener (checked live for The Voidbound in a map)
+- [ ] Effects: check the exclusions (anomalies, pinnacles, invitations) and The Cartographer's nodes in a live map
+- [x] Server end of the client protocol (definitions, state, requests over the mod channel)
+- [ ] LECE RFC: draw an ascendancy group in the Atlas tree (L2/L3); then the native client half
+- [ ] Contingency client half (section 6.8): a LECE panel was built and tested locally; not shipped, by decision
 - [ ] Upstream LocalExile PR: S6 (+S7) and doc fixes, no committed tests
 - [ ] LECE RFC and PRs: L1/L1b, L2, L3 with click routing, L5 helpers, L6, graph-Id reservation (only after PASS in
       stage A)
@@ -596,7 +624,7 @@ start, reload, selector for ascended characters.
 | Banked | {0} point(s) banked — choose an Atlas Ascendancy to use them. |
 | Node footer | Affects Maps you open. Applied when a Map is opened; changes take effect on your next Map. |
 | Party | In a party, only the Atlas Ascendancy of the player who opened the Map applies. |
-| Refund errors | Not enough Atlas Refund Points (requires {0}). / Refund the passives that depend on this one first. |
+| Refund errors | Not enough Atlas Refund Points (requires {0}). / Refund the passives that depend on {0} first. |
 | Switch confirmation | Change your Atlas Ascendancy? All Atlas Ascendancy passives on Atlas trees I, II and III will be refunded. Cost: {0}. |
 | Dormant node | This passive is inactive: you have fewer Atlas Ascendancy Points than you spent. Refunding it is free. |
 | Branch C note | Has no effect while Unwavering Vision is allocated. |
