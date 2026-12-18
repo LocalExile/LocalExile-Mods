@@ -1,0 +1,14 @@
+{
+  "id": "atlasascendancy",
+  "name": "Atlas Ascendancy",
+  "description": "Planned: a separate Atlas ascendancy with its own points, chosen after completing the Atlas and shown like a character's ascendancy. Design plan only for now.",
+  "author": "ShadowGhost31",
+  "version": "0.1.0",
+  "compatibleClientVersions": [
+    "0.9.1-beta"
+  ],
+  "kind": "feature",
+  "depends": ["Game", "Atlas"],
+  "leagues": "all",
+  "enabled": false
+}
