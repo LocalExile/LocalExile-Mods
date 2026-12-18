@@ -25,6 +25,16 @@
       "type": "choice", "default": "friz", "options": ["friz", "fontin"],
       "label": "Font",
       "description": "Font of the numbers (client only): friz is the game's Friz Quadrata, fontin the game's Fontin SmallCaps."
+    },
+    "minPercent": {
+      "type": "number", "default": 0, "min": 0, "max": 100,
+      "label": "Crit stamp threshold",
+      "description": "Single hits below this percent of the monster's maximum life (plus energy shield) get no crit or big-hit stamp. They still add to the rolling total. 0 stamps every crit."
+    },
+    "showRollingTotal": {
+      "type": "bool", "default": true,
+      "label": "Rolling total",
+      "description": "Show the running total of your hits on each monster (with its damage over time under it). Off shows only the crit stamps and kill bursts."
     }
   }
 }

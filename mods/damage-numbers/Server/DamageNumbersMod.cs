@@ -27,6 +27,8 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         public bool Killing;
         public long LastSentMs = -DotIntervalMs * 2;
         public long LastEventMs;
+        public long Pool;
+        public long Overkill;
     }
 
     sealed class State
@@ -40,9 +42,10 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, bool> _turnedOff = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
-    Choices _choices = new(true, true, true, 1.0, "friz");
+    Choices _choices = new(true, true, true, 1.0, "friz", 0, true);
 
-    public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions, double Scale, string Font);
+    public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions, double Scale, string Font,
+        double MinPercent, bool ShowRollingTotal);
 
     public void Load(IModContext mod)
     {
@@ -84,6 +87,14 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         _turnedOff.Clear();
     }
 
+    // Target maximum life plus maximum energy shield: the base the client sizes and colours a hit by.
+    static long PoolOf(SpawnedMonster target) =>
+        (long)target.MaxLife + Game.MonsterEnergyShieldOf(target).Max;
+
+    // Damage past what was left of the target's life and energy shield, on a killing blow.
+    static int OverkillOf(bool killing, int damage, int lifeLost, int shieldLost) =>
+        killing ? (int)Math.Max(0L, (long)damage - lifeLost - shieldLost) : 0;
+
     static int TypeIndex(DamageType type) => type switch
     {
         DamageType.Physical => 0,
@@ -117,7 +128,8 @@ public sealed class DamageNumbersMod : IMod, IDisposable
 
         var state = _states.GetOrAdd(hit.Player, static _ => new State());
         lock (state.Gate)
-            state.Pending.Add(new DamageNumber(hit.TargetId, hit.Damage, type, hit.Critical, false, minion, hit.KillingBlow));
+            state.Pending.Add(new DamageNumber(hit.TargetId, hit.Damage, type, hit.Critical, false, minion, hit.KillingBlow,
+                PoolOf(hit.Target), OverkillOf(hit.KillingBlow, hit.Damage, hit.LifeLost, hit.ShieldLost)));
     }
 
     // Under the combat lock: sums ticks per (target, type); the sum is sent at most every DotIntervalMs, or at once on a killing tick.
@@ -135,6 +147,8 @@ public sealed class DamageNumbersMod : IMod, IDisposable
             if (!state.Dots.TryGetValue((tick.TargetId, index), out var total))
                 state.Dots[(tick.TargetId, index)] = total = new DotTotal { Type = index };
             total.Amount += tick.Damage;
+            total.Pool = PoolOf(tick.Target);
+            total.Overkill += OverkillOf(tick.KillingBlow, tick.Damage, tick.LifeLost, tick.ShieldLost);
             total.Killing |= tick.KillingBlow;
             total.LastEventMs = now;
         }
@@ -153,7 +167,8 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 if (total.Amount > 0 && (total.Killing || now - total.LastSentMs >= DotIntervalMs))
                 {
                     state.Pending.Add(new DamageNumber(key.Target, (int)Math.Min(total.Amount, int.MaxValue), total.Type,
-                        false, true, false, total.Killing));
+                        false, true, false, total.Killing, total.Pool, (int)Math.Min(total.Overkill, int.MaxValue)));
+                    total.Overkill = 0;
                     total.Amount = 0;
                     total.Killing = false;
                     total.LastSentMs = now;
@@ -187,11 +202,15 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 w.WriteBoolean("dot", n.Dot);
                 w.WriteBoolean("minion", n.Minion);
                 w.WriteBoolean("killing", n.Killing);
+                w.WriteNumber("pool", n.Pool);
+                w.WriteNumber("overkill", n.Overkill);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
             w.WriteNumber("scale", _choices.Scale);
             w.WriteString("font", _choices.Font);
+            w.WriteNumber("minPercent", _choices.MinPercent);
+            w.WriteBoolean("showRollingTotal", _choices.ShowRollingTotal);
             w.WriteEndObject();
         }
         return _bridge.SendBatchAsync(player, Encoding.UTF8.GetString(buffer.WrittenSpan));
