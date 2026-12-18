@@ -42,10 +42,15 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, bool> _turnedOff = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
-    Choices _choices = new(true, true, true, 1.0, "friz", 0, true);
+    Choices _choices = new(true, true, true, 1.0, "friz", "rolling", true, true, false, true, 15, 0, true, true, true);
 
     public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions, double Scale, string Font,
-        double MinPercent, bool ShowRollingTotal);
+        string Style, bool SizeByLife, bool ColourByLife, bool ColourByType, bool CritStamps, double BigHitPercent,
+        double StampMinPercent, bool KillBursts, bool Overkill, bool Animations);
+
+    // The client's part of the settings, as the batch carries them.
+    static DisplayOptions DisplayOf(Choices c) => new(c.Style, c.SizeByLife, c.ColourByLife, c.ColourByType, c.CritStamps,
+        c.BigHitPercent, c.StampMinPercent, c.KillBursts, c.Overkill, c.Animations);
 
     public void Load(IModContext mod)
     {
@@ -209,8 +214,19 @@ public sealed class DamageNumbersMod : IMod, IDisposable
             w.WriteEndArray();
             w.WriteNumber("scale", _choices.Scale);
             w.WriteString("font", _choices.Font);
-            w.WriteNumber("minPercent", _choices.MinPercent);
-            w.WriteBoolean("showRollingTotal", _choices.ShowRollingTotal);
+            DisplayOptions d = DisplayOf(_choices);
+            w.WriteStartObject("display");
+            w.WriteString("style", d.Style);
+            w.WriteBoolean("sizeByLife", d.SizeByLife);
+            w.WriteBoolean("colourByLife", d.ColourByLife);
+            w.WriteBoolean("colourByType", d.ColourByType);
+            w.WriteBoolean("critStamps", d.CritStamps);
+            w.WriteNumber("bigHitPercent", d.BigHitPercent);
+            w.WriteNumber("stampMinPercent", d.StampMinPercent);
+            w.WriteBoolean("killBursts", d.KillBursts);
+            w.WriteBoolean("overkill", d.Overkill);
+            w.WriteBoolean("animations", d.Animations);
+            w.WriteEndObject();
             w.WriteEndObject();
         }
         return _bridge.SendBatchAsync(player, Encoding.UTF8.GetString(buffer.WrittenSpan));
