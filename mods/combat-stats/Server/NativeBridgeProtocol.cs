@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using GameServer.Core.Protocol.Instance;
 
-namespace LocalExile.Mods.DpsTracker;
+namespace LocalExile.Mods.CombatStats;
 
 /// <summary>
 /// Minimal zero-dependency LECE <c>HostRuleset</c> (<c>0xA0</c>) <c>NMOD</c> envelope transport
@@ -20,7 +20,7 @@ internal sealed class NativeBridgeProtocol
     public const uint EnvelopeMagic = 0x4E4D4F44; // "NMOD"
     public const ushort ProtocolVersion = 1;
     public const string SystemChannel = "__host";
-    public const string ModChannel = DpsProtocol.ChannelName;
+    public const string ModChannel = CombatProtocol.ChannelName;
     public const string ClientHandshakeType = "ClientHandshake";
     public const string ServerHandshakeType = "ServerHandshake";
     const string GatewayBusDomainKey = "LocalExile.NativeMods.GatewayBus.v1";
@@ -66,20 +66,20 @@ internal sealed class NativeBridgeProtocol
         }
 
         if (!string.Equals(channel, ModChannel, StringComparison.Ordinal)) return false;
-        if (messageType == nameof(DpsCommand))
+        if (messageType == nameof(CombatCommand))
         {
             _clients.GetOrCreateValue(player).HasPlugin = true;
             string action = ReadStringField(payloadJson, "Action");
             if (action.Length > 0) await onCommand(player, action).ConfigureAwait(false);
             return true;
         }
-        if (messageType != nameof(DpsRequest)) return false;
+        if (messageType != nameof(CombatRequest)) return false;
         _clients.GetOrCreateValue(player).HasPlugin = true;
         await SendSnapshotAsync(player, snapshot(player)).ConfigureAwait(false);
         return true;
     }
 
-    // Payload is {"Json": "<snapshot>"}, matching DpsSnapshot in DpsContract.cs.
+    // Payload is {"Json": "<snapshot>"}, matching CombatSnapshot in CombatContract.cs.
     public Task SendSnapshotAsync(Player player, string snapshotJson)
     {
         var buffer = new ArrayBufferWriter<byte>(snapshotJson.Length + 32);
@@ -91,11 +91,11 @@ internal sealed class NativeBridgeProtocol
         }
         // A client mod message carries at most 64 KB and a larger one crashes the game client: never send one near it.
         if (buffer.WrittenCount > MaxSnapshotBytes) return Task.CompletedTask;
-        return SendEnvelopeAsync(player, ModChannel, DpsProtocol.SnapshotType,
-            Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 dps-tracker snapshot");
+        return SendEnvelopeAsync(player, ModChannel, CombatProtocol.SnapshotType,
+            Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 combat-stats snapshot");
     }
 
-    // Payload is {"Action": "toggle" | "show" | "hide"}, matching DpsMeterCommand in DpsContract.cs.
+    // Payload is {"Action": "toggle" | "show" | "hide"}, matching CombatMeterCommand in CombatContract.cs.
     public Task SendMeterCommandAsync(Player player, string action)
     {
         string mapped = action switch { "on" => "show", "off" => "hide", _ => "toggle" };
@@ -106,8 +106,8 @@ internal sealed class NativeBridgeProtocol
             w.WriteString("Action", mapped);
             w.WriteEndObject();
         }
-        return SendEnvelopeAsync(player, ModChannel, nameof(DpsMeterCommand),
-            Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 dps-tracker meter command");
+        return SendEnvelopeAsync(player, ModChannel, nameof(CombatMeterCommand),
+            Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 combat-stats meter command");
     }
 
     static string ReadStringField(string json, string name)
@@ -144,7 +144,7 @@ internal sealed class NativeBridgeProtocol
                 if (entry.ValueKind == JsonValueKind.Object
                     && TryGetPropertyIgnoreCase(entry, "id", out var idProp)
                     && idProp.ValueKind == JsonValueKind.String
-                    && string.Equals(idProp.GetString(), DpsProtocol.ModId, StringComparison.OrdinalIgnoreCase))
+                    && string.Equals(idProp.GetString(), CombatProtocol.ModId, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }

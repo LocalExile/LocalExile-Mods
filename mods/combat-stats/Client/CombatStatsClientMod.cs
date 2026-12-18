@@ -3,7 +3,7 @@ using System.Text.Json;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
-namespace LocalExile.Mods.DpsTracker.Client;
+namespace LocalExile.Mods.CombatStats.Client;
 
 /// <summary>Client prefs, saved through the mod's settings service (user-settings.json).</summary>
 public sealed record MeterPrefs
@@ -14,16 +14,16 @@ public sealed record MeterPrefs
 }
 
 /// <summary>
-/// LECE client half of <c>dps-tracker</c>. Draws the movable DPS meter window (always on, hidden only by its prefs) and
+/// LECE client half of <c>combat-stats</c>. Draws the movable DPS meter window (always on, hidden only by its prefs) and
 /// the Overlay "DPS" tab. The numbers come from the server snapshot; this only shows them and sorts the tables.
 /// Without the Overlay mod the tab is not shown; the meter still draws.
 /// </summary>
-public sealed class DpsTrackerClientMod : IClientMod
+public sealed class CombatStatsClientMod : IClientMod
 {
-    const string TabId = "dps-tracker.tab";
-    const string MeterId = "dps-tracker.meter";
+    const string TabId = "combat-stats.tab";
+    const string MeterId = "combat-stats.meter";
     const string MeterTitle = "DPS Meter";
-    const string MeterIdSuffix = "###dps-tracker.meter";
+    const string MeterIdSuffix = "###combat-stats.meter";
     const int MeterSources = 6;
 
     // One row of a breakdown table, computed from the snapshot.
@@ -46,17 +46,17 @@ public sealed class DpsTrackerClientMod : IClientMod
         _ctx = context;
         IOverlayService overlay = context.Game.Overlay;
         _prefs = context.Settings.Load<MeterPrefs>();
-        context.TrackDisposable(context.Net.On<DpsSnapshot>(s => Receive(s.Json), DpsProtocol.SnapshotType));
-        context.TrackDisposable(context.Net.On<DpsMeterCommand>(c => OnMeterCommand(c.Action), DpsProtocol.MeterCommandType));
+        context.TrackDisposable(context.Net.On<CombatSnapshot>(s => Receive(s.Json), CombatProtocol.SnapshotType));
+        context.TrackDisposable(context.Net.On<CombatMeterCommand>(c => OnMeterCommand(c.Action), CombatProtocol.MeterCommandType));
         context.TrackDisposable(overlay.RegisterTab(
             new OverlayTabDescriptor(Id: TabId, Label: "DPS", Group: "MODS", Order: 50,
-                Summary: "Damage per second, breakdown by source, type, kind, origin and target (DPS Tracker).",
-                OwnerModId: DpsProtocol.ModId),
+                Summary: "Damage per second, breakdown by source, type, kind, origin and target (Combat Stats).",
+                OwnerModId: CombatProtocol.ModId),
             DrawTab));
         context.TrackDisposable(overlay.RegisterRenderer(MeterId, DrawMeter, priority: 30, drawWhenHidden: true));
-        try { context.Net.Send(new DpsRequest(), DpsProtocol.RequestType); }
+        try { context.Net.Send(new CombatRequest(), CombatProtocol.RequestType); }
         catch (InvalidOperationException) { /* not connected yet; the server pushes snapshots once it sees damage */ }
-        context.Logger.Info("DPS Tracker client plugin loaded (DPS meter and DPS tab).");
+        context.Logger.Info("Combat Stats client plugin loaded (DPS meter and DPS tab).");
     }
 
     public void Unload()
@@ -83,7 +83,7 @@ public sealed class DpsTrackerClientMod : IClientMod
         old?.Dispose();
     }
 
-    // Server "/dps window": toggles or sets the meter, then saves the pref.
+    // Server "/dps window" or "/combat window": toggles or sets the meter, then saves the pref.
     void OnMeterCommand(string action)
     {
         lock (_gate)
@@ -101,7 +101,7 @@ public sealed class DpsTrackerClientMod : IClientMod
 
     void SendCommand(string action)
     {
-        try { _ctx?.Net.Send(new DpsCommand(action), DpsProtocol.CommandType); }
+        try { _ctx?.Net.Send(new CombatCommand(action), CombatProtocol.CommandType); }
         catch (InvalidOperationException) { /* not connected */ }
     }
 
@@ -305,7 +305,7 @@ public sealed class DpsTrackerClientMod : IClientMod
             try
             {
                 // Header row, always drawn first.
-                if (ui.ArrowButton("##dps-collapse", collapsed ? OverlayDir.Right : OverlayDir.Down))
+                if (ui.ArrowButton("##combat-collapse", collapsed ? OverlayDir.Right : OverlayDir.Down))
                     SetPrefs(_prefs with { Collapsed = !collapsed });
                 ui.SameLine(0f, 6f * k);
                 if (hasDoc) ui.TextColored(OverlayColors.Gold, $"DPS {Short(Num(e, "dps"))}");
@@ -319,10 +319,10 @@ public sealed class DpsTrackerClientMod : IClientMod
                 float rightX = winW - 8f * k - (lockW + 6f * k + clearW);
                 ui.SameLine(0f, 0f);
                 ui.SetCursorPosX(rightX);
-                if (ui.SmallButton(lockLabel + "##dps-lock"))
+                if (ui.SmallButton(lockLabel + "##combat-lock"))
                     SetPrefs(_prefs with { Locked = !_prefs.Locked });
                 ui.SameLine(0f, 6f * k);
-                if (ui.SmallButton("Clear##dps-clear")) SendCommand("reset");
+                if (ui.SmallButton("Clear##combat-clear")) SendCommand("reset");
 
                 if (!expanded || collapsed) return;
                 _expandedW = winW;
@@ -350,7 +350,7 @@ public sealed class DpsTrackerClientMod : IClientMod
                     int bar = 0;
                     foreach (var r in sources.Take(MeterSources))
                     {
-                        DrawSourceBar(ui, "dps-src-" + bar++, r, barW, barH, k);
+                        DrawSourceBar(ui, "combat-src-" + bar++, r, barW, barH, k);
                     }
                     if (sources.Count > MeterSources) ui.TextDisabled($"+{sources.Count - MeterSources} more sources");
                 }
@@ -391,7 +391,7 @@ public sealed class DpsTrackerClientMod : IClientMod
             ui.Separator();
             ui.Text(active ? "Encounter in progress" : "Last encounter");
 
-            ui.BeginTable("dps-totals", 4, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
+            ui.BeginTable("combat-totals", 4, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
             {
                 for (int i = 0; i < 4; i++) ui.TableSetupColumn("", OverlayTableColumnFlags.None, 0f);
                 ui.TableNextRow(0u, 0f);
@@ -418,7 +418,7 @@ public sealed class DpsTrackerClientMod : IClientMod
             {
                 plot = timeline.EnumerateArray().Select(v => (float)v.GetDouble()).ToArray();
             }
-            ui.BeginPlot("Damage per second##dps-plot", -1f, 150f, xLabel: "Seconds (last 300)", yLabel: "Damage", autoFit: true);
+            ui.BeginPlot("Damage per second##combat-plot", -1f, 150f, xLabel: "Seconds (last 300)", yLabel: "Damage", autoFit: true);
             if (plot.Length > 0) ui.PlotLine("Damage", plot.AsSpan(), OverlayColors.Accent, shaded: true);
             ui.EndPlot();
 
@@ -426,7 +426,7 @@ public sealed class DpsTrackerClientMod : IClientMod
             var types = ReadRows(e, "type", total);
             float barW = 360f * (float)ui.Scale;
             float barH = 16f * (float)ui.Scale;
-            ui.BeginCanvas("dps-type-bar", barW, barH, OverlayColors.ChipBg);
+            ui.BeginCanvas("combat-type-bar", barW, barH, OverlayColors.ChipBg);
             float x = 0f;
             foreach (var t in types)
             {
@@ -443,12 +443,12 @@ public sealed class DpsTrackerClientMod : IClientMod
             }
 
             ui.SeparatorText("Sources");
-            DrawBreakdownTable(ui, "dps-source", ReadRows(e, "source", total), colourNames: true);
+            DrawBreakdownTable(ui, "combat-source", ReadRows(e, "source", total), colourNames: true);
 
             foreach (var (title, group) in Breakdowns)
             {
-                bool open = ui.BeginCollapsingHeader($"{title}##dps-hdr-{group}", OverlayTreeNodeFlags.None, null);
-                if (open) DrawBreakdownTable(ui, "dps-" + group, ReadRows(e, group, total), colourNames: false);
+                bool open = ui.BeginCollapsingHeader($"{title}##combat-hdr-{group}", OverlayTreeNodeFlags.None, null);
+                if (open) DrawBreakdownTable(ui, "combat-" + group, ReadRows(e, group, total), colourNames: false);
                 ui.EndCollapsingHeader();
             }
         }

@@ -1,4 +1,4 @@
-# DPS Tracker (`dps-tracker`)
+# Combat Stats (`combat-stats`)
 
 A precise damage-per-second tracker for testing damage. The server computes every number and keeps one encounter per
 player; the LECE client shows it in a movable DPS meter and an Overlay tab. Built for LocalExile 0.9.1-beta.
@@ -22,7 +22,7 @@ player; the LECE client shows it in a movable DPS meter and an Overlay tab. Buil
 - `/dps`: one-line summary of the current encounter, or the last one.
 - `/dps reset`: forget the current and last encounter.
 - `/dps export`: write the current (or last) encounter as indented JSON and print the file path. Files go to
-  `Mods/Binaries/dps-tracker/exports/`. That folder is inside the mod's own folder, so a mod update replaces it; copy
+  `Mods/Binaries/combat-stats/exports/`. That folder is inside the mod's own folder, so a mod update replaces it; copy
   exports out if you want to keep them.
 - `/dps window [toggle|on|off]`: show, hide or toggle the DPS meter on the client (needs LECE). Default is `toggle`.
 
@@ -52,7 +52,7 @@ Chat commands work without LECE, except `window`.
 
 ## Snapshot
 
-The server sends a snapshot over the `dps-tracker` channel every 500 ms while an encounter is active, and once when it
+The server sends a snapshot over the `combat-stats` channel every 500 ms while an encounter is active, and once when it
 ends. The JSON has `active`, `idleSeconds`, `rollingSeconds`, `current` and `last` (encounter objects with `damage`,
 `lost`, `dps`, `lostDps`, `rollingDps`, `duration`, `hits`, `crits`, `critRate`, `avgHit`, `avgCrit`, `maxHit`,
 `dotTicks`, `dotDamage`, `kills`, `timelineStart` (encounter second of the first value), `timeline` (damage per second,

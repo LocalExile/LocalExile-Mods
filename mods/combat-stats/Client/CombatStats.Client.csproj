@@ -1,5 +1,5 @@
 <Project>
-  <!-- LECE client plugin for dps-tracker: builds dps-tracker.Client.dll.
+  <!-- LECE client plugin for combat-stats: builds combat-stats.Client.dll.
        Resolves LocalExile.Client.Sdk from:
          1. NativeModsRoot (a LocalExile-ClientExtender checkout)
          2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.2.3.nupkg)
@@ -13,8 +13,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>latest</LangVersion>
-    <RootNamespace>LocalExile.Mods.DpsTracker.Client</RootNamespace>
-    <AssemblyName>dps-tracker.Client</AssemblyName>
+    <RootNamespace>LocalExile.Mods.CombatStats.Client</RootNamespace>
+    <AssemblyName>combat-stats.Client</AssemblyName>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
 
@@ -31,13 +31,13 @@
     <RestoreAdditionalProjectSources Condition="'$(_ClientSdk)' == 'package'">$(RestoreAdditionalProjectSources);$(ClientSdkFeed)</RestoreAdditionalProjectSources>
 
     <OutputPath Condition="'$(ModClientOutput)' != ''">$(ModClientOutput)</OutputPath>
-    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' != '' and '$(_ClientSdk)' != ''">$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))Client\Mods\dps-tracker\</OutputPath>
-    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' == '' and '$(_ClientSdk)' == 'hostdll'">$(MSBuildThisFileDirectory)..\..\..\..\Client\Mods\dps-tracker\</OutputPath>
+    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' != '' and '$(_ClientSdk)' != ''">$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))Client\Mods\combat-stats\</OutputPath>
+    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' == '' and '$(_ClientSdk)' == 'hostdll'">$(MSBuildThisFileDirectory)..\..\..\..\Client\Mods\combat-stats\</OutputPath>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(_ClientSdk)' != ''">
-    <!-- Compile shared contract directly into dps-tracker.Client.dll so ClientModLoader loads it cleanly in a collectible ALC. -->
-    <Compile Include="..\DpsContract.cs" Link="Shared\DpsContract.cs" />
+    <!-- Compile shared contract directly into combat-stats.Client.dll so ClientModLoader loads it cleanly in a collectible ALC. -->
+    <Compile Include="..\CombatContract.cs" Link="Shared\CombatContract.cs" />
 
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
@@ -47,7 +47,7 @@
       <Private>false</Private>
     </Reference>
 
-    <!-- Copy unified mod.json and icon.png alongside dps-tracker.Client.dll for the LECE ClientModLoader. -->
+    <!-- Copy unified mod.json and icon.png alongside combat-stats.Client.dll for the LECE ClientModLoader. -->
     <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\icon.png" Link="icon.png" Condition="Exists('..\icon.png')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -6,17 +6,17 @@ using GameServer.Core.Protocol.Instance;
 using GameServer.Core.World;
 using GameServer.Modding;
 
-namespace LocalExile.Mods.DpsTracker;
+namespace LocalExile.Mods.CombatStats;
 
 /// <summary>Settings from settings.json (see README).</summary>
-public sealed record DpsSettings(int IdleSeconds = 4, bool IncludeReflected = false);
+public sealed record CombatSettings(int IdleSeconds = 4, bool IncludeReflected = false);
 
 /// <summary>
 /// Tracks damage per player as encounters: an encounter starts at the first damage and ends after the idle timeout
 /// with none. Totals are computed here; the client only displays them. Breakdowns are keyed by grouping name
 /// (<c>source</c>, <c>kind</c>, <c>type</c>, <c>origin</c>, <c>target</c>), so a new grouping is one more Add.
 /// </summary>
-public sealed class DpsTrackerMod : IMod, IDisposable
+public sealed class CombatStatsMod : IMod, IDisposable
 {
     const double RollingSeconds = 5;
     const double SendIntervalSeconds = 0.5;
@@ -24,7 +24,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
     // Rows per group in the live snapshot; the rest are summed into one "Other" row. The live snapshot must stay
     // well under the 64 KB a client mod message can carry (a map's "target" group alone grows with every monster hit).
     const int LiveGroupRows = 15;
-    const string Usage = "/dps [reset|export|window [toggle|on|off]] (DPS summary; reset starts over; export writes JSON; window shows or hides the client meter)";
+    const string Usage = "/dps (alias /combat) [reset|export|window [toggle|on|off]] (DPS summary; reset starts over; export writes JSON; window shows or hides the client meter)";
 
     sealed class Bucket
     {
@@ -81,13 +81,13 @@ public sealed class DpsTrackerMod : IMod, IDisposable
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
     IModContext? _mod;
-    DpsSettings _settings = new();
+    CombatSettings _settings = new();
 
     public void Load(IModContext mod)
     {
         _mod = mod;
         string id = mod.Manifest.Id;
-        _settings = mod.Settings<DpsSettings>();
+        _settings = mod.Settings<CombatSettings>();
         _subscriptions.Add(GameEvents.MonsterHitDealt.Add(id, OnHit));
         _subscriptions.Add(GameEvents.MonsterDamageOverTime.Add(id, OnDamageOverTime));
         _subscriptions.Add(GameEvents.AreaTick.Add(id, _ => (Func<Player, double, Task>)TickAsync));
@@ -101,6 +101,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             (player, message) => _bridge.TryHandleRulesetActionAsync(player, message,
                 p => SnapshotJson(p, false), HandleClientCommandAsync)));
         _subscriptions.Add(GameEvents.Command(id, "dps", Usage, Run));
+        _subscriptions.Add(GameEvents.Command(id, "combat", Usage, Run));
     }
 
     public void Dispose()
@@ -409,7 +410,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         }
         string dir = Path.Combine(_mod!.Folder, "exports");
         Directory.CreateDirectory(dir);
-        string path = Path.Combine(dir, $"dps-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
+        string path = Path.Combine(dir, $"combat-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
         await File.WriteAllTextAsync(path, json);
         await player.Commands!.Reply($"DPS export written: {path}");
     }
@@ -437,7 +438,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             }
             if (!_bridge.IsReady(player))
             {
-                await player.Commands!.Reply("The DPS meter needs the LocalExile client plugin (LECE) with dps-tracker.");
+                await player.Commands!.Reply("The DPS meter needs the LocalExile client plugin (LECE) with combat-stats.");
                 return;
             }
             await _bridge.SendMeterCommandAsync(player, action);
