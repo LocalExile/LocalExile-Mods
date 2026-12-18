@@ -847,13 +847,20 @@ public sealed class CombatStatsClientMod : IClientMod
         ui.SeparatorText("Damage over time");
         DrawAilments(ui, e);
 
+        // Own open/closed state: the SDK's collapsing header reopens or closes on its own between frames.
         foreach (var (title, group) in Breakdowns)
         {
-            bool open = ui.BeginCollapsingHeader($"{title}##combat-hdr-{group}", OverlayTreeNodeFlags.None, null);
+            bool open = _openGroups.Contains(group);
+            bool toggle = ui.ArrowButton("##combat-hdr-" + group, open ? OverlayDir.Down : OverlayDir.Right);
+            ui.SameLine(0f, 6f);
+            ui.Text(title);
+            toggle |= ui.IsItemClicked(OverlayMouseButton.Left);
+            if (toggle && !_openGroups.Remove(group)) _openGroups.Add(group);
             if (open) DrawBreakdownTable(ui, "combat-" + group, ReadRows(e, group, total), colourNames: false);
-            ui.EndCollapsingHeader();
         }
     }
+
+    readonly HashSet<string> _openGroups = new(StringComparer.Ordinal);
 
     // Hit inspector and Path of Building comparison for the picked source.
     void DrawSourceDetail(IOverlayDraw ui, JsonElement e, Row row)
