@@ -29,10 +29,11 @@ public sealed class DamageNumbersClientMod : IClientMod
     const float PopMs = 120f;
     const float PopFrom = 1.25f;
     const float FadeStart = 0.65f;     // the fade covers the last 35% of the life
-    const float ShadowPx = 2f;
-    const float OutlinePx = 2f;
-    const float FontPx = 26f;          // pixel size of the font; the fallback font is drawn at 2x
-    const float FallbackScale = 2f;
+    const float ShadowPx = 1.5f;       // screen pixels
+    const float OutlinePx = 1.5f;      // screen pixels
+    const float FontPx = 18f;          // pixel size of the pushed font: a normal hit is about 18 px high on screen
+    const float DefaultFontPx = 13f;   // assumed pixel size of the default font (no PushFont), for the fallback
+    const float FallbackScale = FontPx / DefaultFontPx;
     const float FontLoadPx = 48f;
     const string FrizPath = "Art/2DArt/Fonts/FrizQuadrataITC.ttf";
     const string FontinPath = "Art/2DArt/Fonts/Fontin-SmallCaps.ttf";
@@ -60,7 +61,7 @@ public sealed class DamageNumbersClientMod : IClientMod
         public uint Target;
         public string Text = string.Empty;
         public float Scale;           // the setting, times the monster-independent base size
-        public float Mul;             // crit 2x, DoT 0.75x, and the size by amount
+        public float Mul;             // crit 1.6x, DoT 0.75x, and the size by amount
         public (byte R, byte G, byte B) Color;
         public float Alpha;           // 1, or 0.8 for minions
         public long BornMs;
@@ -83,6 +84,9 @@ public sealed class DamageNumbersClientMod : IClientMod
     readonly Random _rng = new();
     IClientContext? _context;
     DamageNumbersClientSettings _settings = new();
+    float _scale = 1f;            // from the last batch; the local setting until one arrives
+    string _wantedFont = "friz";  // from the last batch; the local setting until one arrives
+    string _requestedFont = "friz";
     OverlayFontHandle _font;
     string _fontName = "default";
     bool _unloading;
@@ -96,8 +100,11 @@ public sealed class DamageNumbersClientMod : IClientMod
         _context = context;
         _unloading = false;
         _settings = context.Settings.Load<DamageNumbersClientSettings>();
+        _scale = (float)Math.Clamp(_settings.Scale, 0.25, 3.0);
+        _wantedFont = _settings.Font;
+        _requestedFont = _settings.Font;
         IGameServices game = context.Game;
-        _font = LoadFont(game.Overlay, _settings.Font, out _fontName);
+        _font = LoadFont(game.Overlay, _wantedFont, out _fontName);
         context.TrackDisposable(context.Net.On<DamageNumbersBatch>(OnBatch));
         game.Lifecycle.AreaLeft += OnAreaLeft;
         context.TrackDisposable(game.Overlay.RegisterRenderer(DamageNumbersProtocol.ModId, Draw, priority: 20, drawWhenHidden: true));
@@ -120,6 +127,17 @@ public sealed class DamageNumbersClientMod : IClientMod
     void OnAreaLeft(string _)
     {
         lock (_gate) _live.Clear();
+    }
+
+    /// <summary>Loads the wanted font; keeps the current one if the new one is not valid. Game thread only.</summary>
+    void ReloadFont(IOverlayService overlay, string choice)
+    {
+        OverlayFontHandle next = LoadFont(overlay, choice, out string name);
+        if (!next.IsValid) return;
+        OverlayFontHandle old = _font;
+        _font = next;
+        _fontName = name;
+        if (old.IsValid) overlay.DestroyFont(old);
     }
 
     /// <summary>The chosen font, else the other of the two game fonts, else the game's default (null handle).</summary>
@@ -146,16 +164,18 @@ public sealed class DamageNumbersClientMod : IClientMod
     {
         if (_unloading || batch?.Numbers is null) return;
         long now = Environment.TickCount64;
-        float scale = (float)Math.Clamp(_settings.Scale, 0.25, 3.0);
         lock (_gate)
         {
+            _scale = (float)Math.Clamp(batch.Scale, 0.25, 3.0);
+            if (!string.IsNullOrEmpty(batch.Font)) _wantedFont = batch.Font;
+            float scale = _scale;
             DecayRecentMax(now);
             foreach (DamageNumber n in batch.Numbers)
             {
                 if (!n.Dot) _recentMax = Math.Max(_recentMax, n.Amount);
                 int type = ClampType(n.Type);
                 var color = n.Dot ? Mix(TypeColors[type], DotGrey) : TypeColors[type];
-                float mul = (n.Crit ? 2f : 1f) * (n.Dot ? 0.75f : 1f) * (0.8f + 0.6f * SizeRatio(n.Amount, _recentMax));
+                float mul = (n.Crit ? 1.6f : 1f) * (n.Dot ? 0.75f : 1f) * (0.85f + 0.4f * SizeRatio(n.Amount, _recentMax));
                 double angle = _rng.NextDouble() * Math.PI * 2;
                 _live.Add(new Live
                 {
@@ -211,8 +231,18 @@ public sealed class DamageNumbersClientMod : IClientMod
             snapshot = [.. _live];
         }
 
+        string wanted;
+        lock (_gate) wanted = _wantedFont;
+        if (!string.Equals(wanted, _requestedFont, StringComparison.OrdinalIgnoreCase))
+        {
+            _requestedFont = wanted;
+            ReloadFont(ctx.Game.Overlay, wanted);
+        }
+
+        // The pushed font size is scaled by the overlay's UI scale; divide it out so sizes are in screen pixels.
+        float uiUnit = ui.Scale > 1 ? 1f / ui.Scale : 1f;
         bool custom = _font.IsValid;
-        float baseScale = custom ? 1f : FallbackScale;
+        float baseScale = (custom ? 1f : FallbackScale) * uiUnit;
         ui.BeginScreenDraw(OverlayDrawLayer.Foreground);
         try
         {
@@ -262,7 +292,7 @@ public sealed class DamageNumbersClientMod : IClientMod
 
                     var outline = n.Crit ? OutlineCrit : OutlineWhite;
                     uint outlineCol = OverlayColors.Rgba(outline.R, outline.G, outline.B, a);
-                    float r = OutlinePx * s;
+                    float r = OutlinePx;
                     foreach (var (rx, ry) in Ring)
                         ui.DrawText(x + rx * r, y + ry * r, outlineCol, n.Text, s);
 

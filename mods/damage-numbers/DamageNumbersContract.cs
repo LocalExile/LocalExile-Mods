@@ -15,5 +15,6 @@ public static class DamageNumbersProtocol
 /// <see cref="Dot"/> numbers are merged damage-over-time ticks; <see cref="Minion"/> hits came from a minion or proxy.</summary>
 public sealed record DamageNumber(uint TargetId, int Amount, int Type, bool Crit, bool Dot, bool Minion, bool Killing);
 
-/// <summary>Server-to-client: the numbers collected since the last flush (wire: camelCase, written by the server).</summary>
-public sealed record DamageNumbersBatch(IReadOnlyList<DamageNumber> Numbers);
+/// <summary>Server-to-client: the numbers collected since the last flush, with the client settings the server holds
+/// (<see cref="Scale"/>: size multiplier, <see cref="Font"/>: <c>friz</c> or <c>fontin</c>). Wire: camelCase.</summary>
+public sealed record DamageNumbersBatch(IReadOnlyList<DamageNumber> Numbers, double Scale, string Font);

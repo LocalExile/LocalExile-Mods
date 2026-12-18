@@ -40,9 +40,9 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, bool> _turnedOff = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
-    Choices _choices = new(true, true, true);
+    Choices _choices = new(true, true, true, 1.0, "friz");
 
-    public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions);
+    public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions, double Scale, string Font);
 
     public void Load(IModContext mod)
     {
@@ -190,6 +190,8 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteNumber("scale", _choices.Scale);
+            w.WriteString("font", _choices.Font);
             w.WriteEndObject();
         }
         return _bridge.SendBatchAsync(player, Encoding.UTF8.GetString(buffer.WrittenSpan));
