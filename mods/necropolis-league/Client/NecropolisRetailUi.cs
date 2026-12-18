@@ -919,8 +919,8 @@ public sealed partial class NecropolisClientMod
         var lines = new List<List<(string, uint)>>();
         void Plain(string t) => lines.Add([(t, ColMagic)]);
         if (s.Graves.Length == 0) return lines;
-        int ilvlBonus = sum.Ilvl - (s.Graves.Length > 0 ? (int)s.Graves.Average(g => g.Level) : sum.Ilvl);
-        if (ilvlBonus > 0) Plain($"+{ilvlBonus} to Item Level");
+        // Only the "+N to Item Level" corpses' bonus: the corpses' average level is the craft's base, not a bonus.
+        if (sum.IlvlBonus > 0) Plain($"+{sum.IlvlBonus} to Item Level");
         if (sum.Explicits != 4) Plain($"{(sum.Explicits > 4 ? "+" : "")}{sum.Explicits - 4} Explicit Modifier{(Math.Abs(sum.Explicits - 4) == 1 ? "" : "s")}");
         if (sum.Quality > 0) Plain($"+{sum.Quality}% to Quality");
         foreach (var (tag, pct) in (sum.TagMore ?? []).OrderByDescending(t => t.Value))

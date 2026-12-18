@@ -228,6 +228,7 @@ public sealed partial class NecropolisMod
                 {
                     buried = summary.BuriedCount,
                     ilvl = summary.FinalItemLevel,
+                    ilvlBonus = summary.ItemLevelBonus,
                     explicits = summary.ExplicitCount,
                     quality = summary.Quality,
                     tierAll = summary.TierRatingAll,

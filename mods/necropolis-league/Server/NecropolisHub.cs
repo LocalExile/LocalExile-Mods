@@ -314,8 +314,9 @@ public sealed partial class NecropolisMod
         var obj = new QuestObject(lx, ly, info.Components, RoomLockerAngle, Model: LockerModel, Height: layout.GroundHeight(lx, ly)) { StateMachine = sm };
         byte[] blob = InstanceEntities.CreateObject(lid, InstanceEntities.ObjectTypeHash(LockerType), obj.Blob());
         int interactIdx = info.Components.ToList().IndexOf("InteractionAction");
-        await Game.SendWorldCreate(player, lid, () => blob, $"0x02bb Necropolis Locker at ({lx}, {ly})", wake: true, awaitBirth: false,
-            afterCreation: interactIdx < 0 ? null : () => [InstanceEntities.ComponentUpdate(lid, (byte)interactIdx, [0x01])]);
+        if (!await Game.SendWorldCreate(player, lid, () => blob, $"0x02bb Necropolis Locker at ({lx}, {ly})", wake: true, awaitBirth: false,
+            afterCreation: interactIdx < 0 ? null : () => [InstanceEntities.ComponentUpdate(lid, (byte)interactIdx, [0x01])]))
+            return;   // not created: no Locker to click
         hub.LockerId = lid;
         hub.LockerAt = (lx, ly);
     }

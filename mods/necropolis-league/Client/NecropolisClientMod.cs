@@ -36,7 +36,7 @@ public sealed record SummaryDto(
     int Buried, int Ilvl, int Explicits, int Quality, int TierAll,
     int Fracture, int Split, int Mirror, int ExtraItem, int MinLinks, bool Corrupt,
     string SpecialBase, string Influence,
-    Dictionary<string, int>? TagMore, Dictionary<string, int>? TagRarer);
+    Dictionary<string, int>? TagMore, Dictionary<string, int>? TagRarer, int IlvlBonus = 0);
 
 public sealed record NecropolisState(
     bool InHub,

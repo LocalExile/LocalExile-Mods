@@ -8,7 +8,60 @@ public sealed partial class NecropolisMod
 {
     public const int GraveRows = 8;
     public const int GraveCols = 11;
-    public const int GraveCount = GraveRows * GraveCols; // 88 graves
+    public const int GraveCount = GraveRows * GraveCols; // 88 graves (GraveRows / GraveCols number the slots only)
+
+    /// <summary>Each grave slot's place in the real graveyard: NecropolisMain.arm's 88 graves stand in 17 rows of up to 9
+    /// (rows about 24 cells apart, columns about 34), with gaps. A slot's row and column come from those positions (the
+    /// slot numbering, kept for saves, does not follow them), and its neighbours are the graves next to it up, down, left
+    /// and right; a gap breaks the chain.</summary>
+    static (int Row, int Col)[]? _graveCells;
+    static Dictionary<(int Row, int Col), int>? _graveAt;
+
+    static (int Row, int Col) GraveCell(int slot)
+    {
+        var cells = GraveCells();
+        return (uint)slot < (uint)cells.Length ? cells[slot] : (slot / GraveCols, slot % GraveCols);
+    }
+
+    static IEnumerable<int> GraveNeighbours(int slot)
+    {
+        GraveCells();
+        var (r, c) = GraveCell(slot);
+        foreach (var at in new[] { (r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1) })
+            if (_graveAt!.TryGetValue(at, out int n)) yield return n;
+    }
+
+    static (int Row, int Col)[] GraveCells()
+    {
+        if (_graveCells is { } known) return known;
+        var spots = LoadGraveRoomSpots();
+        var cells = new (int Row, int Col)[spots.Count];
+        if (spots.Count == GraveCount)
+        {
+            var rows = Bands(spots.Select(p => p.Y), 10);
+            var cols = Bands(spots.Select(p => p.X), 12);
+            for (int i = 0; i < spots.Count; i++) cells[i] = (rows[spots[i].Y], cols[spots[i].X]);
+        }
+        else
+            for (int i = 0; i < cells.Length; i++) cells[i] = (i / GraveCols, i % GraveCols);   // no layout: the old grid
+        _graveAt = [];
+        for (int i = 0; i < cells.Length; i++) _graveAt.TryAdd(cells[i], i);
+        return _graveCells = cells;
+    }
+
+    /// <summary>Each value's band: the values sorted, a new band starting after a gap wider than <paramref name="gap"/>.</summary>
+    static Dictionary<int, int> Bands(IEnumerable<int> values, int gap)
+    {
+        var sorted = values.Distinct().Order().ToArray();
+        var band = new Dictionary<int, int>();
+        int current = 0;
+        for (int i = 0; i < sorted.Length; i++)
+        {
+            if (i > 0 && sorted[i] - sorted[i - 1] > gap) current++;
+            band[sorted[i]] = current;
+        }
+        return band;
+    }
 
     public sealed record GraveyardSummary(
         int BuriedCount,
@@ -34,6 +87,8 @@ public sealed partial class NecropolisMod
         int SuffixMore,
         int RerollValues)
     {
+        /// <summary>The "+N to Item Level" corpses' total (the item level is the corpses' average level plus this).</summary>
+        public int ItemLevelBonus { get; init; }
         public int RerollSockets { get; init; }
         public int RerollLinks { get; init; }
         public int RerollDefences { get; init; }
@@ -70,11 +125,7 @@ public sealed partial class NecropolisMod
                 var slots = new List<int> { slotIndex };
                 if (cm.EffectKind == "random_aoe_when_buried")
                 {
-                    int r = slotIndex / GraveCols, c = slotIndex % GraveCols;
-                    if (r > 0) slots.Add(slotIndex - GraveCols);
-                    if (r < GraveRows - 1) slots.Add(slotIndex + GraveCols);
-                    if (c > 0) slots.Add(slotIndex - 1);
-                    if (c < GraveCols - 1) slots.Add(slotIndex + 1);
+                    slots.AddRange(GraveNeighbours(slotIndex));
                 }
                 foreach (int at in slots)
                     if (st.Graves.TryGetValue(at, out var buried))
@@ -87,7 +138,7 @@ public sealed partial class NecropolisMod
         }
         SaveState(player);
         await UpdateGraveVisualAsync(player, slotIndex, filled: true, playBeam: true);
-        await Tell(player, $"Buried #{corpse.Id} [{corpse.Family} Lv{corpse.Level}] ({corpse.ModDisplay}) in Grave #{slotIndex + 1} (R{slotIndex / GraveCols + 1}C{slotIndex % GraveCols + 1}).");
+        await Tell(player, $"Buried #{corpse.Id} [{corpse.Family} Lv{corpse.Level}] ({corpse.ModDisplay}) in Grave #{slotIndex + 1} (R{GraveCell(slotIndex).Row + 1}C{GraveCell(slotIndex).Col + 1}).");
         await PushState(player);
         return true;
     }
@@ -149,27 +200,24 @@ public sealed partial class NecropolisMod
                 tagMore, tagRarer, tagTier, famNotConsumed, 0, 0, 0);
 
         // Pass 1: compute row, column, and adjacent family effect multipliers
-        var rowBonus = new int[GraveRows];
-        var colBonus = new int[GraveCols];
+        // Rows and columns are the graveyard's real ones (GraveCell), not the slot numbering.
+        var rowBonus = new Dictionary<int, int>();
+        var colBonus = new Dictionary<int, int>();
         foreach (var (slot, corpse) in graves)
         {
             if (!NecropolisData.CraftModsById.TryGetValue(corpse.ModId, out var cm)) continue;
-            int r = slot / GraveCols, c = slot % GraveCols;
-            if (cm.EffectKind == "row_effect") rowBonus[r] += cm.EffectValue;
-            else if (cm.EffectKind == "col_effect") colBonus[c] += cm.EffectValue;
+            var (r, c) = GraveCell(slot);
+            if (cm.EffectKind == "row_effect") rowBonus[r] = rowBonus.GetValueOrDefault(r) + cm.EffectValue;
+            else if (cm.EffectKind == "col_effect") colBonus[c] = colBonus.GetValueOrDefault(c) + cm.EffectValue;
         }
 
         double MultiplierFor(int slot, CorpseEntry corpse)
         {
-            int r = slot / GraveCols, c = slot % GraveCols;
-            int bonusPct = rowBonus[r] + colBonus[c];
-            // Check 4 orthogonal neighbors for adjacent family effect boosters
-            ReadOnlySpan<(int dr, int dc)> dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)];
-            foreach (var (dr, dc) in dirs)
+            var (r, c) = GraveCell(slot);
+            int bonusPct = rowBonus.GetValueOrDefault(r) + colBonus.GetValueOrDefault(c);
+            // The corpses in the graves next to it (up, down, left, right) that raise its family's effect
+            foreach (int nSlot in GraveNeighbours(slot))
             {
-                int nr = r + dr, nc = c + dc;
-                if (nr < 0 || nr >= GraveRows || nc < 0 || nc >= GraveCols) continue;
-                int nSlot = nr * GraveCols + nc;
                 if (!graves.TryGetValue(nSlot, out var nb)) continue;
                 if (!NecropolisData.CraftModsById.TryGetValue(nb.ModId, out var ncm)) continue;
                 if (ncm.EffectKind == "adj_family_effect" && ncm.FamilyTarget.Equals(corpse.Family, StringComparison.OrdinalIgnoreCase))
@@ -245,7 +293,7 @@ public sealed partial class NecropolisMod
             specialBase, influenceKind, uniqueLineage, tagMore, tagRarer, tagTier, famNotConsumed,
             prefixMore, suffixMore, rerollValues)
         {
-            RerollSockets = rerollSockets, RerollLinks = rerollLinks, RerollDefences = rerollDefences, RerollImplicits = rerollImplicits,
+            ItemLevelBonus = ilvlBonus, RerollSockets = rerollSockets, RerollLinks = rerollLinks, RerollDefences = rerollDefences, RerollImplicits = rerollImplicits,
             ExclusiveWeight = exclusiveWeight, BaseRerolls = baseRerolls, BaseGroup = baseGroup, BaseClass = baseClass,
             AttributeRules = attributeRules,
         };
@@ -560,11 +608,7 @@ public sealed partial class NecropolisMod
             int s = todo.Pop();
             if (group.ContainsKey(s) || !graves.TryGetValue(s, out var corpse)) continue;
             group[s] = corpse;
-            int r = s / GraveCols, c = s % GraveCols;
-            if (r > 0) todo.Push(s - GraveCols);
-            if (r < GraveRows - 1) todo.Push(s + GraveCols);
-            if (c > 0) todo.Push(s - 1);
-            if (c < GraveCols - 1) todo.Push(s + 1);
+            foreach (int n in GraveNeighbours(s)) todo.Push(n);
         }
         return group;
     }
