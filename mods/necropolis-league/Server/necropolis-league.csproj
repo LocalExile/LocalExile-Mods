@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Necropolis League server mod: builds necropolis-league.dll (mods/Directory.Build.props). -->
+  <ItemGroup>
+    <!-- The Allflame Ember of Sulphite grants Sulphite through the Delve module's own DelveModule.GrantBonusSulphite. -->
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Delve\Delve.csproj" Private="false" />
+  </ItemGroup>
+</Project>

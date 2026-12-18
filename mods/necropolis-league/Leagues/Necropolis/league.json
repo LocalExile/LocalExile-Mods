@@ -1,0 +1,10 @@
+{
+  "name": "Necropolis",
+  "parent": "Standard",
+  "base": "Standard",
+  "hardcore": false,
+  "ssf": false,
+  "launchCategory": 52,
+  "mods": ["necropolis-league"],
+  "description": "Help Undertaker Arimor lay the spirits of the Eternal Empire to rest, and experiment with their souls to create powerful items."
+}

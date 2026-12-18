@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "settings": {
+    "corpseDropChance": {
+      "type": "number",
+      "default": 0.003,
+      "min": 0,
+      "max": 1,
+      "format": "percent",
+      "label": "Corpse drop chance",
+      "description": "Chance for a Haunted monster to have Unresolved Anguish and leave a corpse for your Morgue, raised by its Lantern tier (Servant +0% … Magistrate +300%)."
+    },
+    "allflameDropChance": {
+      "type": "number",
+      "default": 0.0035,
+      "min": 0,
+      "max": 1,
+      "format": "percent",
+      "label": "Allflame Ember drop chance",
+      "description": "Chance for a Haunted pack monster to drop an Allflame Ember (rare x2, unique x4), raised by its Lantern tier; chase Embers are a tenth as common."
+    },
+    "devotedModChance": {
+      "type": "number",
+      "default": 0.18,
+      "min": 0,
+      "max": 1,
+      "format": "percent",
+      "label": "Devoted modifier chance",
+      "description": "Chance for a Lantern of Arimor pack slot to roll a beneficial Devoted modifier instead of a Haunted one."
+    },
+    "maxMorgueCorpses": {
+      "type": "integer",
+      "default": 64,
+      "min": 32,
+      "max": 512,
+      "label": "Morgue capacity",
+      "description": "Maximum number of corpses stored in each character's Morgue (retail: 64)."
+    },
+    "meatsackMoreLifePct": {
+      "type": "integer",
+      "default": 500,
+      "min": 0,
+      "max": 5000,
+      "label": "Meatsack more life %",
+      "description": "More life for the Meatsacks the Allflame Embers of Meatsacks and of Flesh bring (\"Monster has greatly increased Life\"). 500 = six times their life."
+    },
+    "devCommands": {
+      "type": "bool",
+      "default": false,
+      "label": "Developer commands",
+      "description": "Enables /necro_give (sample corpses and an Ember) and /necro_sim (grave-craft statistics) for testing."
+    }
+  }
+}
