@@ -26,12 +26,10 @@ public sealed class DamageNumbersDraw
     const float SlideSeconds = 0.05f;  // lines slide up to their place in about 0.1 s
     const float ShadowPx = 1.5f;
     const float OutlinePx = 1.5f;
-    const float CritOutlinePx = 2f;
     const float CritScale = 1.2f;
     const float AnchorPx = 70f;        // the bottom of the stack, above the monster's screen position
     const float RowGapPx = 2f;
 
-    static readonly (byte R, byte G, byte B) CritOutline = (255, 200, 60);
 
     // Fill by damage type, DamageNumber.Type order. The outline is the dark side of the same colour.
     static readonly (byte R, byte G, byte B)[] TypeFills =
@@ -181,12 +179,12 @@ public sealed class DamageNumbersDraw
                 {
                     float a = LineAlpha(l, now) * kill;
                     if (a <= 0f) continue;
-                    string text = Format(l.Amount);
+                    string text = l.Crit ? Format(l.Amount) + "!" : Format(l.Amount);
                     float s = l.Crit ? hitsS * CritScale : hitsS;
-                    var outline = l.Crit ? CritOutline : Dark(TypeFills[l.Type]);
+                    var outline = Dark(TypeFills[l.Type]);
                     float bottom = cursor - l.Slot * lineStep;
                     float h = Measure(ui, text, s).Y;
-                    Label(ui, sx, bottom - h, text, s, TypeFills[l.Type], outline, a, l.Crit ? CritOutlinePx : OutlinePx);
+                    Label(ui, sx, bottom - h, text, s, TypeFills[l.Type], outline, a, OutlinePx);
                 }
             }
             else

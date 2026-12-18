@@ -14,7 +14,7 @@ Above each monster you damage, at most three rows, top to bottom:
 
 A total fades after 1.5 s without damage of its kind; the next damage starts it again from zero. A killing blow fades
 all of the monster's numbers at once. Numbers are coloured by damage type (physical grey, fire orange, cold blue,
-lightning yellow, chaos violet) with a dark outline, and crit lines get a gold outline and are slightly bigger.
+lightning yellow, chaos violet) with a dark outline, and crit lines end in "!" and are slightly bigger.
 Numbers read `950`, `12.4k`, `1.23M`.
 
 ## Chat command
