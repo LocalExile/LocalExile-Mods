@@ -9,16 +9,13 @@ using GameServer.Modding;
 namespace LocalExile.Mods.DamageNumbers;
 
 /// <summary>
-/// Sends the damage a player deals to monsters (hits, and damage over time merged per target and type) to the
-/// damage-numbers client half, which draws it above the monster. Cosmetic: the values are the event's own.
+/// Sends the damage a player deals to monsters to the damage-numbers client half: each hit as it lands, and damage over
+/// time summed per monster and type. Cosmetic: the values are the event's own.
 /// </summary>
 public sealed class DamageNumbersMod : IMod, IDisposable
 {
-    const long DotIntervalMs = 500;
+    const long DotIntervalMs = 250;
     const string Usage = "/dmgnumbers on|off (floating damage numbers over the monsters you hit; needs the damage-numbers client mod)";
-
-    // DamageNumbersProtocol.Types order: Physical, Fire, Cold, Lightning, Chaos.
-    static readonly DamageType[] Order = [DamageType.Physical, DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos];
 
     sealed class DotTotal
     {
@@ -27,7 +24,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         public bool Killing;
         public long LastSentMs = -DotIntervalMs * 2;
         public long LastEventMs;
-        public long Pool;
     }
 
     sealed class State
@@ -41,14 +37,10 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, bool> _turnedOff = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
-    Choices _choices = new(true, true, true, 1.0, "friz", "rolling", true, false, true, true, 4);
+    Choices _choices = new(true, "total", 4, true, true, "friz", 1.0, 1.0, 1.0);
 
-    public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions, double Scale, string Font,
-        string Style, bool SizeByLife, bool ColourByLife, bool ColourByType, bool Animations, int FeedLines);
-
-    // The client's part of the settings, as the batch carries them.
-    static DisplayOptions DisplayOf(Choices c) => new(c.Style, c.SizeByLife, c.ColourByLife, c.ColourByType, c.Animations,
-        c.FeedLines);
+    public sealed record Choices(bool Enabled, string HitsMode, int HitLines, bool ShowDamageOverTime, bool ShowMinions,
+        string Font, double HitsSize, double DotSize, double MinionSize);
 
     public void Load(IModContext mod)
     {
@@ -90,10 +82,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         _turnedOff.Clear();
     }
 
-    // Target maximum life plus maximum energy shield: the base the client sizes and colours a hit by.
-    static long PoolOf(SpawnedMonster target) =>
-        (long)target.MaxLife + Game.MonsterEnergyShieldOf(target).Max;
-
     static int TypeIndex(DamageType type) => type switch
     {
         DamageType.Physical => 0,
@@ -101,7 +89,7 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         DamageType.Cold => 2,
         DamageType.Lightning => 3,
         DamageType.Chaos => 4,
-        _ => -1,
+        _ => 0,
     };
 
     // Whether this player's client should get numbers at all; checked before any buffering.
@@ -128,16 +116,15 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         var state = _states.GetOrAdd(hit.Player, static _ => new State());
         lock (state.Gate)
             state.Pending.Add(new DamageNumber(hit.TargetId, hit.Damage, type, hit.Critical, false, minion, hit.KillingBlow,
-                PoolOf(hit.Target), hit.Now));
+                hit.Now));
     }
 
     // Under the combat lock: sums ticks per (target, type); the sum is sent at most every DotIntervalMs, or at once on a killing tick.
     void OnDamageOverTime(MonsterDamageOverTime tick)
     {
-        int index = TypeIndex(tick.Type);
-        if (index < 0) index = 0;
         if (tick.Damage <= 0 || !_choices.ShowDamageOverTime) return;
         if (!Wanted(tick.Player)) return;
+        int index = TypeIndex(tick.Type);
 
         var state = _states.GetOrAdd(tick.Player, static _ => new State());
         long now = Environment.TickCount64;
@@ -146,13 +133,12 @@ public sealed class DamageNumbersMod : IMod, IDisposable
             if (!state.Dots.TryGetValue((tick.TargetId, index), out var total))
                 state.Dots[(tick.TargetId, index)] = total = new DotTotal { Type = index };
             total.Amount += tick.Damage;
-            total.Pool = PoolOf(tick.Target);
             total.Killing |= tick.KillingBlow;
             total.LastEventMs = now;
         }
     }
 
-    // The player's tick (about four a second in an area): flushes the buffered hits and due DoT totals as one message.
+    // The player's tick (about four a second in an area): flushes the buffered hits and due DoT sums as one message.
     Task Tick(Player player, double seconds)
     {
         if (!_states.TryGetValue(player, out var state)) return Task.CompletedTask;
@@ -165,13 +151,13 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 if (total.Amount > 0 && (total.Killing || now - total.LastSentMs >= DotIntervalMs))
                 {
                     state.Pending.Add(new DamageNumber(key.Target, (int)Math.Min(total.Amount, int.MaxValue), total.Type,
-                        false, true, false, total.Killing, total.Pool));
+                        false, true, false, total.Killing));
                     total.Amount = 0;
                     total.Killing = false;
                     total.LastSentMs = now;
                 }
             }
-            // Drop totals of monsters with nothing left to send and no tick for a while.
+            // Drop sums of monsters with nothing left to send and no tick for a while.
             foreach (var key in state.Dots.Where(kv => kv.Value.Amount == 0 && now - kv.Value.LastEventMs > 10_000).Select(kv => kv.Key).ToList())
                 state.Dots.Remove(key);
 
@@ -199,21 +185,16 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 w.WriteBoolean("dot", n.Dot);
                 w.WriteBoolean("minion", n.Minion);
                 w.WriteBoolean("killing", n.Killing);
-                w.WriteNumber("pool", n.Pool);
+                w.WriteNumber("at", n.At);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            w.WriteNumber("scale", _choices.Scale);
+            w.WriteString("mode", _choices.HitsMode);
+            w.WriteNumber("hitLines", _choices.HitLines);
             w.WriteString("font", _choices.Font);
-            DisplayOptions d = DisplayOf(_choices);
-            w.WriteStartObject("display");
-            w.WriteString("style", d.Style);
-            w.WriteBoolean("sizeByLife", d.SizeByLife);
-            w.WriteBoolean("colourByLife", d.ColourByLife);
-            w.WriteBoolean("colourByType", d.ColourByType);
-            w.WriteBoolean("animations", d.Animations);
-            w.WriteNumber("feedLines", d.FeedLines);
-            w.WriteEndObject();
+            w.WriteNumber("hitsSize", _choices.HitsSize);
+            w.WriteNumber("dotSize", _choices.DotSize);
+            w.WriteNumber("minionSize", _choices.MinionSize);
             w.WriteEndObject();
         }
         return _bridge.SendBatchAsync(player, Encoding.UTF8.GetString(buffer.WrittenSpan));
