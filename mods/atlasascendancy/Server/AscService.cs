@@ -7,9 +7,10 @@ namespace LocalExile.Mods.AtlasAscendancy;
 /// <summary>The result of a request, for the chat (or later the client): the code and what changed.</summary>
 public sealed record AscOutcome(string Code, AscDecision? Decision, AscState State, AscView View);
 
-/// <summary>What a player's status shows, read in one transaction.</summary>
+/// <summary>What a player's status shows, read in one transaction. <see cref="World"/> (the wallet and the tree) is null
+/// when it could not be read.</summary>
 public sealed record AscView(AscReadStatus ReadStatus, int MapsDone, int MapsTotal, int Voidstones, int Earned,
-    int ActivePreset, bool PresetUnlocked, AscRules.Allocation? Allocation, AscState State);
+    int ActivePreset, bool PresetUnlocked, AscRules.Allocation? Allocation, AscState State, AscWorld? World = null);
 
 /// <summary>
 /// Game side of the rules: reads what they need in a save transaction, decides (<see cref="AscRules"/>), pays and
@@ -147,7 +148,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
             var world = WorldOf(player, active);
             return new AscView(snap.Read.Status, snap.Done, snap.Total, snap.Voidstones, AscRules.Earned(defs, snap.State),
                 active, world.PresetUnlocked, AscRules.Chosen(defs, snap.State) is null ? null : AscRules.AllocationOf(defs, snap.State, active),
-                snap.State);
+                snap.State, world);
         });
     }
 
