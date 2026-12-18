@@ -413,10 +413,14 @@ public sealed class CombatStatsClientMod : IClientMod
     {
         lock (_gate)
         {
+            // The SDK balances every Begin with its End, whether or not the item is open.
             ui.BeginTabBar("combat-tabs", 0u);
-            if (ui.BeginTabItem("Dealt", OverlayTabItemFlags.None)) { DrawDealt(ui); ui.EndTabItem(); }
-            if (ui.BeginTabItem("Taken", OverlayTabItemFlags.None)) { DrawTaken(ui); ui.EndTabItem(); }
-            if (ui.BeginTabItem("Recovery", OverlayTabItemFlags.None)) { DrawRecovery(ui); ui.EndTabItem(); }
+            if (ui.BeginTabItem("Dealt", OverlayTabItemFlags.None)) DrawDealt(ui);
+            ui.EndTabItem();
+            if (ui.BeginTabItem("Taken", OverlayTabItemFlags.None)) DrawTaken(ui);
+            ui.EndTabItem();
+            if (ui.BeginTabItem("Recovery", OverlayTabItemFlags.None)) DrawRecovery(ui);
+            ui.EndTabItem();
             ui.EndTabBar();
         }
     }
