@@ -59,8 +59,8 @@ public sealed class TargetDummyMod : IMod, IDisposable
         if (verb == "clear")
         {
             var removed = Forget(player);
-            foreach (var m in removed) Kill(m);
-            await Reply(player, $"Removed {removed.Count} target dummy(ies); their bodies stay until the game clears them.");
+            foreach (var d in removed) DespawnMonster(player, d.Id);
+            await Reply(player, $"Removed {removed.Count} target dummy(ies).");
             return;
         }
         if (verb == "info")
@@ -108,6 +108,7 @@ public sealed class TargetDummyMod : IMod, IDisposable
             return;
         }
         var tracker = new Dummy(player, id, monster, name, immortal ?? true, plan.Summary);
+        monster.CannotDie = tracker.Immortal;
         lock (_gate)
         {
             _dummies[monster] = tracker;
@@ -130,26 +131,15 @@ public sealed class TargetDummyMod : IMod, IDisposable
         }
     }
 
-    List<SpawnedMonster> Forget(Player player)
+    List<Dummy> Forget(Player player)
     {
         lock (_gate)
         {
             var mine = _dummies.Values.Where(d => ReferenceEquals(d.Owner, player)).ToList();
             foreach (var d in mine) _dummies.Remove(d.Monster);
             _latest.Remove(player);
-            return mine.Select(d => d.Monster).ToList();
+            return mine;
         }
-    }
-
-    /// <summary>Takes a dummy out of play: dead, no rewards, no hold. There is no public despawn for a monster yet (the
-    /// retire helper is internal), so its body stays in the area until the game clears it.</summary>
-    static void Kill(SpawnedMonster m)
-    {
-        m.NoRewards = true;
-        m.ScriptHeld = false;
-        m.Aggro = false;
-        m.Life = 0;
-        m.Dead = true;
     }
 
     /// <summary>Holds a dummy where it stands: no walk, no aggro, no AI turns (the script-held state a bestiary net uses).

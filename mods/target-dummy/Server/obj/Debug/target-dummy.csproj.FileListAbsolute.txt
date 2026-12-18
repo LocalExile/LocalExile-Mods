@@ -1,0 +1,15 @@
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.csproj.AssemblyReference.cache
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.AssemblyInfoInputs.cache
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.AssemblyInfo.cs
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.csproj.CoreCompileInputs.cache
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.sourcelink.json
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\target-dummy\server\mod.json
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\target-dummy\server\settings.json
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\target-dummy\server\target-dummy.dll
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\target-dummy\server\target-dummy.pdb
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-d.181A3260.Up2Date
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.dll
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\refint\target-dummy.dll
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\target-dummy.pdb
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\target-dummy\mods\target-dummy\Server\obj\Debug\ref\target-dummy.dll

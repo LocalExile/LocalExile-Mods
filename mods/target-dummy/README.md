@@ -10,7 +10,7 @@ a few cells in front of you, with fixed defences from a profile. It does not mov
 | `/dummy [profile] [immortal\|mortal]` | Spawns a dummy. Default: profile `plain`, immortal. |
 | `/dummy list` | Prints every profile with its level, rarity, defences and life. |
 | `/dummy info` | Prints your latest dummy: its applied defences, what the damage events reported, the life it actually lost, and the unreported damage. |
-| `/dummy clear` | Takes your dummies out of play. Their bodies stay until the game clears them. |
+| `/dummy clear` | Removes your dummies. |
 
 ## Profiles (settings)
 
@@ -46,5 +46,5 @@ samples with no event in between is only seen at the next event.
 
 - The dummy is held in place with the script-held state (as the bestiary net does) and is not aggroed. Hits do not
   release it.
-- Immortal restores life to full whenever it falls below 50%. A single hit that takes it from 50% or more straight to 0
-  still kills it, because the game marks it dead before the hit event fires.
+- Immortal: the dummy cannot die (no hit, damage over time or cull takes it below 1 life), and its life is restored to
+  full whenever it falls below 50%. Needs a LocalExile with `SpawnedMonster.CannotDie` and `Game.DespawnMonster`.
