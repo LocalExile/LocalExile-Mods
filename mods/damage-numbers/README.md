@@ -4,8 +4,9 @@ Floating damage numbers above the monsters you hit, drawn by the LECE client hal
 Cosmetic: the numbers are the real hit and damage-over-time values, nothing is recalculated.
 
 - **Hits** show the post-mitigation damage, coloured by the largest damage type of the hit: physical white-ish, fire red,
-  cold blue, lightning yellow, chaos purple.
-- **Crits** are 1.5x size with a `!` after the number.
+  cold blue, lightning yellow, chaos purple, with a small icon of that type on the left.
+- **Crits** are 2x size with a `!` after the number, popping in at 2.6x and settling over the first 150 ms, with a gold outline.
+- Every number has a white outline and uses the game's own Fontin font.
 - **Damage over time** (ignite, poison, bleed and other ticks) is merged per monster and type, sent at most every half
   second, drawn 0.75x in a grey tint.
 - **Minion hits** (minions, totems and other proxies) are drawn at 0.8 alpha.
