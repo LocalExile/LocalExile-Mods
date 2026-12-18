@@ -1,0 +1,35 @@
+{
+  "id": "wasd",
+  "name": "WASD Movement",
+  "description": "Experimental: mouse-free WASD movement for Lockstep and Predictive, with optional PoE2-style cursor facing, so the cursor stays free to aim skills while you move.",
+  "author": "Tippz",
+  "version": "0.9.0",
+  "compatibleClientVersions": [
+    "0.8.0-beta"
+  ],
+  "tags": [
+    "Quality of Life",
+    "Controls"
+  ],
+  "kind": "feature",
+  "depends": [],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.6.11 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "wasd.Client.dll",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": true,
+    "rawAccessJustification": "Sends the standard client movement packets (0x018e/0x0192/0x0195 in Lockstep, 0x0025 in Predictive) over the active InstanceClient socket under its own SRW lock; reads the network mode, actor and animation state; writes only the local player's visual facing (client-side, never sent). Calls the game's own Options binding getters/setters to move the W skill-bar key to F in WASD mode and back, and the Input Method combo's selection event so the Options dropdown switches modes like a click. Every native address is verified against expected bytes before use and the feature turns itself off on any mismatch. No binary patches.",
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": []
+  }
+}
