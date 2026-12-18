@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "settings": {
+    "enabled": {
+      "type": "bool", "default": true,
+      "label": "Damage numbers",
+      "description": "Floating damage numbers above the monsters you hit. Off for everyone on this server; /dmgnumbers off turns it off for one character."
+    },
+    "showDamageOverTime": {
+      "type": "bool", "default": true,
+      "label": "Damage over time",
+      "description": "Show damage over time (ignite, poison, bleed and other ticks) on the monsters, merged to at most one number every half second per type."
+    },
+    "showMinions": {
+      "type": "bool", "default": true,
+      "label": "Minion damage",
+      "description": "Show hits by your minions, totems and other proxies, drawn a little fainter."
+    },
+    "scale": {
+      "type": "number", "default": 1.0, "min": 0.25, "max": 3.0,
+      "label": "Size",
+      "description": "Size of the numbers on screen (client only). 1.0 is the default size."
+    }
+  }
+}

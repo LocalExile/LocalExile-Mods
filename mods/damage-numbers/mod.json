@@ -1,0 +1,45 @@
+{
+  "id": "damage-numbers",
+  "name": "Damage Numbers",
+  "description": "Floating damage numbers above the monsters you hit, and damage over time, with crit, minion and type colours (LECE client half).",
+  "author": "talarys",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.7.2-beta",
+    "0.7.3-beta",
+    "0.8.0-beta",
+    "0.9.0-beta",
+    "0.9.1-beta"
+  ],
+  "tags": [
+    "UI"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.2.3 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "damage-numbers.Client.dll",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "damage-numbers",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "damage-numbers"
+    }
+  }
+}
