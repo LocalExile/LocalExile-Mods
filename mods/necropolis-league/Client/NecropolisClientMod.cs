@@ -84,6 +84,8 @@ public sealed partial class NecropolisClientMod : IClientMod
     float _liveIn = -1f;
     /// <summary>World labels wait this long after entering an area: the loading screen is still up when the area is entered.</summary>
     float _labelsIn;
+    /// <summary>After entering an area, world labels also wait for the HUD to show (it is not up during the loading screen).</summary>
+    bool _labelsWaitHud;
     int _selectedCorpseId = -1;
     IDisposable? _overlayHandle;
     IDisposable? _menuHandle;
@@ -302,7 +304,7 @@ public sealed partial class NecropolisClientMod : IClientMod
     }
 
     void OnDisconnected(string? _) => OnAreaLeft("");
-    void OnAreaEntered(AreaEventArgs _) { _live = true; _liveIn = 1.2f; _labelsIn = 2.5f; }
+    void OnAreaEntered(AreaEventArgs _) { _live = true; _liveIn = 1.2f; _labelsIn = 1.0f; _labelsWaitHud = true; }
     // Leaving an area (or the server) closes any open window: a door's Lantern stayed on screen after a logout, empty, in town.
     void OnAreaLeft(string _)
     {
@@ -312,7 +314,7 @@ public sealed partial class NecropolisClientMod : IClientMod
 
     void OnFrame(float dt)
     {
-        if (_labelsIn > 0f) _labelsIn -= dt;
+        if (_labelsIn > -4f) _labelsIn -= dt;
         if (_liveIn > 0f && (_liveIn -= dt) <= 0f)
         {
             _liveIn = -1f;

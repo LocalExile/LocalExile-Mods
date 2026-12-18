@@ -1,8 +1,8 @@
 # Necropolis League
 
-The 3.24 Necropolis league, played in a league of its own: the Lantern of Arimor before each area, Haunted and Devoted
-monster packs, Allflame Embers, Unresolved Anguish corpses, and The Necropolis, where Undertaker Arimor turns buried
-corpses into items.
+The 3.24 Necropolis league, played as its own league: the Lantern of Arimor before each area, Haunted and Devoted monster
+packs, Allflame Embers, Unresolved Anguish corpses, and The Necropolis itself, the league's hub area with Undertaker
+Arimor, the 88 graves, the full Morgue and the Necropolis Locker, where buried corpses are crafted into items.
 
 > [!IMPORTANT]
 > The mod brings its own league, **Necropolis**, and runs only there (`"leagues": "listed"`). Leagues are read when the
@@ -86,5 +86,8 @@ Saves (Morgue, graves, Lantern state) are kept per character under `data/mods/ne
 - LocalExile 0.9.1-beta, clients 3.29.3c and 3.29.3d. The client half needs LECE (SDK 1.6 or later); without it the
   server half still runs and the commands work from chat.
 - The league lists the Delve module for the Ember of Sulphite.
-- Not meant to run together with the `necropolis` mod in the Necropolis league: both handle Arimor and the Necropolis
-  Locker there.
+- **Do not run it together with the `necropolis` mod (Necropolis Craft & Coffins).** That mod brings Necropolis grave
+  crafting to every league through its own Morgue window; this one is the Necropolis league, with the Necropolis area,
+  the retail Morgue and the whole league mechanic. Both handle Undertaker Arimor, the Necropolis Locker and Filled
+  Coffins, so with both on in the Necropolis league its coffin drops and auto-collect take this league's coffins. When
+  both are on, this mod says so in chat once per login: turn `necropolis` off while playing the Necropolis league.

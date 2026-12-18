@@ -360,9 +360,9 @@ public sealed partial class NecropolisClientMod
         // label goes too. Only once the HUD was seen open, so a HUD the SDK cannot read never hides them for good.
         bool hud;
         try { hud = screens.IsPanelOpen(GamePanel.Hud); } catch { hud = true; }
-        if (hud) _hudSeen = true;
+        if (hud) { _hudSeen = true; _labelsWaitHud = false; }
         else if (_hudSeen && screens.IsInGame) _fullPanel = true;
-        if (_labelsIn > 0f) _fullPanel = true;
+        if (_labelsIn > 0f || _labelsWaitHud && _labelsIn > -4f) _fullPanel = true;   // at most 5 s, should the HUD never report
         float scale = dh / 1600f, side = dh * 632f / 1080f;
         foreach (var panel in CoveringPanels)
         {

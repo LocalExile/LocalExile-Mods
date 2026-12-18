@@ -42,6 +42,8 @@ public sealed partial class NecropolisMod
     const float RoomLockerAngle = -1.5708f;
 
     readonly ConditionalWeakTable<InstanceState, HubInstanceState> _hubInstances = new();
+    /// <summary>Connections already told the "necropolis" mod overlaps (weak: a closed connection is not kept).</summary>
+    readonly ConditionalWeakTable<Player, object> _overlapTold = new();
     static List<(int X, int Y, float Angle, float Scale, float? Z)>? _graveRoomSpots;
 
     void HookHub(string id)
@@ -61,6 +63,15 @@ public sealed partial class NecropolisMod
             if (cmd.Id != WarpToNecropolisCommand) return false;
             await WarpToNecropolisAsync(player, "/necropolis");
             return true;
+        });
+
+        // The "necropolis" mod (Necropolis Craft & Coffins) also handles Arimor, the Necropolis Locker and Filled Coffins, in
+        // every league: when it runs beside this league, say so once per login, so its auto-collect and coffins are not a puzzle.
+        GameEvents.PlayerEntered.Add(id, async player =>
+        {
+            if (global::ModHost.RankOf("necropolis") is null || !_overlapTold.TryAdd(player, new object())) return;
+            await Tell(player, "The \"necropolis\" mod (Necropolis Craft & Coffins) is also on. It handles Arimor, the Necropolis Locker and Filled Coffins too, "
+                + "so the two overlap in this league: turn it off while you play the Necropolis league.");
         });
 
         // Undertaker Arimor dialogue option ("Visit the Necropolis")
