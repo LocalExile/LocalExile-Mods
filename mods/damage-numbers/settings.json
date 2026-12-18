@@ -20,6 +20,12 @@
       "type": "number", "default": 1.0, "min": 0.25, "max": 3.0,
       "label": "Size",
       "description": "Size of the numbers on screen (client only). 1.0 is the default size."
+    },
+    "font": {
+      "type": "choice", "default": "friz", "options": ["friz", "fontin"],
+      "label": "Font",
+      "description": "Font of the numbers (client only): friz is the game's Friz Quadrata, fontin the game's Fontin SmallCaps.",
+      "applies": "restart"
     }
   }
 }

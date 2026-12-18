@@ -4,27 +4,38 @@ using LocalExile.Client.Sdk.Engine;
 
 namespace LocalExile.Mods.DamageNumbers.Client;
 
-/// <summary>Client settings (settings.json, scale only; the rest is the server's).</summary>
+/// <summary>Client settings (settings.json: scale and font; the rest is the server's).</summary>
 public sealed class DamageNumbersClientSettings
 {
     public double Scale { get; set; } = 1.0;
+    public string Font { get; set; } = "friz";
 }
 
 /// <summary>
-/// LECE client plugin for <c>damage-numbers</c>: draws the server's damage numbers above the monsters they hit, rising
-/// and fading over about a second. Drawn every frame, also while the overlay is hidden.
+/// LECE client plugin for <c>damage-numbers</c>: draws the server's damage numbers above the monsters they hit. Numbers
+/// on one monster stack (older ones are pushed up), size follows the hit relative to the recent biggest hit, and each
+/// damage type moves a little differently. Drawn every frame, also while the overlay is hidden.
 /// </summary>
 public sealed class DamageNumbersClientMod : IClientMod
 {
     const int MaxLive = 60;
-    const long LifeMs = 1000;
-    const long CritPopMs = 150;
+    const long LifeMs = 1100;
+    const long CritLifeMs = 1400;
     const float RisePx = 40f;
-    const float BasePx = 60f;   // above the monster's world position
-    const float JitterPx = 12f;
-    const float FontPx = 26f;   // pixel size of the game's font; twice the old default text
-    const float FallbackScale = 2f; // the default font is about half that size, so draw it at 2x
-    const string FontPath = "Art/2DArt/Fonts/Fontin-SmallCaps.ttf";
+    const float BasePx = 60f;          // above the monster's world position
+    const float StackGapPx = 4f;
+    const float StackEaseRate = 12f;   // exponential smoothing towards the stack target, per second
+    const double RecentMaxTauS = 5.0;  // the recent biggest hit decays with this time constant
+    const float PopMs = 120f;
+    const float PopFrom = 1.25f;
+    const float FadeStart = 0.65f;     // the fade covers the last 35% of the life
+    const float ShadowPx = 2f;
+    const float OutlinePx = 2f;
+    const float FontPx = 26f;          // pixel size of the font; the fallback font is drawn at 2x
+    const float FallbackScale = 2f;
+    const float FontLoadPx = 48f;
+    const string FrizPath = "Art/2DArt/Fonts/FrizQuadrataITC.ttf";
+    const string FontinPath = "Art/2DArt/Fonts/Fontin-SmallCaps.ttf";
 
     // Packed by type index: Physical, Fire, Cold, Lightning, Chaos.
     static readonly (byte R, byte G, byte B)[] TypeColors =
@@ -34,14 +45,6 @@ public sealed class DamageNumbersClientMod : IClientMod
         (90, 160, 255),  // cold: blue
         (255, 225, 70),  // lightning: yellow
         (185, 95, 255),  // chaos: purple
-    ];
-    static readonly string[] IconPaths =
-    [
-        "Art/2DArt/SkillIcons/passives/IncreasedPhysicalDamage.dds",
-        "Art/2DArt/SkillIcons/passives/IncreasedFireDamage.dds",
-        "Art/2DArt/SkillIcons/passives/IncreasedColdDamage.dds",
-        "Art/2DArt/SkillIcons/passives/IncreasedLightningDamage.dds",
-        "Art/2DArt/SkillIcons/passives/IncreasedChaosDamage.dds",
     ];
     static readonly (byte R, byte G, byte B) DotGrey = (150, 150, 150);
     static readonly (byte R, byte G, byte B) OutlineWhite = (255, 255, 255);
@@ -56,14 +59,21 @@ public sealed class DamageNumbersClientMod : IClientMod
     {
         public uint Target;
         public string Text = string.Empty;
-        public float Scale;
+        public float Scale;           // the setting, times the monster-independent base size
+        public float Mul;             // crit 2x, DoT 0.75x, and the size by amount
         public (byte R, byte G, byte B) Color;
-        public float Alpha;   // 0..1 before the fade
-        public float JitterX;
+        public float Alpha;           // 1, or 0.8 for minions
         public long BornMs;
+        public long LifeMs;
         public bool Crit;
         public bool Dot;
         public int Type;
+        public float Sway;            // fire: phase of the sideways sway
+        public float ThrowX, ThrowY;  // physical: the random throw, settles to 0
+        public bool Laid;             // height measured and the older numbers of this monster pushed
+        public float Height;
+        public float TargetOffset;    // px above the base point this number should sit at
+        public float DrawnOffset;     // eased towards TargetOffset
         public bool HasPos;
         public WorldPosition3D Pos;
     }
@@ -74,8 +84,11 @@ public sealed class DamageNumbersClientMod : IClientMod
     IClientContext? _context;
     DamageNumbersClientSettings _settings = new();
     OverlayFontHandle _font;
-    readonly OverlayTextureHandle[] _icons = new OverlayTextureHandle[IconPaths.Length];
+    string _fontName = "default";
     bool _unloading;
+    double _recentMax;   // decaying max of the player's direct hits
+    long _maxAtMs;
+    long _drawMs;
 
     public void Load(IClientContext context)
     {
@@ -84,12 +97,11 @@ public sealed class DamageNumbersClientMod : IClientMod
         _unloading = false;
         _settings = context.Settings.Load<DamageNumbersClientSettings>();
         IGameServices game = context.Game;
-        _font = game.Overlay.LoadFontFromFile(FontPath, 48f);
-        for (int i = 0; i < IconPaths.Length; i++) _icons[i] = game.Overlay.LoadGameTexture(IconPaths[i]);
+        _font = LoadFont(game.Overlay, _settings.Font, out _fontName);
         context.TrackDisposable(context.Net.On<DamageNumbersBatch>(OnBatch));
         game.Lifecycle.AreaLeft += OnAreaLeft;
         context.TrackDisposable(game.Overlay.RegisterRenderer(DamageNumbersProtocol.ModId, Draw, priority: 20, drawWhenHidden: true));
-        context.Logger.Info($"DamageNumbers client plugin loaded (font {(_font.IsValid ? "game" : "default")}).");
+        context.Logger.Info($"DamageNumbers client plugin loaded (font {_fontName}).");
     }
 
     public void Unload()
@@ -110,7 +122,26 @@ public sealed class DamageNumbersClientMod : IClientMod
         lock (_gate) _live.Clear();
     }
 
-    // Network thread: only queues. Position is read on the game thread in Draw.
+    /// <summary>The chosen font, else the other of the two game fonts, else the game's default (null handle).</summary>
+    static OverlayFontHandle LoadFont(IOverlayService overlay, string choice, out string name)
+    {
+        string[] order = string.Equals(choice, "fontin", StringComparison.OrdinalIgnoreCase)
+            ? [FontinPath]
+            : [FrizPath, FontinPath];
+        foreach (string path in order)
+        {
+            OverlayFontHandle handle = overlay.LoadFontFromFile(path, FontLoadPx);
+            if (handle.IsValid)
+            {
+                name = Path.GetFileNameWithoutExtension(path);
+                return handle;
+            }
+        }
+        name = "default";
+        return default;
+    }
+
+    // Network thread: only queues. Position and text metrics are read on the game thread in Draw.
     void OnBatch(DamageNumbersBatch batch)
     {
         if (_unloading || batch?.Numbers is null) return;
@@ -118,37 +149,64 @@ public sealed class DamageNumbersClientMod : IClientMod
         float scale = (float)Math.Clamp(_settings.Scale, 0.25, 3.0);
         lock (_gate)
         {
+            DecayRecentMax(now);
             foreach (DamageNumber n in batch.Numbers)
             {
+                if (!n.Dot) _recentMax = Math.Max(_recentMax, n.Amount);
                 int type = ClampType(n.Type);
                 var color = n.Dot ? Mix(TypeColors[type], DotGrey) : TypeColors[type];
-                string text = Format(n.Amount) + (n.Crit ? "!" : string.Empty);
+                float mul = (n.Crit ? 2f : 1f) * (n.Dot ? 0.75f : 1f) * (0.8f + 0.6f * SizeRatio(n.Amount, _recentMax));
+                double angle = _rng.NextDouble() * Math.PI * 2;
                 _live.Add(new Live
                 {
                     Target = n.TargetId,
-                    Text = text,
+                    Text = Format(n.Amount),
                     Scale = scale,
+                    Mul = mul,
                     Color = color,
                     Alpha = n.Minion ? 0.8f : 1f,
-                    JitterX = (float)(_rng.NextDouble() * 2 - 1) * JitterPx,
                     BornMs = now,
+                    LifeMs = n.Crit ? CritLifeMs : LifeMs,
                     Crit = n.Crit,
                     Dot = n.Dot,
                     Type = type,
+                    Sway = (float)(_rng.NextDouble() * Math.PI * 2),
+                    ThrowX = (float)Math.Cos(angle) * 12f,
+                    ThrowY = (float)Math.Sin(angle) * 12f,
                 });
             }
             while (_live.Count > MaxLive) _live.RemoveAt(0);
         }
     }
 
+    /// <summary>Decays the recent biggest hit by its time constant. Call under the gate.</summary>
+    void DecayRecentMax(long now)
+    {
+        double dt = (now - _maxAtMs) / 1000.0;
+        if (dt > 0) _recentMax *= Math.Exp(-dt / RecentMaxTauS);
+        _maxAtMs = now;
+    }
+
+    /// <summary>0 for the smallest hits, 1 for the recent biggest; log scale. With no recent hit to compare, 1.</summary>
+    static float SizeRatio(long amount, double recentMax)
+    {
+        if (recentMax <= 1) return 1f;
+        if (amount <= 1) return 0f;
+        return (float)Math.Clamp(Math.Log(amount) / Math.Log(recentMax), 0, 1);
+    }
+
     void Draw(IOverlayDraw ui)
     {
         if (_unloading || _context is not { } ctx) return;
         long now = Environment.TickCount64;
+        float dt = _drawMs == 0 ? 0f : Math.Clamp((now - _drawMs) / 1000f, 0f, 0.1f);
+        _drawMs = now;
+        float ease = 1f - MathF.Exp(-StackEaseRate * dt);
+
         Live[] snapshot;
         lock (_gate)
         {
-            _live.RemoveAll(n => now - n.BornMs >= LifeMs);
+            _live.RemoveAll(n => now - n.BornMs >= n.LifeMs);
             if (_live.Count == 0) return;
             snapshot = [.. _live];
         }
@@ -161,10 +219,24 @@ public sealed class DamageNumbersClientMod : IClientMod
             if (custom) ui.PushFont(_font, FontPx);
             try
             {
+                // Stacking: a new number on a monster pushes every older, already laid-out number of that monster up.
+                foreach (Live n in snapshot)
+                {
+                    if (n.Laid) continue;
+                    n.Height = ui.CalcTextSize(n.Text, baseScale * n.Scale * n.Mul).Y;
+                    n.Laid = true;
+                    foreach (Live o in snapshot)
+                    {
+                        if (o != n && o.Laid && o.Target == n.Target) o.TargetOffset += n.Height + StackGapPx;
+                    }
+                }
+
                 var world = ctx.Game.World;
                 var camera = ctx.Game.Camera;
                 foreach (Live n in snapshot)
                 {
+                    n.DrawnOffset += (n.TargetOffset - n.DrawnOffset) * ease;
+
                     if (!n.HasPos)
                     {
                         WorldPosition3D? pos = world.GetEntityPosition(n.Target);
@@ -175,35 +247,26 @@ public sealed class DamageNumbersClientMod : IClientMod
                     if (!camera.TryWorldToScreen(n.Pos, out float sx, out float sy)) continue;
 
                     long age = now - n.BornMs;
-                    float t = age / (float)LifeMs;
-                    float mul = n.Crit ? CritMul(age) : n.Dot ? 0.75f : 1f;
-                    float s = baseScale * n.Scale * mul;
-                    float r = Math.Max(1f, 1.5f * s);   // outline offset, scaled with the text
-                    byte a = (byte)Math.Clamp(255f * n.Alpha * (1f - t), 0f, 255f);
+                    float t = Math.Clamp(age / (float)n.LifeMs, 0f, 1f);
+                    float s = baseScale * n.Scale * n.Mul * PopOf(age);
+                    byte a = (byte)Math.Clamp(255f * n.Alpha * Math.Clamp((1f - t) / (1f - FadeStart), 0f, 1f), 0f, 255f);
+                    (float dx, float dy) = Motion(n, age, t);
 
-                    float lineH = ui.CalcTextSize("0", s).Y;
                     float textW = ui.CalcTextSize(n.Text, s).X;
-                    OverlayTextureHandle icon = n.Dot ? default : _icons[n.Type];
-                    bool hasIcon = icon.IsValid;
-                    float side = lineH * 1.1f;
-                    float gap = hasIcon ? 3f * s : 0f;
-                    float total = (hasIcon ? side + gap : 0f) + textW;
+                    float x = sx + dx - textW / 2f;
+                    float y = sy - BasePx - n.DrawnOffset + dy;
 
-                    float x = sx + n.JitterX - total / 2f;
-                    float y = sy - BasePx - RisePx * t;
-
-                    if (hasIcon)
-                    {
-                        float iy = y + (lineH - side) / 2f;
-                        ui.DrawImage(icon, x, iy, x + side, iy + side, OverlayColors.Rgba(255, 255, 255, a), 0f, 0f, 1f, 1f);
-                    }
-                    float tx = x + (hasIcon ? side + gap : 0f);
+                    // Shadow, then the outline in 8 directions, then the fill.
+                    byte shadowA = (byte)(a * 3 / 5);
+                    ui.DrawText(x, y + ShadowPx, OverlayColors.Rgba(0, 0, 0, shadowA), n.Text, s);
 
                     var outline = n.Crit ? OutlineCrit : OutlineWhite;
                     uint outlineCol = OverlayColors.Rgba(outline.R, outline.G, outline.B, a);
-                    foreach (var (dx, dy) in Ring)
-                        ui.DrawText(tx + dx * r, y + dy * r, outlineCol, n.Text, s);
-                    ui.DrawText(tx, y, OverlayColors.Rgba(n.Color.R, n.Color.G, n.Color.B, a), n.Text, s);
+                    float r = OutlinePx * s;
+                    foreach (var (rx, ry) in Ring)
+                        ui.DrawText(x + rx * r, y + ry * r, outlineCol, n.Text, s);
+
+                    ui.DrawText(x, y, OverlayColors.Rgba(n.Color.R, n.Color.G, n.Color.B, a), n.Text, s);
                 }
             }
             finally
@@ -217,11 +280,39 @@ public sealed class DamageNumbersClientMod : IClientMod
         }
     }
 
-    /// <summary>Crit pop: 2.6x at the start, settling to 2x over the first 150 ms.</summary>
-    static float CritMul(long ageMs)
+    /// <summary>Spawn pop: 1.25x at birth, easing to 1x over 120 ms.</summary>
+    static float PopOf(long ageMs)
     {
-        float k = Math.Clamp(1f - ageMs / (float)CritPopMs, 0f, 1f);
-        return 2f + 0.6f * k;
+        float k = Math.Clamp(ageMs / PopMs, 0f, 1f);
+        float e = 1f - (1f - k) * (1f - k) * (1f - k);
+        return PopFrom - (PopFrom - 1f) * e;
+    }
+
+    /// <summary>Offset from the stack point by damage type. dy is down-positive; the rise is in here too.</summary>
+    static (float Dx, float Dy) Motion(Live n, long age, float t)
+    {
+        float rise = -RisePx * t;
+        switch (n.Type)
+        {
+            case 1: // fire: gentle sway while rising
+                return (6f * MathF.Sin(age * 0.0094f + n.Sway), rise);
+            case 2: // cold: rises slower
+                return (0f, -RisePx * 0.5f * t);
+            case 3: // lightning: quick zigzag in the first 300 ms
+                if (age < 300)
+                {
+                    float dir = (age / 60) % 2 == 0 ? 1f : -1f;
+                    return (dir * 8f * (1f - age / 300f), rise);
+                }
+                return (0f, rise);
+            case 4: // chaos: drips downwards over the last 30% of its life
+                float sink = t > 0.7f ? 18f * (t - 0.7f) / 0.3f : 0f;
+                return (0f, rise + sink);
+            default: // physical: a small throw in a random direction that settles
+                float k = Math.Clamp(age / 250f, 0f, 1f);
+                float left = (1f - k) * (1f - k);
+                return (n.ThrowX * left, n.ThrowY * left + rise);
+        }
     }
 
     void Forget(Live n)
