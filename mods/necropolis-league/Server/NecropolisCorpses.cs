@@ -243,11 +243,14 @@ public sealed partial class NecropolisMod
             corpse = st.Morgue[at];
             st.Morgue.RemoveAt(at);
         }
-        if (!await GiveCoffinAsync(player, corpse))
+        bool given = false;
+        try { given = await GiveCoffinAsync(player, corpse); }
+        finally
         {
-            lock (st) st.Morgue.Insert(Math.Min(at, st.Morgue.Count), corpse);
-            return false;
+            // Put back unless the coffin was given (also when giving it threw).
+            if (!given) lock (st) st.Morgue.Insert(Math.Min(at, st.Morgue.Count), corpse);
         }
+        if (!given) return false;
         SaveState(player);
         await Tell(player, $"Itemised Corpse #{corpse.Id} ({corpse.ModDisplay}) into a Filled Coffin.");
         await PushState(player);
@@ -421,11 +424,14 @@ public sealed partial class NecropolisMod
     async Task ItemiseGroundCorpseAsync(Player player, int id)
     {
         if (TakeGroundCorpse(player, id, remove: true) is not { } ground) return;
-        if (!await GiveCoffinAsync(player, ground.Corpse))
+        bool given = false;
+        try { given = await GiveCoffinAsync(player, ground.Corpse); }
+        finally
         {
-            if (_groundCorpses.TryGetValue(player.Instance, out var corpses)) lock (corpses) corpses.List.Add(ground);
-            return;
+            // Laid back unless the coffin was given (also when giving it threw).
+            if (!given && _groundCorpses.TryGetValue(player.Instance, out var corpses)) lock (corpses) corpses.List.Add(ground);
         }
+        if (!given) return;
         lock (StateOf(player)) StateOf(player).TotalCorpsesCollected++;
         SaveState(player);
         await Tell(player, $"Itemised the corpse ({ground.Corpse.ModDisplay}) into a Filled Coffin.");

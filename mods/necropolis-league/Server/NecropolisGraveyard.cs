@@ -345,6 +345,8 @@ public sealed partial class NecropolisMod
             await Tell(player, "Undertaker Arimor is already performing an Exorcism.");
             return false;
         }
+        bool ritual = false;
+        var ritualInstance = player.Instance;
         try
         {
             // Which corpses the craft consumes (respecting FamilyCorpsesNotConsumed chances), decided now and applied only
@@ -359,51 +361,38 @@ public sealed partial class NecropolisMod
             }
 
             // The retail ritual: Arimor reads from his tome (his performing_craft state) while the spirits rise from the
-            // graves, then closes it; the items come after.
-            bool ritual = await SetArimorCraftingAsync(player, true);
-            foreach (int slot in consumedSlots) await UpdateGraveVisualAsync(player, slot, filled: false, playBeam: true);
+            // graves (their beams; the graves keep their corpses until the items are delivered), then closes it.
+            ritual = await SetArimorCraftingAsync(player, true);
+            foreach (int slot in consumedSlots) await PlayGraveBeamAsync(player, slot);
             if (ritual)
             {
                 await Task.Delay(ExorcismReadingTime);
-                await SetArimorCraftingAsync(player, false);
+                ritual = !await ResetArimorAsync(player, ritualInstance);
                 await Task.Delay(ExorcismCloseTime);
             }
             if (player.Closed || player.LeavingArea)
             {
-                // Left during the ritual: nothing is consumed and nothing made; the graves show their corpses on return.
+                // Left during the ritual: nothing is consumed and nothing made; the graves still show their corpses.
                 _mod.Log($"necropolis: {player.Character.Name} left during an Exorcism; its {consumedSlots.Count} corpse(s) stay buried");
                 return false;
             }
             lock (st)
-            {
                 foreach (int slot in consumedSlots)
                     if (st.Graves.TryGetValue(slot, out var buried) && ReferenceEquals(buried, snapshot[slot])) st.Graves.Remove(slot);
-                st.TotalCrafted += craftedItems.Count;
-            }
             SaveState(player);
+            foreach (int slot in consumedSlots) await UpdateGraveVisualAsync(player, slot, filled: false);
 
-            var delivered = new List<Item>();
-            if (toGround)
-            {
-                var pos = player.Walk.Position(player.Frames.Now(player));
-                for (int i = 0; i < craftedItems.Count; i++)
-                {
-                    double angle = rng.NextDouble() * Math.Tau + i * 1.3;
-                    int radius = 3 + i % 4;
-                    var cell = player.Layout.Near(((int)Math.Round(pos.X + Math.Cos(angle) * radius), (int)Math.Round(pos.Y + Math.Sin(angle) * radius)));
-                    var ground = new WorldItemObject(cell.X, cell.Y, GameEvents.PrepareGroundItem(player, craftedItems[i]));
-                    uint gid = player.Instance.Ground.Add(ground, player);
-                    await Game.SendGroundItem(player, gid, ground, $"0x02bb Necropolis Exorcism crafted {craftedName} 0x{gid:x} at ({cell.X}, {cell.Y})", justDropped: true);
-                    delivered.Add(craftedItems[i]);
-                }
-            }
+            // Every crafted item is delivered: on the ground where the area allows loot, else into the inventory, and
+            // what does not fit there drops at the player's feet rather than being lost.
+            var overflow = new List<Item>();
+            if (toGround) overflow.AddRange(craftedItems);
             else
             {
                 var inv = Game.ItemsOf(player);
                 const byte row = PlayerInventories.MainInventory;
                 foreach (var item in craftedItems)
                 {
-                    if (!inv.Fits(row, item, Game.ShapeOf)) break;
+                    if (!inv.Fits(row, item, Game.ShapeOf)) { overflow.Add(item); continue; }
                     var added = Saves.Atomically(() =>
                     {
                         var res = inv.AddStacked(row, item, Game.ShapeOf);
@@ -413,16 +402,36 @@ public sealed partial class NecropolisMod
                     await Program.PlayerOf(player).Send(
                         InstanceItems.InventoryChange(PlayerInventories.InventoryId(row), inv.NextRevision(row), added.RemovedIds, added.AddedItems),
                         $"0x00bf Necropolis Exorcism crafted {craftedName}");
-                    delivered.Add(item);
                 }
             }
+            if (overflow.Count > 0)
+            {
+                var pos = player.Walk.Position(player.Frames.Now(player));
+                for (int i = 0; i < overflow.Count; i++)
+                {
+                    double angle = rng.NextDouble() * Math.Tau + i * 1.3;
+                    int radius = 3 + i % 4;
+                    var cell = player.Layout.Near(((int)Math.Round(pos.X + Math.Cos(angle) * radius), (int)Math.Round(pos.Y + Math.Sin(angle) * radius)));
+                    var ground = new WorldItemObject(cell.X, cell.Y, GameEvents.PrepareGroundItem(player, overflow[i]));
+                    uint gid = player.Instance.Ground.Add(ground, player);
+                    await Game.SendGroundItem(player, gid, ground, $"0x02bb Necropolis Exorcism crafted {craftedName} 0x{gid:x} at ({cell.X}, {cell.Y})", justDropped: true);
+                }
+            }
+            lock (st) st.TotalCrafted += craftedItems.Count;
+            SaveState(player);
 
-            await Tell(player, $"Exorcism complete! Crafted {delivered.Count}x {craftedName} (iLvl {summary.FinalItemLevel}, {summary.ExplicitCount} mods)" +
+            await Tell(player, $"Exorcism complete! Crafted {craftedItems.Count}x {craftedName} (iLvl {summary.FinalItemLevel}, {summary.ExplicitCount} mods)" +
+                (!toGround && overflow.Count > 0 ? $" — {overflow.Count} did not fit your inventory and dropped at your feet" : "") +
                 (kept > 0 ? $" — {kept} corpse(s) were spared!" : "."));
             await PushState(player);
             return true;
         }
-        finally { _exorcising.TryRemove(CharacterKey(player), out _); }
+        finally
+        {
+            // Arimor never stays mid-ritual for the others, even when the crafting player left during it.
+            if (ritual) await ResetArimorAsync(player, ritualInstance);
+            _exorcising.TryRemove(CharacterKey(player), out _);
+        }
     }
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _exorcising = new(StringComparer.OrdinalIgnoreCase);
@@ -433,6 +442,25 @@ public sealed partial class NecropolisMod
 
     /// <summary>Sets Undertaker Arimor's shared state performing_craft (GraveyardKeeperNecropolis.ot): 1 opens his tome
     /// and plays grave_craft/teleport.ao, 0 closes it. False where he is not standing (outside The Necropolis).</summary>
+    /// <summary>Ends Arimor's ritual pose for the instance: through the crafting player, or, when they left during it,
+    /// through another player still there. True once sent (or nobody is left to see it).</summary>
+    async Task<bool> ResetArimorAsync(Player player, InstanceState instance)
+    {
+        var sender = !player.Closed && !player.LeavingArea && ReferenceEquals(player.Instance, instance) ? player
+            : instance.InGamePlayers().FirstOrDefault(p => !p.Closed && !p.LeavingArea && ReferenceEquals(p.Instance, instance));
+        if (sender is null) return true;
+        try { return await SetArimorCraftingAsync(sender, false); }
+        catch (Exception ex) { _mod.Log($"necropolis: resetting Arimor failed: {ex.Message}"); return false; }
+    }
+
+    /// <summary>A grave's Exorcism spirit beam, its corpse left as it is.</summary>
+    async Task PlayGraveBeamAsync(Player player, int slot)
+    {
+        if (!_hubInstances.TryGetValue(player.Instance, out var hub) || !hub.SlotToGrave.TryGetValue(slot, out var entry)) return;
+        try { await Game.PlayEffect(player, NecropolisCraftBeamAo, (entry.X, entry.Y), 2.5, 1.0f); }
+        catch { }
+    }
+
     async Task<bool> SetArimorCraftingAsync(Player player, bool on)
     {
         if (!IsHub(player) || !_hubInstances.TryGetValue(player.Instance, out var hub) || hub.ArimorId == 0) return false;

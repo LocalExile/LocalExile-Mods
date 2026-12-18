@@ -28,6 +28,8 @@ public sealed partial class NecropolisMod
     sealed class HubInstanceState
     {
         public bool Spawned;
+        /// <summary>Set once every grave and the Locker exist: a player entering before then waits for it.</summary>
+        public volatile bool Ready;
         public uint ArimorId;
         public uint LockerId;
         public (int X, int Y) LockerAt;
@@ -63,6 +65,23 @@ public sealed partial class NecropolisMod
             if (cmd.Id != WarpToNecropolisCommand) return false;
             await WarpToNecropolisAsync(player, "/necropolis");
             return true;
+        });
+
+        // Every player entering the hub (a party member, or anyone back in an instance still open: AreaGenerated fires only
+        // for the instance's first entry, and the graves were created showing the first player's corpses) gets every grave
+        // set to their own corpses, once the hub is ready, and their grave list.
+        GameEvents.PlayerEntered.Add(id, player =>
+        {
+            if (!IsHub(player) || !_hubInstances.TryGetValue(player.Instance, out var hub))
+                return Task.CompletedTask;
+            RunInBackground("grave sync for a later player", async token =>
+            {
+                for (int waited = 0; !hub.Ready && waited < 100; waited++) await Task.Delay(100, token);
+                if (!hub.Ready || player.Closed || player.LeavingArea || !IsHub(player)) return;
+                await SyncGravesAsync(player, hub);
+                await PushState(player);
+            });
+            return Task.CompletedTask;
         });
 
         // The "necropolis" mod (Necropolis Craft & Coffins) also handles Arimor, the Necropolis Locker and Filled Coffins, in
@@ -202,15 +221,11 @@ public sealed partial class NecropolisMod
     async Task EnsureHubPopulatedAsync(Player player)
     {
         var hub = _hubInstances.GetOrCreateValue(player.Instance);
-        if (hub.Spawned)
+        lock (hub)
         {
-            // A later player (or one back in an instance still open): the graves were placed with the first player's
-            // corpses, so each one is set to this player's own, and the client gets the grave objects.
-            await SyncGravesAsync(player, hub);
-            await PushState(player);
-            return;
+            if (hub.Spawned) return;
+            hub.Spawned = true;
         }
-        hub.Spawned = true;
 
         int originX = player.Layout.SpawnX - RoomSpawnX;
         int originY = player.Layout.SpawnY - RoomSpawnY;
@@ -265,14 +280,16 @@ public sealed partial class NecropolisMod
                 byte[] blob = InstanceEntities.CreateObject(gid, InstanceEntities.ObjectTypeHash(NecropolisGraveType), obj.Blob());
                 int interactIdx = info.Components.ToList().IndexOf("InteractionAction");
                 // The interaction switch goes with the create (afterCreation), so a lockstep client reads it after the birth.
-                await Game.SendWorldCreate(player, gid, () => blob, $"0x02bb Necropolis Grave #{i + 1} at ({gx}, {gy})", wake: true, awaitBirth: false,
-                    afterCreation: interactIdx < 0 ? null : () => [InstanceEntities.ComponentUpdate(gid, (byte)interactIdx, [0x01])]);
+                if (!await Game.SendWorldCreate(player, gid, () => blob, $"0x02bb Necropolis Grave #{i + 1} at ({gx}, {gy})", wake: true, awaitBirth: false,
+                    afterCreation: interactIdx < 0 ? null : () => [InstanceEntities.ComponentUpdate(gid, (byte)interactIdx, [0x01])]))
+                    continue;   // not created: no grave to click
                 hub.ObjectToSlot[gid] = i;
                 hub.SlotToGrave[i] = (gid, gx, gy, sm);
             }
-            _mod.Log($"necropolis: spawned {count} interactive gravestones in The Necropolis");
+            _mod.Log($"necropolis: spawned {hub.SlotToGrave.Count} interactive gravestones in The Necropolis");
             await PushState(player); // hand the client the grave entity ids for the floating grave icons
         }
+        hub.Ready = true;
 
         await Tell(player, "Welcome to The Necropolis! Click any Gravestone to bury a corpse, talk to Undertaker Arimor, or open the Necropolis HUD.");
     }
@@ -315,7 +332,8 @@ public sealed partial class NecropolisMod
             if (entry.States is not { } sm) continue;
             int on = filled.Contains(slot) ? 1 : 0;
             sm = sm.Set("has_corpse", on).Set("grave_full", on);
-            await Game.SendWorldRecord(player, entry.ObjectId, InstanceEntities.StateMachineUpdate(entry.ObjectId, smIndex, sm),
+            // Each player's graves show their own corpses: the update goes to this player only.
+            await Game.SendOwnWorldRecord(player, InstanceEntities.StateMachineUpdate(entry.ObjectId, smIndex, sm),
                 $"0x02bc Necropolis Grave #{slot + 1} filled={on == 1} (sync)");
         }
     }
@@ -330,15 +348,12 @@ public sealed partial class NecropolisMod
         if (!_hubInstances.TryGetValue(player.Instance, out var hub)) return;
         if (!hub.SlotToGrave.TryGetValue(slotIndex, out var entry)) return;
 
-        if (entry.States is { } sm)
+        // Each player's graves show their own corpses: the state goes to this player only (the shared entry keeps no
+        // one player's state). The StateMachine index comes from NecropolisGrave's components.
+        if (entry.States is { } sm && GraveStateMachineIndex() is byte smIndex)
         {
-            sm = sm.Set("has_corpse", filled ? 1 : 0);
-            sm = sm.Set("grave_full", filled ? 1 : 0);
-            hub.SlotToGrave[slotIndex] = entry with { States = sm };
-            // The StateMachine component's index in NecropolisGrave's components (3 in this build).
-            if (GraveStateMachineIndex() is not byte smIndex) return;
-            await Game.SendWorldRecord(player, entry.ObjectId,
-                InstanceEntities.StateMachineUpdate(entry.ObjectId, smIndex, sm),
+            sm = sm.Set("has_corpse", filled ? 1 : 0).Set("grave_full", filled ? 1 : 0);
+            await Game.SendOwnWorldRecord(player, InstanceEntities.StateMachineUpdate(entry.ObjectId, smIndex, sm),
                 $"0x02bc Necropolis Grave #{slotIndex + 1} filled={filled}");
         }
 
