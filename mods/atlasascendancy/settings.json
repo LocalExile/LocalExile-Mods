@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "settings": {
+    "freeRespec": {
+      "type": "bool",
+      "default": false,
+      "label": "Free Atlas Ascendancy Refunds",
+      "description": "Refunding an Atlas Ascendancy passive and changing the Atlas Ascendancy cost nothing (for testing or a relaxed server)."
+    }
+  }
+}

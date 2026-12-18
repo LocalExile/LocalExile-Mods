@@ -1,6 +1,7 @@
 # Atlas Ascendancy: design plan
 
-> Planning document. The mod in this folder is a disabled placeholder; nothing below is implemented yet.
+> Planning document. The server half (points, choice, allocation, refunds, changes, `/atlasasc` and the map effects of
+> sections 4.3-4.4) is implemented in `Server/`; the client half (sections 5-6.3) is not. README.md lists what works.
 >
 > Labels: **[code]** checked in source at the commits below; **[inferred]** follows from the code but was not run;
 > **[live]** needs the real 3.29.3d client; **[proposal]** a design choice. Numbers are balance placeholders unless
@@ -408,10 +409,14 @@ Circles and straight lines against cracks and curves: the two stay distinguishab
   (pattern MODS `PassiveMultiplierMod.cs:113-126`). It fires only on tab selection and single allocate/refund, not on
   refund-all (`0x40`), reset (`0x41`), rename, Orb of Unmaking or login (`AtlasModule.cs:406-410,1017-1037,1430-1517,1635`),
   so the mod also pushes on `ClientReady`.
-- **Error codes:** `ok`, `bad_version`, `not_ready`, `locked`, `no_pending_choice`, `unknown_choice`, `already_chosen`,
-  `unknown_node`, `wrong_ascendancy`, `is_start`, `preset_locked`, `not_active_preset`, `not_adjacent`,
-  `would_disconnect`, `no_points`, `no_respec`, `not_enough_gold`, `not_enough_currency`, `stale_rev`, `rate_limited`,
-  `hardcore_dead`, `internal`. A refusal returns `ok: false` and always the current state.
+- **Error codes:** `ok`, `noop`, `bad_version`, `not_ready`, `locked`, `no_pending_choice`, `no_choice`,
+  `unknown_choice`, `already_chosen`, `unknown_node`, `wrong_ascendancy`, `is_start`, `preset_locked`,
+  `not_active_preset`, `not_adjacent`, `would_disconnect`, `no_points`, `no_respec`, `not_enough_gold`,
+  `not_enough_currency`, `confirm_required`, `stale_rev`, `rate_limited`, `hardcore_dead`, `internal`. A refusal returns
+  `ok: false` and always the current state. `no_choice` refuses allocating or refunding before a choice;
+  `confirm_required` refuses a change of ascendancy that does not say it is confirmed (it refunds all three trees). The
+  server half uses all but `not_ready`, `no_pending_choice`, `stale_rev` and `rate_limited`, which belong to the client
+  channel.
 - **Validation order:** (1) the connection said `AscHello` v1 (plus S4 checks with the client half); (2) payload under
   4 KiB, about 20 requests per second; (3) recompute points; (4) Hardcore death (`Experience.cs:59-60`); (5) the node
   belongs to the chosen ascendancy; (6) `preset < 3`, `AtlasFeature.TreeUnlocked`, and the preset is the active one

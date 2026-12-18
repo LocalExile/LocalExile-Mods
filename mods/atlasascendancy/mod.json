@@ -1,9 +1,9 @@
 {
   "id": "atlasascendancy",
   "name": "Atlas Ascendancy",
-  "description": "Planned: a separate Atlas ascendancy with its own points, chosen after completing the Atlas and shown like a character's ascendancy. Design plan only for now.",
+  "description": "A separate Atlas ascendancy with its own points, unlocked by completing the Atlas and socketing four Voidstones. Server half: choose, allocate and refund with /atlasasc; the effects apply to maps you open.",
   "author": "ShadowGhost31",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibleClientVersions": [
     "0.9.1-beta"
   ],

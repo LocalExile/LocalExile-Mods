@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "points": {
+    "atlasComplete": 2,
+    "voidstones": 2,
+    "max": 4
+  },
+  "costs": {
+    "refundRespecPoints": 5,
+    "refundGold": 10000,
+    "switchOrbs": 10,
+    "switchGold": 50000
+  },
+  "ascendancies": [
+    {
+      "id": "AtlasAsc_Cartographer",
+      "key": "cartographer",
+      "name": "The Cartographer",
+      "description": "Order, control and predictability: cleaner maps, steadier sustain and more scarabs.",
+      "nodes": [
+        {
+          "id": "AtlasAsc_Cartographer_Start",
+          "key": "start",
+          "name": "The Cartographer",
+          "start": true,
+          "links": ["a1", "b1", "c1"],
+          "text": ["2% increased Maps found in your Maps"],
+          "stats": { "map_map_item_drop_chance_+%": 2 }
+        },
+        {
+          "id": "AtlasAsc_Cartographer_A1",
+          "key": "a1",
+          "name": "Precise Coordinates",
+          "links": ["start", "a2"],
+          "text": ["Maps you open have no Thorns or \"no regeneration\" modifiers"],
+          "effect": {
+            "kind": "remove_map_stats",
+            "remove": [
+              "map_rare_monsters_physical_thorns_for_x_damage",
+              "map_rare_monsters_elemental_thorns_for_x_damage",
+              "map_players_no_regeneration_including_es",
+              "map_player_no_regeneration"
+            ]
+          }
+        },
+        {
+          "id": "AtlasAsc_Cartographer_A2",
+          "key": "a2",
+          "name": "Unchanging Borders",
+          "links": ["a1"],
+          "text": ["12% chance for the Map Device not to consume a non-unique Map"],
+          "effect": { "kind": "keep_map", "value": 12 }
+        },
+        {
+          "id": "AtlasAsc_Cartographer_B1",
+          "key": "b1",
+          "name": "Charted Route",
+          "links": ["start", "b2"],
+          "text": ["Map Bosses have 25% chance to drop an additional Map"],
+          "stats": { "map_boss_chance_to_drop_additional_map_permillage": 250 }
+        },
+        {
+          "id": "AtlasAsc_Cartographer_B2",
+          "key": "b2",
+          "name": "Surveyed Ground",
+          "links": ["b1"],
+          "text": ["25% increased Maps found in your Maps"],
+          "stats": { "map_map_item_drop_chance_+%": 25 }
+        },
+        {
+          "id": "AtlasAsc_Cartographer_C1",
+          "key": "c1",
+          "name": "Clean Canvas",
+          "links": ["start", "c2"],
+          "text": ["15% increased quantity of Scarabs found in your Maps"],
+          "stats": { "map_+%_increased_scarab_drops": 15 }
+        },
+        {
+          "id": "AtlasAsc_Cartographer_C2",
+          "key": "c2",
+          "name": "Creator's Design",
+          "links": ["c1"],
+          "text": ["Map Bosses drop an additional Scarab"],
+          "stats": { "map_boss_additional_scarabs_to_drop": 1 }
+        }
+      ]
+    },
+    {
+      "id": "AtlasAsc_Voidbound",
+      "key": "voidbound",
+      "name": "The Voidbound",
+      "description": "Risk, corruption and reward: harder maps and bosses that pay for it.",
+      "nodes": [
+        {
+          "id": "AtlasAsc_Voidbound_Start",
+          "key": "start",
+          "name": "The Voidbound",
+          "start": true,
+          "links": ["a1", "b1", "c1"],
+          "text": ["1% increased quantity of Items found in your Maps"],
+          "stats": { "map_item_drop_quantity_+%": 1 }
+        },
+        {
+          "id": "AtlasAsc_Voidbound_A1",
+          "key": "a1",
+          "name": "Ravenous Deep",
+          "links": ["start", "a2"],
+          "text": ["Maps you open have 1 additional random modifier", "4% increased quantity of Items found in your Maps"],
+          "stats": { "map_item_drop_quantity_+%": 4 },
+          "effect": { "kind": "extra_map_mod", "value": 1 }
+        },
+        {
+          "id": "AtlasAsc_Voidbound_A2",
+          "key": "a2",
+          "name": "Price of Knowledge",
+          "links": ["a1"],
+          "text": ["Map Bosses have 60% more Life", "Map Bosses drop 3 additional Currency Items", "Map Bosses drop 30% more Items"],
+          "stats": {
+            "map_boss_maximum_life_+%": 60,
+            "map_boss_drops_additional_currency_items": 3,
+            "map_boss_dropped_item_quantity_+%": 30
+          }
+        },
+        {
+          "id": "AtlasAsc_Voidbound_B1",
+          "key": "b1",
+          "name": "Hairline Faults",
+          "links": ["start", "b2"],
+          "text": ["Corrupted Maps you open have 8% increased Item Rarity per implicit modifier"],
+          "effect": { "kind": "per_corrupted_implicit", "stats": { "map_item_drop_rarity_+%": 8 } }
+        },
+        {
+          "id": "AtlasAsc_Voidbound_B2",
+          "key": "b2",
+          "name": "Eyes Beyond the Veil",
+          "links": ["b1"],
+          "text": ["25% increased effect of Eldritch Altar upsides in your Maps"],
+          "stats": { "map_primordial_altar_upside_effect_+%": 25 }
+        },
+        {
+          "id": "AtlasAsc_Voidbound_C1",
+          "key": "c1",
+          "name": "Hollow Champions",
+          "links": ["start", "c2"],
+          "text": ["Rare Monsters in your Maps have 1 additional modifier", "20% more Rare Monster packs in your Maps"],
+          "stats": {
+            "map_rare_monster_num_additional_modifiers": 1,
+            "map_number_of_rare_packs_+%": 20
+          }
+        },
+        {
+          "id": "AtlasAsc_Voidbound_C2",
+          "key": "c2",
+          "name": "Glutted Abyss",
+          "links": ["c1"],
+          "text": ["Map Bosses of Maps with 6 or more explicit modifiers drop 2 additional Currency Items and an additional Scarab"],
+          "effect": {
+            "kind": "many_explicit_mods",
+            "value": 6,
+            "stats": { "map_boss_additional_currency_to_drop": 2, "map_boss_additional_scarabs_to_drop": 1 }
+          }
+        }
+      ]
+    }
+  ]
+}
