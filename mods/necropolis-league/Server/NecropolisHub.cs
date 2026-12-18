@@ -202,7 +202,14 @@ public sealed partial class NecropolisMod
     async Task EnsureHubPopulatedAsync(Player player)
     {
         var hub = _hubInstances.GetOrCreateValue(player.Instance);
-        if (hub.Spawned) return;
+        if (hub.Spawned)
+        {
+            // A later player (or one back in an instance still open): the graves were placed with the first player's
+            // corpses, so each one is set to this player's own, and the client gets the grave objects.
+            await SyncGravesAsync(player, hub);
+            await PushState(player);
+            return;
+        }
         hub.Spawned = true;
 
         int originX = player.Layout.SpawnX - RoomSpawnX;
@@ -256,11 +263,10 @@ public sealed partial class NecropolisMod
                     Scale = scale,
                 };
                 byte[] blob = InstanceEntities.CreateObject(gid, InstanceEntities.ObjectTypeHash(NecropolisGraveType), obj.Blob());
-                await Game.SendWorldCreate(player, gid, () => blob, $"0x02bb Necropolis Grave #{i + 1} at ({gx}, {gy})", wake: true, awaitBirth: false);
                 int interactIdx = info.Components.ToList().IndexOf("InteractionAction");
-                if (interactIdx >= 0)
-                    await Game.SendWorldRecord(player, gid, InstanceEntities.ComponentUpdate(gid, (byte)interactIdx, [0x01]),
-                        $"0x02bc Necropolis Grave #{i + 1} interaction on");
+                // The interaction switch goes with the create (afterCreation), so a lockstep client reads it after the birth.
+                await Game.SendWorldCreate(player, gid, () => blob, $"0x02bb Necropolis Grave #{i + 1} at ({gx}, {gy})", wake: true, awaitBirth: false,
+                    afterCreation: interactIdx < 0 ? null : () => [InstanceEntities.ComponentUpdate(gid, (byte)interactIdx, [0x01])]);
                 hub.ObjectToSlot[gid] = i;
                 hub.SlotToGrave[i] = (gid, gx, gy, sm);
             }
@@ -290,13 +296,32 @@ public sealed partial class NecropolisMod
         uint lid = player.TakeObjectId();
         var obj = new QuestObject(lx, ly, info.Components, RoomLockerAngle, Model: LockerModel, Height: layout.GroundHeight(lx, ly)) { StateMachine = sm };
         byte[] blob = InstanceEntities.CreateObject(lid, InstanceEntities.ObjectTypeHash(LockerType), obj.Blob());
-        await Game.SendWorldCreate(player, lid, () => blob, $"0x02bb Necropolis Locker at ({lx}, {ly})", wake: true, awaitBirth: false);
         int interactIdx = info.Components.ToList().IndexOf("InteractionAction");
-        if (interactIdx >= 0)
-            await Game.SendWorldRecord(player, lid, InstanceEntities.ComponentUpdate(lid, (byte)interactIdx, [0x01]), "0x02bc Necropolis Locker interaction on");
+        await Game.SendWorldCreate(player, lid, () => blob, $"0x02bb Necropolis Locker at ({lx}, {ly})", wake: true, awaitBirth: false,
+            afterCreation: interactIdx < 0 ? null : () => [InstanceEntities.ComponentUpdate(lid, (byte)interactIdx, [0x01])]);
         hub.LockerId = lid;
         hub.LockerAt = (lx, ly);
     }
+
+    /// <summary>Sets every grave to this player's own state (has_corpse / grave_full), for them only.</summary>
+    async Task SyncGravesAsync(Player player, HubInstanceState hub)
+    {
+        if (GraveStateMachineIndex() is not byte smIndex) return;
+        HashSet<int> filled;
+        var st = StateOf(player);
+        lock (st) filled = [.. st.Graves.Keys];
+        foreach (var (slot, entry) in hub.SlotToGrave.ToArray())
+        {
+            if (entry.States is not { } sm) continue;
+            int on = filled.Contains(slot) ? 1 : 0;
+            sm = sm.Set("has_corpse", on).Set("grave_full", on);
+            await Game.SendWorldRecord(player, entry.ObjectId, InstanceEntities.StateMachineUpdate(entry.ObjectId, smIndex, sm),
+                $"0x02bc Necropolis Grave #{slot + 1} filled={on == 1} (sync)");
+        }
+    }
+
+    static byte? GraveStateMachineIndex() =>
+        QuestObjectTypes.Find(NecropolisGraveType)?.Components.ToList().IndexOf("StateMachine") is int i and >= 0 ? (byte)i : null;
 
     /// <summary>Updates the 3D gravestone's visual state in-world (and optionally plays the Necropolis spirit beam).</summary>
     async Task UpdateGraveVisualAsync(Player player, int slotIndex, bool filled, bool playBeam = false)
@@ -310,9 +335,10 @@ public sealed partial class NecropolisMod
             sm = sm.Set("has_corpse", filled ? 1 : 0);
             sm = sm.Set("grave_full", filled ? 1 : 0);
             hub.SlotToGrave[slotIndex] = entry with { States = sm };
-            // Component index 3 is StateMachine on NecropolisGrave: Positioned(0), BaseEvents(1), Animated(2), StateMachine(3)
+            // The StateMachine component's index in NecropolisGrave's components (3 in this build).
+            if (GraveStateMachineIndex() is not byte smIndex) return;
             await Game.SendWorldRecord(player, entry.ObjectId,
-                InstanceEntities.StateMachineUpdate(entry.ObjectId, 3, sm),
+                InstanceEntities.StateMachineUpdate(entry.ObjectId, smIndex, sm),
                 $"0x02bc Necropolis Grave #{slotIndex + 1} filled={filled}");
         }
 

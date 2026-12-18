@@ -234,13 +234,20 @@ public sealed partial class NecropolisMod
     {
         var st = StateOf(player);
         CorpseEntry? corpse;
+        int at;
+        // Taken out of the Morgue first, so a second click finds it gone; put back if no coffin could be given.
         lock (st)
         {
-            corpse = st.Morgue.FirstOrDefault(c => c.Id == corpseId);
-            if (corpse is null) return false;
+            at = st.Morgue.FindIndex(c => c.Id == corpseId);
+            if (at < 0) return false;
+            corpse = st.Morgue[at];
+            st.Morgue.RemoveAt(at);
         }
-        if (!await GiveCoffinAsync(player, corpse)) return false;
-        lock (st) st.Morgue.Remove(corpse);
+        if (!await GiveCoffinAsync(player, corpse))
+        {
+            lock (st) st.Morgue.Insert(Math.Min(at, st.Morgue.Count), corpse);
+            return false;
+        }
         SaveState(player);
         await Tell(player, $"Itemised Corpse #{corpse.Id} ({corpse.ModDisplay}) into a Filled Coffin.");
         await PushState(player);
@@ -409,12 +416,16 @@ public sealed partial class NecropolisMod
         await ClearGroundCorpseAsync(player, ground);
     }
 
-    /// <summary>Itemise: the corpse goes into a Filled Coffin in the inventory.</summary>
+    /// <summary>Itemise: the corpse goes into a Filled Coffin in the inventory. It is claimed from the ground first (so a
+    /// second click or a party member finds it gone) and laid back if no coffin could be given.</summary>
     async Task ItemiseGroundCorpseAsync(Player player, int id)
     {
-        if (TakeGroundCorpse(player, id, remove: false) is not { } ground) return;
-        if (!await GiveCoffinAsync(player, ground.Corpse)) return;
-        if (TakeGroundCorpse(player, id, remove: true) is null) return;
+        if (TakeGroundCorpse(player, id, remove: true) is not { } ground) return;
+        if (!await GiveCoffinAsync(player, ground.Corpse))
+        {
+            if (_groundCorpses.TryGetValue(player.Instance, out var corpses)) lock (corpses) corpses.List.Add(ground);
+            return;
+        }
         lock (StateOf(player)) StateOf(player).TotalCorpsesCollected++;
         SaveState(player);
         await Tell(player, $"Itemised the corpse ({ground.Corpse.ModDisplay}) into a Filled Coffin.");

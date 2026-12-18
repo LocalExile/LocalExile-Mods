@@ -27,7 +27,7 @@ public sealed partial class NecropolisMod
                 if (Game.ItemsFor(player) is not ItemCatalog allCatalog || Game.RollsFor(player) is not { } allRolls) return;
                 int each = args.Length > 1 && int.TryParse(args[1], out int en) ? Math.Clamp(en, 50, 2000) : 400;
                 await Tell(player, $"Simulating one corpse of every kind, {each} crafts each; results go to the server log.");
-                _ = Task.Run(async () =>
+                RunInBackground("necro_sim all", async token =>
                 {
                     string[] grouped = ["row_effect", "col_effect", "adj_family_effect", "not_consumed", "unique_lineage",
                         "random_when_buried", "random_aoe_when_buried", "unsupported", "misc"];
@@ -37,6 +37,7 @@ public sealed partial class NecropolisMod
                     int done = 0;
                     foreach (var pick in picks)
                     {
+                        token.ThrowIfCancellationRequested();
                         string type = pick.EffectKind is "attr_req" ? "BodyArmour" : pick.ModTag is "attack" or "physical" or "critical" or "speed" ? "OneHandSword"
                             : pick.ModTag is "caster" or "minion" or "gem" ? "Wand" : "BodyArmour";
                         if (!neutral.TryGetValue(type, out var baseline)) neutral[type] = baseline = Simulate(allCatalog, allRolls, type, "Quality", each);

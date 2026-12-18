@@ -53,6 +53,7 @@ public sealed partial class NecropolisMod
     async Task<bool> BuryCorpseAsync(Player player, int corpseId, int slotIndex)
     {
         if (slotIndex < 0 || slotIndex >= GraveCount) return false;
+        if (_exorcising.ContainsKey(CharacterKey(player))) { await Tell(player, "Wait for Undertaker Arimor to finish the Exorcism."); return false; }
         var st = StateOf(player);
         CorpseEntry? corpse;
         lock (st)
@@ -94,6 +95,7 @@ public sealed partial class NecropolisMod
     /// <summary>Exhumes a buried corpse from a Graveyard plot back to the Morgue.</summary>
     async Task<bool> ExhumeCorpseAsync(Player player, int slotIndex)
     {
+        if (_exorcising.ContainsKey(CharacterKey(player))) { await Tell(player, "Wait for Undertaker Arimor to finish the Exorcism."); return false; }
         var st = StateOf(player);
         CorpseEntry? corpse;
         lock (st)
@@ -113,6 +115,7 @@ public sealed partial class NecropolisMod
     /// <summary>Returns all buried corpses back to the Morgue (up to capacity).</summary>
     async Task ClearGravesAsync(Player player)
     {
+        if (_exorcising.ContainsKey(CharacterKey(player))) { await Tell(player, "Wait for Undertaker Arimor to finish the Exorcism."); return; }
         var st = StateOf(player);
         int moved = 0;
         var cleared = new List<int>();
@@ -335,8 +338,8 @@ public sealed partial class NecropolisMod
             return false;
         }
 
-        // One Exorcism at a time: the graves are emptied and saved before the ritual plays, so a second click while it
-        // plays finds them empty.
+        // One Exorcism at a time per character (and no burying or exhuming meanwhile): the graves stay as they are until
+        // the ritual has played and the items are delivered.
         if (!_exorcising.TryAdd(CharacterKey(player), 0))
         {
             await Tell(player, "Undertaker Arimor is already performing an Exorcism.");
@@ -344,26 +347,16 @@ public sealed partial class NecropolisMod
         }
         try
         {
-            // Consume buried corpses (respecting FamilyCorpsesNotConsumed chances!)
+            // Which corpses the craft consumes (respecting FamilyCorpsesNotConsumed chances), decided now and applied only
+            // when the items are delivered: leaving during the ritual keeps every corpse and makes nothing.
             int kept = 0;
             var consumedSlots = new List<int>();
-            lock (st)
+            foreach (var (slot, corpse) in snapshot)
             {
-                foreach (var (slot, corpse) in snapshot)
-                {
-                    int keepChance = summary.FamilyNotConsumed.GetValueOrDefault(corpse.Family);
-                    if (keepChance > 0 && rng.Next(100) < Math.Min(90, keepChance))
-                    {
-                        kept++;
-                        continue;
-                    }
-                    st.Graves.Remove(slot);
-                    consumedSlots.Add(slot);
-                }
-                st.TotalCrafted += craftedItems.Count;
+                int keepChance = summary.FamilyNotConsumed.GetValueOrDefault(corpse.Family);
+                if (keepChance > 0 && rng.Next(100) < Math.Min(90, keepChance)) { kept++; continue; }
+                consumedSlots.Add(slot);
             }
-            SaveState(player);
-            await PushState(player);
 
             // The retail ritual: Arimor reads from his tome (his performing_craft state) while the spirits rise from the
             // graves, then closes it; the items come after.
@@ -375,7 +368,19 @@ public sealed partial class NecropolisMod
                 await SetArimorCraftingAsync(player, false);
                 await Task.Delay(ExorcismCloseTime);
             }
-            if (player.Closed || player.LeavingArea) return true;   // left during the ritual: nothing to drop into
+            if (player.Closed || player.LeavingArea)
+            {
+                // Left during the ritual: nothing is consumed and nothing made; the graves show their corpses on return.
+                _mod.Log($"necropolis: {player.Character.Name} left during an Exorcism; its {consumedSlots.Count} corpse(s) stay buried");
+                return false;
+            }
+            lock (st)
+            {
+                foreach (int slot in consumedSlots)
+                    if (st.Graves.TryGetValue(slot, out var buried) && ReferenceEquals(buried, snapshot[slot])) st.Graves.Remove(slot);
+                st.TotalCrafted += craftedItems.Count;
+            }
+            SaveState(player);
 
             var delivered = new List<Item>();
             if (toGround)

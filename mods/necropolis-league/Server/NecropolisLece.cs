@@ -47,9 +47,9 @@ public sealed partial class NecropolisMod
                     "0x02c9 LECE ServerHandshake (necropolis)");
                 _leceReady.AddOrUpdate(player, new object());
                 _mod.Log($"necropolis: LECE client connected for {player.Character.Name}");
-                _ = Task.Run(async () =>
+                RunInBackground("first state push", async token =>
                 {
-                    await Task.Delay(500);
+                    await Task.Delay(500, token);
                     if (!player.Closed) await PushState(player);
                 });
                 return false;

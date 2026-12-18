@@ -395,18 +395,31 @@ public sealed partial class NecropolisMod
             ForgetSlotMap(lantern);
         }
 
-        // Consume 1 Allflame Ember
-        var removed = Saves.Atomically(() =>
+        // Consume 1 Allflame Ember. The slot is only reserved until then: an Ember already gone (another click, a move)
+        // or a failed save releases it, so no Ember is slotted for free.
+        (IReadOnlyList<uint> Removed, IReadOnlyList<InventoryItem> Added) removed;
+        try
         {
-            inv.Remove(row, found.Id);
-            if (found.Item.StackSize > 1)
+            removed = Saves.Atomically(() =>
             {
-                var updated = found.Item with { StackSize = (ushort)(found.Item.StackSize - 1) };
-                var readded = inv.AddStacked(row, updated, Game.ShapeOf);
-                return (Removed: (IReadOnlyList<uint>)[found.Id, .. readded.RemovedIds], Added: readded.AddedItems);
-            }
-            return (Removed: (IReadOnlyList<uint>)[found.Id], Added: (IReadOnlyList<InventoryItem>)[]);
-        });
+                if (inv.Remove(row, found.Id) is null) throw new InvalidOperationException("the Ember is no longer there");
+                if (found.Item.StackSize > 1)
+                {
+                    var updated = found.Item with { StackSize = (ushort)(found.Item.StackSize - 1) };
+                    var readded = inv.AddStacked(row, updated, Game.ShapeOf);
+                    return ((IReadOnlyList<uint>)[found.Id, .. readded.RemovedIds], readded.AddedItems);
+                }
+                return ((IReadOnlyList<uint>)[found.Id], (IReadOnlyList<InventoryItem>)[]);
+            });
+        }
+        catch (Exception ex)
+        {
+            lock (lantern)
+                if (ReferenceEquals(slot.Allflame, allflame)) { slot.Allflame = null; ForgetSlotMap(lantern); }
+            _mod.Log($"necropolis: {allflame.ItemName} not slotted: {ex.Message}");
+            await PushState(player);
+            return false;
+        }
 
         await Program.PlayerOf(player).Send(
             InstanceItems.InventoryChange(PlayerInventories.InventoryId(row), inv.NextRevision(row), removed.Removed, removed.Added),

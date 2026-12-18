@@ -81,7 +81,7 @@ public sealed partial class NecropolisMod
             }
             request.Opening = null;
             request.Reason = $"The Lantern of Arimor reveals the spirits haunting {op.Area.Name}.";
-            _ = Task.Run(async () =>
+            RunInBackground("opening the Lantern before an area", async _ =>
             {
                 await PushState(player);
                 await Lece(player, "OpenLantern", "{\"preEntry\":true}");
@@ -101,7 +101,7 @@ public sealed partial class NecropolisMod
                 pl.HeldConfirmed = false;
                 pl.Showing = t.Area;
             }
-            _ = Task.Run(async () =>
+            RunInBackground("opening the Lantern before an area", async _ =>
             {
                 await PushState(player);
                 await Lece(player, "OpenLantern", "{\"preEntry\":true}");

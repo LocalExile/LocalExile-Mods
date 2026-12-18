@@ -79,6 +79,8 @@ public sealed partial class NecropolisClientMod : IClientMod
     const int GraveCols = 11;
 
     IClientContext? _ctx;
+    /// <summary>The server message handlers, released on unload so a client hot reload leaves no delegate behind.</summary>
+    readonly List<IDisposable> _netSubscriptions = [];
     NecropolisState? _state;
     bool _live;
     float _liveIn = -1f;
@@ -112,26 +114,26 @@ public sealed partial class NecropolisClientMod : IClientMod
         PatchSpecialMapPins(ctx);
 
         // 3. Register server -> client state handlers
-        ctx.Net.OnGameThread<NecropolisState>(s =>
+        _netSubscriptions.Add(ctx.Net.OnGameThread<NecropolisState>(s =>
         {
             _state = s;
             _live = true;
-        }, "NecropolisState");
-        ctx.Net.OnGameThread<OpenLanternMsg>(msg =>
+        }, "NecropolisState"));
+        _netSubscriptions.Add(ctx.Net.OnGameThread<OpenLanternMsg>(msg =>
         {
             Open(View.Lantern);
             _live = true;
-        }, "OpenLantern");
-        ctx.Net.OnGameThread<OpenGraveyardMsg>(msg =>
+        }, "OpenLantern"));
+        _netSubscriptions.Add(ctx.Net.OnGameThread<OpenGraveyardMsg>(msg =>
         {
             Open(View.Grave, msg.Slot);
             _live = true;
-        }, "OpenGraveyard");
-        ctx.Net.OnGameThread<OpenMorgueMsg>(_ =>
+        }, "OpenGraveyard"));
+        _netSubscriptions.Add(ctx.Net.OnGameThread<OpenMorgueMsg>(_ =>
         {
             Open(View.Morgue);
             _live = true;
-        }, "OpenMorgue");
+        }, "OpenMorgue"));
         ctx.Net.HandshakeCompleted += OnHandshakeCompleted;
 
         // 3. Lifecycle hooks
@@ -168,6 +170,8 @@ public sealed partial class NecropolisClientMod : IClientMod
             ctx.Game.Lifecycle.Disconnected -= OnDisconnected;
             ctx.Game.Lifecycle.Frame -= OnFrame;
         }
+        foreach (var subscription in _netSubscriptions) subscription.Dispose();
+        _netSubscriptions.Clear();
         _monsterPacksOverlayHandle?.Dispose();
         _monsterPacksOverlayHandle = null;
         _overlayHandle?.Dispose();

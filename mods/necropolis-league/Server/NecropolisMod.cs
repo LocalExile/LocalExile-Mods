@@ -88,7 +88,13 @@ public sealed partial class NecropolisMod : IMod, IDisposable
         _stopping.Dispose();
     }
 
-    static string CharacterKey(Player player)
+    /// <summary>The character's own id (Character.Id): a deleted and recreated character, or names that sanitise alike,
+    /// never share a save. A character without one (never expected) falls back to its account and name.</summary>
+    static string CharacterKey(Player player) =>
+        player.Character.Id is { } id ? "c_" + id.ToString("N") : NameKey(player);
+
+    /// <summary>The key saves had before they were keyed by Character.Id: account and character name, sanitised.</summary>
+    static string NameKey(Player player)
     {
         string raw = $"{Program.PlayerOf(player).Account}_{player.Character.Name}";
         var chars = raw.Select(c => char.IsLetterOrDigit(c) || c is '_' or '-' ? c : '_').ToArray();
@@ -98,12 +104,23 @@ public sealed partial class NecropolisMod : IMod, IDisposable
     CharacterNecropolisState StateOf(Player player)
     {
         string key = CharacterKey(player);
-        return _states.GetOrAdd(key, k => LoadState(k));
+        return _states.GetOrAdd(key, k => LoadState(k, NameKey(player)));
     }
 
-    CharacterNecropolisState LoadState(string key)
+    CharacterNecropolisState LoadState(string key, string? legacyKey = null)
     {
         string path = Path.Combine(_saveDir, key + ".json");
+        // A save from before Character.Id keys: taken over once, its old file kept as .migrated.
+        if (!File.Exists(path) && legacyKey is not null && legacyKey != key && File.Exists(Path.Combine(_saveDir, legacyKey + ".json")))
+        {
+            try
+            {
+                File.Copy(Path.Combine(_saveDir, legacyKey + ".json"), path);
+                File.Move(Path.Combine(_saveDir, legacyKey + ".json"), Path.Combine(_saveDir, legacyKey + ".json.migrated"), overwrite: true);
+                _mod.Log($"necropolis: save {legacyKey} moved to {key}");
+            }
+            catch (Exception ex) { _mod.Log($"necropolis: failed moving save {legacyKey} to {key}: {ex.Message}"); }
+        }
         if (!File.Exists(path)) return new CharacterNecropolisState();
         try
         {
@@ -116,21 +133,41 @@ public sealed partial class NecropolisMod : IMod, IDisposable
         }
     }
 
+    /// <summary>Writes the character's state atomically (a temporary file moved over the save), one write at a time per
+    /// character, so a crash never leaves a cut save and an older state never lands after a newer one.</summary>
     void SaveState(Player player)
     {
         string key = CharacterKey(player);
         if (!_states.TryGetValue(key, out var state)) return;
         string path = Path.Combine(_saveDir, key + ".json");
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            string json;
-            lock (state) json = JsonSerializer.Serialize(state, JsonOpts);
-            File.WriteAllText(path, json);
+            lock (state)
+            {
+                File.WriteAllText(temp, JsonSerializer.Serialize(state, JsonOpts));
+                File.Move(temp, path, overwrite: true);
+            }
         }
         catch (Exception ex)
         {
             _mod.Log($"necropolis: failed saving state {key}: {ex.Message}");
+            try { File.Delete(temp); } catch { }
         }
+    }
+
+    /// <summary>Background work (no caller waits for it): skipped once the mod is unloading, given the unload token, and
+    /// any failure logged instead of lost.</summary>
+    void RunInBackground(string what, Func<CancellationToken, Task> work)
+    {
+        var token = _stopping.Token;
+        _ = Task.Run(async () =>
+        {
+            if (token.IsCancellationRequested) return;
+            try { await work(token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception ex) { _mod.Log($"necropolis: {what} failed: {ex}"); }
+        });
     }
 
     static bool IsHub(Player player) =>
