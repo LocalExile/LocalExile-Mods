@@ -1,9 +1,9 @@
 {
   "id": "dps-tracker",
   "name": "DPS Tracker",
-  "description": "A precise DPS tracker with a damage breakdown by type, kind, origin and target, plus a HUD line and an Overlay tab for testing damage.",
+  "description": "A precise DPS tracker with a movable DPS meter, a damage breakdown by source, type, kind, origin and target, and an Overlay tab for testing damage.",
   "author": "talarys",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "compatibleClientVersions": [
     "0.9.1-beta"
   ],

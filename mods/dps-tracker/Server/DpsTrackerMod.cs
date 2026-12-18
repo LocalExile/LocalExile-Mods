@@ -9,18 +9,19 @@ using GameServer.Modding;
 namespace LocalExile.Mods.DpsTracker;
 
 /// <summary>Settings from settings.json (see README).</summary>
-public sealed record DpsSettings(int IdleSeconds = 4, bool IncludeReflected = false, bool ShowHud = true);
+public sealed record DpsSettings(int IdleSeconds = 4, bool IncludeReflected = false);
 
 /// <summary>
 /// Tracks damage per player as encounters: an encounter starts at the first damage and ends after the idle timeout
 /// with none. Totals are computed here; the client only displays them. Breakdowns are keyed by grouping name
-/// (<c>kind</c>, <c>type</c>, <c>origin</c>, <c>target</c>), so a new grouping such as <c>source</c> is one more Add.
+/// (<c>source</c>, <c>kind</c>, <c>type</c>, <c>origin</c>, <c>target</c>), so a new grouping is one more Add.
 /// </summary>
 public sealed class DpsTrackerMod : IMod, IDisposable
 {
     const double RollingSeconds = 5;
     const double SendIntervalSeconds = 0.5;
-    const string Usage = "/dps [reset|export] (DPS summary; reset starts over; export writes JSON)";
+    const int TimelineSeconds = 300;
+    const string Usage = "/dps [reset|export|window [toggle|on|off]] (DPS summary; reset starts over; export writes JSON; window shows or hides the client meter)";
 
     sealed class Bucket
     {
@@ -34,6 +35,8 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         public long Damage, Lost, HitDamage, HitLost, CritDamage, DotDamage, DotLost, MaxHit;
         public int Hits, Crits, Dots, Kills;
         public readonly Dictionary<string, Dictionary<string, Bucket>> Groups = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, Dictionary<string, long>> SourceTypes = new(StringComparer.Ordinal);
+        public readonly List<long> Seconds = [];   // damage per whole second of the encounter, index 0 = Start
         public readonly Queue<(double At, long Amount)> Window = new();
 
         public void Add(string group, string key, long damage, long lost, bool hit, bool crit, bool kill)
@@ -45,6 +48,21 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             if (hit) { b.Hits++; b.MaxHit = Math.Max(b.MaxHit, damage); }
             if (crit) b.Crits++;
             if (kill) b.Kills++;
+        }
+
+        // The damage type that adds up to the most damage for one source.
+        public void AddSourceType(string source, string type, long amount)
+        {
+            if (amount <= 0) return;
+            if (!SourceTypes.TryGetValue(source, out var types)) SourceTypes[source] = types = new(StringComparer.Ordinal);
+            types[type] = types.GetValueOrDefault(type) + amount;
+        }
+
+        public void AddSecond(double now, long amount)
+        {
+            int index = (int)Math.Max(0, Math.Floor(now - Start));
+            while (Seconds.Count <= index) Seconds.Add(0);
+            Seconds[index] += amount;
         }
     }
 
@@ -77,7 +95,8 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             return Task.CompletedTask;
         }));
         _subscriptions.Add(GameEvents.Packet(InstanceRulesets.ActionId).Add(id,
-            (player, message) => _bridge.TryHandleRulesetActionAsync(player, message, p => SnapshotJson(p, false))));
+            (player, message) => _bridge.TryHandleRulesetActionAsync(player, message,
+                p => SnapshotJson(p, false), HandleClientCommandAsync)));
         _subscriptions.Add(GameEvents.Command(id, "dps", Usage, Run));
     }
 
@@ -105,6 +124,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             var e = Begin(st, hit.Now);
             bool crit = hit.Critical;
             bool kill = hit.KillingBlow;
+            string source = SourceKey(hit.Source);
 
             e.Damage += damage;
             e.Lost += lost;
@@ -115,19 +135,24 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             if (crit) { e.Crits++; e.CritDamage += damage; }
             if (kill) e.Kills++;
             e.Window.Enqueue((hit.Now, damage));
+            e.AddSecond(hit.Now, damage);
             Prune(e);
 
             e.Add("kind", "Hit", damage, lost, true, crit, kill);
             long typed = 0;
-            AddType(e, "Physical", hit.Physical, ref typed);
-            AddType(e, "Fire", hit.Fire, ref typed);
-            AddType(e, "Cold", hit.Cold, ref typed);
-            AddType(e, "Lightning", hit.Lightning, ref typed);
-            AddType(e, "Chaos", hit.Chaos, ref typed);
-            if (damage - typed > 0) e.Add("type", "Untyped", damage - typed, 0, false, false, false);
+            AddType(e, source, "Physical", hit.Physical, ref typed);
+            AddType(e, source, "Fire", hit.Fire, ref typed);
+            AddType(e, source, "Cold", hit.Cold, ref typed);
+            AddType(e, source, "Lightning", hit.Lightning, ref typed);
+            AddType(e, source, "Chaos", hit.Chaos, ref typed);
+            if (damage - typed > 0)
+            {
+                e.Add("type", "Untyped", damage - typed, 0, false, false, false);
+                e.AddSourceType(source, "Untyped", damage - typed);
+            }
             e.Add("origin", hit.DirectPlayerHit ? "Self" : "Minion/Totem", damage, lost, true, crit, kill);
             e.Add("target", TargetKey(hit.Target, hit.TargetId), damage, lost, true, crit, kill);
-            e.Add("source", SourceKey(hit.Source), damage, lost, true, crit, kill);
+            e.Add("source", source, damage, lost, true, crit, kill);
             e.LastClock = st.Clock;
         }
     }
@@ -140,11 +165,12 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         return kind == "hit" ? source.Skill : $"{source.Skill} ({kind})";
     }
 
-    static void AddType(Encounter e, string name, int amount, ref long typed)
+    static void AddType(Encounter e, string source, string name, int amount, ref long typed)
     {
         if (amount <= 0) return;
         typed += amount;
         e.Add("type", name, amount, 0, false, false, false);
+        e.AddSourceType(source, name, amount);
     }
 
     // Under the combat lock.
@@ -158,6 +184,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         {
             var st = StateOf(tick.Player);
             var e = Begin(st, tick.Now);
+            string source = SourceKey(tick.Source);
             e.Damage += damage;
             e.Lost += lost;
             e.Dots++;
@@ -165,13 +192,15 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             e.DotLost += lost;
             if (tick.KillingBlow) e.Kills++;
             e.Window.Enqueue((tick.Now, damage));
+            e.AddSecond(tick.Now, damage);
             Prune(e);
 
             e.Add("kind", "DoT", damage, lost, false, false, tick.KillingBlow);
             e.Add("type", tick.Type.ToString(), damage, 0, false, false, false);
+            e.AddSourceType(source, tick.Type.ToString(), damage);
             e.Add("origin", "DoT", damage, lost, false, false, false);
             e.Add("target", TargetKey(tick.Target, tick.TargetId), damage, lost, false, false, tick.KillingBlow);
-            e.Add("source", SourceKey(tick.Source), damage, lost, false, false, tick.KillingBlow);
+            e.Add("source", source, damage, lost, false, false, tick.KillingBlow);
             e.LastClock = st.Clock;
         }
     }
@@ -247,7 +276,6 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             w.WriteBoolean("active", st.Current is not null);
             w.WriteNumber("idleSeconds", _settings.IdleSeconds);
             w.WriteNumber("rollingSeconds", RollingSeconds);
-            w.WriteBoolean("showHud", _settings.ShowHud);
             if (st.Current is { } cur) { w.WritePropertyName("current"); WriteEncounter(w, cur); }
             else { w.WriteNull("current"); }
             if (st.Last is { } last) { w.WritePropertyName("last"); WriteEncounter(w, last); }
@@ -285,6 +313,13 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         w.WriteNumber("dotLost", e.DotLost);
         w.WriteNumber("kills", e.Kills);
 
+        // Damage per second for the last TimelineSeconds seconds; timelineStart is the encounter second of the first value.
+        int first = Math.Max(0, e.Seconds.Count - TimelineSeconds);
+        w.WriteNumber("timelineStart", first);
+        w.WriteStartArray("timeline");
+        for (int i = first; i < e.Seconds.Count; i++) w.WriteNumberValue(e.Seconds[i]);
+        w.WriteEndArray();
+
         w.WriteStartObject("groups");
         foreach (var (group, map) in e.Groups)
         {
@@ -293,6 +328,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             {
                 w.WriteStartObject();
                 w.WriteString("key", key);
+                if (group == "source") w.WriteString("mainType", MainType(e, key));
                 w.WriteNumber("damage", b.Damage);
                 w.WriteNumber("lost", b.Lost);
                 w.WriteNumber("dps", Round(b.Damage / duration));
@@ -308,6 +344,12 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         w.WriteEndObject();
     }
 
+    static string MainType(Encounter e, string source)
+    {
+        if (!e.SourceTypes.TryGetValue(source, out var types) || types.Count == 0) return "Untyped";
+        return types.OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.Ordinal).First().Key;
+    }
+
     static double Round(double value) => Math.Round(value, 1);
 
     static string Short(double value)
@@ -317,36 +359,70 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         return Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
     }
 
+    // Client requests from the LECE meter or Overlay tab (same actions as the chat commands).
+    Task HandleClientCommandAsync(Player player, string action) => action switch
+    {
+        "reset" => ResetAsync(player),
+        "export" => ExportAsync(player),
+        _ => Task.CompletedTask,
+    };
+
+    Task ResetAsync(Player player)
+    {
+        lock (_gate)
+        {
+            if (_states.TryGetValue(player, out var st)) { st.Current = null; st.Last = null; }
+        }
+        return player.Commands!.Reply("DPS tracker reset.");
+    }
+
+    async Task ExportAsync(Player player)
+    {
+        string? json = null;
+        lock (_gate)
+        {
+            if (_states.TryGetValue(player, out var st) && (st.Current ?? st.Last) is not null)
+                json = SnapshotJsonLocked(st, true);
+        }
+        if (json is null)
+        {
+            await player.Commands!.Reply("No encounter to export yet.");
+            return;
+        }
+        string dir = Path.Combine(_mod!.Folder, "exports");
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, $"dps-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
+        await File.WriteAllTextAsync(path, json);
+        await player.Commands!.Reply($"DPS export written: {path}");
+    }
+
     async Task Run(Player player, string[] args)
     {
         string sub = args.Length > 0 ? args[0].ToLowerInvariant() : "";
         if (sub == "reset")
         {
-            lock (_gate)
-            {
-                if (_states.TryGetValue(player, out var st)) { st.Current = null; st.Last = null; }
-            }
-            await player.Commands!.Reply("DPS tracker reset.");
+            await ResetAsync(player);
             return;
         }
         if (sub == "export")
         {
-            string? json = null;
-            lock (_gate)
+            await ExportAsync(player);
+            return;
+        }
+        if (sub == "window")
+        {
+            string action = args.Length > 1 ? args[1].ToLowerInvariant() : "toggle";
+            if (action is not ("toggle" or "on" or "off"))
             {
-                if (_states.TryGetValue(player, out var st) && (st.Current ?? st.Last) is not null)
-                    json = SnapshotJsonLocked(st, true);
-            }
-            if (json is null)
-            {
-                await player.Commands!.Reply("No encounter to export yet.");
+                await player.Commands!.Reply("Usage: /dps window [toggle|on|off]");
                 return;
             }
-            string dir = Path.Combine(_mod!.Folder, "exports");
-            Directory.CreateDirectory(dir);
-            string path = Path.Combine(dir, $"dps-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
-            await File.WriteAllTextAsync(path, json);
-            await player.Commands!.Reply($"DPS export written: {path}");
+            if (!_bridge.IsReady(player))
+            {
+                await player.Commands!.Reply("The DPS meter needs the LocalExile client plugin (LECE) with dps-tracker.");
+                return;
+            }
+            await _bridge.SendMeterCommandAsync(player, action);
             return;
         }
 

@@ -11,10 +11,18 @@ public static class DpsProtocol
 
     public const string SnapshotType = nameof(DpsSnapshot);
     public const string RequestType = nameof(DpsRequest);
+    public const string CommandType = nameof(DpsCommand);
+    public const string MeterCommandType = nameof(DpsMeterCommand);
 }
 
 /// <summary>Client to server: send the current snapshot now (sent on load and when the tab opens).</summary>
 public sealed record DpsRequest;
+
+/// <summary>Client to server: an action the chat commands also offer. Action is "reset" or "export".</summary>
+public sealed record DpsCommand(string Action);
+
+/// <summary>Server to client: show, hide or toggle the DPS meter window. Action is "toggle", "show" or "hide".</summary>
+public sealed record DpsMeterCommand(string Action);
 
 /// <summary>
 /// Server to client: the tracker state as JSON (the encounter summaries, see README "Snapshot"). The JSON is one string

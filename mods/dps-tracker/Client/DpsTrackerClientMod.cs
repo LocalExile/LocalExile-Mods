@@ -5,33 +5,56 @@ using LocalExile.Client.Sdk.Engine;
 
 namespace LocalExile.Mods.DpsTracker.Client;
 
+/// <summary>Client prefs, saved through the mod's settings service (user-settings.json).</summary>
+public sealed record MeterPrefs
+{
+    public bool ShowMeter { get; init; } = true;
+    public bool Locked { get; init; }
+}
+
 /// <summary>
-/// LECE client half of <c>dps-tracker</c>: shows the server's snapshot as a tab in the Overlay Mod-Tab hub ("DPS") and as an
-/// always-visible HUD line. The numbers are computed by the server; this only displays them. Without the overlay mod the
-/// hub is the SDK's null service, so nothing here fails.
+/// LECE client half of <c>dps-tracker</c>. Draws the movable DPS meter window (always on, hidden only by its prefs) and
+/// the Overlay "DPS" tab. The numbers come from the server snapshot; this only shows them and sorts the tables.
+/// Without the Overlay mod the tab is not shown; the meter still draws.
 /// </summary>
 public sealed class DpsTrackerClientMod : IClientMod
 {
     const string TabId = "dps-tracker.tab";
-    const string HudId = "dps-tracker.hud";
-    static readonly string[] Groups = ["source", "kind", "type", "origin", "target"];
+    const string MeterId = "dps-tracker.meter";
+    const string MeterWindowId = "DPS Meter###dps-tracker.meter";
+    const int MeterSources = 6;
+
+    // One row of a breakdown table, computed from the snapshot.
+    readonly record struct Row(string Name, double Damage, double Dps, double Share, double Hits, double CritRate,
+        double AvgHit, double MaxHit, string MainType);
+
+    static readonly (string Title, string Group)[] Breakdowns =
+    [
+        ("By damage type", "type"), ("By kind", "kind"), ("By origin", "origin"), ("By target", "target"),
+    ];
 
     readonly object _gate = new();
+    IClientContext? _ctx;
     JsonDocument? _doc;
+    MeterPrefs _prefs = new();
+    bool _showLast;
 
     public void Load(IClientContext context)
     {
+        _ctx = context;
         IOverlayService overlay = context.Game.Overlay;
+        _prefs = context.Settings.Load<MeterPrefs>();
         context.TrackDisposable(context.Net.On<DpsSnapshot>(s => Receive(s.Json), DpsProtocol.SnapshotType));
+        context.TrackDisposable(context.Net.On<DpsMeterCommand>(c => OnMeterCommand(c.Action), DpsProtocol.MeterCommandType));
         context.TrackDisposable(overlay.RegisterTab(
             new OverlayTabDescriptor(Id: TabId, Label: "DPS", Group: "MODS", Order: 50,
-                Summary: "Damage per second and breakdown of the current or last encounter (DPS Tracker).",
+                Summary: "Damage per second, breakdown by source, type, kind, origin and target (DPS Tracker).",
                 OwnerModId: DpsProtocol.ModId),
             DrawTab));
-        context.TrackDisposable(overlay.RegisterRenderer(HudId, DrawHud, priority: 30, drawWhenHidden: true));
+        context.TrackDisposable(overlay.RegisterRenderer(MeterId, DrawMeter, priority: 30, drawWhenHidden: true));
         try { context.Net.Send(new DpsRequest(), DpsProtocol.RequestType); }
         catch (InvalidOperationException) { /* not connected yet; the server pushes snapshots once it sees damage */ }
-        context.Logger.Info("DPS Tracker client plugin loaded (DPS tab and HUD line).");
+        context.Logger.Info("DPS Tracker client plugin loaded (DPS meter and DPS tab).");
     }
 
     public void Unload()
@@ -58,12 +81,37 @@ public sealed class DpsTrackerClientMod : IClientMod
         old?.Dispose();
     }
 
-    // The encounter to show: the current one, or the last finished one.
-    static bool Pick(JsonElement root, out JsonElement encounter, out bool active)
+    // Server "/dps window": toggles or sets the meter, then saves the pref.
+    void OnMeterCommand(string action)
+    {
+        lock (_gate)
+        {
+            bool show = action switch { "show" => true, "hide" => false, _ => !_prefs.ShowMeter };
+            SetPrefs(_prefs with { ShowMeter = show });
+        }
+    }
+
+    void SetPrefs(MeterPrefs next)
+    {
+        _prefs = next;
+        _ctx?.Settings.Save(next);
+    }
+
+    void SendCommand(string action)
+    {
+        try { _ctx?.Net.Send(new DpsCommand(action), DpsProtocol.CommandType); }
+        catch (InvalidOperationException) { /* not connected */ }
+    }
+
+    // The encounter to show: the current one, or the last finished one (preferLast picks the last when it exists).
+    static bool Pick(JsonElement root, bool preferLast, out JsonElement encounter, out bool active)
     {
         active = root.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.True;
-        if (root.TryGetProperty("current", out var cur) && cur.ValueKind == JsonValueKind.Object) { encounter = cur; return true; }
-        if (root.TryGetProperty("last", out var last) && last.ValueKind == JsonValueKind.Object) { encounter = last; return true; }
+        bool hasCurrent = root.TryGetProperty("current", out var cur) && cur.ValueKind == JsonValueKind.Object;
+        bool hasLast = root.TryGetProperty("last", out var last) && last.ValueKind == JsonValueKind.Object;
+        if (preferLast && hasLast) { encounter = last; active = false; return true; }
+        if (hasCurrent) { encounter = cur; return true; }
+        if (hasLast) { encounter = last; active = false; return true; }
         encounter = default;
         return false;
     }
@@ -81,21 +129,161 @@ public sealed class DpsTrackerClientMod : IClientMod
         return Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
     }
 
-    void DrawHud(IOverlayDraw ui)
+    static string Percent(double fraction) => (fraction * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+
+    static uint TypeColor(string type) => type switch
+    {
+        "Physical" or "Bleed" => OverlayColors.Rgba(205, 205, 212, 255),
+        "Fire" or "Ignite" => OverlayColors.Rgba(238, 112, 42, 255),
+        "Cold" => OverlayColors.Rgba(112, 192, 242, 255),
+        "Lightning" => OverlayColors.Rgba(246, 222, 84, 255),
+        "Chaos" or "Poison" => OverlayColors.Rgba(172, 92, 214, 255),
+        _ => OverlayColors.Rgba(128, 128, 138, 255),
+    };
+
+    // Rows of one breakdown group, in the order the server sent them (damage, descending).
+    static List<Row> ReadRows(JsonElement e, string group, double total)
+    {
+        var rows = new List<Row>();
+        if (!e.TryGetProperty("groups", out var groups) || !groups.TryGetProperty(group, out var items)) return rows;
+        foreach (var r in items.EnumerateArray())
+        {
+            double damage = Num(r, "damage");
+            double hits = Num(r, "hits");
+            string mainType = Str(r, "mainType");
+            rows.Add(new Row(
+                Name: Str(r, "key"),
+                Damage: damage,
+                Dps: Num(r, "dps"),
+                Share: total > 0 ? damage / total : 0,
+                Hits: hits,
+                CritRate: hits > 0 ? Num(r, "crits") / hits : 0,
+                AvgHit: hits > 0 ? damage / hits : 0,
+                MaxHit: Num(r, "maxHit"),
+                MainType: mainType.Length > 0 ? mainType : "Untyped"));
+        }
+        return rows;
+    }
+
+    static double Column(in Row r, int index) => index switch
+    {
+        1 => r.Damage,
+        2 => r.Dps,
+        3 => r.Share,
+        4 => r.Hits,
+        5 => r.CritRate,
+        6 => r.AvgHit,
+        7 => r.MaxHit,
+        _ => 0,
+    };
+
+    // Applies the table's sort specs (first column is the primary key); the default is damage, descending.
+    static void SortRows(List<Row> rows, OverlayTableSortSpecs specs)
+    {
+        rows.Sort((a, b) =>
+        {
+            foreach (var c in specs.Specs)
+            {
+                int cmp = c.ColumnIndex == 0
+                    ? string.CompareOrdinal(a.Name, b.Name)
+                    : Column(a, c.ColumnIndex).CompareTo(Column(b, c.ColumnIndex));
+                if (cmp != 0) return c.Direction == OverlaySortDirection.Descending ? -cmp : cmp;
+            }
+            if (specs.Specs.Count == 0 && a.Damage != b.Damage) return b.Damage.CompareTo(a.Damage);
+            return string.CompareOrdinal(a.Name, b.Name);
+        });
+    }
+
+    // One sortable table: Name, Damage, DPS, % share, Hits, Crit %, Avg hit, Max hit. Source names are coloured by main type.
+    static void DrawBreakdownTable(IOverlayDraw ui, string id, List<Row> rows, bool colourNames)
+    {
+        ui.BeginTable(id, 8, OverlayTableFlags.Sortable | OverlayTableFlags.RowBg | OverlayTableFlags.Borders, 0f, 0f);
+        ui.TableSetupColumn("Name", OverlayTableColumnFlags.None, 0f);
+        ui.TableSetupColumn("Damage", OverlayTableColumnFlags.DefaultSort | OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableSetupColumn("DPS", OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableSetupColumn("% share", OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableSetupColumn("Hits", OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableSetupColumn("Crit %", OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableSetupColumn("Avg hit", OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableSetupColumn("Max hit", OverlayTableColumnFlags.PreferSortDescending, 0f);
+        ui.TableHeadersRow();
+        SortRows(rows, ui.TableGetSortSpecs());
+        foreach (var r in rows)
+        {
+            ui.TableNextRow(0u, 0f);
+            ui.TableNextColumn();
+            if (colourNames) ui.TextColored(TypeColor(r.MainType), r.Name);
+            else ui.Text(r.Name);
+            ui.TableNextColumn(); ui.Text(Short(r.Damage));
+            ui.TableNextColumn(); ui.Text(Short(r.Dps));
+            ui.TableNextColumn(); ui.Text(Percent(r.Share));
+            ui.TableNextColumn(); ui.Text($"{r.Hits:0}");
+            ui.TableNextColumn(); ui.Text($"{r.CritRate * 100:0}%");
+            ui.TableNextColumn(); ui.Text(Short(r.AvgHit));
+            ui.TableNextColumn(); ui.Text(Short(r.MaxHit));
+        }
+        ui.EndTable();
+    }
+
+    static void StatPair(IOverlayDraw ui, string label, string value)
+    {
+        ui.TableNextColumn(); ui.TextDisabled(label);
+        ui.TableNextColumn(); ui.Text(value);
+    }
+
+    void DrawMeter(IOverlayDraw ui)
     {
         lock (_gate)
         {
-            if (_doc is null || !Pick(_doc.RootElement, out var e, out _)) return;
-            if (_doc.RootElement.TryGetProperty("showHud", out var show) && show.ValueKind == JsonValueKind.False) return;
-            string line = $"DPS {Short(Num(e, "dps"))} (5s {Short(Num(e, "rollingDps"))})";
-            ui.SetNextWindowPos(20f, 20f, OverlayCond.Always);
-            ui.SetNextWindowBgAlpha(0.35f);
-            ui.BeginWindow(HudId, OverlayWindowFlags.NoTitleBar | OverlayWindowFlags.NoResize | OverlayWindowFlags.NoMove
-                | OverlayWindowFlags.NoScrollbar | OverlayWindowFlags.NoCollapse | OverlayWindowFlags.AlwaysAutoResize
-                | OverlayWindowFlags.NoSavedSettings | OverlayWindowFlags.NoInputs | OverlayWindowFlags.NoNavInputs
-                | OverlayWindowFlags.NoNavFocus | OverlayWindowFlags.NoFocusOnAppearing);
-            ui.Text(line);
-            ui.EndWindow();
+            if (!_prefs.ShowMeter) return;
+            var st = ui.State;
+            if (st.DisplayWidth == 0 || st.DisplayHeight == 0) return;
+
+            float k = Math.Clamp((float)st.DisplayHeight / 1080f, 0.75f, 3f);
+            float w = 340f * k;
+            float h = 330f * k;
+            // Default placement only: after the first use ImGui keeps the position and size the user chose (imgui.ini).
+            ui.SetNextWindowSize(w, h, OverlayCond.FirstUseEver);
+            ui.SetNextWindowPos((float)st.DisplayWidth - w - 24f * k, (float)st.DisplayHeight * 0.6f, OverlayCond.FirstUseEver);
+            ui.SetNextWindowBgAlpha(0.55f);
+            var flags = OverlayWindowFlags.NoCollapse | OverlayWindowFlags.NoFocusOnAppearing;
+            if (_prefs.Locked)
+                flags |= OverlayWindowFlags.NoMove | OverlayWindowFlags.NoResize | OverlayWindowFlags.NoMouseInputs;
+            ui.BeginWindow(MeterWindowId, flags);
+            try
+            {
+                if (_doc is null || !Pick(_doc.RootElement, false, out var e, out bool active))
+                {
+                    ui.TextDisabled("Waiting for damage.");
+                }
+                else
+                {
+                    double total = Num(e, "damage");
+                    ui.SetWindowFontScale(1.6f);
+                    ui.TextColored(OverlayColors.Gold, $"{Short(Num(e, "dps"))} DPS");
+                    ui.SetWindowFontScale(1f);
+                    string time = TimeSpan.FromSeconds(Num(e, "duration")).ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+                    ui.Text($"5 s {Short(Num(e, "rollingDps"))} DPS   {time}   {(active ? "live" : "ended")}");
+                    ui.Text($"Total {Short(total)}   Kills {Num(e, "kills"):0}");
+                    ui.Separator();
+
+                    var sources = ReadRows(e, "source", total);
+                    foreach (var r in sources.Take(MeterSources))
+                    {
+                        ui.PushStyleColor(OverlayStyleColor.PlotHistogram, TypeColor(r.MainType));
+                        ui.ProgressBar((float)r.Share, -1f, 20f * k, $"{r.Name}  {Short(r.Dps)}  {Percent(r.Share)}");
+                        ui.PopStyleColor(1);
+                    }
+                    if (sources.Count > MeterSources) ui.TextDisabled($"+{sources.Count - MeterSources} more sources");
+                }
+
+                if (!_prefs.Locked && ui.SmallButton("Lock")) SetPrefs(_prefs with { Locked = true });
+                if (_prefs.Locked) ui.TextDisabled("Locked: unlock in Overlay > DPS");
+            }
+            finally
+            {
+                ui.EndWindow();
+            }
         }
     }
 
@@ -103,73 +291,91 @@ public sealed class DpsTrackerClientMod : IClientMod
     {
         lock (_gate)
         {
-            if (_doc is null)
-            {
-                ui.Text("No damage yet. Hit something; the encounter appears here.");
-                return;
-            }
-            if (!Pick(_doc.RootElement, out var e, out bool active))
-            {
-                ui.Text("No damage yet. Hit something; the encounter appears here.");
-                return;
-            }
+            if (ui.Button("Reset", 0f, 0f)) SendCommand("reset");
+            ui.SameLine(0f, 6f);
+            if (ui.Button("Export", 0f, 0f)) SendCommand("export");
+            ui.SameLine(0f, 16f);
+            if (ui.RadioButton("Current", !_showLast)) _showLast = false;
+            ui.SameLine(0f, 6f);
+            if (ui.RadioButton("Last", _showLast)) _showLast = true;
 
-            ui.Text(active ? "Encounter in progress" : "Last encounter");
-            ui.Separator();
-            ui.BeginTable("dps-totals", 2, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
-            {
-                ui.TableSetupColumn("Stat", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("Value", OverlayTableColumnFlags.None, 0f);
-                ui.TableHeadersRow();
-                Row(ui, "DPS (damage)", Short(Num(e, "dps")));
-                Row(ui, "Rolling 5s DPS", Short(Num(e, "rollingDps")));
-                Row(ui, "DPS (life + ES lost)", Short(Num(e, "lostDps")));
-                Row(ui, "Total damage", Short(Num(e, "damage")));
-                Row(ui, "Total life + ES lost", Short(Num(e, "lost")));
-                Row(ui, "Duration", Num(e, "duration").ToString("0.0", CultureInfo.InvariantCulture) + " s");
-                Row(ui, "Hits / DoT ticks", $"{Num(e, "hits"):0} / {Num(e, "dotTicks"):0}");
-                Row(ui, "Hit damage / DoT damage", $"{Short(Num(e, "hitDamage"))} / {Short(Num(e, "dotDamage"))}");
-                Row(ui, "Crits (rate)", $"{Num(e, "crits"):0} ({Num(e, "critRate") * 100:0}%)");
-                Row(ui, "Average hit / crit", $"{Short(Num(e, "avgHit"))} / {Short(Num(e, "avgCrit"))}");
-                Row(ui, "Max hit", Short(Num(e, "maxHit")));
-                Row(ui, "Kills", $"{Num(e, "kills"):0}");
-                ui.EndTable();
-            }
+            bool show = _prefs.ShowMeter;
+            if (ui.Checkbox("Show DPS meter", ref show)) SetPrefs(_prefs with { ShowMeter = show });
+            ui.SameLine(0f, 16f);
+            bool locked = _prefs.Locked;
+            if (ui.Checkbox("Lock meter (click-through)", ref locked)) SetPrefs(_prefs with { Locked = locked });
 
-            foreach (string group in Groups)
+            if (_doc is null || !Pick(_doc.RootElement, _showLast, out var e, out bool active))
             {
-                if (!e.TryGetProperty("groups", out var groups) || !groups.TryGetProperty(group, out var rows)) continue;
                 ui.Separator();
-                ui.Text($"By {group}");
-                ui.BeginTable("dps-" + group, 7, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
-                ui.TableSetupColumn("Key", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("Damage", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("DPS", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("Lost", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("Hits", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("Crits", OverlayTableColumnFlags.None, 0f);
-                ui.TableSetupColumn("Max", OverlayTableColumnFlags.None, 0f);
-                ui.TableHeadersRow();
-                foreach (var r in rows.EnumerateArray())
-                {
-                    ui.TableNextRow(0u, 0f);
-                    ui.TableNextColumn(); ui.Text(Str(r, "key"));
-                    ui.TableNextColumn(); ui.Text(Short(Num(r, "damage")));
-                    ui.TableNextColumn(); ui.Text(Short(Num(r, "dps")));
-                    ui.TableNextColumn(); ui.Text(Short(Num(r, "lost")));
-                    ui.TableNextColumn(); ui.Text($"{Num(r, "hits"):0}");
-                    ui.TableNextColumn(); ui.Text($"{Num(r, "crits"):0}");
-                    ui.TableNextColumn(); ui.Text(Short(Num(r, "maxHit")));
-                }
+                ui.Text("No damage yet. Hit something; the encounter appears here.");
+                return;
+            }
+
+            double total = Num(e, "damage");
+            ui.Separator();
+            ui.Text(active ? "Encounter in progress" : "Last encounter");
+
+            ui.BeginTable("dps-totals", 4, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
+            {
+                for (int i = 0; i < 4; i++) ui.TableSetupColumn("", OverlayTableColumnFlags.None, 0f);
+                ui.TableNextRow(0u, 0f);
+                StatPair(ui, "DPS", Short(Num(e, "dps")));
+                StatPair(ui, "5 s DPS", Short(Num(e, "rollingDps")));
+                ui.TableNextRow(0u, 0f);
+                StatPair(ui, "Total damage", Short(total));
+                StatPair(ui, "Life + ES removed", Short(Num(e, "lost")));
+                ui.TableNextRow(0u, 0f);
+                StatPair(ui, "Duration", TimeSpan.FromSeconds(Num(e, "duration")).ToString(@"mm\:ss", CultureInfo.InvariantCulture));
+                StatPair(ui, "Hits", $"{Num(e, "hits"):0} (DoT ticks {Num(e, "dotTicks"):0})");
+                ui.TableNextRow(0u, 0f);
+                StatPair(ui, "Crit rate", $"{Num(e, "critRate") * 100:0}% ({Num(e, "crits"):0})");
+                StatPair(ui, "Max hit", Short(Num(e, "maxHit")));
+                ui.TableNextRow(0u, 0f);
+                StatPair(ui, "Kills", $"{Num(e, "kills"):0}");
+                StatPair(ui, "Avg hit", Short(Num(e, "hitDamage") / Math.Max(1, Num(e, "hits"))));
                 ui.EndTable();
+            }
+
+            ui.SeparatorText("Damage per second");
+            float[] plot = [];
+            if (e.TryGetProperty("timeline", out var timeline) && timeline.ValueKind == JsonValueKind.Array)
+            {
+                plot = timeline.EnumerateArray().Select(v => (float)v.GetDouble()).ToArray();
+            }
+            ui.BeginPlot("Damage per second##dps-plot", -1f, 150f, xLabel: "Seconds (last 300)", yLabel: "Damage", autoFit: true);
+            if (plot.Length > 0) ui.PlotLine("Damage", plot.AsSpan(), OverlayColors.Accent, shaded: true);
+            ui.EndPlot();
+
+            ui.SeparatorText("Damage types");
+            var types = ReadRows(e, "type", total);
+            float barW = 360f * (float)ui.Scale;
+            float barH = 16f * (float)ui.Scale;
+            ui.BeginCanvas("dps-type-bar", barW, barH, OverlayColors.ChipBg);
+            float x = 0f;
+            foreach (var t in types)
+            {
+                float segment = barW * (float)t.Share;
+                if (segment <= 0f) continue;
+                ui.CanvasRect(x, 0f, segment, barH, TypeColor(t.Name), true, 0f);
+                x += segment;
+            }
+            ui.EndCanvas();
+            for (int i = 0; i < types.Count; i++)
+            {
+                if (i > 0) ui.SameLine(0f, 8f);
+                ui.TextColored(TypeColor(types[i].Name), $"{types[i].Name} {Percent(types[i].Share)}");
+            }
+
+            ui.SeparatorText("Sources");
+            DrawBreakdownTable(ui, "dps-source", ReadRows(e, "source", total), colourNames: true);
+
+            foreach (var (title, group) in Breakdowns)
+            {
+                bool open = ui.BeginCollapsingHeader($"{title}##dps-hdr-{group}", OverlayTreeNodeFlags.None, null);
+                if (open) DrawBreakdownTable(ui, "dps-" + group, ReadRows(e, group, total), colourNames: false);
+                ui.EndCollapsingHeader();
             }
         }
-    }
-
-    static void Row(IOverlayDraw ui, string label, string value)
-    {
-        ui.TableNextRow(0u, 0f);
-        ui.TableNextColumn(); ui.Text(label);
-        ui.TableNextColumn(); ui.Text(value);
     }
 }

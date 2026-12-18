@@ -8,10 +8,6 @@
     "includeReflected": {
       "type": "bool", "default": false,
       "label": "Include reflected hits", "description": "Count reflected damage in the encounter totals."
-    },
-    "showHud": {
-      "type": "bool", "default": true,
-      "label": "Show HUD line", "description": "Show the always-visible DPS line in the game (client, needs LECE)."
     }
   }
 }

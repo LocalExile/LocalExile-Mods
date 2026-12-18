@@ -42,7 +42,8 @@ internal sealed class NativeBridgeProtocol
 
     public void Clear() => _clients.Clear();
 
-    public async Task<bool> TryHandleRulesetActionAsync(Player player, byte[] message, Func<Player, string> snapshot)
+    public async Task<bool> TryHandleRulesetActionAsync(Player player, byte[] message, Func<Player, string> snapshot,
+        Func<Player, string, Task> onCommand)
     {
         byte row;
         byte[] payload;
@@ -63,8 +64,15 @@ internal sealed class NativeBridgeProtocol
             return false;
         }
 
-        if (!string.Equals(channel, ModChannel, StringComparison.Ordinal) || messageType != nameof(DpsRequest))
-            return false;
+        if (!string.Equals(channel, ModChannel, StringComparison.Ordinal)) return false;
+        if (messageType == nameof(DpsCommand))
+        {
+            _clients.GetOrCreateValue(player).HasPlugin = true;
+            string action = ReadStringField(payloadJson, "Action");
+            if (action.Length > 0) await onCommand(player, action).ConfigureAwait(false);
+            return true;
+        }
+        if (messageType != nameof(DpsRequest)) return false;
         _clients.GetOrCreateValue(player).HasPlugin = true;
         await SendSnapshotAsync(player, snapshot(player)).ConfigureAwait(false);
         return true;
@@ -82,6 +90,36 @@ internal sealed class NativeBridgeProtocol
         }
         return SendEnvelopeAsync(player, ModChannel, DpsProtocol.SnapshotType,
             Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 dps-tracker snapshot");
+    }
+
+    // Payload is {"Action": "toggle" | "show" | "hide"}, matching DpsMeterCommand in DpsContract.cs.
+    public Task SendMeterCommandAsync(Player player, string action)
+    {
+        string mapped = action switch { "on" => "show", "off" => "hide", _ => "toggle" };
+        var buffer = new ArrayBufferWriter<byte>(64);
+        using (var w = new Utf8JsonWriter(buffer))
+        {
+            w.WriteStartObject();
+            w.WriteString("Action", mapped);
+            w.WriteEndObject();
+        }
+        return SendEnvelopeAsync(player, ModChannel, nameof(DpsMeterCommand),
+            Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 dps-tracker meter command");
+    }
+
+    static string ReadStringField(string json, string name)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return TryGetPropertyIgnoreCase(doc.RootElement, name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()?.ToLowerInvariant() ?? ""
+                : "";
+        }
+        catch (JsonException)
+        {
+            return "";
+        }
     }
 
     static bool ParseHasPlugin(string payloadJson)
