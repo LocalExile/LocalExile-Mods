@@ -61,6 +61,8 @@ public static class AscRules
             + (next.Voidstones4At is null ? 0 : defs.Points.Voidstones);
         int earned = Math.Min(defs.Points.Max, Math.Max(next.EarnedHigh, derived));
         if (earned > next.EarnedHigh) next = next with { EarnedHigh = earned };
+        // Every change of the saved state raises the revision, a latch as much as a request.
+        if (!ReferenceEquals(next, state)) next = next with { Rev = state.Rev + 1 };
 
         int announce = 0;
         if (next.AtlasCompleteAt is not null && (next.Announced & AscState.AnnouncedUnlock) == 0) announce |= AscState.AnnouncedUnlock;
@@ -71,7 +73,8 @@ public static class AscRules
 
     /// <summary>Records that the messages in <paramref name="announce"/> were sent.</summary>
     public static AscState MarkAnnounced(AscState state, int announce) =>
-        announce == 0 ? state : state with { Announced = state.Announced | announce };
+        (state.Announced | announce) == state.Announced ? state
+            : state with { Announced = state.Announced | announce, Rev = state.Rev + 1 };
 
     /// <summary>Points to spend: the most earned, within the current cap.</summary>
     public static int Earned(AscDefinitions defs, AscState state) => Math.Clamp(state.EarnedHigh, 0, defs.Points.Max);
@@ -217,18 +220,13 @@ public static class AscRules
         }
         if (!allocation.IsAllocated(node.Id)) return new(AscCode.Noop, Node: node);
 
-        // What stays must still hang from the start.
+        // What hangs from the start must still hang from it. A passive already cut off (the definitions changed under a
+        // saved allocation) does not block the refund: it is dormant either way.
         var asc = node.Ascendancy;
         var rest = allocation.Valid.Where(n => n.Id != node.Id).ToList();
-        HashSet<string> reached = [asc.Start.Id];
-        bool grew = true;
-        while (grew)
-        {
-            grew = false;
-            foreach (var n in rest)
-                if (!reached.Contains(n.Id) && n.Links.Any(reached.Contains)) { reached.Add(n.Id); grew = true; }
-        }
-        if (rest.Any(n => !reached.Contains(n.Id))) return new(AscCode.WouldDisconnect, Node: node);
+        var connected = Reached(asc, allocation.Valid);
+        var after = Reached(asc, rest);
+        if (rest.Any(n => connected.Contains(n.Id) && !after.Contains(n.Id))) return new(AscCode.WouldDisconnect, Node: node);
 
         var next = state.WithAlloc(request.Preset, saved.Where(id => id != node.Id).ToArray()) with { Rev = state.Rev + 1 };
         bool free = world.FreeRespec || !allocation.Active.Contains(node.Id);
@@ -245,6 +243,20 @@ public static class AscRules
             AscPay.Gold => new(AscCode.Ok, next, AscPay.Gold, defs.Costs.RefundGold, node),
             _ => new(AscCode.Internal, Node: node),
         };
+    }
+
+    /// <summary>The start and every one of <paramref name="nodes"/> connected to it through <paramref name="nodes"/>.</summary>
+    static HashSet<string> Reached(AscAscendancy asc, IReadOnlyList<AscNode> nodes)
+    {
+        HashSet<string> reached = new(StringComparer.Ordinal) { asc.Start.Id };
+        bool grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var n in nodes)
+                if (!reached.Contains(n.Id) && n.Links.Any(reached.Contains)) { reached.Add(n.Id); grew = true; }
+        }
+        return reached;
     }
 
     static AscDecision Switch(AscDefinitions defs, AscState state, AscRequest request, AscWorld world)

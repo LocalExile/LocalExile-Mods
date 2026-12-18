@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using GameServer.Modding;
 using GameServer.Modules.Atlas;
 
@@ -10,7 +11,11 @@ public sealed record AscOutcome(string Code, AscDecision? Decision, AscState Sta
 /// <summary>What a player's status shows, read in one transaction. <see cref="World"/> (the wallet and the tree) is null
 /// when it could not be read.</summary>
 public sealed record AscView(AscReadStatus ReadStatus, int MapsDone, int MapsTotal, int Voidstones, int Earned,
-    int ActivePreset, bool PresetUnlocked, AscRules.Allocation? Allocation, AscState State, AscWorld? World = null);
+    int ActivePreset, bool PresetUnlocked, AscRules.Allocation? Allocation, AscState State, AscWorld? World = null)
+{
+    /// <summary>Reading the status failed after a request: only <see cref="State"/> and <see cref="Earned"/> are known.</summary>
+    public bool Partial { get; init; }
+}
 
 /// <summary>
 /// Game side of the rules: reads what they need in a save transaction, decides (<see cref="AscRules"/>), pays and
@@ -21,6 +26,8 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
     public static readonly uint OrbOfUnmaking = ItemCatalog.ComputeHash32(CurrencyEffects.OrbOfUnmaking);
     static readonly string EmptyJson = AscStore.Write(AscState.Empty);
     int _warnedNoMaps;
+    // Players whose unreadable state was already logged on this connection.
+    readonly ConditionalWeakTable<Player, object> _loggedUnreadable = new();
 
     public AscDefinitions Definitions => defs;
     public AscSettings Settings => settings;
@@ -93,7 +100,9 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
     }
 
     /// <summary>Recomputes the points (area entry, map completed, mod load, before a chat command) and announces new ones.
-    /// A message is marked sent only here, and only while it can be sent; otherwise it stays due for the next refresh.</summary>
+    /// A message is marked sent only here, in the transaction that finds it due, and only while the player can be sent to;
+    /// otherwise it stays due for the next refresh. Marked, it is never repeated: should the send itself then fail, the
+    /// line is lost (the status still shows the points), rather than told twice.</summary>
     public async Task RefreshAsync(Player player, string reason, bool statusFollows = false)
     {
         if (!mod.Lifetime.IsActive || !HasAtlas(player)) return;
@@ -111,7 +120,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
                 return (send, next);
             });
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             mod.Log($"{Who(player)}: refresh ({reason}) skipped: {ex.Message}");
             return;
@@ -133,7 +142,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             mod.Log($"{Who(player)}: status after the request failed: {ex.Message}");
-            return new AscView(AscReadStatus.Ok, 0, 0, 0, AscRules.Earned(defs, state), -1, false, null, state);
+            return new AscView(AscReadStatus.Ok, 0, 0, 0, AscRules.Earned(defs, state), -1, false, null, state) { Partial = true };
         }
     }
 
@@ -162,7 +171,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         {
             (decision, before) = Saves.Atomically(() => DecideAndCommit(player, request, payOrbs: false));
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             mod.Log($"{Who(player)}: {request.Kind} '{request.Target}' failed: {ex.Message}");
             return new AscOutcome(AscCode.Internal, null, AscState.Empty, ViewAfter(player, AscState.Empty));
@@ -185,10 +194,10 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
                     return false;
                 }, $"atlasasc {request.Kind} {decision.Ascendancy?.Key}");
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // The commit refused (its code is kept) or failed to write; or the payment was saved and only telling the
-                // client failed afterwards (ObjectDisposedException is one): then the new state is what is saved.
+                // client failed afterwards (a closed connection, an I/O error): then the change is in the saved state.
                 ok = paid is not null && SavedIs(player, paid.State!);
                 if (!ok)
                 {
@@ -222,12 +231,15 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         return new AscOutcome(decision.Code, decision, before, ViewAfter(player, decision.State ?? before));
     }
 
-    /// <summary>Whether the saved state is <paramref name="state"/> (a request's result really was saved).</summary>
+    /// <summary>Whether the paid change of ascendancy <paramref name="state"/> is in the saved state (it was saved, maybe
+    /// with newer points or messages on top).</summary>
     static bool SavedIs(Player player, AscState state)
     {
         try
         {
-            return DataOf(player).Get(AscStore.Key) == AscStore.Write(state);
+            var saved = AscStore.Read(DataOf(player).Get(AscStore.Key));
+            return saved.Status == AscReadStatus.Ok && saved.State.Choice == state.Choice
+                && saved.State.Switches == state.Switches && saved.State.Rev >= state.Rev;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -243,7 +255,11 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         if (snap.Read.Status == AscReadStatus.NewerVersion) return (new AscDecision(AscCode.BadVersion), snap.State);
         if (snap.Read.Status == AscReadStatus.Corrupt)
         {
-            mod.Log($"{Who(player)}: saved state unreadable ({snap.Read.Error}); not changed");
+            if (!_loggedUnreadable.TryGetValue(player, out _))
+            {
+                _loggedUnreadable.AddOrUpdate(player, this);
+                mod.Log($"{Who(player)}: saved state unreadable ({snap.Read.Error}); left as it is, nothing changes (README: Saved data)");
+            }
             return (new AscDecision(AscCode.Internal), snap.State);
         }
 

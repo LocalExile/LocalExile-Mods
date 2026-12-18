@@ -39,8 +39,9 @@ path and links it at the pinned commit.
 - **Scope.** The choice is per account and league, allocations are per Atlas tree (I/II/III), and effects apply to maps
   the player opens.
 - **The server half needs no LocalExile change.** State, points, payments and requests live in the mod and travel over
-  the existing mod channel (HostRuleset `0xA0`). One small general hook is recommended (S6, "Atlas window opened"); one
-  node needs S7.
+  the existing mod channel (HostRuleset `0xA0`). The hooks S6 ("Atlas window opened") and S7 turned out not to be
+  needed: the mod refreshes on `ClientReady`, `MapCompleted` and `MapDeviceOpened`, and copies the additional-modifier
+  roll.
 - **The client half needs new LECE work:** appending `Ascendancy` rows hidden from the Labyrinth (L1), an Atlas ascendancy
   context for the panel (L2), a separate allocation set and counter with clicks routed to the mod channel (L3), and
   Waypoint installation of passive-node data (L6). 3.29.3c needs L7.
@@ -381,53 +382,54 @@ Circles and straight lines against cracks and curves: the two stay distinguishab
 
 ### 6.5 Protocol over the mod channel
 
-- **Transport.** Channel `atlasasc` on HostRuleset `0xA0`; NMOD envelope, big-endian
-  `[u32 "NMOD"][u16 protocol][u16+utf8 channel][u16+utf8 type][u32+utf8 json][i64 sequence]` (`LeceHandshake.cs:125-126`).
-  `SendRuleset` throws above 65,535 bytes (`Client.cs:198-206`). LECE RPC uses `__rpc_req:`/`__rpc_resp:` envelopes,
-  correlation `rpc-{nonce}-{seq}`, a 5 s default timeout, and lowercases the channel in `OnRequest`
-  (`ServerBridgeRpc.cs:14-83,104-124,420,475`). The server side embeds a `ServerBridgeLite` as MODS `necropolis` does
-  (`ServerBridgeLite.cs:627-645,1654-1663`) and uses strict source-generated JSON as MODS `loottools` does
-  (`NativeBridgeProtocol.cs:11-23`).
-- **Connections.** Every zone change is a new connection and a new `Player` (`Program.Connection.cs:246`). The plugin
-  sends `AscHello` on each connection after `HandshakeCompleted` (`server-bridge.md:366-368`) and never sends its own
-  server handshake (`LeceHandshake.cs:77`). The server keys sessions by `ConnectionId`
-  (`$"{player.Connection.Remote}#{player.Id}"`, `Client.cs:195`) and drops them on `PlayerLeaving`.
+As built (server end in `Server/AscBridge.cs` and `Server/AscClient.cs`, messages in `AtlasAscendancyContract.cs`). It
+replaces the first draft (`AscHello`/`AscResult`, a `rev` check on requests), which was dropped before any client used it.
+
+- **Transport.** Channel `atlasascendancy` (the mod Id) on HostRuleset `0xA0`: S→C `0x02C9`, C→S `0x02CA`; NMOD
+  envelope, big-endian `[u32 "NMOD"][u16 protocol 1][u16+utf8 channel][u16+utf8 type][u32+utf8 json][i64 sequence]`,
+  as MODS `passiveloadouts` and `deathrecap` send it. Message type = the record's name, JSON camel case. Requests are at
+  most 1 KiB of JSON and read strictly (exact fields, no duplicates, Ids 1-64 characters); anything else on the channel is
+  dropped. A sent message is at most 60,000 bytes; `definitions.json` is checked against that when the mod loads.
+- **Handshake.** LECE's `__host` handshake is the server's (`LeceHandshake.cs`); the mod neither reads nor answers it.
+  A connection is "with the client half" once it sends anything on the channel, and only then does the server push.
+- **Connections.** Every zone change is a new connection and a new `Player`; per-connection data is in
+  `ConditionalWeakTable<Player, …>` and dies with it. The client asks again after each area load.
 - **Messages.**
 
 | Direction | Message | Fields |
 |---|---|---|
-| C→S | `AscHello` | `v`, `plugin`, `client`, `caps`, `defsHash` |
-| C→S | `AscGetState` | — |
-| C→S | `AscChoose` | `choice`, `rev` |
-| C→S | `AscAllocate` | `preset`, `node`, `rev` |
-| C→S | `AscRefund` | `preset`, `node`, `pay` (`"respec"` or `"gold"`), `rev` |
-| C→S | `AscSwitch` | `choice`, `confirm`, `rev` |
-| S→C | `AscState` | `v`, `rev`, `activePreset`, `choice`, `pendingChoice`, `options`, `earned`, `spent[3]`, `alloc`, `dormant`, `start`, `costs`, `progress{bonus, bonusTotal, voidstones, voidstonesLatched}` |
-| S→C | `AscResult` | `v`, `ok`, `code`, `noop`, `state` |
+| C→S | `AtlasAscRequest` | `definitionsHash` (optional: the definitions the client holds) |
+| C→S | `AtlasAscChoose` | `ascendancy` |
+| C→S | `AtlasAscAllocate` | `node` |
+| C→S | `AtlasAscRefund` | `node`, `pay` (`"respec"` or `"gold"`) |
+| C→S | `AtlasAscSwitch` | `ascendancy`, `pay` (`"orbs"` or `"gold"`), `confirm` |
+| S→C | `AtlasAscDefinitions` | `hash`, `maxPoints`, `costs`, `ascendancies[{id, key, name, description, nodes[{id, key, name, start, links, text}]}]` |
+| S→C | `AtlasAscState` | `definitionsHash`, `status`, `unlocked`, `atlasComplete`, `voidstones4`, `mapsDone`, `mapsTotal`, `voidstones`, `earned`, `choice`, `activePreset`, `presetUnlocked`, `allocated`, `dormant`, `switches`, `freeRespec`, `respecPoints`, `gold`, `orbs`, `rev`, `code`, `message` |
+| S→C | `AtlasAscReply` | `code`, `message`: an answer without a state (see below) |
 
-- **Pushes.** `AscState` after `AscHello`, `AtlasPresetChanged`, `MapCompleted`, `ClientReady`, `MapDeviceOpened`,
-  `AtlasWindowOpened` and every accepted change. `AtlasPresetChanged` is a synchronous `Action`
-  (`GameEvents.cs:1956-1968`), so the mod either fires and forgets or sets a flag consumed on the next area tick
-  (pattern MODS `PassiveMultiplierMod.cs:113-126`). It fires only on tab selection and single allocate/refund, not on
-  refund-all (`0x40`), reset (`0x41`), rename, Orb of Unmaking or login (`AtlasModule.cs:406-410,1017-1037,1430-1517,1635`),
-  so the mod also pushes on `ClientReady`.
-- **Error codes:** `ok`, `noop`, `bad_version`, `not_ready`, `locked`, `no_pending_choice`, `no_choice`,
-  `unknown_choice`, `already_chosen`, `unknown_node`, `wrong_ascendancy`, `is_start`, `preset_locked`,
-  `not_active_preset`, `not_adjacent`, `would_disconnect`, `no_points`, `no_respec`, `not_enough_gold`,
-  `not_enough_currency`, `confirm_required`, `stale_rev`, `rate_limited`, `hardcore_dead`, `internal`. A refusal returns
-  `ok: false` and always the current state. `no_choice` refuses allocating or refunding before a choice;
-  `confirm_required` refuses a change of ascendancy that does not say it is confirmed (it refunds all three trees). The
-  server half uses all but `not_ready`, `no_pending_choice`, `stale_rev` and `rate_limited`, which belong to the client
-  channel.
-- **Validation order:** (1) the connection said `AscHello` v1 (plus S4 checks with the client half); (2) payload under
-  4 KiB, about 20 requests per second; (3) recompute points; (4) Hardcore death (`Experience.cs:59-60`); (5) the node
-  belongs to the chosen ascendancy; (6) `preset < 3`, `AtlasFeature.TreeUnlocked`, and the preset is the active one
-  (`AtlasModule.cs:840-843`, `Atlas.cs:62-85`); (7) adjacency and connectivity with the mod's own links (start free and
-  never refunded, no disconnected nodes); (8) `spent < earned`; (9) payment. Steps 7-9 and the write run in one
-  `Saves.Atomically`, and `rev` goes up. Allocate and refund are idempotent (`noop: true`); choose and switch need a
-  matching `rev`.
-- **Client rules.** One consistent snapshot tied to connection, choice, preset, `defsHash` and `rev`; drag on the tree
-  cancels a click; while a request is pending, the node shows its old state.
+- **Answers.** Every change is answered with `AtlasAscState` carrying its `code` and the chat's `message`, or with
+  `AtlasAscReply` when no state comes with it: `busy` (a change within 100 ms of the last, or while it runs), `internal`
+  (the server failed), or the code of a change whose state could not be read afterwards (then the client asks again).
+  Definitions go first whenever the client's hash differs. Changes act on the active Atlas tree; the chat and the client
+  run the same code (`AscService.HandleAsync`).
+- **Pushes.** `AtlasAscState` after `ClientReady`, `MapCompleted`, `MapDeviceOpened`, a chat command and
+  `AtlasPresetChanged` (a synchronous `Action`: noted and sent on the player's next area frame, pattern MODS
+  `PassiveMultiplierMod.cs:113-126`). `AtlasPresetChanged` fires only on tab selection and single allocate/refund, so the
+  `ClientReady` push covers the rest.
+- **Status** (`status`): `ok`, `no_atlas`, `read_only` (state saved by a newer version), `unreadable` (corrupt state),
+  `hardcore_dead`.
+- **Codes:** `ok`, `noop`, `hardcore_dead`, `locked`, `already_chosen`, `unknown_choice`, `no_choice`, `unknown_node`,
+  `wrong_ascendancy`, `is_start`, `preset_locked`, `not_active_preset`, `not_adjacent`, `no_points`,
+  `would_disconnect`, `no_respec`, `not_enough_gold`, `not_enough_currency`, `confirm_required`, `bad_version`,
+  `internal`, `busy` (`Server/AscRules.cs`, `AscCode`). Allocate and refund are idempotent (`noop`); a change of
+  ascendancy needs `confirm`.
+- **Validation order** (`AscRules.Decide`): Hardcore death; unlocked; then per request: the choice, the node in the chosen
+  ascendancy (the start is never refunded), the tree (unlocked and active), adjacency or connectivity (a refund may not
+  cut off a passive that hangs from the start), points, payment. Recompute, decision, payment and the write run in one
+  `Saves.Atomically`; orbs are paid through `PayCurrency` with the decision repeated as its commit. Every write raises
+  `rev`.
+- **Client rules.** One snapshot per state message; while a request is pending, the node shows its old state; a stale
+  or partial answer never replaces the state the client shows.
 
 ### 6.6 Storage and lifecycle
 
@@ -533,7 +535,7 @@ start, reload, selector for ascended characters.
 
 ### 8.1 Stage A result (2026-12-18, 3.29.3d, LECE 1.8.1) [live]
 
-Seven robot runs with a drawn client. The variants were merged offline (LECE CLI `merge`: `PassiveSkills` 5706 → 5710
+Twelve robot runs with a drawn client. The variants were merged offline (LECE CLI `merge`: `PassiveSkills` 5706 → 5710
 rows, a new `.psg` group of 4 nodes on graph ids 45950-45953) and mounted through an overlay folder, so the shared
 client folder was never changed.
 
@@ -543,12 +545,19 @@ client folder was never changed.
 | 1 | F1, no `AscendancyKey` | Witch | **yes** (the tree grows to fit the group) | no | no |
 | 2, 3 | F2, `AscendancyKey` = Elementalist | Witch, Marauder | no | no | no |
 | 4, 5 | F3, `AscendancyKey` = Hierophant | Templar, Marauder | no | no | no |
+| 7-9 | stock | Elementalist Witch, Hierophant Templar (ascended) | - | no | no |
+| 10 | F2 | Elementalist Witch (ascended) | no | no | no |
+| 11 | F3 | Hierophant Templar (ascended) | no | no | no |
 
 - The overlay's Atlas graph and passive rows load and draw (F1). As soon as the rows carry an `AscendancyKey`, the Atlas
   tree leaves them out for every class, and no ascendancy button or round panel appears: **FAIL-A3** on the "nodes
   missing" branch, without a crash.
-- Not covered: the characters had not ascended, so a run with an ascended Elementalist (F2) and Hierophant (F3) would
-  rule out a button that only shows for the character's own ascendancy.
+- The same holds for characters with the matching ascendancy: an ascended Elementalist with F2 and an ascended
+  Hierophant with F3 show an Atlas tree identical to stock (the rows do not even count toward the tree's bounds), and
+  their character trees are unchanged as well.
+- Offline reverse engineering of 3.29.3d agrees: the Atlas tree uses the same screen and view classes as the character
+  tree, but the wheel is only created for a character graph next to a class start, and the main Atlas view always hides
+  rows with an `AscendancyKey`.
 - Consequence: the native wheel needs new LECE rendering (L2/L3), not only data. The client half waits for it: the
   contingency of section 6.8 (a LECE-drawn panel) was built and tested locally but is not part of this mod, and an RFC
   for drawing the ascendancy in the Atlas tree goes to LECE first. Until then the mod is played through `/atlasasc`.
@@ -590,9 +599,10 @@ client folder was never changed.
 - [x] Server end of the client protocol (definitions, state, requests over the mod channel)
 - [ ] LECE RFC: draw an ascendancy group in the Atlas tree (L2/L3); then the native client half
 - [ ] Contingency client half (section 6.8): a LECE panel was built and tested locally; not shipped, by decision
-- [ ] Upstream LocalExile PR: S6 (+S7) and doc fixes, no committed tests
-- [ ] LECE RFC and PRs: L1/L1b, L2, L3 with click routing, L5 helpers, L6, graph-Id reservation (only after PASS in
-      stage A)
+- [-] Upstream LocalExile PR S6 (+S7): not needed for the server half (refresh on existing events, copied roll); the
+      doc fixes can go in a separate docs PR
+- [ ] LECE RFC and PRs: L1/L1b, L2, L3 with click routing, L5 helpers, L6, graph-Id reservation (stage A failed, so
+      L2/L3 must draw the group themselves)
 - [ ] Client half: `.datpatch.json` rows, `.psg`, LECE plugin with the protocol, selection `.ui` window
 - [ ] Art: concepts, finals, `spritePatches` with `4K/`, BC7/RGBA8, under 50 MB, Waypoint install without warnings
 - [ ] Live checks on 3.29.3d: unlock, choice, allocate/refund, tab switch, change of choice, party opener, mod off/on, hot

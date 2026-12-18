@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -21,16 +20,15 @@ internal sealed record AscClientMessage(string Type, string? Id = null, string? 
 /// The LECE client half's transport: LECE's <c>NMOD</c> envelope in the host ruleset (<c>0xA0</c>) over
 /// S→C <c>0x02C9</c> / C→S <c>0x02CA</c>, as <c>passiveloadouts</c> and <c>deathrecap</c> do it. JSON is read with
 /// <see cref="JsonDocument"/> and written with <see cref="Utf8JsonWriter"/>, so no serializer caches this mod's types.
-/// A client without the half never sends on the channel, and then nothing is sent to it.
+/// A client without the half never sends on the channel, and then nothing is sent to it. LECE's own handshake
+/// (<c>__host</c>) is the server's (Gateway's <c>LeceHandshake</c>): this mod neither reads nor answers it.
 /// </summary>
 internal sealed class AscBridge
 {
     const byte HostRulesetId = 0xA0;
     const uint EnvelopeMagic = 0x4E4D4F44; // "NMOD"
     const ushort ProtocolVersion = 1;
-    const string SystemChannel = "__host";
     const string Channel = AtlasAscProtocol.ChannelName;
-    const string GatewayBusDomainKey = "LocalExile.NativeMods.GatewayBus.v1";
     const int MaxRequestBytes = 1024;
     // A 0x02C9 payload holds up to 0xffff bytes with the envelope.
     const int MaxSendBytes = 60_000;
@@ -45,7 +43,20 @@ internal sealed class AscBridge
     }
 
     readonly ConditionalWeakTable<Player, Seen> _clients = new();
+    readonly string _definitionsHash;
+    readonly string _definitionsJson;
     long _sequence;
+
+    /// <summary>Builds the definitions message once; throws when it could never be sent (too big for one packet), so a
+    /// <c>definitions.json</c> the client half cannot receive fails the mod's load instead of every panel.</summary>
+    public AscBridge(AscDefinitions defs)
+    {
+        _definitionsHash = defs.Hash;
+        _definitionsJson = DefinitionsJson(defs);
+        int size = Encode(Channel, nameof(AtlasAscDefinitions), _definitionsJson, 0).Length;
+        if (size > MaxSendBytes)
+            throw new InvalidDataException($"definitions.json is too big for the client half: {size} bytes sent, at most {MaxSendBytes}");
+    }
 
     /// <summary>The client half spoke on this connection (the table is per <see cref="Player"/>, which is per
     /// connection).</summary>
@@ -55,23 +66,16 @@ internal sealed class AscBridge
     public bool ClientHas(Player player, string hash) =>
         _clients.TryGetValue(player, out var seen) && Volatile.Read(ref seen.DefinitionsHash) == hash;
 
-    /// <summary>C→S 0x2CA: a message of the channel; null for anything else, or anything malformed or too frequent. A
-    /// client handshake is answered (when no other bridge answers it) and left to the others.</summary>
-    public async Task<AscClientMessage?> Read(Player player, byte[] message)
+    /// <summary>C→S 0x2CA: a message of this mod's channel; null for anything else (left to others), or a message of the
+    /// channel that is malformed, too big or too frequent (dropped).</summary>
+    public AscClientMessage? Read(Player player, byte[] message)
     {
         if (message.Length > 16 * 1024 || InstanceRulesets.ActionLength(message) != message.Length) return null;
         byte row;
         byte[] payload;
         try { (row, payload) = InstanceRulesets.ReadAction(message); }
         catch (InvalidDataException) { return null; }
-        if (row != HostRulesetId || !TryDecode(payload, out string channel, out string type, out string json)) return null;
-        if (channel == SystemChannel)
-        {
-            if (type == "ClientHandshake" && !HasExternalGatewayBus())
-                await Send(player, SystemChannel, "ServerHandshake", HandshakeJson(), "0x02c9 LECE ServerHandshake (atlasascendancy)");
-            return null;
-        }
-        if (json.Length > MaxRequestBytes) return null;
+        if (row != HostRulesetId || !TryDecode(payload, out string type, out string json)) return null;
 
         AscClientMessage? parsed;
         try
@@ -139,10 +143,15 @@ internal sealed class AscBridge
             root.TryGetProperty("pay", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
     }
 
-    /// <summary>Sends the definitions and remembers that this client holds them.</summary>
-    public Task SendDefinitions(Player player, AscDefinitions defs)
+    /// <summary>Sends the definitions; once sent, the client holds them.</summary>
+    public async Task SendDefinitions(Player player)
     {
-        string json = Json(w =>
+        if (!await Send(player, nameof(AtlasAscDefinitions), _definitionsJson, "0x02c9 atlasascendancy definitions")) return;
+        if (_clients.TryGetValue(player, out var seen)) Volatile.Write(ref seen.DefinitionsHash, _definitionsHash);
+    }
+
+    static string DefinitionsJson(AscDefinitions defs) =>
+        Json(w =>
         {
             w.WriteString("hash", defs.Hash);
             w.WriteNumber("maxPoints", defs.Points.Max);
@@ -177,9 +186,6 @@ internal sealed class AscBridge
             }
             w.WriteEndArray();
         });
-        if (_clients.TryGetValue(player, out var seen)) Volatile.Write(ref seen.DefinitionsHash, defs.Hash);
-        return Send(player, Channel, nameof(AtlasAscDefinitions), json, "0x02c9 atlasascendancy definitions");
-    }
 
     /// <summary>Sends the state of <paramref name="view"/> (or only a status, without a view), with a request's answer.</summary>
     public Task SendState(Player player, AscDefinitions defs, string status, AscView? view, string? code, string? message)
@@ -212,7 +218,18 @@ internal sealed class AscBridge
             if (code is null) w.WriteNull("code"); else w.WriteString("code", code);
             if (message is null) w.WriteNull("message"); else w.WriteString("message", message);
         });
-        return Send(player, Channel, nameof(AtlasAscState), json, $"0x02c9 atlasascendancy state{(code is null ? "" : $" ({code})")}");
+        return Send(player, nameof(AtlasAscState), json, $"0x02c9 atlasascendancy state{(code is null ? "" : $" ({code})")}");
+    }
+
+    /// <summary>Sends an answer without a state (<see cref="AtlasAscReply"/>).</summary>
+    public Task SendReply(Player player, string code, string message)
+    {
+        string json = Json(w =>
+        {
+            w.WriteString("code", code);
+            w.WriteString("message", message);
+        });
+        return Send(player, nameof(AtlasAscReply), json, $"0x02c9 atlasascendancy reply ({code})");
     }
 
     static void Strings(Utf8JsonWriter w, string name, IEnumerable<string> values)
@@ -234,33 +251,14 @@ internal sealed class AscBridge
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    static bool HasExternalGatewayBus() =>
-        AppDomain.CurrentDomain.GetData(GatewayBusDomainKey) is ConcurrentDictionary<string, object> state
-        && state.TryGetValue("participants", out object? registered)
-        && registered is ConcurrentDictionary<string, object[]> participants
-        && !participants.IsEmpty;
-
-    static string HandshakeJson() => Json(w =>
+    /// <summary>Sends one message of the channel; false when the player is leaving (nothing sent).</summary>
+    async Task<bool> Send(Player player, string type, string json, string label)
     {
-        w.WriteString("serverVersion", "LocalExile-3.29.3d");
-        w.WriteString("bridgeVersion", "1.2.3");
-        w.WriteNumber("protocolVersion", ProtocolVersion);
-        w.WriteNumber("hostRulesetId", HostRulesetId);
-        w.WriteNumber("preferredTransport", 1); // NetTransportKind.HostRuleset
-        w.WriteStartArray("requiredMods");
-        w.WriteEndArray();
-        w.WriteStartArray("serverCapabilities");
-        w.WriteStringValue(Channel);
-        w.WriteEndArray();
-        w.WriteNull("expectedContentRowMapDigest");
-    });
-
-    Task Send(Player player, string channel, string type, string json, string label)
-    {
-        if (player.Closed || player.LeavingArea) return Task.CompletedTask;
-        byte[] envelope = Encode(channel, type, json, Interlocked.Increment(ref _sequence));
+        if (player.Closed || player.LeavingArea) return false;
+        byte[] envelope = Encode(Channel, type, json, Interlocked.Increment(ref _sequence));
         if (envelope.Length > MaxSendBytes) throw new InvalidOperationException($"{type} is {envelope.Length} bytes, over {MaxSendBytes}");
-        return global::Program.Send(player, InstanceRulesets.Data(HostRulesetId, envelope), label);
+        await global::Program.Send(player, InstanceRulesets.Data(HostRulesetId, envelope), label);
+        return true;
     }
 
     // u32 magic, u16 version, u16+bytes channel, u16+bytes type, u32+bytes JSON, i64 sequence; all big-endian.
@@ -282,20 +280,21 @@ internal sealed class AscBridge
         return buffer;
     }
 
-    static bool TryDecode(ReadOnlySpan<byte> frame, out string channel, out string type, out string json)
+    /// <summary>A request of this mod's channel, at most <see cref="MaxRequestBytes"/> of JSON.</summary>
+    static bool TryDecode(ReadOnlySpan<byte> frame, out string type, out string json)
     {
-        channel = type = json = "";
+        type = json = "";
         if (frame.Length < 22 || BinaryPrimitives.ReadUInt32BigEndian(frame) != EnvelopeMagic
             || BinaryPrimitives.ReadUInt16BigEndian(frame[4..]) != ProtocolVersion) return false;
         int o = 6;
         int cl = BinaryPrimitives.ReadUInt16BigEndian(frame[o..]); o += 2;
         if (cl is 0 or > 128 || o + cl + 2 > frame.Length) return false;
-        channel = Encoding.UTF8.GetString(frame.Slice(o, cl)); o += cl;
+        string channel = Encoding.UTF8.GetString(frame.Slice(o, cl)); o += cl;
         int tl = BinaryPrimitives.ReadUInt16BigEndian(frame[o..]); o += 2;
         if (tl is 0 or > 128 || o + tl + 4 > frame.Length) return false;
         type = Encoding.UTF8.GetString(frame.Slice(o, tl)); o += tl;
         long pl = BinaryPrimitives.ReadUInt32BigEndian(frame[o..]); o += 4;
-        if (o + pl + 8 != frame.Length || channel is not (Channel or SystemChannel)) return false;
+        if (o + pl + 8 != frame.Length || channel != Channel || pl > MaxRequestBytes) return false;
         try { json = StrictUtf8.GetString(frame.Slice(o, (int)pl)); }
         catch (DecoderFallbackException) { return false; }
         return true;

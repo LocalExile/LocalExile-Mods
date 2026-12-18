@@ -43,7 +43,7 @@ internal static class AscCommands
 
             case "choose" or "alloc" or "allocate" or "refund" or "switch" when rest.Count > 0:
             {
-                var (kind, pay, confirm) = Parse(verb, rest);
+                var (kind, pay, confirm) = Parse(defs, verb, rest);
                 var request = new AscRequest(kind, string.Join(' ', rest), Preset: -1, confirm, pay);
                 var outcome = await service.HandleAsync(player, request);
                 string reply = outcome.Code switch
@@ -63,8 +63,8 @@ internal static class AscCommands
     }
 
     /// <summary>Takes the trailing words that are options ("confirm", a way to pay) out of <paramref name="rest"/>; what is
-    /// left names the ascendancy or passive.</summary>
-    static (AscRequestKind Kind, AscPay Pay, bool Confirm) Parse(string verb, List<string> rest)
+    /// left names the ascendancy or passive. Words that end a name ("Fool's Gold") stay part of it.</summary>
+    static (AscRequestKind Kind, AscPay Pay, bool Confirm) Parse(AscDefinitions defs, string verb, List<string> rest)
     {
         var kind = verb switch
         {
@@ -75,7 +75,7 @@ internal static class AscCommands
         };
         AscPay pay = AscPay.None;
         bool confirm = false;
-        while (rest.Count > 1)
+        while (rest.Count > 1 && !Names(defs, string.Join(' ', rest)))
         {
             string last = rest[^1].ToLowerInvariant();
             if (last == "confirm" && kind == AscRequestKind.Switch && !confirm) confirm = true;
@@ -88,4 +88,8 @@ internal static class AscCommands
         }
         return (kind, pay, confirm);
     }
+
+    /// <summary>Whether <paramref name="text"/> names an ascendancy or a passive as it is.</summary>
+    static bool Names(AscDefinitions defs, string text) =>
+        defs.FindAscendancy(text) is not null || defs.Ascendancies.Any(a => AscDefinitions.FindNode(a, text) is not null);
 }

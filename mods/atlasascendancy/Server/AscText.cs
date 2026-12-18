@@ -46,7 +46,7 @@ internal static class AscText
         }
         if (view.ReadStatus == AscReadStatus.Corrupt)
         {
-            yield return Refusal(defs, AscCode.Internal, null, view);
+            yield return "Your Atlas Ascendancy save cannot be read, so nothing can change it. The server owner can reset it (the mod's README: Saved data).";
             yield break;
         }
 

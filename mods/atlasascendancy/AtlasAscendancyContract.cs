@@ -18,8 +18,8 @@ public static class AtlasAscProtocol
     public const string StatusOk = "ok", StatusNoAtlas = "no_atlas", StatusReadOnly = "read_only",
         StatusUnreadable = "unreadable", StatusHardcoreDead = "hardcore_dead";
 
-    /// <summary><see cref="AtlasAscState.Code"/> values of an answer that carries no state (only the code and the
-    /// message): the server failed, or dropped a change sent too soon after another. The client keeps the state it has.</summary>
+    /// <summary>Codes of an answer that may carry no state (<see cref="AtlasAscReply"/>): the server failed, or dropped
+    /// a change sent too soon after another.</summary>
     public const string CodeInternal = "internal", CodeBusy = "busy";
 }
 
@@ -82,10 +82,16 @@ public sealed record AtlasAscNodeInfo(string Id, string Key, string Name, bool S
 /// <param name="RespecPoints">Atlas Refund Points held (-1 when unknown).</param>
 /// <param name="Gold">Gold held (-1 when unknown).</param>
 /// <param name="Orbs">Orbs of Unmaking held, inventory and stash (-1 when unknown).</param>
-/// <param name="Rev">Counts the changes of the saved state.</param>
+/// <param name="Rev">Counts the changes of the saved state (every write raises it).</param>
 /// <param name="Code">The answered request's code (<c>ok</c>, <c>noop</c> or an error code), null when not an answer.</param>
 /// <param name="Message">What to tell the player about it, null when nothing.</param>
 public sealed record AtlasAscState(string DefinitionsHash, string Status, bool Unlocked, bool AtlasComplete,
     bool Voidstones4, int MapsDone, int MapsTotal, int Voidstones, int Earned, string? Choice, int ActivePreset,
     bool PresetUnlocked, IReadOnlyList<string> Allocated, IReadOnlyList<string> Dormant, int Switches, bool FreeRespec,
     int RespecPoints, long Gold, int Orbs, long Rev, string? Code = null, string? Message = null);
+
+/// <summary>Server to client: an answer without a state: a change or request was not done (<see cref="AtlasAscProtocol.CodeBusy"/>,
+/// <see cref="AtlasAscProtocol.CodeInternal"/>), or, rarely, a change was done (or refused) but the state could not be
+/// read afterwards (its code). The client keeps the state it has and shows <see cref="Message"/>; after <c>ok</c> it asks
+/// for the state again (<see cref="AtlasAscRequest"/>).</summary>
+public sealed record AtlasAscReply(string Code, string Message);

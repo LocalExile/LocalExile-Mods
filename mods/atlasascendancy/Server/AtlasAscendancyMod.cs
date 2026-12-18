@@ -51,8 +51,9 @@ public sealed class AtlasAscendancyMod : IMod, IDisposable
         {
             if (Active && _client.HasClient(player)) Mark(player, PushDue);
         }));
-        // A cheap check per frame; the work runs only for a marked player.
-        _subscriptions.Add(GameEvents.AreaTick.Add(owner, _ => (ticking, _) => RunDue(ticking)));
+        // Only in leagues with an Atlas: one table lookup per frame; the work runs only for a marked player.
+        _subscriptions.Add(GameEvents.AreaTick.Add(owner, player =>
+            AscService.HasAtlas(player) ? (ticking, _) => RunDue(ticking) : null));
         _subscriptions.Add(GameEvents.Command(owner, AscCommands.Name, AscCommands.Usage, async (player, args) =>
         {
             if (!Active) return;
