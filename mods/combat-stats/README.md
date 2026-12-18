@@ -64,7 +64,10 @@ Chat commands work without LECE, except `window`.
     yellow within 10%, red beyond. Measured: average hit = hit sum over hit count; rate = hits per second while active;
     crit chance = crits over hits; DPS = the source's DPS. The numbers are saved per source name in the client settings.
   - **Damage over time**: a table per ailment (ignite, bleed, poison, or the damage type) with damage, DPS and ticks.
-- **Taken** and **Recovery** tabs: placeholders ("Coming soon") for now.
+- **Taken** tab: summary (taken per second, total, hits, avoidance split into evaded, dodged and blocked, suppressed
+  % of landed hits, absorbed, damage over time), one stacked bar per damage type (prevented = incoming minus taken,
+  absorbed on the total row, taken) and the attackers table. The meter shows a `Taken <x>/s` line when damage is taken.
+- **Recovery** tab: placeholder ("Coming soon") for now.
 - Without the Overlay mod the DPS tab is not shown; the meter still works.
 
 ## Snapshot
@@ -78,6 +81,11 @@ last 300 values), `test` (N for a test encounter, else 0), `ailments` (`key`, `d
 `count`, `sum`, `min`, `max`, `avg`), `activeSeconds`, `hitsPerSecond` and `histogram` (16 counts, bucket i = hits from
 2^i to 2^(i+1) - 1, the last bucket takes the rest). Each group is a list of rows with `key`, `damage`, `lost`, `dps`, `hits`, `crits`,
 `maxHit`, `kills`; `source` rows also have `mainType`.
+`taken` holds the damage taken: `hits`, `evaded`, `dodged`, `blocked`, `suppressed` (counts), `damage` (life and ES
+lost to landed hits), `dps`, `maxHit`, `incoming` and `taken` (per type sums before and after mitigation), `absorbed`
+(taken minus damage), `blockedDamage`, `suppressedDamage`, `dot`, `dotTicks`, `types` (`key`, `incoming`, `taken`,
+`mitigated` = incoming minus taken, `dot`, for the five damage types) and `attackers` (`key`, `damage`, `dps`, `hits`,
+`maxHit`; top 14 and an "Other" row).
 
 The client sends `CombatCommand` (`reset`, `export`, `test30` or `test60`) and the server sends `CombatMeterCommand`
 (`toggle`, `show`, `hide`).
@@ -91,6 +99,8 @@ The meter's show and lock state is a client setting (saved in the LECE user sett
 
 ## Versions
 
+Version 2.1.0: adds the Taken tab and the meter's `Taken` line. Attacker skills are not listed yet: the server events do
+not carry the monster attack's skill name.
 LocalExile 0.9.1-beta. Version 2.0.0: renamed from DPS Tracker (`dps-tracker`). Adds fixed-length tests
 (`/dps test`), the hit inspector, damage over time per ailment, the Path of Building comparison and the Dealt, Taken
 and Recovery tab bar. Version 1.1.0 added the meter window, the fuller DPS tab, the `source` breakdown with main type

@@ -379,6 +379,8 @@ public sealed class CombatStatsClientMod : IClientMod
                     string time = TimeSpan.FromSeconds(Num(e, "duration")).ToString(@"mm\:ss", CultureInfo.InvariantCulture);
                     ui.Text($"5 s {Short(Num(e, "rollingDps"))} DPS   {time}   {(active ? "live" : "ended")}");
                     ui.Text($"Total {Short(total)}   Kills {Num(e, "kills"):0}");
+                    var taken = Child(e, "taken");
+                    if (Num(taken, "damage") > 0) ui.Text($"Taken {Short(Num(taken, "dps"))}/s");
                     ui.Separator();
 
                     var sources = ReadRows(e, "source", total);
@@ -411,11 +413,7 @@ public sealed class CombatStatsClientMod : IClientMod
         {
             ui.BeginTabBar("combat-tabs", 0u);
             if (ui.BeginTabItem("Dealt", OverlayTabItemFlags.None)) { DrawDealt(ui); ui.EndTabItem(); }
-            if (ui.BeginTabItem("Taken", OverlayTabItemFlags.None))
-            {
-                ui.TextDisabled("Coming soon: damage taken, with hits evaded, blocked and mitigated.");
-                ui.EndTabItem();
-            }
+            if (ui.BeginTabItem("Taken", OverlayTabItemFlags.None)) { DrawTaken(ui); ui.EndTabItem(); }
             if (ui.BeginTabItem("Recovery", OverlayTabItemFlags.None))
             {
                 ui.TextDisabled("Coming soon: life and energy shield recovered, recoup and leech.");
@@ -423,6 +421,136 @@ public sealed class CombatStatsClientMod : IClientMod
             }
             ui.EndTabBar();
         }
+    }
+
+    static readonly string[] TakenTypes = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
+
+    // Taken tab: summary, one stacked bar per damage type (prevented, absorbed, taken), and the attackers table. The
+    // encounter is the one the Dealt tab's Current/Last choice picks.
+    void DrawTaken(IOverlayDraw ui)
+    {
+        if (_doc is null || !Pick(_doc.RootElement, _showLast, out var e, out bool active))
+        {
+            ui.Text("No damage taken yet. Get hit; the encounter appears here.");
+            return;
+        }
+        var t = Child(e, "taken");
+        double damage = Num(t, "damage");
+        double hits = Num(t, "hits");
+        double evaded = Num(t, "evaded"), dodged = Num(t, "dodged"), blocked = Num(t, "blocked");
+        double suppressed = Num(t, "suppressed");
+        double avoided = evaded + dodged + blocked;
+        double attempts = avoided + hits;
+        if (damage <= 0 && attempts <= 0 && Num(t, "dot") <= 0)
+        {
+            ui.Text(active ? "Encounter in progress: no damage taken yet." : "No damage taken in the last encounter.");
+            return;
+        }
+
+        double total = Num(e, "damage");
+        double absorbed = Num(t, "absorbed");
+        string Share(double part, double whole) => whole > 0 ? Percent(part / whole) : "0.0%";
+
+        ui.SeparatorText("Summary");
+        ui.BeginTable("combat-taken-totals", 4, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
+        {
+            for (int i = 0; i < 4; i++) ui.TableSetupColumn("", OverlayTableColumnFlags.None, 0f);
+            ui.TableNextRow(0u, 0f);
+            StatPair(ui, "Taken per second", Short(Num(t, "dps")));
+            StatPair(ui, "Total taken", Short(damage));
+            ui.TableNextRow(0u, 0f);
+            StatPair(ui, "Hits taken", $"{hits:0}");
+            StatPair(ui, "Max hit taken", Short(Num(t, "maxHit")));
+            ui.TableNextRow(0u, 0f);
+            StatPair(ui, "Avoidance", $"{avoided:0} of {attempts:0} ({Share(avoided, attempts)})");
+            StatPair(ui, "Evaded", $"{evaded:0} ({Share(evaded, attempts)})");
+            ui.TableNextRow(0u, 0f);
+            StatPair(ui, "Dodged", $"{dodged:0} ({Share(dodged, attempts)})");
+            StatPair(ui, "Blocked", $"{blocked:0} ({Share(blocked, attempts)}), {Short(Num(t, "blockedDamage"))} prevented");
+            ui.TableNextRow(0u, 0f);
+            StatPair(ui, "Suppressed", $"{suppressed:0} ({Share(suppressed, hits)} of landed), {Short(Num(t, "suppressedDamage"))} prevented");
+            StatPair(ui, "Absorbed (MoM etc.)", Short(absorbed));
+            ui.TableNextRow(0u, 0f);
+            StatPair(ui, "Damage over time", $"{Short(Num(t, "dot"))} ({Num(t, "dotTicks"):0} ticks)");
+            StatPair(ui, "Life + ES removed", Short(total));
+            ui.EndTable();
+        }
+
+        ui.SeparatorText("Damage types");
+        ui.TextColored(OverlayColors.Rgba(150, 150, 165, 255), "Prevented");
+        ui.SameLine(0f, 8f);
+        ui.TextColored(OverlayColors.Rgba(200, 200, 210, 255), "Absorbed");
+        ui.SameLine(0f, 8f);
+        ui.TextColored(OverlayColors.Gold, "Taken (type colour)");
+        float barW = 360f * (float)ui.Scale;
+        float barH = 18f * (float)ui.Scale;
+        var types = t.ValueKind == JsonValueKind.Object && t.TryGetProperty("types", out var arr) ? arr : default;
+        double sumIncoming = 0, sumTaken = 0;
+        var dotParts = new List<string>();
+        int bar = 0;
+        if (types.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var ty in types.EnumerateArray())
+            {
+                string name = Str(ty, "key");
+                double incoming = Num(ty, "incoming"), tk = Num(ty, "taken");
+                sumIncoming += incoming; sumTaken += tk;
+                if (Num(ty, "dot") > 0) dotParts.Add($"{name} {Short(Num(ty, "dot"))}");
+                if (incoming <= 0) continue;
+                string label = $"{name}  {Short(tk)} of {Short(incoming)}  ({Share(tk, incoming)} taken)";
+                DrawTakenBar(ui, "combat-taken-bar-" + bar++, name, label, incoming, tk, 0, barW, barH, (float)ui.Scale);
+            }
+        }
+        if (sumIncoming > 0)
+        {
+            string label = $"Total  {Short(damage)} of {Short(sumIncoming)}  ({Share(damage, sumIncoming)} taken)";
+            DrawTakenBar(ui, "combat-taken-bar-total", "Total", label, sumIncoming, damage, Math.Max(0, sumTaken - damage),
+                barW, barH, (float)ui.Scale);
+        }
+        if (dotParts.Count > 0) ui.TextDisabled("Damage over time by type: " + string.Join(", ", dotParts));
+
+        ui.SeparatorText("By attacker");
+        var rows = new List<(string Name, double Damage, double Dps, double Hits, double MaxHit)>();
+        if (Child(t, "attackers") is { ValueKind: JsonValueKind.Array } list)
+        {
+            foreach (var a in list.EnumerateArray())
+                rows.Add((Str(a, "key"), Num(a, "damage"), Num(a, "dps"), Num(a, "hits"), Num(a, "maxHit")));
+        }
+        if (rows.Count == 0)
+        {
+            ui.TextDisabled("No attackers recorded.");
+            return;
+        }
+        ui.BeginTable("combat-taken-attackers", 6, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
+        for (int i = 0; i < 6; i++) ui.TableSetupColumn(new[] { "Attacker", "Damage", "DPS", "% share", "Hits", "Max hit" }[i], OverlayTableColumnFlags.None, 0f);
+        ui.TableHeadersRow();
+        foreach (var r in rows)
+        {
+            ui.TableNextRow(0u, 0f);
+            ui.TableNextColumn(); ui.Text(r.Name);
+            ui.TableNextColumn(); ui.Text(Short(r.Damage));
+            ui.TableNextColumn(); ui.Text(Short(r.Dps));
+            ui.TableNextColumn(); ui.Text(Share(r.Damage, damage));
+            ui.TableNextColumn(); ui.Text($"{r.Hits:0}");
+            ui.TableNextColumn(); ui.Text(Short(r.MaxHit));
+        }
+        ui.EndTable();
+    }
+
+    // One stacked bar: prevented (incoming - taken), absorbed, taken, as shares of incoming. Labels are outlined.
+    static void DrawTakenBar(IOverlayDraw ui, string id, string type, string label, double incoming, double taken,
+        double absorbed, float barW, float barH, float k)
+    {
+        ui.BeginCanvas(id, barW, barH, OverlayColors.ChipBg);
+        float takenW = barW * (float)Math.Min(1.0, taken / incoming);
+        float absorbedW = barW * (float)Math.Min(1.0 - taken / incoming, absorbed / incoming);
+        float preventedW = Math.Max(0f, barW - takenW - absorbedW);
+        float x = 0f;
+        if (preventedW > 0f) { ui.CanvasRect(x, 0f, preventedW, barH, OverlayColors.Rgba(70, 70, 82, 255), true, 0f); x += preventedW; }
+        if (absorbedW > 0f) { ui.CanvasRect(x, 0f, absorbedW, barH, OverlayColors.Rgba(150, 150, 160, 255), true, 0f); x += absorbedW; }
+        if (takenW > 0f) ui.CanvasRect(x, 0f, takenW, barH, TypeColor(type), true, 0f);
+        OutlinedCanvasText(ui, 6f * k, (barH - 14f * k) / 2f, OverlayColors.Rgba(255, 255, 255, 255), label);
+        ui.EndCanvas();
     }
 
     void DrawDealt(IOverlayDraw ui)

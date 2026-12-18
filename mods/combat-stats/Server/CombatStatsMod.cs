@@ -73,6 +73,18 @@ public sealed class CombatStatsMod : IMod, IDisposable
         public int Ticks;
     }
 
+    // Damage taken in an encounter: per damage type incoming (before avoidance), taken (after mitigation) and damage over
+    // time, avoidance counts, and the attackers. Mitigated = incoming - taken (blocked and suppressed damage included).
+    sealed class TakenStats
+    {
+        public int Hits, Evaded, Dodged, Blocked, Suppressed, DotTicks;
+        public long Damage, Incoming, TakenTotal, BlockedDamage, SuppressedDamage, MaxHit, DotDamage;
+        public readonly long[] IncomingBy = new long[TypeCount], TakenBy = new long[TypeCount], DotBy = new long[TypeCount];
+        public readonly Dictionary<string, Bucket> Attackers = new(StringComparer.Ordinal);
+    }
+
+    const int TypeCount = 5; // GameServer.Core.World.DamageType: Physical, Lightning, Cold, Fire, Chaos
+
     sealed class Encounter
     {
         public double Start, Last, LastClock;
@@ -86,6 +98,7 @@ public sealed class CombatStatsMod : IMod, IDisposable
         public readonly Dictionary<string, Ailment> Ailments = new(StringComparer.Ordinal);
         public readonly List<long> Seconds = [];   // damage per whole second of the encounter, index 0 = Start
         public readonly Queue<(double At, long Amount)> Window = new();
+        public readonly TakenStats Taken = new();
 
         public void Add(string group, string key, long damage, long lost, bool hit, bool crit, bool kill)
         {
@@ -139,6 +152,9 @@ public sealed class CombatStatsMod : IMod, IDisposable
         _settings = mod.Settings<CombatSettings>();
         _subscriptions.Add(GameEvents.MonsterHitDealt.Add(id, OnHit));
         _subscriptions.Add(GameEvents.MonsterDamageOverTime.Add(id, OnDamageOverTime));
+        _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnMonsterHitTaken));
+        _subscriptions.Add(GameEvents.PlayerHitAvoided.Add(id, OnPlayerHitAvoided));
+        _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnPlayerDamageOverTime));
         _subscriptions.Add(GameEvents.AreaTick.Add(id, _ => (Func<Player, double, Task>)TickAsync));
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, (player, reason) =>
         {
@@ -289,6 +305,106 @@ public sealed class CombatStatsMod : IMod, IDisposable
         }
     }
 
+    // Under the combat lock. A blocked hit is counted by OnPlayerHitAvoided only (it also fires here, and is skipped).
+    void OnMonsterHitTaken(MonsterHitTaken hit)
+    {
+        if (hit.Blocked) return;
+        long damage = hit.Damage;
+        long incoming = 0, taken = 0;
+        var inc = new long[TypeCount];
+        var tk = new long[TypeCount];
+        for (int i = 0; i < TypeCount; i++)
+        {
+            inc[i] = Amount(hit.Incoming, i);
+            tk[i] = Amount(hit.Taken, i);
+            incoming += inc[i];
+            taken += tk[i];
+        }
+        if (damage <= 0 && incoming <= 0) return;
+
+        lock (_gate)
+        {
+            var st = StateOf(hit.Player);
+            var e = Begin(st, hit.Now);
+            e.LastClock = st.Clock;
+            var t = e.Taken;
+            for (int i = 0; i < TypeCount; i++)
+            {
+                t.IncomingBy[i] += inc[i];
+                t.TakenBy[i] += tk[i];
+            }
+            t.Incoming += incoming;
+            t.TakenTotal += taken;
+            t.Hits++;
+            t.Damage += damage;
+            t.MaxHit = Math.Max(t.MaxHit, damage);
+            AddAttacker(t, hit.Attacker, hit.AttackerId, damage, landed: true);
+        }
+    }
+
+    // Under the combat lock. "evaded" and "dodged" carry no incoming damage; "suppressed" and "blocked" carry the damage
+    // prevented, which counts as incoming (it was rolled) but not as taken.
+    void OnPlayerHitAvoided(PlayerHitAvoided hit)
+    {
+        if (hit.How is not ("evaded" or "dodged" or "suppressed" or "blocked")) return;
+        var inc = new long[TypeCount];
+        long sum = 0;
+        for (int i = 0; i < TypeCount; i++)
+        {
+            inc[i] = Amount(hit.Incoming, i);
+            sum += inc[i];
+        }
+
+        lock (_gate)
+        {
+            var st = StateOf(hit.Player);
+            var e = Begin(st, hit.Now);
+            e.LastClock = st.Clock;
+            var t = e.Taken;
+            switch (hit.How)
+            {
+                case "evaded": t.Evaded++; break;
+                case "dodged": t.Dodged++; break;
+                case "suppressed": t.Suppressed++; t.SuppressedDamage += sum; break;
+                case "blocked":
+                    t.Blocked++;
+                    t.BlockedDamage += sum;
+                    AddAttacker(t, hit.Attacker, hit.AttackerId, 0, landed: false);
+                    break;
+            }
+            for (int i = 0; i < TypeCount; i++) t.IncomingBy[i] += inc[i];
+            t.Incoming += sum;
+        }
+    }
+
+    // Under the combat lock: damage over time after mitigation, by type.
+    void OnPlayerDamageOverTime(Player player, DamageType type, int amount, double now)
+    {
+        if (amount <= 0) return;
+        lock (_gate)
+        {
+            var st = StateOf(player);
+            var e = Begin(st, now);
+            e.LastClock = st.Clock;
+            var t = e.Taken;
+            int index = (int)type;
+            t.DotBy[index] += amount;
+            t.DotDamage += amount;
+            t.DotTicks++;
+        }
+    }
+
+    static long Amount(DamagePacket? packet, int index) =>
+        packet is null ? 0 : Math.Max(0, (long)Math.Round(packet[(DamageType)index].Average));
+
+    static void AddAttacker(TakenStats t, SpawnedMonster attacker, uint attackerId, long damage, bool landed)
+    {
+        string key = TargetKey(attacker, attackerId);
+        if (!t.Attackers.TryGetValue(key, out var b)) t.Attackers[key] = b = new Bucket();
+        b.Damage += damage;
+        if (landed) { b.Hits++; b.MaxHit = Math.Max(b.MaxHit, damage); }
+    }
+
     // Starts an encounter at the first damage, or ends the old one first when the idle time has passed.
     Encounter Begin(PlayerState st, double now)
     {
@@ -410,6 +526,8 @@ public sealed class CombatStatsMod : IMod, IDisposable
         w.WriteNumber("dotLost", e.DotLost);
         w.WriteNumber("kills", e.Kills);
         w.WriteNumber("test", e.TestSeconds);
+        w.WritePropertyName("taken");
+        WriteTaken(w, e, duration, full);
 
         w.WriteStartArray("ailments");
         foreach (var (key, a) in e.Ailments.OrderByDescending(p => p.Value.Damage).ThenBy(p => p.Key, StringComparer.Ordinal))
@@ -476,6 +594,71 @@ public sealed class CombatStatsMod : IMod, IDisposable
             w.WriteEndArray();
         }
         w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    static readonly string[] TypeNames = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
+
+    static void WriteTaken(Utf8JsonWriter w, Encounter e, double duration, bool full)
+    {
+        var t = e.Taken;
+        w.WriteStartObject();
+        w.WriteNumber("hits", t.Hits);
+        w.WriteNumber("evaded", t.Evaded);
+        w.WriteNumber("dodged", t.Dodged);
+        w.WriteNumber("blocked", t.Blocked);
+        w.WriteNumber("suppressed", t.Suppressed);
+        w.WriteNumber("damage", t.Damage);
+        w.WriteNumber("dps", Round(t.Damage / duration));
+        w.WriteNumber("maxHit", t.MaxHit);
+        w.WriteNumber("incoming", t.Incoming);
+        w.WriteNumber("taken", t.TakenTotal);
+        w.WriteNumber("absorbed", Math.Max(0, t.TakenTotal - t.Damage));
+        w.WriteNumber("blockedDamage", t.BlockedDamage);
+        w.WriteNumber("suppressedDamage", t.SuppressedDamage);
+        w.WriteNumber("dot", t.DotDamage);
+        w.WriteNumber("dotTicks", t.DotTicks);
+
+        w.WriteStartArray("types");
+        for (int i = 0; i < TypeCount; i++)
+        {
+            w.WriteStartObject();
+            w.WriteString("key", TypeNames[i]);
+            w.WriteNumber("incoming", t.IncomingBy[i]);
+            w.WriteNumber("taken", t.TakenBy[i]);
+            w.WriteNumber("mitigated", Math.Max(0, t.IncomingBy[i] - t.TakenBy[i]));
+            w.WriteNumber("dot", t.DotBy[i]);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+
+        // Attackers by damage taken, as the damage side's groups: LiveGroupRows rows, the rest in "Other".
+        w.WriteStartArray("attackers");
+        var rows = t.Attackers.OrderByDescending(p => p.Value.Damage).ThenByDescending(p => p.Value.Hits)
+            .ThenBy(p => p.Key, StringComparer.Ordinal).ToList();
+        int shown = full || rows.Count <= LiveGroupRows ? rows.Count : LiveGroupRows - 1;
+        for (int i = 0; i < shown; i++) WriteTakenRow(w, rows[i].Key, rows[i].Value, duration);
+        if (shown < rows.Count)
+        {
+            var rest = new Bucket();
+            foreach (var (_, b) in rows.Skip(shown))
+            {
+                rest.Damage += b.Damage; rest.Hits += b.Hits; rest.MaxHit = Math.Max(rest.MaxHit, b.MaxHit);
+            }
+            WriteTakenRow(w, $"Other ({rows.Count - shown})", rest, duration);
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    static void WriteTakenRow(Utf8JsonWriter w, string key, Bucket b, double duration)
+    {
+        w.WriteStartObject();
+        w.WriteString("key", key);
+        w.WriteNumber("damage", b.Damage);
+        w.WriteNumber("dps", Round(b.Damage / duration));
+        w.WriteNumber("hits", b.Hits);
+        w.WriteNumber("maxHit", b.MaxHit);
         w.WriteEndObject();
     }
 
