@@ -3,7 +3,7 @@
   "name": "DPS Tracker",
   "description": "A precise DPS tracker with a movable DPS meter, a damage breakdown by source, type, kind, origin and target, and an Overlay tab for testing damage.",
   "author": "talarys",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "compatibleClientVersions": [
     "0.9.1-beta"
   ],

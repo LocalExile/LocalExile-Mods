@@ -263,6 +263,10 @@ public sealed class DpsTrackerClientMod : IClientMod
         ui.TableNextColumn(); ui.Text(value);
     }
 
+    // Last expanded size of the meter, so expanding again after a collapse restores the user's size.
+    float _expandedW, _expandedH;
+    bool _wasCollapsed;
+
     void DrawMeter(IOverlayDraw ui)
     {
         lock (_gate)
@@ -274,25 +278,57 @@ public sealed class DpsTrackerClientMod : IClientMod
             float k = Math.Clamp((float)st.DisplayHeight / 1080f, 0.75f, 3f);
             float w = 340f * k;
             float h = 330f * k;
+            bool collapsed = _prefs.Collapsed;
             // Default placement only: after the first use ImGui keeps the position and size the user chose (imgui.ini).
-            ui.SetNextWindowSize(w, h, OverlayCond.FirstUseEver);
             ui.SetNextWindowPos((float)st.DisplayWidth - w - 24f * k, (float)st.DisplayHeight * 0.6f, OverlayCond.FirstUseEver);
+            if (!collapsed && _wasCollapsed && _expandedW > 0f)
+                ui.SetNextWindowSize(_expandedW, _expandedH, OverlayCond.Always);
+            else
+                ui.SetNextWindowSize(w, h, OverlayCond.FirstUseEver);
+            // Collapsed: the window shrinks to the header row only (header height + top and bottom window padding).
+            float headerH = Math.Max(ui.CalcTextSize("Lock", -1f).Y, ui.CalcTextSize("DPS", -1f).Y) + 8f * k;
+            if (collapsed)
+                ui.SetNextWindowSize(w, headerH + 16f * k, OverlayCond.Always);
+            _wasCollapsed = collapsed;
             ui.SetNextWindowBgAlpha(0.55f);
-            // Collapsing uses the window's own arrow. Locked only blocks moving and resizing; the lock button still works.
-            var flags = OverlayWindowFlags.NoFocusOnAppearing;
+            // No title bar: the header row below carries the collapse toggle, the title, Lock/Unlock and Clear.
+            var flags = OverlayWindowFlags.NoTitleBar | OverlayWindowFlags.NoScrollbar | OverlayWindowFlags.NoFocusOnAppearing;
             if (_prefs.Locked)
                 flags |= OverlayWindowFlags.NoMove | OverlayWindowFlags.NoResize;
 
             JsonElement e = default;
             bool active = false;
             bool hasDoc = _doc is not null && Pick(_doc.RootElement, false, out e, out active);
-            // The title shows the live DPS; the stable ### suffix keeps the ImGui window id fixed while the text changes.
-            string title = hasDoc ? $"DPS {Short(Num(e, "dps"))}{MeterIdSuffix}" : $"{MeterTitle}{MeterIdSuffix}";
+            // The stable ### suffix keeps the ImGui window id fixed while the header text changes.
             bool open = true;
-            bool expanded = ui.BeginWindow(title, ref open, flags);
+            bool expanded = ui.BeginWindow(MeterTitle + MeterIdSuffix, ref open, flags);
             try
             {
-                if (!expanded) return; // collapsed: only the title bar is shown
+                // Header row, always drawn first.
+                if (ui.ArrowButton("##dps-collapse", collapsed ? OverlayDir.Right : OverlayDir.Down))
+                    SetPrefs(_prefs with { Collapsed = !collapsed });
+                ui.SameLine(0f, 6f * k);
+                if (hasDoc) ui.TextColored(OverlayColors.Gold, $"DPS {Short(Num(e, "dps"))}");
+                else ui.Text("DPS meter");
+
+                string lockLabel = _prefs.Locked ? "Unlock" : "Lock";
+                float btnPad = 8f * k;
+                float lockW = ui.CalcTextSize(lockLabel, -1f).X + btnPad;
+                float clearW = ui.CalcTextSize("Clear", -1f).X + btnPad;
+                float winW = ui.GetWindowSize().X;
+                float rightX = winW - 8f * k - (lockW + 6f * k + clearW);
+                ui.SameLine(0f, 0f);
+                ui.SetCursorPosX(rightX);
+                if (ui.SmallButton(lockLabel + "##dps-lock"))
+                    SetPrefs(_prefs with { Locked = !_prefs.Locked });
+                ui.SameLine(0f, 6f * k);
+                if (ui.SmallButton("Clear##dps-clear")) SendCommand("reset");
+
+                if (!expanded || collapsed) return;
+                _expandedW = winW;
+                _expandedH = ui.GetWindowSize().Y;
+
+                ui.Separator();
                 if (!hasDoc)
                 {
                     ui.TextDisabled("Waiting for damage.");
@@ -318,16 +354,10 @@ public sealed class DpsTrackerClientMod : IClientMod
                     }
                     if (sources.Count > MeterSources) ui.TextDisabled($"+{sources.Count - MeterSources} more sources");
                 }
-
-                if (ui.SmallButton(_prefs.Locked ? "Unlock" : "Lock"))
-                    SetPrefs(_prefs with { Locked = !_prefs.Locked });
             }
             finally
             {
                 ui.EndWindow();
-                // Mirror the window's own collapse state into the saved prefs. The X button hides the meter via the pref.
-                if (!expanded != _prefs.Collapsed) SetPrefs(_prefs with { Collapsed = !expanded });
-                if (!open) SetPrefs(_prefs with { ShowMeter = false });
             }
         }
     }
