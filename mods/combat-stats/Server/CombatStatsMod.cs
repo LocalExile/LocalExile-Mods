@@ -24,7 +24,11 @@ public sealed class CombatStatsMod : IMod, IDisposable
     // Rows per group in the live snapshot; the rest are summed into one "Other" row. The live snapshot must stay
     // well under the 64 KB a client mod message can carry (a map's "target" group alone grows with every monster hit).
     const int LiveGroupRows = 15;
-    const string Usage = "/dps (alias /combat) [reset|export|window [toggle|on|off]] (DPS summary; reset starts over; export writes JSON; window shows or hides the client meter)";
+    // Hit inspector: detail rows for the top sources only, and a histogram of hit sizes with one bucket per doubling
+    // (bucket i holds hits from 2^i to 2^(i+1) - 1; the last bucket takes everything above).
+    const int InspectSources = 8;
+    const int HistogramBuckets = 16;
+    const string Usage = "/dps (alias /combat) [reset|export|window [toggle|on|off]|test 30|60] (DPS summary; reset starts over; export writes JSON; window shows or hides the client meter; test runs a fixed 30 or 60 s test from the next hit)";
 
     sealed class Bucket
     {
@@ -32,13 +36,54 @@ public sealed class CombatStatsMod : IMod, IDisposable
         public int Hits, Crits, Kills;
     }
 
+    sealed class HitStats
+    {
+        public int Count;
+        public long Sum, Max;
+        public long Min = long.MaxValue;
+
+        public void Add(long amount)
+        {
+            Count++;
+            Sum += amount;
+            Min = Math.Min(Min, amount);
+            Max = Math.Max(Max, amount);
+        }
+    }
+
+    // Hit inspector for one source: normal and crit hits apart, hit sizes in log2 buckets, and the seconds with a hit.
+    sealed class Inspect
+    {
+        public readonly HitStats Normal = new(), Crit = new();
+        public readonly long[] Histogram = new long[HistogramBuckets];
+        public int ActiveSeconds, LastSecond = -1;
+
+        public void Add(long damage, bool crit, int second)
+        {
+            (crit ? Crit : Normal).Add(damage);
+            Histogram[Math.Min(HistogramBuckets - 1, System.Numerics.BitOperations.Log2((ulong)Math.Max(1, damage)))]++;
+            if (second != LastSecond) { ActiveSeconds++; LastSecond = second; }
+        }
+    }
+
+    // Damage over time per ailment (the source kind, or the damage type when the tick has no kind).
+    sealed class Ailment
+    {
+        public long Damage, Lost;
+        public int Ticks;
+    }
+
     sealed class Encounter
     {
         public double Start, Last, LastClock;
         public long Damage, Lost, HitDamage, HitLost, CritDamage, DotDamage, DotLost, MaxHit;
         public int Hits, Crits, Dots, Kills;
+        public int TestSeconds;     // N for a fixed-length test encounter, else 0
+        public bool TestEnded;      // the test has run its N seconds: duration is N and the encounter is frozen
         public readonly Dictionary<string, Dictionary<string, Bucket>> Groups = new(StringComparer.Ordinal);
         public readonly Dictionary<string, Dictionary<string, long>> SourceTypes = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, Inspect> Inspects = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, Ailment> Ailments = new(StringComparer.Ordinal);
         public readonly List<long> Seconds = [];   // damage per whole second of the encounter, index 0 = Start
         public readonly Queue<(double At, long Amount)> Window = new();
 
@@ -74,6 +119,10 @@ public sealed class CombatStatsMod : IMod, IDisposable
         public Encounter? Current, Last;
         public double Clock;
         public double LastSent = double.NegativeInfinity;
+        public int PendingTest;     // armed by /dps test: the next hit starts a test of this many seconds
+        public int TestSeconds;     // > 0 while a test runs
+        public double TestEnd;      // Clock value when the running test ends
+        public string? Announce;    // chat line waiting for the next tick (a finished test)
     }
 
     readonly object _gate = new();
@@ -125,6 +174,7 @@ public sealed class CombatStatsMod : IMod, IDisposable
         lock (_gate)
         {
             var st = StateOf(hit.Player);
+            if (st.PendingTest > 0) StartTest(st, hit.Now);
             var e = Begin(st, hit.Now);
             bool crit = hit.Critical;
             bool kill = hit.KillingBlow;
@@ -157,8 +207,33 @@ public sealed class CombatStatsMod : IMod, IDisposable
             e.Add("origin", hit.DirectPlayerHit ? "Self" : "Minion/Totem", damage, lost, true, crit, kill);
             e.Add("target", TargetKey(hit.Target, hit.TargetId), damage, lost, true, crit, kill);
             e.Add("source", source, damage, lost, true, crit, kill);
+            if (damage > 0)
+            {
+                if (!e.Inspects.TryGetValue(source, out var inspect)) e.Inspects[source] = inspect = new Inspect();
+                inspect.Add(damage, crit, (int)Math.Floor(hit.Now - e.Start));
+            }
             e.LastClock = st.Clock;
         }
+    }
+
+    // A test starts at the next hit: the running encounter (if any) is closed and a fresh one begins with the test.
+    void StartTest(PlayerState st, double now)
+    {
+        st.Clock = Math.Max(st.Clock, now);
+        if (st.TestSeconds > 0) EndTest(st);
+        Finish(st);
+        st.TestSeconds = st.PendingTest;
+        st.TestEnd = st.Clock + st.PendingTest;
+        st.PendingTest = 0;
+    }
+
+    // Freezes the test encounter as Last with its duration fixed at N seconds, and queues the result for chat.
+    void EndTest(PlayerState st)
+    {
+        if (st.Current is { } test) test.TestEnded = true;
+        Finish(st);
+        if (st.Last is { TestEnded: true } last) st.Announce = TestLine(last);
+        st.TestSeconds = 0;
     }
 
     // "Fireball", "Fireball (ignite)", "minion", "unknown": the skill, with the kind when it is not a plain hit.
@@ -205,6 +280,11 @@ public sealed class CombatStatsMod : IMod, IDisposable
             e.Add("origin", "DoT", damage, lost, false, false, false);
             e.Add("target", TargetKey(tick.Target, tick.TargetId), damage, lost, false, false, tick.KillingBlow);
             e.Add("source", source, damage, lost, false, false, tick.KillingBlow);
+            string ailment = string.IsNullOrEmpty(tick.Source.Kind) ? tick.Type.ToString() : tick.Source.Kind;
+            if (!e.Ailments.TryGetValue(ailment, out var a)) e.Ailments[ailment] = a = new Ailment();
+            a.Damage += damage;
+            a.Lost += lost;
+            a.Ticks++;
             e.LastClock = st.Clock;
         }
     }
@@ -213,8 +293,10 @@ public sealed class CombatStatsMod : IMod, IDisposable
     Encounter Begin(PlayerState st, double now)
     {
         st.Clock = Math.Max(st.Clock, now);
-        if (st.Current is { } old && st.Clock - old.LastClock >= _settings.IdleSeconds) Finish(st);
-        var e = st.Current ??= new Encounter { Start = now };
+        if (st.TestSeconds > 0 && st.Clock >= st.TestEnd) EndTest(st);
+        // A running test is a fixed window: idle time does not split it.
+        if (st.TestSeconds == 0 && st.Current is { } old && st.Clock - old.LastClock >= _settings.IdleSeconds) Finish(st);
+        var e = st.Current ??= new Encounter { Start = now, TestSeconds = st.TestSeconds };
         e.Last = Math.Max(e.Last, now);
         return e;
     }
@@ -231,17 +313,25 @@ public sealed class CombatStatsMod : IMod, IDisposable
         while (e.Window.Count > 0 && e.Window.Peek().At < e.Last - RollingSeconds) e.Window.Dequeue();
     }
 
-    // Per player, from the AreaTick (about 4 a second): advances the clock, ends idle encounters, sends snapshots.
-    Task TickAsync(Player player, double seconds)
+    // Per player, from the AreaTick (about 4 a second): advances the clock, ends tests and idle encounters, sends
+    // snapshots and test results.
+    async Task TickAsync(Player player, double seconds)
     {
-        if (!_states.TryGetValue(player, out var st)) return Task.CompletedTask;
+        if (!_states.TryGetValue(player, out var st)) return;
         string? json = null;
+        string? announce = null;
         lock (_gate)
         {
             st.Clock += seconds;
-            if (st.Current is { } e)
+            if (st.TestSeconds > 0 && st.Clock >= st.TestEnd)
             {
-                if (st.Clock - e.LastClock >= _settings.IdleSeconds)
+                EndTest(st);
+                json = SnapshotJsonLocked(st, false);
+            }
+            if (st.Announce is { } line) { announce = line; st.Announce = null; }
+            if (json is null && st.Current is { } e)
+            {
+                if (st.TestSeconds == 0 && st.Clock - e.LastClock >= _settings.IdleSeconds)
                 {
                     Finish(st);
                     json = SnapshotJsonLocked(st, false);
@@ -253,8 +343,8 @@ public sealed class CombatStatsMod : IMod, IDisposable
                 }
             }
         }
+        if (announce is not null) await player.Commands!.Reply(announce);
         if (json is { } snapshot && _bridge.IsReady(player)) _ = _bridge.SendSnapshotAsync(player, snapshot);
-        return Task.CompletedTask;
     }
 
     static string TargetKey(SpawnedMonster target, uint targetId)
@@ -289,9 +379,12 @@ public sealed class CombatStatsMod : IMod, IDisposable
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
+    // A finished test lasts exactly its N seconds; any other encounter lasts from its first to its last damage.
+    static double DurationOf(Encounter e) => e.TestEnded ? e.TestSeconds : Math.Max(1.0, e.Last - e.Start);
+
     static void WriteEncounter(Utf8JsonWriter w, Encounter e, bool full)
     {
-        double duration = Math.Max(1.0, e.Last - e.Start);
+        double duration = DurationOf(e);
         int windowDivisor = (int)Math.Min(RollingSeconds, duration);
         long windowSum = 0;
         foreach (var (_, amount) in e.Window) windowSum += amount;
@@ -316,6 +409,44 @@ public sealed class CombatStatsMod : IMod, IDisposable
         w.WriteNumber("dotDamage", e.DotDamage);
         w.WriteNumber("dotLost", e.DotLost);
         w.WriteNumber("kills", e.Kills);
+        w.WriteNumber("test", e.TestSeconds);
+
+        w.WriteStartArray("ailments");
+        foreach (var (key, a) in e.Ailments.OrderByDescending(p => p.Value.Damage).ThenBy(p => p.Key, StringComparer.Ordinal))
+        {
+            w.WriteStartObject();
+            w.WriteString("key", key);
+            w.WriteNumber("damage", a.Damage);
+            w.WriteNumber("lost", a.Lost);
+            w.WriteNumber("dps", Round(a.Damage / duration));
+            w.WriteNumber("ticks", a.Ticks);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+
+        // Hit inspector: the top sources that have direct hits (detail for these only, to keep the snapshot small).
+        w.WriteStartArray("inspect");
+        if (e.Groups.TryGetValue("source", out var sources))
+        {
+            var top = sources.OrderByDescending(p => p.Value.Damage).ThenBy(p => p.Key, StringComparer.Ordinal)
+                .Where(p => e.Inspects.ContainsKey(p.Key)).Take(InspectSources);
+            foreach (var (key, _) in top)
+            {
+                var ins = e.Inspects[key];
+                w.WriteStartObject();
+                w.WriteString("key", key);
+                WriteHitStats(w, "normal", ins.Normal);
+                WriteHitStats(w, "crit", ins.Crit);
+                w.WriteNumber("activeSeconds", ins.ActiveSeconds);
+                w.WriteNumber("hitsPerSecond", ins.ActiveSeconds > 0
+                    ? Round((double)(ins.Normal.Count + ins.Crit.Count) / ins.ActiveSeconds) : 0);
+                w.WriteStartArray("histogram");
+                foreach (long count in ins.Histogram) w.WriteNumberValue(count);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+        }
+        w.WriteEndArray();
 
         // Damage per second for the last TimelineSeconds seconds; timelineStart is the encounter second of the first value.
         int first = Math.Max(0, e.Seconds.Count - TimelineSeconds);
@@ -345,6 +476,17 @@ public sealed class CombatStatsMod : IMod, IDisposable
             w.WriteEndArray();
         }
         w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    static void WriteHitStats(Utf8JsonWriter w, string name, HitStats s)
+    {
+        w.WriteStartObject(name);
+        w.WriteNumber("count", s.Count);
+        w.WriteNumber("sum", s.Sum);
+        w.WriteNumber("min", s.Count > 0 ? s.Min : 0);
+        w.WriteNumber("max", s.Max);
+        w.WriteNumber("avg", s.Count > 0 ? Round((double)s.Sum / s.Count) : 0);
         w.WriteEndObject();
     }
 
@@ -383,14 +525,32 @@ public sealed class CombatStatsMod : IMod, IDisposable
     {
         "reset" => ResetAsync(player),
         "export" => ExportAsync(player),
+        "test30" => ArmTestAsync(player, 30),
+        "test60" => ArmTestAsync(player, 60),
         _ => Task.CompletedTask,
     };
+
+    Task ArmTestAsync(Player player, int seconds)
+    {
+        lock (_gate)
+        {
+            StateOf(player).PendingTest = seconds;
+        }
+        return player.Commands!.Reply($"Test armed: {seconds} s starts at your next hit.");
+    }
 
     Task ResetAsync(Player player)
     {
         lock (_gate)
         {
-            if (_states.TryGetValue(player, out var st)) { st.Current = null; st.Last = null; }
+            if (_states.TryGetValue(player, out var st))
+            {
+                st.Current = null;
+                st.Last = null;
+                st.PendingTest = 0;
+                st.TestSeconds = 0;
+                st.Announce = null;
+            }
         }
         return player.Commands!.Reply("DPS tracker reset.");
     }
@@ -428,6 +588,17 @@ public sealed class CombatStatsMod : IMod, IDisposable
             await ExportAsync(player);
             return;
         }
+        if (sub == "test")
+        {
+            string arg = args.Length > 1 ? args[1] : "";
+            if (arg is not ("30" or "60"))
+            {
+                await player.Commands!.Reply("Usage: /dps test 30|60 (a fixed-length test that starts at your next hit)");
+                return;
+            }
+            await ArmTestAsync(player, int.Parse(arg, CultureInfo.InvariantCulture));
+            return;
+        }
         if (sub == "window")
         {
             string action = args.Length > 1 ? args[1].ToLowerInvariant() : "toggle";
@@ -455,9 +626,16 @@ public sealed class CombatStatsMod : IMod, IDisposable
         await player.Commands!.Reply(line);
     }
 
+    static string TestLine(Encounter e)
+    {
+        string crit = e.Hits > 0 ? (100.0 * e.Crits / e.Hits).ToString("0", CultureInfo.InvariantCulture) : "0";
+        return $"Test {e.TestSeconds} s done: DPS {Short(e.Damage / e.TestSeconds)} | hits {e.Hits} crit {crit}% | "
+            + $"{Short(e.Damage)} total | max {Short(e.MaxHit)}";
+    }
+
     static string Summary(Encounter e, bool active)
     {
-        double duration = Math.Max(1.0, e.Last - e.Start);
+        double duration = DurationOf(e);
         long windowSum = 0;
         foreach (var (_, amount) in e.Window) windowSum += amount;
         double rolling = windowSum / Math.Max(1.0, Math.Min(RollingSeconds, duration));

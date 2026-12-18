@@ -1,6 +1,7 @@
 # Combat Stats (`combat-stats`)
 
-A precise damage-per-second tracker for testing damage. The server computes every number and keeps one encounter per
+Combat statistics for testing damage: a precise DPS tracker, a hit inspector, damage over time, a Path of Building
+comparison and fixed-length tests. The server computes every number and keeps one encounter per
 player; the LECE client shows it in a movable DPS meter and an Overlay tab. Built for LocalExile 0.9.1-beta.
 
 ## What it tracks
@@ -19,7 +20,12 @@ player; the LECE client shows it in a movable DPS meter and an Overlay tab. Buil
 
 ## Chat commands
 
+`/combat` is an alias of `/dps`.
+
 - `/dps`: one-line summary of the current encounter, or the last one.
+- `/dps test 30` or `/dps test 60`: arm a fixed-length test. It starts at your next hit dealt and ends exactly 30 or 60
+  seconds later. The test encounter is then frozen (its duration is the fixed length, shown as `test` in the snapshot)
+  and the result (DPS, hits, crit rate, total, max hit) is printed in chat.
 - `/dps reset`: forget the current and last encounter.
 - `/dps export`: write the current (or last) encounter as indented JSON and print the file path. Files go to
   `Mods/Binaries/combat-stats/exports/`. That folder is inside the mod's own folder, so a mod update replaces it; copy
@@ -41,13 +47,24 @@ Chat commands work without LECE, except `window`.
   - **Collapse**: use the window's own arrow in the title bar. The title shows the live DPS (e.g. "DPS 12.4k") while
     collapsed. The collapsed state is saved in the client's user settings.
   - Show or hide: `/dps window`, or the "Show DPS meter" checkbox in the DPS tab.
-- **DPS tab** in the Overlay mod's Mod-Tab hub (group MODS):
-  - Buttons: Reset and Export (same as `/dps reset` and `/dps export`), and a Current / Last encounter selector.
+- **Combat Stats tab** in the Overlay mod's Mod-Tab hub (group MODS), with a tab bar:
+  - **Dealt** (the tab shown now):
+    - Buttons: Reset and Export (same as `/dps reset` and `/dps export`), Test 30 s and Test 60 s (same as
+      `/dps test 30|60`), and a Current / Last encounter selector.
   - Header: DPS, 5 s DPS, total damage, life + ES removed, duration, hits, crit rate, max hit, kills.
   - A damage-per-second line plot over the encounter (last 300 s).
   - A stacked bar of the damage type shares.
   - Sortable tables (click a column header): Sources (always open), then collapsible By damage type, By kind, By origin
     and By target. Columns: Name, Damage, DPS, % share, Hits, Crit %, Avg hit, Max hit.
+  - **Hit inspector**: click a source name in the Sources table. It shows normal and crit hits apart (count, average,
+    min, max), hits per second while the source was hitting (hits divided by the seconds that had a hit of that source),
+    and a histogram of hit sizes with one bar per doubling (1, 2, 4 ... 32k and up). Detail is sent for the top 8 sources.
+  - **Path of Building comparison** (under the inspector): type PoB's average hit, cast or attack rate, crit chance (%)
+    and total DPS for the source. Each is shown with the measured value and the difference in %: green within 2%,
+    yellow within 10%, red beyond. Measured: average hit = hit sum over hit count; rate = hits per second while active;
+    crit chance = crits over hits; DPS = the source's DPS. The numbers are saved per source name in the client settings.
+  - **Damage over time**: a table per ailment (ignite, bleed, poison, or the damage type) with damage, DPS and ticks.
+- **Taken** and **Recovery** tabs: placeholders ("Coming soon") for now.
 - Without the Overlay mod the DPS tab is not shown; the meter still works.
 
 ## Snapshot
@@ -56,10 +73,14 @@ The server sends a snapshot over the `combat-stats` channel every 500 ms while a
 ends. The JSON has `active`, `idleSeconds`, `rollingSeconds`, `current` and `last` (encounter objects with `damage`,
 `lost`, `dps`, `lostDps`, `rollingDps`, `duration`, `hits`, `crits`, `critRate`, `avgHit`, `avgCrit`, `maxHit`,
 `dotTicks`, `dotDamage`, `kills`, `timelineStart` (encounter second of the first value), `timeline` (damage per second,
-last 300 values) and `groups`). Each group is a list of rows with `key`, `damage`, `lost`, `dps`, `hits`, `crits`,
+last 300 values), `test` (N for a test encounter, else 0), `ailments` (`key`, `damage`, `lost`, `dps`, `ticks`) and
+`groups`). `inspect` holds the hit inspector for the top 8 sources with direct hits: `key`, `normal` and `crit` (each
+`count`, `sum`, `min`, `max`, `avg`), `activeSeconds`, `hitsPerSecond` and `histogram` (16 counts, bucket i = hits from
+2^i to 2^(i+1) - 1, the last bucket takes the rest). Each group is a list of rows with `key`, `damage`, `lost`, `dps`, `hits`, `crits`,
 `maxHit`, `kills`; `source` rows also have `mainType`.
 
-The client sends `DpsCommand` (`reset` or `export`) and the server sends `DpsMeterCommand` (`toggle`, `show`, `hide`).
+The client sends `CombatCommand` (`reset`, `export`, `test30` or `test60`) and the server sends `CombatMeterCommand`
+(`toggle`, `show`, `hide`).
 
 ## Settings (`settings.json`)
 
@@ -70,4 +91,7 @@ The meter's show and lock state is a client setting (saved in the LECE user sett
 
 ## Versions
 
-LocalExile 0.9.1-beta. Version 1.1.0 (meter window, fuller DPS tab, `source` breakdown with main type, timeline).
+LocalExile 0.9.1-beta. Version 2.0.0: renamed from DPS Tracker (`dps-tracker`). Adds fixed-length tests
+(`/dps test`), the hit inspector, damage over time per ailment, the Path of Building comparison and the Dealt, Taken
+and Recovery tab bar. Version 1.1.0 added the meter window, the fuller DPS tab, the `source` breakdown with main type
+and the timeline.
