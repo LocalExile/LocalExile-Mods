@@ -124,14 +124,38 @@ public sealed class DamageNumbersClientMod : IClientMod
             _scale = (float)Math.Clamp(batch.Scale, 0.25, 3.0);
             _options = batch.Display ?? DisplayOptions.Defaults;
             if (!string.IsNullOrEmpty(batch.Font)) _wantedFont = batch.Font;
-            bool simple = SimpleLayout.IsSimple(_options);
+            // A batch holds a quarter second of hits. Replay them as far apart as they landed (from the hit's game time),
+            // so the feed shows separate hits instead of one merged line per batch.
+            double first = double.MaxValue;
+            foreach (DamageNumber n in batch.Numbers) if (n.At > 0) first = Math.Min(first, n.At);
             foreach (DamageNumber n in batch.Numbers)
             {
-                if (simple) SimpleLayout.Add(_floaters, n, now);
-                else RollingLayout.Fold(_entries, _options, n, now);
+                long delay = n.At > 0 ? (long)Math.Clamp((n.At - first) * 1000, 0, MaxReplayDelayMs) : 0;
+                _queue.Add((now + delay, n));
             }
-            while (_entries.Count > RollingLayout.MaxEntries) _entries.RemoveAt(0);
+            ReleaseDue(now);
         }
+    }
+
+    const long MaxReplayDelayMs = 500;
+    readonly List<(long Due, DamageNumber Number)> _queue = [];
+
+    // Under _gate: hands the numbers whose time has come to the layout.
+    void ReleaseDue(long now)
+    {
+        if (_queue.Count == 0) return;
+        bool simple = SimpleLayout.IsSimple(_options);
+        _queue.Sort(static (a, b) => a.Due.CompareTo(b.Due));
+        int released = 0;
+        foreach (var (due, n) in _queue)
+        {
+            if (due > now) break;
+            if (simple) SimpleLayout.Add(_floaters, n, now);
+            else RollingLayout.Fold(_entries, _options, n, now);
+            released++;
+        }
+        _queue.RemoveRange(0, released);
+        while (_entries.Count > RollingLayout.MaxEntries) _entries.RemoveAt(0);
     }
 
     void Draw(IOverlayDraw ui)
@@ -177,6 +201,7 @@ public sealed class DamageNumbersClientMod : IClientMod
 
         lock (_gate)
         {
+            ReleaseDue(now);
             if (_entries.Count == 0 && _floaters.Count == 0) return;
             DisplayOptions o = _options;
             float unit = baseScale * _scale;

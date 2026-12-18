@@ -16,7 +16,7 @@ public static class DamageNumbersProtocol
 /// <see cref="Killing"/> is set on the killing blow or tick. <see cref="Pool"/> is the target's maximum life plus maximum
 /// energy shield (0 when unknown).</summary>
 public sealed record DamageNumber(uint TargetId, int Amount, int Type, bool Crit, bool Dot, bool Minion, bool Killing,
-    long Pool);
+    long Pool, double At = 0);
 
 /// <summary>How the client draws the numbers, from the server's settings (settings.json). Each part has its own flag.
 /// <see cref="Style"/> is <c>rolling</c> (a hit feed and one running total per monster) or <c>simple</c> (one number per

@@ -128,7 +128,7 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         var state = _states.GetOrAdd(hit.Player, static _ => new State());
         lock (state.Gate)
             state.Pending.Add(new DamageNumber(hit.TargetId, hit.Damage, type, hit.Critical, false, minion, hit.KillingBlow,
-                PoolOf(hit.Target)));
+                PoolOf(hit.Target), hit.Now));
     }
 
     // Under the combat lock: sums ticks per (target, type); the sum is sent at most every DotIntervalMs, or at once on a killing tick.
