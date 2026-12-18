@@ -3,7 +3,7 @@
   "name": "Target Dummy",
   "description": "A Target Dummy for consistent damage testing: spawn the game's Target Dummy with fixed defences (plain, map boss, or a pinnacle boss's own defences) that never moves or attacks, immortal or mortal. /dummy info reports the damage it took and the damage the hit reports did not explain.",
   "author": "talarys",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "compatibleClientVersions": [
     "0.7.2-beta",
     "0.7.3-beta",

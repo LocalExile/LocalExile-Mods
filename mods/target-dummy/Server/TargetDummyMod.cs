@@ -148,7 +148,9 @@ public sealed class TargetDummyMod : IMod, IDisposable
     {
         m.Aggro = false;
         m.ScriptHeld = true;
-        m.BusyUntil = double.PositiveInfinity;
+        // Busy for ever, but finite: minions and totems skip a script-held monster whose busy time is infinite
+        // (a netted beast), and the dummy must stay a target for them.
+        m.BusyUntil = double.MaxValue;
         m.LastTarget = null;
         var at = m.Walk.Position(now);
         m.Walk.Order(at.X, at.Y, now);
