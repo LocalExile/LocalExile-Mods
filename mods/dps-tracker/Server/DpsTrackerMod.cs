@@ -21,6 +21,9 @@ public sealed class DpsTrackerMod : IMod, IDisposable
     const double RollingSeconds = 5;
     const double SendIntervalSeconds = 0.5;
     const int TimelineSeconds = 300;
+    // Rows per group in the live snapshot; the rest are summed into one "Other" row. The live snapshot must stay
+    // well under the 64 KB a client mod message can carry (a map's "target" group alone grows with every monster hit).
+    const int LiveGroupRows = 15;
     const string Usage = "/dps [reset|export|window [toggle|on|off]] (DPS summary; reset starts over; export writes JSON; window shows or hides the client meter)";
 
     sealed class Bucket
@@ -276,16 +279,16 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             w.WriteBoolean("active", st.Current is not null);
             w.WriteNumber("idleSeconds", _settings.IdleSeconds);
             w.WriteNumber("rollingSeconds", RollingSeconds);
-            if (st.Current is { } cur) { w.WritePropertyName("current"); WriteEncounter(w, cur); }
+            if (st.Current is { } cur) { w.WritePropertyName("current"); WriteEncounter(w, cur, full: indented); }
             else { w.WriteNull("current"); }
-            if (st.Last is { } last) { w.WritePropertyName("last"); WriteEncounter(w, last); }
+            if (st.Last is { } last) { w.WritePropertyName("last"); WriteEncounter(w, last, full: indented); }
             else { w.WriteNull("last"); }
             w.WriteEndObject();
         }
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    static void WriteEncounter(Utf8JsonWriter w, Encounter e)
+    static void WriteEncounter(Utf8JsonWriter w, Encounter e, bool full)
     {
         double duration = Math.Max(1.0, e.Last - e.Start);
         int windowDivisor = (int)Math.Min(RollingSeconds, duration);
@@ -324,23 +327,38 @@ public sealed class DpsTrackerMod : IMod, IDisposable
         foreach (var (group, map) in e.Groups)
         {
             w.WriteStartArray(group);
-            foreach (var (key, b) in map.OrderByDescending(p => p.Value.Damage).ThenBy(p => p.Key, StringComparer.Ordinal))
+            var rows = map.OrderByDescending(p => p.Value.Damage).ThenBy(p => p.Key, StringComparer.Ordinal).ToList();
+            int shown = full || rows.Count <= LiveGroupRows ? rows.Count : LiveGroupRows - 1;
+            for (int i = 0; i < shown; i++)
+                WriteRow(w, e, group, rows[i].Key, rows[i].Value, duration);
+            if (shown < rows.Count)
             {
-                w.WriteStartObject();
-                w.WriteString("key", key);
-                if (group == "source") w.WriteString("mainType", MainType(e, key));
-                w.WriteNumber("damage", b.Damage);
-                w.WriteNumber("lost", b.Lost);
-                w.WriteNumber("dps", Round(b.Damage / duration));
-                w.WriteNumber("hits", b.Hits);
-                w.WriteNumber("crits", b.Crits);
-                w.WriteNumber("maxHit", b.MaxHit);
-                w.WriteNumber("kills", b.Kills);
-                w.WriteEndObject();
+                var rest = new Bucket();
+                foreach (var (_, b) in rows.Skip(shown))
+                {
+                    rest.Damage += b.Damage; rest.Lost += b.Lost; rest.Hits += b.Hits; rest.Crits += b.Crits;
+                    rest.Kills += b.Kills; rest.MaxHit = Math.Max(rest.MaxHit, b.MaxHit);
+                }
+                WriteRow(w, e, group, $"Other ({rows.Count - shown})", rest, duration);
             }
             w.WriteEndArray();
         }
         w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    static void WriteRow(Utf8JsonWriter w, Encounter e, string group, string key, Bucket b, double duration)
+    {
+        w.WriteStartObject();
+        w.WriteString("key", key);
+        if (group == "source") w.WriteString("mainType", MainType(e, key));
+        w.WriteNumber("damage", b.Damage);
+        w.WriteNumber("lost", b.Lost);
+        w.WriteNumber("dps", Round(b.Damage / duration));
+        w.WriteNumber("hits", b.Hits);
+        w.WriteNumber("crits", b.Crits);
+        w.WriteNumber("maxHit", b.MaxHit);
+        w.WriteNumber("kills", b.Kills);
         w.WriteEndObject();
     }
 

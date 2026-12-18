@@ -16,6 +16,7 @@ namespace LocalExile.Mods.DpsTracker;
 internal sealed class NativeBridgeProtocol
 {
     public const byte HostRulesetId = 0xA0;
+    const int MaxSnapshotBytes = 48 * 1024;
     public const uint EnvelopeMagic = 0x4E4D4F44; // "NMOD"
     public const ushort ProtocolVersion = 1;
     public const string SystemChannel = "__host";
@@ -88,6 +89,8 @@ internal sealed class NativeBridgeProtocol
             w.WriteString("Json", snapshotJson);
             w.WriteEndObject();
         }
+        // A client mod message carries at most 64 KB and a larger one crashes the game client: never send one near it.
+        if (buffer.WrittenCount > MaxSnapshotBytes) return Task.CompletedTask;
         return SendEnvelopeAsync(player, ModChannel, DpsProtocol.SnapshotType,
             Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 dps-tracker snapshot");
     }
