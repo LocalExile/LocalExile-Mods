@@ -48,7 +48,8 @@ public sealed record AscDecision(string Code, AscState? State = null, AscPay Pay
 public static class AscRules
 {
     /// <summary>Latches the conditions seen now and raises the points earned (never lowers them). Returns the new state
-    /// and which messages to send (<see cref="AscState.Announced"/> bits newly set).</summary>
+    /// and which messages are due (<see cref="AscState.Announced"/> bits not yet set). The bits are left unset: only the
+    /// caller that really sends the messages marks them (<see cref="MarkAnnounced"/>).</summary>
     public static (AscState State, int Announce) Recompute(AscDefinitions defs, AscState state, AscProgress progress,
         DateTimeOffset now)
     {
@@ -65,9 +66,12 @@ public static class AscRules
         if (next.AtlasCompleteAt is not null && (next.Announced & AscState.AnnouncedUnlock) == 0) announce |= AscState.AnnouncedUnlock;
         if (next.Voidstones4At is not null && defs.Points.Voidstones > 0 && (next.Announced & AscState.AnnouncedVoidstones) == 0)
             announce |= AscState.AnnouncedVoidstones;
-        if (announce != 0) next = next with { Announced = next.Announced | announce };
         return (next, announce);
     }
+
+    /// <summary>Records that the messages in <paramref name="announce"/> were sent.</summary>
+    public static AscState MarkAnnounced(AscState state, int announce) =>
+        announce == 0 ? state : state with { Announced = state.Announced | announce };
 
     /// <summary>Points to spend: the most earned, within the current cap.</summary>
     public static int Earned(AscDefinitions defs, AscState state) => Math.Clamp(state.EarnedHigh, 0, defs.Points.Max);

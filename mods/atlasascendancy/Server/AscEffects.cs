@@ -81,15 +81,17 @@ internal sealed class AscEffects
             (mods, removed) = RemoveStats(mods, effect.Remove);
             if (removed > 0) notes.Add($"removed {removed} modifier stat(s)");
         }
+        // A unique map keeps its fixed modifiers.
         foreach (var effect in Effects(nodes, AscEffectKind.ExtraMapMod))
         {
+            if (slot.Rarity == ItemRarity.Unique) break;
             int added;
             (mods, added) = AddRandomMods(player, opening, slot, mods, effect.Value);
             if (added > 0) notes.Add($"added {added} modifier(s)");
         }
         foreach (var effect in Effects(nodes, AscEffectKind.PerCorruptedImplicit))
         {
-            int implicits = slot.Corrupted ? slot.Mods.Count(m => m.Section == ModSection.Implicit) : 0;
+            int implicits = slot.Corrupted ? slot.Mods.Count(IsCorruptionImplicit) : 0;
             if (implicits == 0) continue;
             AddStats(effect.Stats, implicits);
             notes.Add($"{implicits} corrupted implicit(s)");
@@ -100,9 +102,11 @@ internal sealed class AscEffects
             AddStats(effect.Stats, 1);
             notes.Add($"{mods.ExplicitMods.Count} explicit modifiers");
         }
+        IReadOnlyList<int>? consume = null;
         foreach (var effect in Effects(nodes, AscEffectKind.KeepMap))
         {
-            if (!KeepMap(request, opening, mapIndex, slot, effect.Value, ref mods)) continue;
+            if (KeepMap(request, opening, mapIndex, slot, effect.Value, ref mods) is not { } kept) continue;
+            consume = kept;
             notes.Add("map kept");
             break;
         }
@@ -110,13 +114,19 @@ internal sealed class AscEffects
         var content = opening.ContentData?.ToDictionary() ?? new Dictionary<string, string>(StringComparer.Ordinal);
         content[NodesKey] = string.Join('|', nodes.Select(n => n.Id));
         content[StatsKey] = FormatStats(stats);
+        // Everything is computed: change the request last, all of it or nothing.
         request.Opening = opening with { Mods = mods, ContentData = content };
+        if (consume is not null) request.ConsumeSlots = consume;
         _mod.Log($"{AscService.Who(player)}: {nodes[0].Ascendancy.Key} on {opening.Area.Id}: {nodes.Count} node(s), " +
             $"stats [{content[StatsKey]}]{(notes.Count > 0 ? ", " + string.Join(", ", notes) : "")}");
     }
 
     static IEnumerable<AscEffect> Effects(IReadOnlyList<AscNode> nodes, AscEffectKind kind) =>
         nodes.Select(n => n.Effect).OfType<AscEffect>().Where(e => e.Kind == kind);
+
+    /// <summary>An implicit a Vaal Orb gave (Mods.dat GenerationType 5), not one the map came with (influence, blight).</summary>
+    static bool IsCorruptionImplicit(ItemMod mod) => mod.Section == ModSection.Implicit
+        && global::Program.Items.Mods.ByHash(mod.Hash)?.GenerationType == ItemRolls.CorruptedImplicit;
 
     /// <summary>GameHooks.MapAtlas: adds the stats the opener's nodes gave the run. Pure (it runs for the area stats and
     /// again for the shown stats).</summary>
@@ -219,22 +229,24 @@ internal sealed class AscEffects
     static bool IsRegularMapArea(ushort hash16) => AtlasProgress.Maps.Any(n =>
         n.IsNormalMap && !n.RequiresSpecificItem && !n.IsNightmareMap && !n.IsUniqueMap && n.AreaHashes.Contains(hash16));
 
-    /// <summary>Rolls the chance not to consume the map: only a lone regular, non-unique map with nothing attached.
-    /// The device would make an unidentified map's run unidentified only for a consumed map, so a kept one gets that
-    /// here.</summary>
-    static bool KeepMap(MapOpening request, MapDevice.Opening opening, int mapIndex, MapDevice.Slot slot, int chance, ref MapMods mods)
+    /// <summary>Rolls the chance not to consume the map: only a lone regular, non-unique map with nothing attached (no
+    /// implicit, enchantment or other non-explicit modifier: influence, blight, corruption). Returns the slots to consume
+    /// without the map, or null. The device would make an unidentified map's run unidentified only for a consumed map, so
+    /// a kept one gets that here.</summary>
+    static IReadOnlyList<int>? KeepMap(MapOpening request, MapDevice.Opening opening, int mapIndex, MapDevice.Slot slot, int chance, ref MapMods mods)
     {
         if (request.Slots.Count(s => s.IsMap) != 1
             || !slot.BaseId.StartsWith(RegularMapBase, StringComparison.Ordinal)
             || slot.Rarity == ItemRarity.Unique
             || slot.SourceItem?.ContentData is { Count: > 0 }
+            || slot.Mods.Any(m => m.Section != ModSection.Explicit)
             || !IsRegularMapArea(opening.Area.Hash16))
-            return false;
+            return null;
         var consume = request.ConsumeSlots ?? Enumerable.Range(0, request.Slots.Count).ToList();
-        if (!consume.Contains(mapIndex)) return false;
-        if (global::Game.AreaRng(request.Player).Next(100) >= chance) return false;
+        if (!consume.Contains(mapIndex)) return null;
+        if (global::Game.AreaRng(request.Player).Next(100) >= chance) return null;
 
-        request.ConsumeSlots = consume.Where(i => i != mapIndex).ToList();
+        var kept = consume.Where(i => i != mapIndex).ToList();
         if (!slot.Identified && mods.Get(Stat.MapIsUnidentified) == 0)
             mods = mods.WithFragmentStats(new Dictionary<uint, int>
             {
@@ -242,6 +254,6 @@ internal sealed class AscEffects
                 [Stat.MapUnscaledItemDropQuantityPlusPct] =
                     mods.Fragments.GetValueOrDefault(Stat.MapUnscaledItemDropQuantityPlusPct) + UnidentifiedMapQuantity,
             });
-        return true;
+        return kept;
     }
 }

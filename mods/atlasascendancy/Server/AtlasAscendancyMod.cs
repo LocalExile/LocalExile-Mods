@@ -33,11 +33,18 @@ public sealed class AtlasAscendancyMod : IMod, IDisposable
         mod.Log($"{defs.Ascendancies.Count} ascendancies ({string.Join(", ", defs.Ascendancies.Select(a => a.Key))}), " +
             $"definitions {defs.Hash[..12]}, free respec {settings.FreeRespec}, Orb of Unmaking {AscService.OrbOfUnmaking}");
 
+        // Players already online: their points are checked on their next frame (flagged before the tick binds).
+        foreach (var player in global::Program.InGame.Keys.ToList())
+            Interlocked.Exchange(ref _pending.GetOrCreateValue(player).Pending, 1);
+
         _subscriptions.Add(GameEvents.ClientReady.Add(owner, player => Refresh(player, "entering an area")));
         _subscriptions.Add(GameEvents.MapCompleted.Add(owner, player => Refresh(player, "map completed")));
         _subscriptions.Add(GameEvents.MapDeviceOpened.Add(owner, player => Refresh(player, "map device")));
-        _subscriptions.Add(GameEvents.AreaTick.Add(owner, _ => (ticking, _) =>
-            ConsumePending(ticking) ? Refresh(ticking, "mod load") : Task.CompletedTask));
+        // Bound per area entry: work only for a player still flagged; everyone else gets no per-frame call.
+        _subscriptions.Add(GameEvents.AreaTick.Add(owner, entering =>
+            _pending.TryGetValue(entering, out var flag) && Volatile.Read(ref flag.Pending) != 0
+                ? (ticking, _) => ConsumePending(ticking) ? Refresh(ticking, "mod load") : Task.CompletedTask
+                : null));
         _subscriptions.Add(GameEvents.Command(owner, AscCommands.Name, AscCommands.Usage, (player, args) =>
             Active ? AscCommands.RunAsync(_service, player, args) : Task.CompletedTask));
         // The effects: fixed when a Map opens (the opener's nodes), added to that run's Atlas stats when it loads.
@@ -55,10 +62,6 @@ public sealed class AtlasAscendancyMod : IMod, IDisposable
             }
         }));
         _subscriptions.Add(GameHooks.MapAtlas.Add(owner, AscEffects.OnMapAtlas));
-
-        // Players already online: their points are checked on their next tick.
-        foreach (var player in global::Program.InGame.Keys.ToList())
-            Interlocked.Exchange(ref _pending.GetOrCreateValue(player).Pending, 1);
     }
 
     bool Active => !_disposed && _mod.Lifetime.IsActive;

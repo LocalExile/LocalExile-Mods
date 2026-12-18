@@ -273,9 +273,13 @@ public sealed class AscDefinitions
             var other => throw new FormatException($"{where}: unknown kind '{other}'"),
         };
         var stats = StatsOf(e.Stats, $"{where}: stats");
-        var remove = (e.Remove ?? []).Select(r => r.Trim()).Where(r => r.Length > 0).Distinct(StringComparer.Ordinal).ToList();
-        foreach (string name in remove)
-            if (!IsStatName(name)) throw new FormatException($"{where}: '{name}' is not a stat name");
+        var remove = new List<string>();
+        foreach (string? entry in e.Remove ?? [])
+        {
+            string name = entry?.Trim() ?? "";
+            if (!IsStatName(name)) throw new FormatException($"{where}: remove: '{entry}' is not a stat name");
+            if (!remove.Contains(name, StringComparer.Ordinal)) remove.Add(name);
+        }
         bool ok = kind switch
         {
             AscEffectKind.RemoveMapStats => remove.Count > 0 && stats.Count == 0 && e.Value == 0,

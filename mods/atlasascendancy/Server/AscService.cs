@@ -19,6 +19,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
 {
     public static readonly uint OrbOfUnmaking = ItemCatalog.ComputeHash32(CurrencyEffects.OrbOfUnmaking);
     static readonly string EmptyJson = AscStore.Write(AscState.Empty);
+    int _warnedNoMaps;
 
     public AscDefinitions Definitions => defs;
     public AscSettings Settings => settings;
@@ -73,7 +74,8 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         int voidstones = Voidstones(player);
         if (!read.Writable || global::Game.HardcoreProgressBlocked(player)) return (read, json, read.State, 0, done, total, voidstones);
 
-        if (total == 0) mod.Log("no regular Atlas maps in the data: the Atlas can never be complete");
+        if (total == 0 && Interlocked.Exchange(ref _warnedNoMaps, 1) == 0)
+            mod.Log("no regular Atlas maps in the data: the Atlas can never be complete");
         var progress = new AscProgress(AtlasComplete: total > 0 && done >= total, Voidstones4: voidstones >= 4);
         var (state, announce) = AscRules.Recompute(defs, read.State, progress, DateTimeOffset.UtcNow);
         return (read, json, state, announce, done, total, voidstones);
@@ -89,7 +91,8 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
             throw new InvalidOperationException("Atlas Ascendancy state changed during the request");
     }
 
-    /// <summary>Recomputes the points (area entry, map completed, mod load) and announces new ones.</summary>
+    /// <summary>Recomputes the points (area entry, map completed, mod load, before a chat command) and announces new ones.
+    /// A message is marked sent only here, and only while it can be sent; otherwise it stays due for the next refresh.</summary>
     public async Task RefreshAsync(Player player, string reason)
     {
         if (!mod.Lifetime.IsActive || !HasAtlas(player)) return;
@@ -101,8 +104,10 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
             {
                 var snap = Snapshot(player);
                 if (!snap.Read.Writable) return (0, snap.State);
-                Write(player, snap.Json, snap.State);
-                return (snap.Announce, snap.State);
+                int send = mod.Lifetime.IsActive && CanSend(player) ? snap.Announce : 0;
+                var next = AscRules.MarkAnnounced(snap.State, send);
+                Write(player, snap.Json, next);
+                return (send, next);
             });
         }
         catch (InvalidOperationException ex)
@@ -110,10 +115,25 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
             mod.Log($"{Who(player)}: refresh ({reason}) skipped: {ex.Message}");
             return;
         }
-        if (announce == 0 || !mod.Lifetime.IsActive || !CanSend(player)) return;
+        if (announce == 0) return;
         mod.Log($"{Who(player)}: earned {AscRules.Earned(defs, state)} point(s) ({reason}), announced {announce}");
         foreach (var line in AscText.Announcements(defs, state, announce))
             await AscText.Tell(player, line);
+    }
+
+    /// <summary>The status after a request, or a bare one from <paramref name="state"/> when reading it fails (the request
+    /// itself is done: its reply must still come).</summary>
+    AscView ViewAfter(Player player, AscState state)
+    {
+        try
+        {
+            return View(player);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            mod.Log($"{Who(player)}: status after the request failed: {ex.Message}");
+            return new AscView(AscReadStatus.Ok, 0, 0, 0, AscRules.Earned(defs, state), -1, false, null, state);
+        }
     }
 
     /// <summary>The player's status, recomputing (and saving) the points first.</summary>
@@ -144,7 +164,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         catch (InvalidOperationException ex)
         {
             mod.Log($"{Who(player)}: {request.Kind} '{request.Target}' failed: {ex.Message}");
-            return new AscOutcome(AscCode.Internal, null, AscState.Empty, View(player));
+            return new AscOutcome(AscCode.Internal, null, AscState.Empty, ViewAfter(player, AscState.Empty));
         }
 
         // Orbs are paid through the game's payment (inventory, then stash), which runs our check and write as its commit.
@@ -160,18 +180,24 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
                     var (again, _) = DecideAndCommit(player, request, payOrbs: true);
                     if (again is { Code: AscCode.Ok, Pay: AscPay.Orbs } && again.Price == decision.Price) { paid = again; return true; }
                     refusal = again.Code == AscCode.Ok ? AscCode.Internal : again.Code;
+                    paid = null;
                     return false;
                 }, $"atlasasc {request.Kind} {decision.Ascendancy?.Key}");
             }
             catch (InvalidOperationException ex)
             {
-                // The commit refused (its code is kept) or failed to write.
-                if (refusal is null) mod.Log($"{Who(player)}: orb payment failed: {ex.Message}");
-                refusal ??= AscCode.Internal;
-                ok = false;
+                // The commit refused (its code is kept) or failed to write; or the payment was saved and only telling the
+                // client failed afterwards (ObjectDisposedException is one): then the new state is what is saved.
+                ok = paid is not null && SavedIs(player, paid.State!);
+                if (!ok)
+                {
+                    if (refusal is null) mod.Log($"{Who(player)}: orb payment failed: {ex.Message}");
+                    refusal ??= AscCode.Internal;
+                }
+                else mod.Log($"{Who(player)}: orb payment saved, then: {ex.Message}");
             }
             if (!ok || paid is null)
-                return new AscOutcome(refusal ?? AscCode.NotEnoughCurrency, decision, before, View(player));
+                return new AscOutcome(refusal ?? AscCode.NotEnoughCurrency, decision, before, ViewAfter(player, before));
             decision = paid;
         }
 
@@ -192,7 +218,20 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
                 }
             }
         }
-        return new AscOutcome(decision.Code, decision, before, View(player));
+        return new AscOutcome(decision.Code, decision, before, ViewAfter(player, decision.State ?? before));
+    }
+
+    /// <summary>Whether the saved state is <paramref name="state"/> (a request's result really was saved).</summary>
+    static bool SavedIs(Player player, AscState state)
+    {
+        try
+        {
+            return DataOf(player).Get(AscStore.Key) == AscStore.Write(state);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Inside a transaction: recompute, decide, pay respec points or gold, write. With <paramref name="payOrbs"/>
@@ -210,6 +249,8 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         int active = global::Game.AtlasActivePreset(player);
         var resolved = request.Preset < 0 ? request with { Preset = active } : request;
         var world = WorldOf(player, resolved.Preset);
+        // Paying orbs: the game's payment checked and already took them before this commit runs, so count them as held.
+        if (payOrbs) world = world with { Orbs = world.Orbs + defs.Costs.SwitchOrbs };
         var decision = AscRules.Decide(defs, snap.State, resolved, world);
 
         if (!decision.Changes)
