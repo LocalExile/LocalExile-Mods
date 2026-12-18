@@ -511,7 +511,19 @@ public sealed class CombatStatsMod : IMod, IDisposable
         }
     }
 
+    // The bridge refuses snapshots near the 64 KB a client mod message can carry. A long fight with a long previous one can
+    // pass that, so the live snapshot then leaves out the previous fight rather than not updating at all.
+    const int LiveSnapshotBudget = 36 * 1024;
+
     string SnapshotJsonLocked(PlayerState st, bool indented)
+    {
+        string json = SnapshotJsonLocked(st, indented, includeLast: true);
+        if (!indented && st.Current is not null && json.Length > LiveSnapshotBudget)
+            json = SnapshotJsonLocked(st, indented, includeLast: false);
+        return json;
+    }
+
+    string SnapshotJsonLocked(PlayerState st, bool indented, bool includeLast)
     {
         var buffer = new System.Buffers.ArrayBufferWriter<byte>(2048);
         using (var w = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = indented }))
@@ -522,7 +534,7 @@ public sealed class CombatStatsMod : IMod, IDisposable
             w.WriteNumber("rollingSeconds", RollingSeconds);
             if (st.Current is { } cur) { w.WritePropertyName("current"); WriteEncounter(w, cur, full: indented); }
             else { w.WriteNull("current"); }
-            if (st.Last is { } last) { w.WritePropertyName("last"); WriteEncounter(w, last, full: indented); }
+            if (includeLast && st.Last is { } last) { w.WritePropertyName("last"); WriteEncounter(w, last, full: indented); }
             else { w.WriteNull("last"); }
             w.WriteEndObject();
         }
