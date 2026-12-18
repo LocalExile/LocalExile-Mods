@@ -127,8 +127,17 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             if (damage - typed > 0) e.Add("type", "Untyped", damage - typed, 0, false, false, false);
             e.Add("origin", hit.DirectPlayerHit ? "Self" : "Minion/Totem", damage, lost, true, crit, kill);
             e.Add("target", TargetKey(hit.Target, hit.TargetId), damage, lost, true, crit, kill);
+            e.Add("source", SourceKey(hit.Source), damage, lost, true, crit, kill);
             e.LastClock = st.Clock;
         }
+    }
+
+    // "Fireball", "Fireball (ignite)", "minion", "unknown": the skill, with the kind when it is not a plain hit.
+    static string SourceKey(DamageSource source)
+    {
+        string kind = string.IsNullOrEmpty(source.Kind) ? "unknown" : source.Kind;
+        if (string.IsNullOrEmpty(source.Skill)) return kind;
+        return kind == "hit" ? source.Skill : $"{source.Skill} ({kind})";
     }
 
     static void AddType(Encounter e, string name, int amount, ref long typed)
@@ -162,6 +171,7 @@ public sealed class DpsTrackerMod : IMod, IDisposable
             e.Add("type", tick.Type.ToString(), damage, 0, false, false, false);
             e.Add("origin", "DoT", damage, lost, false, false, false);
             e.Add("target", TargetKey(tick.Target, tick.TargetId), damage, lost, false, false, tick.KillingBlow);
+            e.Add("source", SourceKey(tick.Source), damage, lost, false, false, tick.KillingBlow);
             e.LastClock = st.Clock;
         }
     }

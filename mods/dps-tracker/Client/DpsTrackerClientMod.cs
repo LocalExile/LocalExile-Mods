@@ -14,7 +14,7 @@ public sealed class DpsTrackerClientMod : IClientMod
 {
     const string TabId = "dps-tracker.tab";
     const string HudId = "dps-tracker.hud";
-    static readonly string[] Groups = ["kind", "type", "origin", "target"];
+    static readonly string[] Groups = ["source", "kind", "type", "origin", "target"];
 
     readonly object _gate = new();
     JsonDocument? _doc;

@@ -1,0 +1,15 @@
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\dps-tracker\server\mod.json
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\dps-tracker\server\settings.json
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\dps-tracker\server\dps-tracker.dll
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\out\dps-tracker\server\dps-tracker.pdb
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.csproj.AssemblyReference.cache
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.AssemblyInfoInputs.cache
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.AssemblyInfo.cs
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.csproj.CoreCompileInputs.cache
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.sourcelink.json
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-trac.DADA7063.Up2Date
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.dll
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\refint\dps-tracker.dll
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\dps-tracker.pdb
+C:\Users\talarys\AppData\Local\Temp\claude\s\842950739991\scratchpad\mods-wt\dps-tracker\mods\dps-tracker\Server\obj\Debug\ref\dps-tracker.dll
