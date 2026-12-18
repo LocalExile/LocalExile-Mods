@@ -13,8 +13,8 @@ public sealed class DamageNumbersClientSettings
 /// <summary>
 /// LECE client plugin for <c>damage-numbers</c>: the glue. It takes each batch from the server, keeps the numbers in the
 /// style the batch asks for (<see cref="RollingLayout"/> or <see cref="SimpleLayout"/>) and draws them every frame, also
-/// while the overlay is hidden. The parts (<see cref="NumberStyle"/>, <see cref="Stamps"/>, <see cref="KillBursts"/>) are
-/// switched by the display options.
+/// while the overlay is hidden. The parts (<see cref="NumberStyle"/>, the feed and totals of <see cref="RollingLayout"/>)
+/// are switched by the display options.
 /// </summary>
 public sealed class DamageNumbersClientMod : IClientMod
 {
@@ -29,7 +29,6 @@ public sealed class DamageNumbersClientMod : IClientMod
     readonly List<RollingLayout.Entry> _entries = [];
     readonly List<SimpleLayout.Floater> _floaters = [];
     readonly Dictionary<uint, WorldPosition3D> _anchors = [];   // last known world position of each monster
-    readonly Random _rng = new();
     IClientContext? _context;
     float _scale = 1f;                   // from the last batch; the local setting until one arrives
     DisplayOptions _options = DisplayOptions.Defaults;   // from the last batch
@@ -128,8 +127,8 @@ public sealed class DamageNumbersClientMod : IClientMod
             bool simple = SimpleLayout.IsSimple(_options);
             foreach (DamageNumber n in batch.Numbers)
             {
-                if (simple) SimpleLayout.Add(_floaters, _options, n, now, _rng);
-                else RollingLayout.Fold(_entries, _options, n, now, _rng);
+                if (simple) SimpleLayout.Add(_floaters, n, now);
+                else RollingLayout.Fold(_entries, _options, n, now);
             }
             while (_entries.Count > RollingLayout.MaxEntries) _entries.RemoveAt(0);
         }
@@ -155,6 +154,7 @@ public sealed class DamageNumbersClientMod : IClientMod
         bool custom = _font.IsValid;
         float baseScale = (custom ? 1f : FallbackScale) * uiUnit;
         float countK = 1f - MathF.Exp(-dt / 0.05f);
+        float liftK = 1f - MathF.Exp(-dt / 0.03f);
         var world = ctx.Game.World;
         var camera = ctx.Game.Camera;
 
@@ -180,8 +180,8 @@ public sealed class DamageNumbersClientMod : IClientMod
             if (_entries.Count == 0 && _floaters.Count == 0) return;
             DisplayOptions o = _options;
             float unit = baseScale * _scale;
-            foreach (RollingLayout.Entry e in _entries) RollingLayout.Advance(e, o, now, countK);
-            _entries.RemoveAll(e => e.Finished && now - e.FinishMs >= RollingLayout.LingerMs && e.Stamped.Count == 0 && e.Shards.Count == 0);
+            foreach (RollingLayout.Entry e in _entries) RollingLayout.Advance(e, o, now, countK, liftK);
+            _entries.RemoveAll(e => e.Finished && now - e.FinishMs >= RollingLayout.LingerMs && e.Feed.Count == 0);
             SimpleLayout.Expire(_floaters, now);
 
             ui.BeginScreenDraw(OverlayDrawLayer.Foreground);

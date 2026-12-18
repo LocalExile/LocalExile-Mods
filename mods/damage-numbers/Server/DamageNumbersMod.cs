@@ -28,7 +28,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         public long LastSentMs = -DotIntervalMs * 2;
         public long LastEventMs;
         public long Pool;
-        public long Overkill;
     }
 
     sealed class State
@@ -42,15 +41,14 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, bool> _turnedOff = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
-    Choices _choices = new(true, true, true, 1.0, "friz", "rolling", true, true, false, true, 15, 0, true, true, true);
+    Choices _choices = new(true, true, true, 1.0, "friz", "rolling", true, false, true, true, 4);
 
     public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions, double Scale, string Font,
-        string Style, bool SizeByLife, bool ColourByLife, bool ColourByType, bool CritStamps, double BigHitPercent,
-        double StampMinPercent, bool KillBursts, bool Overkill, bool Animations);
+        string Style, bool SizeByLife, bool ColourByLife, bool ColourByType, bool Animations, int FeedLines);
 
     // The client's part of the settings, as the batch carries them.
-    static DisplayOptions DisplayOf(Choices c) => new(c.Style, c.SizeByLife, c.ColourByLife, c.ColourByType, c.CritStamps,
-        c.BigHitPercent, c.StampMinPercent, c.KillBursts, c.Overkill, c.Animations);
+    static DisplayOptions DisplayOf(Choices c) => new(c.Style, c.SizeByLife, c.ColourByLife, c.ColourByType, c.Animations,
+        c.FeedLines);
 
     public void Load(IModContext mod)
     {
@@ -96,10 +94,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     static long PoolOf(SpawnedMonster target) =>
         (long)target.MaxLife + Game.MonsterEnergyShieldOf(target).Max;
 
-    // Damage past what was left of the target's life and energy shield, on a killing blow.
-    static int OverkillOf(bool killing, int damage, int lifeLost, int shieldLost) =>
-        killing ? (int)Math.Max(0L, (long)damage - lifeLost - shieldLost) : 0;
-
     static int TypeIndex(DamageType type) => type switch
     {
         DamageType.Physical => 0,
@@ -134,7 +128,7 @@ public sealed class DamageNumbersMod : IMod, IDisposable
         var state = _states.GetOrAdd(hit.Player, static _ => new State());
         lock (state.Gate)
             state.Pending.Add(new DamageNumber(hit.TargetId, hit.Damage, type, hit.Critical, false, minion, hit.KillingBlow,
-                PoolOf(hit.Target), OverkillOf(hit.KillingBlow, hit.Damage, hit.LifeLost, hit.ShieldLost)));
+                PoolOf(hit.Target)));
     }
 
     // Under the combat lock: sums ticks per (target, type); the sum is sent at most every DotIntervalMs, or at once on a killing tick.
@@ -153,7 +147,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 state.Dots[(tick.TargetId, index)] = total = new DotTotal { Type = index };
             total.Amount += tick.Damage;
             total.Pool = PoolOf(tick.Target);
-            total.Overkill += OverkillOf(tick.KillingBlow, tick.Damage, tick.LifeLost, tick.ShieldLost);
             total.Killing |= tick.KillingBlow;
             total.LastEventMs = now;
         }
@@ -172,8 +165,7 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 if (total.Amount > 0 && (total.Killing || now - total.LastSentMs >= DotIntervalMs))
                 {
                     state.Pending.Add(new DamageNumber(key.Target, (int)Math.Min(total.Amount, int.MaxValue), total.Type,
-                        false, true, false, total.Killing, total.Pool, (int)Math.Min(total.Overkill, int.MaxValue)));
-                    total.Overkill = 0;
+                        false, true, false, total.Killing, total.Pool));
                     total.Amount = 0;
                     total.Killing = false;
                     total.LastSentMs = now;
@@ -208,7 +200,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 w.WriteBoolean("minion", n.Minion);
                 w.WriteBoolean("killing", n.Killing);
                 w.WriteNumber("pool", n.Pool);
-                w.WriteNumber("overkill", n.Overkill);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -220,12 +211,8 @@ public sealed class DamageNumbersMod : IMod, IDisposable
             w.WriteBoolean("sizeByLife", d.SizeByLife);
             w.WriteBoolean("colourByLife", d.ColourByLife);
             w.WriteBoolean("colourByType", d.ColourByType);
-            w.WriteBoolean("critStamps", d.CritStamps);
-            w.WriteNumber("bigHitPercent", d.BigHitPercent);
-            w.WriteNumber("stampMinPercent", d.StampMinPercent);
-            w.WriteBoolean("killBursts", d.KillBursts);
-            w.WriteBoolean("overkill", d.Overkill);
             w.WriteBoolean("animations", d.Animations);
+            w.WriteNumber("feedLines", d.FeedLines);
             w.WriteEndObject();
             w.WriteEndObject();
         }

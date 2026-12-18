@@ -13,20 +13,19 @@ public static class DamageNumbersProtocol
 
 /// <summary>One number to show over a monster. <see cref="Type"/> indexes <see cref="DamageNumbersProtocol.Types"/>.
 /// <see cref="Dot"/> numbers are merged damage-over-time ticks; <see cref="Minion"/> hits came from a minion or proxy.
-/// <see cref="Pool"/> is the target's maximum life plus maximum energy shield (0 when unknown); <see cref="Overkill"/> is
-/// the damage beyond what was left on a killing blow (0 otherwise).</summary>
+/// <see cref="Killing"/> is set on the killing blow or tick. <see cref="Pool"/> is the target's maximum life plus maximum
+/// energy shield (0 when unknown).</summary>
 public sealed record DamageNumber(uint TargetId, int Amount, int Type, bool Crit, bool Dot, bool Minion, bool Killing,
-    long Pool, int Overkill);
+    long Pool);
 
 /// <summary>How the client draws the numbers, from the server's settings (settings.json). Each part has its own flag.
-/// <see cref="Style"/> is <c>rolling</c> (one running total per monster) or <c>simple</c> (one number per hit).
-/// <see cref="BigHitPercent"/> is 0 when big-hit stamps are off; <see cref="StampMinPercent"/> is the share of the
-/// target's pool below which a hit gets no stamp.</summary>
-public sealed record DisplayOptions(string Style, bool SizeByLife, bool ColourByLife, bool ColourByType, bool CritStamps,
-    double BigHitPercent, double StampMinPercent, bool KillBursts, bool Overkill, bool Animations)
+/// <see cref="Style"/> is <c>rolling</c> (a hit feed and one running total per monster) or <c>simple</c> (one number per
+/// hit). <see cref="FeedLines"/> is how many hits the rolling feed shows at once.</summary>
+public sealed record DisplayOptions(string Style, bool SizeByLife, bool ColourByLife, bool ColourByType, bool Animations,
+    int FeedLines)
 {
     /// <summary>The settings.json defaults, used until the first batch arrives.</summary>
-    public static DisplayOptions Defaults { get; } = new("rolling", true, true, false, true, 15, 0, true, true, true);
+    public static DisplayOptions Defaults { get; } = new("rolling", true, false, true, true, 4);
 }
 
 /// <summary>Server-to-client: the numbers collected since the last flush, with the client settings the server holds

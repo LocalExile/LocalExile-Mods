@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "renamed": { "minPercent": "stampMinPercent" },
   "settings": {
     "enabled": {
       "type": "bool", "default": true,
@@ -10,7 +9,7 @@
     "style": {
       "type": "choice", "default": "rolling", "options": ["rolling", "simple"],
       "label": "Style",
-      "description": "rolling: one running total per monster you hit, with its damage over time under it. simple: one number per hit that drifts up and fades, with newer numbers pushing older ones up, and no totals."
+      "description": "rolling: a feed of your latest hits above one running total per monster you hit, with its damage over time under it. simple: one number per hit that drifts up and fades, with newer numbers pushing older ones up, and no totals."
     },
     "sizeByLife": {
       "type": "bool", "default": true,
@@ -18,49 +17,29 @@
       "description": "Numbers grow with the share of the monster's life they took. Off: a fixed size."
     },
     "colourByLife": {
-      "type": "bool", "default": true,
+      "type": "bool", "default": false,
       "label": "Colour by life",
       "description": "Numbers go white, pale yellow, orange, then red-orange with the share of the monster's life they took. Off: white."
     },
     "colourByType": {
-      "type": "bool", "default": false,
+      "type": "bool", "default": true,
       "label": "Colour by damage type",
-      "description": "Colour numbers by their main damage type: physical grey, fire orange-red, cold light blue, lightning yellow, chaos magenta. With colour by life on, the type only tints the outline."
+      "description": "Colour numbers by their damage type: physical light grey, fire orange, cold light blue, lightning yellow, chaos violet. Rolling totals use their dominant type. With colour by life on, the type only tints the outline."
     },
-    "critStamps": {
-      "type": "bool", "default": true,
-      "label": "Crit stamps",
-      "description": "Crits stamp in above the monster as large numbers. Off: crits are drawn 1.3x and gold in the normal flow."
-    },
-    "bigHitPercent": {
-      "type": "number", "default": 15, "min": 0, "max": 100, "unit": "%",
-      "label": "Big hit stamp",
-      "description": "A single hit of at least this percent of the monster's maximum life (plus energy shield) gets a stamp. 0 turns big-hit stamps off."
-    },
-    "stampMinPercent": {
-      "type": "number", "default": 0, "min": 0, "max": 100, "unit": "%",
-      "label": "Stamp threshold",
-      "description": "Single hits below this percent of the monster's maximum life (plus energy shield) get no stamp at all. 0 stamps every eligible hit."
-    },
-    "killBursts": {
-      "type": "bool", "default": true,
-      "label": "Kill bursts",
-      "description": "A killing blow bursts its number into shards that fly out and fall away."
-    },
-    "overkill": {
-      "type": "bool", "default": true,
-      "label": "Overkill label",
-      "description": "Show OVERKILL under a killing blow that dealt more damage than the monster had left."
+    "feedLines": {
+      "type": "integer", "default": 4, "min": 1, "max": 8, "step": 1,
+      "label": "Hit feed lines",
+      "description": "Rolling style: how many single hits show above the monster's total at once, newest at the bottom. A new hit past this count drops the oldest."
     },
     "animations": {
       "type": "bool", "default": true,
       "label": "Animations",
-      "description": "Pulse, count-up, pop, drift and stamp overshoot. Off: numbers appear at their final size and value and only fade."
+      "description": "Pulse, count-up, pop, lift of the feed and drift. Off: numbers appear at their final size and value and only fade."
     },
     "showDamageOverTime": {
       "type": "bool", "default": true,
       "label": "Damage over time",
-      "description": "Show damage over time (ignite, poison, bleed and other ticks) on the monsters. Rolling: a small total under the monster's total. Simple: merged ticks, smaller and greyer."
+      "description": "Show damage over time (ignite, poison, bleed and other ticks) on the monsters. Rolling: a total under the hit total, 0.85x its size. Simple: merged ticks, smaller and greyer."
     },
     "showMinions": {
       "type": "bool", "default": true,

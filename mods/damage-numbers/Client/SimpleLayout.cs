@@ -9,6 +9,7 @@ public delegate (bool Ok, float X, float Y) ScreenLocator(uint target);
 /// <summary>
 /// The simple style: one number per hit (and one per damage over time tick), no totals. Each drifts up and fades over
 /// about a second. Numbers on one monster stack: the newest sits lowest and newer ones push the older ones up, eased.
+/// A crit is gold with a thicker outline and drawn 1.2x.
 /// </summary>
 public static class SimpleLayout
 {
@@ -16,7 +17,6 @@ public static class SimpleLayout
     const long FloatMs = 1000;
     const float RisePx = 40f;
     const float StackPx = 24f;          // height of one number in a stack, at unit 1
-    const float StampStackFactor = 1.6f;
 
     public sealed class Floater
     {
@@ -28,21 +28,17 @@ public static class SimpleLayout
         public bool Dot;
         public bool Minion;
         public bool Crit;
-        public bool Stamped;
-        public bool Killing;
-        public long Overkill;
         public float Lift;             // eased height in its monster's stack
-        public List<KillBursts.Shard> Shards = [];
     }
 
     public static bool IsSimple(DisplayOptions o) => string.Equals(o.Style, "simple", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Adds one hit or tick as a number of its own. Network thread, under the gate.</summary>
-    public static void Add(List<Floater> floaters, DisplayOptions o, DamageNumber n, long now, Random rng)
+    public static void Add(List<Floater> floaters, DamageNumber n, long now)
     {
         int type = NumberStyle.ClampType(n.Type);
         double share = n.Pool > 0 ? Math.Min(1.0, n.Amount / (double)n.Pool) : 0;
-        var f = new Floater
+        floaters.Add(new Floater
         {
             Target = n.TargetId,
             Amount = n.Amount,
@@ -52,13 +48,7 @@ public static class SimpleLayout
             Dot = n.Dot,
             Minion = n.Minion,
             Crit = n.Crit,
-            Stamped = !n.Dot && Stamps.Wanted(o, n.Crit, share),
-            Killing = n.Killing && o.KillBursts,
-            Overkill = n.Overkill,
-        };
-        if (f.Killing && o.Animations)
-            f.Shards = KillBursts.Spawn(rng, NumberStyle.Format(n.Amount), share, type, now);
-        floaters.Add(f);
+        });
         while (floaters.Count > MaxFloaters) floaters.RemoveAt(0);
     }
 
@@ -81,7 +71,7 @@ public static class SimpleLayout
             foreach (Floater f in group)
             {
                 f.Lift = o.Animations ? f.Lift + (stack - f.Lift) * countK : stack;
-                stack += StackPx * unit * (f.Stamped ? StampStackFactor : 1f);
+                stack += StackPx * unit;
             }
         }
 
@@ -92,32 +82,24 @@ public static class SimpleLayout
             long age = now - f.BornMs;
             float rise = o.Animations ? RisePx * NumberStyle.EaseOut(age / (float)FloatMs) : 0f;
             float y = p.Y - NumberStyle.BasePx - f.Lift - rise;
-            if (f.Stamped)
+            float size = unit * NumberStyle.Size(o, f.Share);
+            var fill = NumberStyle.Fill(o, f.Share, f.Type);
+            var outline = NumberStyle.Outline(f.Type);
+            float outlinePx = NumberStyle.OutlinePx;
+            if (f.Dot)
             {
-                Stamps.Draw(ui, o, p.X, y, f.Amount, age, unit);
+                size *= NumberStyle.DotScale;
+                fill = NumberStyle.DotFill;
             }
-            else
+            else if (f.Crit)
             {
-                float size = unit * NumberStyle.Size(o, f.Share);
-                var fill = NumberStyle.Fill(o, f.Share, f.Type);
-                if (f.Dot)
-                {
-                    size *= NumberStyle.DotScale;
-                    fill = NumberStyle.DotFill;
-                }
-                else if (f.Crit && !o.CritStamps)
-                {
-                    size *= NumberStyle.CritScale;
-                    fill = NumberStyle.Gold;
-                }
-                if (f.Killing && o.Animations && age < KillBursts.BurstMs)
-                    size *= 1f + 0.5f * (age / (float)KillBursts.BurstMs);
-                float a = 1f - age / (float)FloatMs;
-                if (f.Minion) a *= NumberStyle.MinionAlpha;
-                NumberStyle.Label(ui, p.X, y, NumberStyle.Format(f.Amount), size, fill, NumberStyle.Outline(f.Type), a);
+                size *= NumberStyle.CritScale;
+                outline = NumberStyle.CritOutline;
+                outlinePx = NumberStyle.CritOutlinePx;
             }
-            if (f.Shards.Count > 0) KillBursts.DrawShards(ui, o, f.Shards, p.X, y, now, unit);
-            if (f.Killing && f.Overkill > 0 && o.Overkill) KillBursts.DrawOverkill(ui, p.X, y, f.BornMs, now, unit);
+            float a = 1f - age / (float)FloatMs;
+            if (f.Minion) a *= NumberStyle.MinionAlpha;
+            NumberStyle.Label(ui, p.X, y, NumberStyle.Format(f.Amount), size, fill, outline, a, outlinePx);
         }
     }
 }

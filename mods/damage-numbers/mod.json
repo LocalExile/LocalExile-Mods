@@ -1,9 +1,9 @@
 {
   "id": "damage-numbers",
   "name": "Damage Numbers",
-  "description": "Floating damage numbers: a rolling total per monster you hit, sized and coloured by its share of the monster's life, with crit stamps and kill bursts (LECE client half).",
+  "description": "Floating damage numbers: a hit feed and a rolling total per monster you hit, with its damage over time under it, coloured by damage type (LECE client half).",
   "author": "talarys",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "compatibleClientVersions": [
     "0.7.2-beta",
     "0.7.3-beta",

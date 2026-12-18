@@ -12,13 +12,14 @@ public static class NumberStyle
 {
     public const float BasePx = 60f;        // above the monster's world position
     public const float DotScale = 0.6f;     // damage over time numbers, relative to a total or hit
-    public const float CritScale = 1.3f;    // a crit that is not stamped
+    public const float CritScale = 1.2f;    // a crit: a bit bigger, with a gold outline and a thicker one
     public const float MinionAlpha = 0.8f;  // minion and proxy hits are drawn a little fainter
-    const float ShadowPx = 1.5f;            // screen pixels
-    const float OutlinePx = 2f;             // screen pixels
+    public const float ShadowPx = 1.5f;     // screen pixels
+    public const float OutlinePx = 2f;      // screen pixels
+    public const float CritOutlinePx = 2f;  // screen pixels, a crit's outline
+    public static readonly (byte R, byte G, byte B) CritOutline = (255, 200, 60);
 
     public static readonly (byte R, byte G, byte B) White = (255, 255, 255);
-    public static readonly (byte R, byte G, byte B) Gold = (255, 215, 60);
     public static readonly (byte R, byte G, byte B) DotFill = (175, 175, 175);
     public static readonly (byte R, byte G, byte B) Black = (0, 0, 0);
 
@@ -31,24 +32,14 @@ public static class NumberStyle
         (0.50, (255, 80, 30)),
     ];
 
-    // Fill when coloured by damage type, by DamageNumbersProtocol.Types index (physical light grey).
+    // Fill when coloured by damage type, by DamageNumbersProtocol.Types index. The outline is the dark side of the same colour.
     static readonly (byte R, byte G, byte B)[] TypeFills =
     [
-        (200, 200, 200),
-        (255, 60, 40),
-        (80, 140, 255),
-        (255, 220, 60),
-        (170, 80, 255),
-    ];
-
-    // Outline tints by type; the outline is their dark side. Physical has none: black.
-    static readonly (byte R, byte G, byte B)[] TypeTints =
-    [
-        (0, 0, 0),
-        (255, 60, 40),
-        (80, 140, 255),
-        (255, 220, 60),
-        (170, 80, 255),
+        (230, 230, 230),
+        (255, 120, 60),
+        (110, 190, 255),
+        (255, 230, 90),
+        (220, 110, 255),
     ];
 
     static readonly (float X, float Y)[] Ring =
@@ -67,21 +58,24 @@ public static class NumberStyle
         return o.ColourByType ? TypeFills[ClampType(type)] : White;
     }
 
-    public static (byte R, byte G, byte B) Outline(int type) => Dark(TypeTints[ClampType(type)]);
+    public static (byte R, byte G, byte B) Outline(int type) => Dark(TypeFills[ClampType(type)]);
+
+    /// <summary>The fill of a damage type, as coloured by damage type.</summary>
+    public static (byte R, byte G, byte B) TypeFill(int type) => TypeFills[ClampType(type)];
 
     public static int ClampType(int type) => type is >= 0 and <= 4 ? type : 0;
 
     /// <summary>Draws a number centred on <paramref name="cx"/> with its top at <paramref name="y"/>, with a drop shadow and
     /// an outline. Returns its height.</summary>
     public static float Label(IOverlayDraw ui, float cx, float y, string text, float s,
-        (byte R, byte G, byte B) fill, (byte R, byte G, byte B) outline, float alpha)
+        (byte R, byte G, byte B) fill, (byte R, byte G, byte B) outline, float alpha, float outlinePx = OutlinePx)
     {
         var size = ui.CalcTextSize(text, s);
         float x = cx - size.X / 2f;
         byte a = ToByte(alpha);
         ui.DrawText(x + ShadowPx, y + ShadowPx, OverlayColors.Rgba(0, 0, 0, (byte)(a * 3 / 5)), text, s);
         foreach (var (rx, ry) in Ring)
-            ui.DrawText(x + rx * OutlinePx, y + ry * OutlinePx, OverlayColors.Rgba(outline.R, outline.G, outline.B, a), text, s);
+            ui.DrawText(x + rx * outlinePx, y + ry * outlinePx, OverlayColors.Rgba(outline.R, outline.G, outline.B, a), text, s);
         ui.DrawText(x, y, OverlayColors.Rgba(fill.R, fill.G, fill.B, a), text, s);
         return size.Y;
     }
@@ -123,7 +117,7 @@ public static class NumberStyle
         return Ramp[^1].Col;
     }
 
-    static (byte R, byte G, byte B) Dark((byte R, byte G, byte B) c) =>
+    public static (byte R, byte G, byte B) Dark((byte R, byte G, byte B) c) =>
         ((byte)(c.R * 0.35f), (byte)(c.G * 0.35f), (byte)(c.B * 0.35f));
 
     static (byte R, byte G, byte B) Mix((byte R, byte G, byte B) a, (byte R, byte G, byte B) b, float t) =>
