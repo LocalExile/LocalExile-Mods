@@ -47,9 +47,9 @@
       <Private>false</Private>
     </Reference>
 
-    <!-- Copy unified mod.json, settings.json (client scale) and icon.png alongside damage-numbers.Client.dll for the LECE ClientModLoader. -->
+    <!-- Copy unified mod.json, settings.json (the in-game look settings) and icon.png alongside damage-numbers.Client.dll for the LECE ClientModLoader. -->
     <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\settings.json" Link="settings.json" Condition="Exists('..\settings.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="settings.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\icon.png" Link="icon.png" Condition="Exists('..\icon.png')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

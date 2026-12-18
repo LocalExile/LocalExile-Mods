@@ -23,7 +23,7 @@ public sealed class DamageNumbersClientMod : IClientMod
     readonly List<(long Due, DamageNumber Number)> _queue = [];
     readonly Dictionary<uint, WorldPosition3D> _anchors = [];   // last known world position of each monster
     IClientContext? _context;
-    string _wantedFont = "friz";         // from the last batch
+    string _wantedFont = "friz";         // from the look settings
     string _requestedFont = "friz";
     OverlayFontHandle _font;
     bool _unloading;
@@ -35,6 +35,8 @@ public sealed class DamageNumbersClientMod : IClientMod
         _context = context;
         _unloading = false;
         IGameServices game = context.Game;
+        ApplyLook();
+        context.Settings.Changed += OnLookChanged;
         _font = LoadFont(game.Overlay, _wantedFont);
         context.TrackDisposable(context.Net.On<DamageNumbersBatch>(OnBatch));
         game.Lifecycle.AreaLeft += OnAreaLeft;
@@ -48,6 +50,7 @@ public sealed class DamageNumbersClientMod : IClientMod
         if (_context is { } ctx)
         {
             ctx.Game.Lifecycle.AreaLeft -= OnAreaLeft;
+            ctx.Settings.Changed -= OnLookChanged;
             if (_font.IsValid) ctx.Game.Overlay.DestroyFont(_font);
         }
         _font = default;
@@ -94,6 +97,33 @@ public sealed class DamageNumbersClientMod : IClientMod
         return default;
     }
 
+    /// <summary>The look settings: the client's own settings.json, changed in the in-game Mods menu and applied at once.</summary>
+    public sealed record Look
+    {
+        public string HitsMode { get; init; } = "total";
+        public int HitLines { get; init; } = 4;
+        public string Font { get; init; } = "friz";
+        public double HitsSize { get; init; } = 1.0;
+        public double DotSize { get; init; } = 1.0;
+        public double MinionSize { get; init; } = 1.0;
+    }
+
+    void OnLookChanged() => ApplyLook();
+
+    void ApplyLook()
+    {
+        if (_context is not { } context) return;
+        Look look;
+        try { look = context.Settings.Load<Look>() ?? new Look(); }
+        catch (Exception) { look = new Look(); }
+        lock (_gate)
+        {
+            _draw.Options = new DrawOptions(string.Equals(look.HitsMode, "lines", StringComparison.OrdinalIgnoreCase),
+                look.HitLines, look.HitsSize, look.DotSize, look.MinionSize);
+            if (!string.IsNullOrEmpty(look.Font)) _wantedFont = look.Font;
+        }
+    }
+
     // Network thread: queues the numbers, each due as far after the batch's first hit as it landed (at most MaxReplayDelayMs).
     void OnBatch(DamageNumbersBatch batch)
     {
@@ -101,9 +131,6 @@ public sealed class DamageNumbersClientMod : IClientMod
         long now = Environment.TickCount64;
         lock (_gate)
         {
-            _draw.Options = new DrawOptions(string.Equals(batch.Mode, "lines", StringComparison.OrdinalIgnoreCase),
-                batch.HitLines, batch.HitsSize, batch.DotSize, batch.MinionSize);
-            if (!string.IsNullOrEmpty(batch.Font)) _wantedFont = batch.Font;
             double first = double.MaxValue;
             foreach (DamageNumber n in batch.Numbers) if (n.At > 0) first = Math.Min(first, n.At);
             foreach (DamageNumber n in batch.Numbers)

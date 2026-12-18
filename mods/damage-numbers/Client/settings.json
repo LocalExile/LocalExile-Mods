@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "settings": {
+    "hitsMode": {
+      "type": "choice", "default": "total", "options": ["total", "lines"],
+      "label": "Hits",
+      "description": "total: one number, the running sum of your hits on the monster. lines: one line per hit, newest at the bottom, older lines pushed up."
+    },
+    "hitLines": {
+      "type": "integer", "default": 4, "min": 1, "max": 8, "step": 1,
+      "label": "Hit lines",
+      "description": "lines mode: how many hit lines show at once. A new hit past this count drops the oldest."
+    },
+    "font": {
+      "type": "choice", "default": "friz", "options": ["friz", "fontin"],
+      "label": "Font",
+      "description": "Font of the numbers: friz is the game's Friz Quadrata, fontin the game's Fontin SmallCaps."
+    },
+    "hitsSize": {
+      "type": "number", "default": 1.0, "min": 0.25, "max": 3.0,
+      "label": "Hits size",
+      "description": "Size of the hit numbers. 1.0 is 18 px on a standard screen."
+    },
+    "dotSize": {
+      "type": "number", "default": 1.0, "min": 0.25, "max": 3.0,
+      "label": "Damage over time size",
+      "description": "Size of the damage over time total. 1.0 is 18 px on a standard screen."
+    },
+    "minionSize": {
+      "type": "number", "default": 1.0, "min": 0.25, "max": 3.0,
+      "label": "Minion size",
+      "description": "Size of the minion damage total. 1.0 is 18 px on a standard screen."
+    }
+  }
+}

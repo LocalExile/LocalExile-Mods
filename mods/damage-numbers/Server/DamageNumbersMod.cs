@@ -37,10 +37,10 @@ public sealed class DamageNumbersMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, bool> _turnedOff = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
-    Choices _choices = new(true, "total", 4, true, true, "friz", 1.0, 1.0, 1.0);
+    Choices _choices = new(true, true, true);
 
-    public sealed record Choices(bool Enabled, string HitsMode, int HitLines, bool ShowDamageOverTime, bool ShowMinions,
-        string Font, double HitsSize, double DotSize, double MinionSize);
+    /// <summary>The server settings (Waypoint). The look (mode, sizes, font) is the client's own settings.json.</summary>
+    public sealed record Choices(bool Enabled, bool ShowDamageOverTime, bool ShowMinions);
 
     public void Load(IModContext mod)
     {
@@ -189,12 +189,6 @@ public sealed class DamageNumbersMod : IMod, IDisposable
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            w.WriteString("mode", _choices.HitsMode);
-            w.WriteNumber("hitLines", _choices.HitLines);
-            w.WriteString("font", _choices.Font);
-            w.WriteNumber("hitsSize", _choices.HitsSize);
-            w.WriteNumber("dotSize", _choices.DotSize);
-            w.WriteNumber("minionSize", _choices.MinionSize);
             w.WriteEndObject();
         }
         return _bridge.SendBatchAsync(player, Encoding.UTF8.GetString(buffer.WrittenSpan));

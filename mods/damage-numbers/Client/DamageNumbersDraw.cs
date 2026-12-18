@@ -157,7 +157,7 @@ public sealed class DamageNumbersDraw
         float minionS = (float)Math.Clamp(o.MinionSize, 0.25, 3.0) * unit;
         float gap = RowGapPx * unit;
         float slide = 1f - MathF.Exp(-dt / SlideSeconds);
-        float lineStep = ui.CalcTextSize("0", hitsS).Y + gap;
+        float lineStep = Measure(ui, "0", hitsS).Y + gap;
 
         foreach (Monster m in _monsters)
         {
@@ -185,7 +185,7 @@ public sealed class DamageNumbersDraw
                     float s = l.Crit ? hitsS * CritScale : hitsS;
                     var outline = l.Crit ? CritOutline : Dark(TypeFills[l.Type]);
                     float bottom = cursor - l.Slot * lineStep;
-                    float h = ui.CalcTextSize(text, s).Y;
+                    float h = Measure(ui, text, s).Y;
                     Label(ui, sx, bottom - h, text, s, TypeFills[l.Type], outline, a, l.Crit ? CritOutlinePx : OutlinePx);
                 }
             }
@@ -204,9 +204,16 @@ public sealed class DamageNumbersDraw
         if (a <= 0f) return cursor;
         string text = Format(t.Sum);
         int type = Dominant(t.ByType);
-        float h = ui.CalcTextSize(text, s).Y;
+        float h = Measure(ui, text, s).Y;
         Label(ui, cx, cursor - h, text, s, TypeFills[type], Dark(TypeFills[type]), a, OutlinePx);
         return cursor - h - gap;
+    }
+
+    // CalcTextSize measures at the pushed font's size; its second argument is a wrap width, not a scale.
+    static (float X, float Y) Measure(IOverlayDraw ui, string text, float scale)
+    {
+        OverlayVec2 size = ui.CalcTextSize(text);
+        return (size.X * scale, size.Y * scale);
     }
 
     static int Dominant(long[] byType)
@@ -235,7 +242,7 @@ public sealed class DamageNumbersDraw
     static float Label(IOverlayDraw ui, float cx, float top, string text, float s,
         (byte R, byte G, byte B) fill, (byte R, byte G, byte B) outline, float alpha, float outlinePx)
     {
-        var size = ui.CalcTextSize(text, s);
+        var size = Measure(ui, text, s);
         float x = cx - size.X / 2f;
         byte a = (byte)Math.Clamp(255f * alpha, 0f, 255f);
         ui.DrawText(x + ShadowPx, top + ShadowPx, OverlayColors.Rgba(0, 0, 0, (byte)(a * 3 / 5)), text, s);

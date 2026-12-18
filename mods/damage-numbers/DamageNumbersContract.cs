@@ -15,7 +15,5 @@ public static class DamageNumbersProtocol
 public sealed record DamageNumber(uint TargetId, int Amount, int Type, bool Crit, bool Dot, bool Minion, bool Killing,
     double At = 0);
 
-/// <summary>Server-to-client: the numbers since the last flush, with the client settings (<see cref="Mode"/>: "total" or
-/// "lines", <see cref="HitLines"/>, <see cref="Font"/>: "friz" or "fontin", and the three sizes). Wire: camelCase.</summary>
-public sealed record DamageNumbersBatch(IReadOnlyList<DamageNumber> Numbers, string Mode, int HitLines, string Font,
-    double HitsSize, double DotSize, double MinionSize);
+/// <summary>Server-to-client: the numbers since the last flush. Wire: camelCase.</summary>
+public sealed record DamageNumbersBatch(IReadOnlyList<DamageNumber> Numbers);
