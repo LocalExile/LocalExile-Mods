@@ -1,0 +1,14 @@
+{
+  "id": "mirage-items",
+  "name": "Mirage Items",
+  "description": "Planned: Miraged rare items for the Mirage mod: raised mod values, a shimmering foil look and a new currency, the Mirror of Mirage. Design plan only for now.",
+  "author": "ShadowGhost31",
+  "version": "0.1.0",
+  "compatibleClientVersions": [
+    "0.9.1-beta"
+  ],
+  "kind": "feature",
+  "depends": ["Game", "mirage"],
+  "leagues": "all",
+  "enabled": false
+}
