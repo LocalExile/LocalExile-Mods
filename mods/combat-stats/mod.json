@@ -3,7 +3,7 @@
   "name": "Combat Stats",
   "description": "Combat statistics: DPS meter, damage dealt, hit inspector, damage over time, a Path of Building comparison and fixed-length tests, in a movable meter and an Overlay tab.",
   "author": "talarys",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "compatibleClientVersions": [
     "0.9.1-beta"
   ],

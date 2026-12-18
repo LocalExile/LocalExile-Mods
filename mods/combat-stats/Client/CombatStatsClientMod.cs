@@ -11,6 +11,7 @@ public sealed record MeterPrefs
     public bool ShowMeter { get; init; } = true;
     public bool Locked { get; init; }
     public bool Collapsed { get; init; }
+    public bool ShowDetails { get; init; }
 
     // Path of Building numbers per source name, typed in the Dealt tab's comparison.
     public Dictionary<string, PobEntry> Pob { get; init; } = new();
@@ -36,6 +37,7 @@ public sealed class CombatStatsClientMod : IClientMod
     const string MeterId = "combat-stats.meter";
     const string MeterTitle = "DPS Meter";
     const string MeterIdSuffix = "###combat-stats.meter";
+    const string DetailsId = "combat-stats.details";
     const int MeterSources = 6;
 
     // One row of a breakdown table, computed from the snapshot.
@@ -66,6 +68,8 @@ public sealed class CombatStatsClientMod : IClientMod
                 OwnerModId: CombatProtocol.ModId),
             DrawTab));
         context.TrackDisposable(overlay.RegisterRenderer(MeterId, DrawMeter, priority: 30, drawWhenHidden: true));
+        // The Dealt / Taken / Recovery tabs in a window of their own, so they do not need the Overlay mod's tab hub.
+        context.TrackDisposable(overlay.RegisterRenderer(DetailsId, DrawDetails, priority: 31, drawWhenHidden: true));
         try { context.Net.Send(new CombatRequest(), CombatProtocol.RequestType); }
         catch (InvalidOperationException) { /* not connected yet; the server pushes snapshots once it sees damage */ }
         context.Logger.Info("Combat Stats client plugin loaded (DPS meter and Combat Stats tab).");
@@ -352,10 +356,14 @@ public sealed class CombatStatsClientMod : IClientMod
                 float btnPad = 8f * k;
                 float lockW = ui.CalcTextSize(lockLabel, -1f).X + btnPad;
                 float clearW = ui.CalcTextSize("Clear", -1f).X + btnPad;
+                float detailsW = ui.CalcTextSize("Details", -1f).X + btnPad;
                 float winW = ui.GetWindowSize().X;
-                float rightX = winW - 8f * k - (lockW + 6f * k + clearW);
+                float rightX = winW - 8f * k - (detailsW + 6f * k + lockW + 6f * k + clearW);
                 ui.SameLine(0f, 0f);
                 ui.SetCursorPosX(rightX);
+                if (ui.SmallButton("Details##combat-details"))
+                    SetPrefs(_prefs with { ShowDetails = !_prefs.ShowDetails });
+                ui.SameLine(0f, 6f * k);
                 if (ui.SmallButton(lockLabel + "##combat-lock"))
                     SetPrefs(_prefs with { Locked = !_prefs.Locked });
                 ui.SameLine(0f, 6f * k);
@@ -408,6 +416,30 @@ public sealed class CombatStatsClientMod : IClientMod
     // The comparison inputs belong to _pobSource; they are loaded from the prefs when the picked source changes.
     string? _pobSource;
     float _pobAvg, _pobRate, _pobCrit, _pobDps;
+
+    void DrawDetails(IOverlayDraw ui)
+    {
+        lock (_gate)
+        {
+            if (!_prefs.ShowDetails) return;
+            var st = ui.State;
+            if (st.DisplayWidth == 0 || st.DisplayHeight == 0) return;
+            float k = Math.Clamp((float)st.DisplayHeight / 1080f, 0.75f, 3f);
+            ui.SetNextWindowSize(760f * k, 620f * k, OverlayCond.FirstUseEver);
+            ui.SetNextWindowPos(80f * k, 120f * k, OverlayCond.FirstUseEver);
+            bool open = true;
+            bool expanded = ui.BeginWindow("Combat Stats###" + DetailsId, ref open, OverlayWindowFlags.NoFocusOnAppearing);
+            try
+            {
+                if (expanded) DrawTab(ui);
+            }
+            finally
+            {
+                ui.EndWindow();
+                if (!open) SetPrefs(_prefs with { ShowDetails = false });
+            }
+        }
+    }
 
     void DrawTab(IOverlayDraw ui)
     {
