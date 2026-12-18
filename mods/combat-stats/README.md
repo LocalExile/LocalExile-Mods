@@ -66,8 +66,12 @@ Chat commands work without LECE, except `window`.
   - **Damage over time**: a table per ailment (ignite, bleed, poison, or the damage type) with damage, DPS and ticks.
 - **Taken** tab: summary (taken per second, total, hits, avoidance split into evaded, dodged and blocked, suppressed
   % of landed hits, absorbed, damage over time), one stacked bar per damage type (prevented = incoming minus taken,
-  absorbed on the total row, taken) and the attackers table. The meter shows a `Taken <x>/s` line when damage is taken.
-- **Recovery** tab: placeholder ("Coming soon") for now.
+  absorbed on the total row, taken) and the attackers table. The meter shows a `Taken <x>/s` line when damage is taken, and `Taken <x>/s · Healed <y>/s` (Healed is
+  life + ES recovered per second) when either is nonzero.
+- **Recovery** tab: summary per pool (life, mana, energy shield): recovered per second, total and wasted %. Per pool, a
+  stacked bar of the sources (regeneration, leech, recoup, on hit, on kill, on block, flask, ES recharge, skill, other)
+  with a legend, and a table: amount, per second, share, wasted and wasted %. Wasted is the part of a recovery clamped
+  off at the maximum. The sustain graph plots life + ES recovered per second against damage taken per second.
 - Without the Overlay mod the DPS tab is not shown; the meter still works.
 
 ## Snapshot
@@ -86,6 +90,10 @@ lost to landed hits), `dps`, `maxHit`, `incoming` and `taken` (per type sums bef
 (taken minus damage), `blockedDamage`, `suppressedDamage`, `dot`, `dotTicks`, `types` (`key`, `incoming`, `taken`,
 `mitigated` = incoming minus taken, `dot`, for the five damage types) and `attackers` (`key`, `damage`, `dps`, `hits`,
 `maxHit`; top 14 and an "Other" row).
+`recovery` holds the recovery inside the encounter: `pools` (one per `life`, `mana`, `energyShield`: `amount`, `wasted`,
+`events`, and `sources` with `key`, `amount`, `wasted`, `events` for the sources that recovered something), `timeline`
+(recovered per second per pool, the same window as `timeline`) and `takenTimeline` (damage taken per second, the same
+window). Recovery only counts inside a running encounter: regeneration while idle does not start or extend one.
 
 The client sends `CombatCommand` (`reset`, `export`, `test30` or `test60`) and the server sends `CombatMeterCommand`
 (`toggle`, `show`, `hide`).
@@ -99,6 +107,7 @@ The meter's show and lock state is a client setting (saved in the LECE user sett
 
 ## Versions
 
+Version 2.2.0: adds the Recovery tab (per pool sources, wasted share, sustain graph) and the meter's `Healed` figure.
 Version 2.1.0: adds the Taken tab and the meter's `Taken` line. Attacker skills are not listed yet: the server events do
 not carry the monster attack's skill name.
 LocalExile 0.9.1-beta. Version 2.0.0: renamed from DPS Tracker (`dps-tracker`). Adds fixed-length tests

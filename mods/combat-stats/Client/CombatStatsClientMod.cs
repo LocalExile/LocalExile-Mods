@@ -380,7 +380,9 @@ public sealed class CombatStatsClientMod : IClientMod
                     ui.Text($"5 s {Short(Num(e, "rollingDps"))} DPS   {time}   {(active ? "live" : "ended")}");
                     ui.Text($"Total {Short(total)}   Kills {Num(e, "kills"):0}");
                     var taken = Child(e, "taken");
-                    if (Num(taken, "damage") > 0) ui.Text($"Taken {Short(Num(taken, "dps"))}/s");
+                    double healed = HealedPerSecond(e);
+                    if (Num(taken, "damage") > 0 || healed > 0)
+                        ui.Text($"Taken {Short(Num(taken, "dps"))}/s · Healed {Short(healed)}/s");
                     ui.Separator();
 
                     var sources = ReadRows(e, "source", total);
@@ -414,13 +416,163 @@ public sealed class CombatStatsClientMod : IClientMod
             ui.BeginTabBar("combat-tabs", 0u);
             if (ui.BeginTabItem("Dealt", OverlayTabItemFlags.None)) { DrawDealt(ui); ui.EndTabItem(); }
             if (ui.BeginTabItem("Taken", OverlayTabItemFlags.None)) { DrawTaken(ui); ui.EndTabItem(); }
-            if (ui.BeginTabItem("Recovery", OverlayTabItemFlags.None))
-            {
-                ui.TextDisabled("Coming soon: life and energy shield recovered, recoup and leech.");
-                ui.EndTabItem();
-            }
+            if (ui.BeginTabItem("Recovery", OverlayTabItemFlags.None)) { DrawRecovery(ui); ui.EndTabItem(); }
             ui.EndTabBar();
         }
+    }
+
+    // Recovery sources as the server sends them (GameEvents.PlayerRecovered.Source), with a label and a bar colour.
+    static readonly (string Key, string Label, uint Colour)[] RecoverySources =
+    [
+        ("regen", "Regeneration", OverlayColors.Rgba(90, 200, 120, 255)),
+        ("leech", "Leech", OverlayColors.Rgba(200, 70, 110, 255)),
+        ("recoup", "Recoup", OverlayColors.Rgba(190, 120, 230, 255)),
+        ("onHit", "On hit", OverlayColors.Rgba(240, 170, 60, 255)),
+        ("onKill", "On kill", OverlayColors.Rgba(230, 220, 80, 255)),
+        ("onBlock", "On block", OverlayColors.Rgba(120, 160, 200, 255)),
+        ("flask", "Flask", OverlayColors.Rgba(80, 200, 220, 255)),
+        ("esRecharge", "ES recharge", OverlayColors.Rgba(110, 140, 255, 255)),
+        ("skill", "Skill", OverlayColors.Rgba(240, 140, 200, 255)),
+        ("other", "Other", OverlayColors.Rgba(128, 128, 138, 255)),
+    ];
+
+    static readonly (string Key, string Label)[] RecoveryPools = [("life", "Life"), ("mana", "Mana"), ("energyShield", "Energy shield")];
+
+    readonly record struct RecoveryRow(string Label, uint Colour, double Amount, double Wasted);
+
+    static (string Label, uint Colour) RecoverySourceMeta(string key)
+    {
+        foreach (var s in RecoverySources)
+            if (s.Key == key) return (s.Label, s.Colour);
+        return ("Other", OverlayColors.Rgba(128, 128, 138, 255));
+    }
+
+    // The recovery entry of one pool ("life", "mana", "energyShield") in an encounter, or default when absent.
+    static JsonElement RecoveryPool(JsonElement e, string pool)
+    {
+        if (Child(Child(e, "recovery"), "pools") is { ValueKind: JsonValueKind.Array } pools)
+        {
+            foreach (var p in pools.EnumerateArray())
+                if (Str(p, "key") == pool) return p;
+        }
+        return default;
+    }
+
+    static double PerSecond(double amount, double duration) => duration > 0 ? amount / duration : 0;
+
+    static string WastedPercent(double amount, double wasted) => amount + wasted > 0 ? Percent(wasted / (amount + wasted)) : "0.0%";
+
+    // Life and energy shield recovered per second: the meter's "Healed" figure.
+    static double HealedPerSecond(JsonElement e) =>
+        PerSecond(Num(RecoveryPool(e, "life"), "amount") + Num(RecoveryPool(e, "energyShield"), "amount"), Num(e, "duration"));
+
+    static float[] Series(JsonElement array) =>
+        array.ValueKind == JsonValueKind.Array ? array.EnumerateArray().Select(v => (float)v.GetDouble()).ToArray() : [];
+
+    static float[] SumSeries(float[] a, float[] b)
+    {
+        var sum = new float[Math.Max(a.Length, b.Length)];
+        for (int i = 0; i < sum.Length; i++) sum[i] = (i < a.Length ? a[i] : 0f) + (i < b.Length ? b[i] : 0f);
+        return sum;
+    }
+
+    // Recovery tab: a summary per pool, then per pool a stacked bar of the sources, a legend and a table, and the sustain
+    // graph (life + energy shield recovered against damage taken, per second). Same Current/Last choice as the Taken tab.
+    void DrawRecovery(IOverlayDraw ui)
+    {
+        if (_doc is null || !Pick(_doc.RootElement, _showLast, out var e, out _))
+        {
+            ui.Text("No recovery yet. Regenerate, leech or recoup inside an encounter; it appears here.");
+            return;
+        }
+        double duration = Num(e, "duration");
+        float k = (float)ui.Scale;
+
+        ui.SeparatorText("Summary");
+        ui.BeginTable("combat-rec-totals", 4, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
+        for (int i = 0; i < 4; i++) ui.TableSetupColumn(new[] { "Pool", "Per second", "Total", "Wasted %" }[i], OverlayTableColumnFlags.None, 0f);
+        ui.TableHeadersRow();
+        foreach (var (key, label) in RecoveryPools)
+        {
+            var p = RecoveryPool(e, key);
+            double amount = Num(p, "amount"), wasted = Num(p, "wasted");
+            ui.TableNextRow(0u, 0f);
+            ui.TableNextColumn(); ui.Text(label);
+            ui.TableNextColumn(); ui.Text(Short(PerSecond(amount, duration)));
+            ui.TableNextColumn(); ui.Text(Short(amount));
+            ui.TableNextColumn(); ui.Text(WastedPercent(amount, wasted));
+        }
+        ui.EndTable();
+
+        foreach (var (key, label) in RecoveryPools)
+        {
+            var p = RecoveryPool(e, key);
+            double amount = Num(p, "amount");
+            ui.SeparatorText(label);
+            if (amount + Num(p, "wasted") <= 0)
+            {
+                ui.TextDisabled($"No {label.ToLowerInvariant()} recovered in this encounter.");
+                continue;
+            }
+
+            var rows = new List<RecoveryRow>();
+            if (Child(p, "sources") is { ValueKind: JsonValueKind.Array } list)
+            {
+                foreach (var s in list.EnumerateArray())
+                {
+                    var meta = RecoverySourceMeta(Str(s, "key"));
+                    rows.Add(new RecoveryRow(meta.Label, meta.Colour, Num(s, "amount"), Num(s, "wasted")));
+                }
+            }
+            rows.Sort((a, b) => b.Amount.CompareTo(a.Amount));
+
+            if (amount > 0)
+            {
+                float barW = 360f * k, barH = 18f * k;
+                ui.BeginCanvas("combat-rec-bar-" + key, barW, barH, OverlayColors.ChipBg);
+                float x = 0f;
+                foreach (var r in rows)
+                {
+                    if (r.Amount <= 0) continue;
+                    float segment = barW * (float)(r.Amount / amount);
+                    ui.CanvasRect(x, 0f, segment, barH, r.Colour, true, 0f);
+                    x += segment;
+                }
+                OutlinedCanvasText(ui, 6f * k, (barH - 14f * k) / 2f, OverlayColors.Rgba(255, 255, 255, 255),
+                    $"{label}  {Short(PerSecond(amount, duration))}/s  {Short(amount)} total");
+                ui.EndCanvas();
+            }
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (i > 0) ui.SameLine(0f, 8f);
+                ui.TextColored(rows[i].Colour, rows[i].Label);
+            }
+
+            ui.BeginTable("combat-rec-" + key, 6, OverlayTableFlags.Borders | OverlayTableFlags.RowBg, 0f, 0f);
+            for (int i = 0; i < 6; i++) ui.TableSetupColumn(new[] { "Source", "Amount", "Per second", "Share", "Wasted", "Wasted %" }[i], OverlayTableColumnFlags.None, 0f);
+            ui.TableHeadersRow();
+            foreach (var r in rows)
+            {
+                ui.TableNextRow(0u, 0f);
+                ui.TableNextColumn(); ui.TextColored(r.Colour, r.Label);
+                ui.TableNextColumn(); ui.Text(Short(r.Amount));
+                ui.TableNextColumn(); ui.Text(Short(PerSecond(r.Amount, duration)));
+                ui.TableNextColumn(); ui.Text(Percent(amount > 0 ? r.Amount / amount : 0));
+                ui.TableNextColumn(); ui.Text(Short(r.Wasted));
+                ui.TableNextColumn(); ui.Text(WastedPercent(r.Amount, r.Wasted));
+            }
+            ui.EndTable();
+        }
+
+        ui.SeparatorText("Sustain: recovered vs damage taken per second");
+        var recovery = Child(e, "recovery");
+        var timeline = Child(recovery, "timeline");
+        float[] healed = SumSeries(Series(Child(timeline, "life")), Series(Child(timeline, "energyShield")));
+        float[] taken = Series(Child(recovery, "takenTimeline"));
+        ui.BeginPlot("Sustain##combat-sustain", -1f, 150f, xLabel: "Seconds (last 300)", yLabel: "Per second", autoFit: true);
+        if (healed.Length > 0) ui.PlotLine("Recovered (life + ES)", healed.AsSpan(), OverlayColors.Rgba(90, 220, 120, 255), shaded: true);
+        if (taken.Length > 0) ui.PlotLine("Damage taken", taken.AsSpan(), OverlayColors.Rgba(240, 90, 80, 255));
+        ui.EndPlot();
     }
 
     static readonly string[] TakenTypes = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];

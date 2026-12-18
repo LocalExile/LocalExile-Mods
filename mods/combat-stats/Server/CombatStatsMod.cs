@@ -85,6 +85,10 @@ public sealed class CombatStatsMod : IMod, IDisposable
 
     const int TypeCount = 5; // GameServer.Core.World.DamageType: Physical, Lightning, Cold, Fire, Chaos
 
+    // Recovery pools and sources (GameEvents.PlayerRecovered); the source list is fixed, so the stats are plain arrays.
+    static readonly string[] RecoveryPools = ["life", "mana", "energyShield"];
+    static readonly string[] RecoverySources = ["regen", "leech", "recoup", "onHit", "onKill", "onBlock", "flask", "esRecharge", "skill", "other"];
+
     sealed class Encounter
     {
         public double Start, Last, LastClock;
@@ -99,6 +103,10 @@ public sealed class CombatStatsMod : IMod, IDisposable
         public readonly List<long> Seconds = [];   // damage per whole second of the encounter, index 0 = Start
         public readonly Queue<(double At, long Amount)> Window = new();
         public readonly TakenStats Taken = new();
+        public readonly List<long> TakenSeconds = [];                   // damage taken per second, index as Seconds
+        public readonly List<long>[] Recovered = [new(), new(), new()]; // per pool: amount recovered per second
+        public readonly long[,] RecAmount = new long[3, 10], RecWasted = new long[3, 10];
+        public readonly int[,] RecEvents = new int[3, 10];              // per [pool, source]
 
         public void Add(string group, string key, long damage, long lost, bool hit, bool crit, bool kill)
         {
@@ -119,12 +127,9 @@ public sealed class CombatStatsMod : IMod, IDisposable
             types[type] = types.GetValueOrDefault(type) + amount;
         }
 
-        public void AddSecond(double now, long amount)
-        {
-            int index = (int)Math.Max(0, Math.Floor(now - Start));
-            while (Seconds.Count <= index) Seconds.Add(0);
-            Seconds[index] += amount;
-        }
+        public int SecondOf(double now) => (int)Math.Max(0, Math.Floor(now - Start));
+
+        public void AddSecond(double now, long amount) => Bump(Seconds, SecondOf(now), amount);
     }
 
     sealed class PlayerState
@@ -155,6 +160,7 @@ public sealed class CombatStatsMod : IMod, IDisposable
         _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnMonsterHitTaken));
         _subscriptions.Add(GameEvents.PlayerHitAvoided.Add(id, OnPlayerHitAvoided));
         _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnPlayerDamageOverTime));
+        _subscriptions.Add(GameEvents.PlayerRecovered.Add(id, OnRecovered));
         _subscriptions.Add(GameEvents.AreaTick.Add(id, _ => (Func<Player, double, Task>)TickAsync));
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, (player, reason) =>
         {
@@ -178,6 +184,32 @@ public sealed class CombatStatsMod : IMod, IDisposable
     }
 
     PlayerState StateOf(Player player) => _states.GetOrAdd(player, static _ => new PlayerState());
+
+    static void Bump(List<long> perSecond, int index, long amount)
+    {
+        while (perSecond.Count <= index) perSecond.Add(0);
+        perSecond[index] += amount;
+    }
+
+    // Under the combat lock. Recovery only counts inside a running encounter, so idle regeneration never keeps one alive
+    // and never extends its duration.
+    void OnRecovered(PlayerRecovered r)
+    {
+        int pool = Array.IndexOf(RecoveryPools, r.Pool);
+        if (pool < 0 || (r.Amount <= 0 && r.Wasted <= 0)) return;
+        int source = Array.IndexOf(RecoverySources, r.Source);
+        if (source < 0) source = RecoverySources.Length - 1;
+
+        lock (_gate)
+        {
+            if (!_states.TryGetValue(r.Player, out var st) || st.Current is not { } e) return;
+            if (st.TestSeconds == 0 && st.Clock - e.LastClock >= _settings.IdleSeconds) return;
+            e.RecAmount[pool, source] += Math.Max(0, r.Amount);
+            e.RecWasted[pool, source] += Math.Max(0, r.Wasted);
+            e.RecEvents[pool, source]++;
+            if (r.Amount > 0) Bump(e.Recovered[pool], e.SecondOf(r.Now), r.Amount);
+        }
+    }
 
     // Under the combat lock: only counters and queue writes.
     void OnHit(MonsterHitDealt hit)
@@ -328,6 +360,7 @@ public sealed class CombatStatsMod : IMod, IDisposable
             var e = Begin(st, hit.Now);
             e.LastClock = st.Clock;
             var t = e.Taken;
+            if (damage > 0) Bump(e.TakenSeconds, e.SecondOf(hit.Now), damage);
             for (int i = 0; i < TypeCount; i++)
             {
                 t.IncomingBy[i] += inc[i];
@@ -387,6 +420,7 @@ public sealed class CombatStatsMod : IMod, IDisposable
             var e = Begin(st, now);
             e.LastClock = st.Clock;
             var t = e.Taken;
+            Bump(e.TakenSeconds, e.SecondOf(now), amount);
             int index = (int)type;
             t.DotBy[index] += amount;
             t.DotDamage += amount;
@@ -566,12 +600,14 @@ public sealed class CombatStatsMod : IMod, IDisposable
         }
         w.WriteEndArray();
 
-        // Damage per second for the last TimelineSeconds seconds; timelineStart is the encounter second of the first value.
-        int first = Math.Max(0, e.Seconds.Count - TimelineSeconds);
+        // Per-second series for the last TimelineSeconds seconds; timelineStart is the encounter second of the first value.
+        int end = Math.Max(Math.Max(e.Seconds.Count, e.TakenSeconds.Count), e.Recovered.Max(l => l.Count));
+        int first = Math.Max(0, end - TimelineSeconds);
         w.WriteNumber("timelineStart", first);
         w.WriteStartArray("timeline");
-        for (int i = first; i < e.Seconds.Count; i++) w.WriteNumberValue(e.Seconds[i]);
+        for (int i = first; i < end; i++) w.WriteNumberValue(At(e.Seconds, i));
         w.WriteEndArray();
+        WriteRecovery(w, e, first, end);
 
         w.WriteStartObject("groups");
         foreach (var (group, map) in e.Groups)
@@ -594,6 +630,58 @@ public sealed class CombatStatsMod : IMod, IDisposable
             w.WriteEndArray();
         }
         w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    static long At(List<long> perSecond, int index) => index < perSecond.Count ? perSecond[index] : 0;
+
+    // Recovery per pool (with its non-empty sources), and per second for the window [first, end): recovered per pool and
+    // damage taken (the sustain graph).
+    static void WriteRecovery(Utf8JsonWriter w, Encounter e, int first, int end)
+    {
+        w.WriteStartObject("recovery");
+        w.WriteStartArray("pools");
+        for (int p = 0; p < RecoveryPools.Length; p++)
+        {
+            long amount = 0, wasted = 0;
+            int events = 0;
+            for (int s = 0; s < RecoverySources.Length; s++)
+            {
+                amount += e.RecAmount[p, s];
+                wasted += e.RecWasted[p, s];
+                events += e.RecEvents[p, s];
+            }
+            w.WriteStartObject();
+            w.WriteString("key", RecoveryPools[p]);
+            w.WriteNumber("amount", amount);
+            w.WriteNumber("wasted", wasted);
+            w.WriteNumber("events", events);
+            w.WriteStartArray("sources");
+            for (int s = 0; s < RecoverySources.Length; s++)
+            {
+                if (e.RecEvents[p, s] == 0) continue;
+                w.WriteStartObject();
+                w.WriteString("key", RecoverySources[s]);
+                w.WriteNumber("amount", e.RecAmount[p, s]);
+                w.WriteNumber("wasted", e.RecWasted[p, s]);
+                w.WriteNumber("events", e.RecEvents[p, s]);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartObject("timeline");
+        for (int p = 0; p < RecoveryPools.Length; p++)
+        {
+            w.WriteStartArray(RecoveryPools[p]);
+            for (int i = first; i < end; i++) w.WriteNumberValue(At(e.Recovered[p], i));
+            w.WriteEndArray();
+        }
+        w.WriteEndObject();
+        w.WriteStartArray("takenTimeline");
+        for (int i = first; i < end; i++) w.WriteNumberValue(At(e.TakenSeconds, i));
+        w.WriteEndArray();
         w.WriteEndObject();
     }
 
