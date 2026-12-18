@@ -36,8 +36,10 @@ Chat commands work without LECE, except `window`.
     ImGui remembers the position and size, so they survive restarts.
   - **Movable while the overlay is open (Insert).** Dragging while the overlay is hidden depends on the overlay host
     and was not verified; if it does not move, open the overlay (Insert) and move it there.
-  - **Lock** (small button): the meter stops moving, resizing and taking mouse input (click-through). To unlock, open
-    Overlay > DPS and untick "Lock meter". The lock state is saved in the client's user settings.
+  - **Lock / Unlock** (toggle button at the bottom of the meter): when locked the meter cannot be moved or resized.
+    It still takes mouse input, so the button stays usable. The state is saved in the client's user settings.
+  - **Collapse**: use the window's own arrow in the title bar. The title shows the live DPS (e.g. "DPS 12.4k") while
+    collapsed. The collapsed state is saved in the client's user settings.
   - Show or hide: `/dps window`, or the "Show DPS meter" checkbox in the DPS tab.
 - **DPS tab** in the Overlay mod's Mod-Tab hub (group MODS):
   - Buttons: Reset and Export (same as `/dps reset` and `/dps export`), and a Current / Last encounter selector.

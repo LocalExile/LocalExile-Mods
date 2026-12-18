@@ -10,6 +10,7 @@ public sealed record MeterPrefs
 {
     public bool ShowMeter { get; init; } = true;
     public bool Locked { get; init; }
+    public bool Collapsed { get; init; }
 }
 
 /// <summary>
@@ -21,7 +22,8 @@ public sealed class DpsTrackerClientMod : IClientMod
 {
     const string TabId = "dps-tracker.tab";
     const string MeterId = "dps-tracker.meter";
-    const string MeterWindowId = "DPS Meter###dps-tracker.meter";
+    const string MeterTitle = "DPS Meter";
+    const string MeterIdSuffix = "###dps-tracker.meter";
     const int MeterSources = 6;
 
     // One row of a breakdown table, computed from the snapshot.
@@ -246,13 +248,22 @@ public sealed class DpsTrackerClientMod : IClientMod
             ui.SetNextWindowSize(w, h, OverlayCond.FirstUseEver);
             ui.SetNextWindowPos((float)st.DisplayWidth - w - 24f * k, (float)st.DisplayHeight * 0.6f, OverlayCond.FirstUseEver);
             ui.SetNextWindowBgAlpha(0.55f);
-            var flags = OverlayWindowFlags.NoCollapse | OverlayWindowFlags.NoFocusOnAppearing;
+            // Collapsing uses the window's own arrow. Locked only blocks moving and resizing; the lock button still works.
+            var flags = OverlayWindowFlags.NoFocusOnAppearing;
             if (_prefs.Locked)
-                flags |= OverlayWindowFlags.NoMove | OverlayWindowFlags.NoResize | OverlayWindowFlags.NoMouseInputs;
-            ui.BeginWindow(MeterWindowId, flags);
+                flags |= OverlayWindowFlags.NoMove | OverlayWindowFlags.NoResize;
+
+            JsonElement e = default;
+            bool active = false;
+            bool hasDoc = _doc is not null && Pick(_doc.RootElement, false, out e, out active);
+            // The title shows the live DPS; the stable ### suffix keeps the ImGui window id fixed while the text changes.
+            string title = hasDoc ? $"DPS {Short(Num(e, "dps"))}{MeterIdSuffix}" : $"{MeterTitle}{MeterIdSuffix}";
+            bool open = true;
+            bool expanded = ui.BeginWindow(title, ref open, flags);
             try
             {
-                if (_doc is null || !Pick(_doc.RootElement, false, out var e, out bool active))
+                if (!expanded) return; // collapsed: only the title bar is shown
+                if (!hasDoc)
                 {
                     ui.TextDisabled("Waiting for damage.");
                 }
@@ -277,12 +288,15 @@ public sealed class DpsTrackerClientMod : IClientMod
                     if (sources.Count > MeterSources) ui.TextDisabled($"+{sources.Count - MeterSources} more sources");
                 }
 
-                if (!_prefs.Locked && ui.SmallButton("Lock")) SetPrefs(_prefs with { Locked = true });
-                if (_prefs.Locked) ui.TextDisabled("Locked: unlock in Overlay > DPS");
+                if (ui.SmallButton(_prefs.Locked ? "Unlock" : "Lock"))
+                    SetPrefs(_prefs with { Locked = !_prefs.Locked });
             }
             finally
             {
                 ui.EndWindow();
+                // Mirror the window's own collapse state into the saved prefs. The X button hides the meter via the pref.
+                if (!expanded != _prefs.Collapsed) SetPrefs(_prefs with { Collapsed = !expanded });
+                if (!open) SetPrefs(_prefs with { ShowMeter = false });
             }
         }
     }
@@ -303,7 +317,7 @@ public sealed class DpsTrackerClientMod : IClientMod
             if (ui.Checkbox("Show DPS meter", ref show)) SetPrefs(_prefs with { ShowMeter = show });
             ui.SameLine(0f, 16f);
             bool locked = _prefs.Locked;
-            if (ui.Checkbox("Lock meter (click-through)", ref locked)) SetPrefs(_prefs with { Locked = locked });
+            if (ui.Checkbox("Lock meter", ref locked)) SetPrefs(_prefs with { Locked = locked });
 
             if (_doc is null || !Pick(_doc.RootElement, _showLast, out var e, out bool active))
             {
