@@ -103,9 +103,9 @@ public sealed class DamageNumbersClientMod : IClientMod
         public string HitsMode { get; init; } = "total";
         public int HitLines { get; init; } = 4;
         public string Font { get; init; } = "friz";
-        public double HitsSize { get; init; } = 1.0;
-        public double DotSize { get; init; } = 1.0;
-        public double MinionSize { get; init; } = 1.0;
+        public double HitsSize { get; init; } = 2.0;
+        public double DotSize { get; init; } = 2.0;
+        public double MinionSize { get; init; } = 2.0;
         public int MaxMonsters { get; init; } = 20;
         public long HideBelow { get; init; }
     }

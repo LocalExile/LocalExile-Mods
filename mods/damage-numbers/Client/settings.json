@@ -32,27 +32,27 @@
     },
     "hitsSize": {
       "type": "number",
-      "default": 1.0,
+      "default": 2.0,
       "min": 0.25,
       "max": 3.0,
       "label": "Hits size",
-      "description": "Size of the hit numbers. 1.0 is 18 px on a standard screen."
+      "description": "Size of the hit numbers. 1.0 is 18 px on a standard screen; the default 2.0 is 36 px."
     },
     "dotSize": {
       "type": "number",
-      "default": 1.0,
+      "default": 2.0,
       "min": 0.25,
       "max": 3.0,
       "label": "Damage over time size",
-      "description": "Size of the damage over time total. 1.0 is 18 px on a standard screen."
+      "description": "Size of the damage over time total. 1.0 is 18 px on a standard screen; the default 2.0 is 36 px."
     },
     "minionSize": {
       "type": "number",
-      "default": 1.0,
+      "default": 2.0,
       "min": 0.25,
       "max": 3.0,
       "label": "Minion size",
-      "description": "Size of the minion damage total. 1.0 is 18 px on a standard screen."
+      "description": "Size of the minion damage total. 1.0 is 18 px on a standard screen; the default 2.0 is 36 px."
     },
     "maxMonsters": {
       "type": "integer",

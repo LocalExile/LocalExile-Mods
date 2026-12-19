@@ -8,7 +8,7 @@ namespace LocalExile.Mods.DamageNumbers.Client;
 public sealed record DrawOptions(bool Lines, int HitLines, double HitsSize, double DotSize, double MinionSize,
     int MaxMonsters = 20, long HideBelow = 0)
 {
-    public static DrawOptions Defaults { get; } = new(false, 4, 1.0, 1.0, 1.0);
+    public static DrawOptions Defaults { get; } = new(false, 4, 2.0, 2.0, 2.0);
     public const int MonstersLimit = 60;
 }
 
