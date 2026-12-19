@@ -57,3 +57,18 @@ LocalExile (server) is GPL-2.0 and the LocalExile Client Extender SDK is GPL; Fo
 code (the comparison found no shared line) but runs in the server and links the SDK. The official LocalExile mods,
 including both donors, are Apache-2.0, and so is Forbidden Crafting. Before a public release, ask the LocalExile
 maintainers how they see mod licensing.
+
+## Simplified Chinese display tables
+
+`Server/FcText.cs` and the two optional display memories were added for the 0.7.0 localization. They are consulted only
+when the `language` setting is `zh-CN`; the default English path renders the original English strings.
+
+- `forbiddencrafting-zh-stats.json` maps normalized English stat-description templates (numeric values replaced by
+  ordered slots) to Simplified Chinese templates. The wording was checked against the project's archived Chinese item
+  editor export, the game's stat descriptions, and the reviewed translation memory in LocalExile's LE.trade tree
+  (`le-trade/web/src/i18n/zh.statmap.json`). The project's canonical modifier terms replace older variants.
+- `forbiddencrafting-zh-names.json` maps English base-type, rare-name and unique words to the Simplified Chinese names in
+  the same reviewed memory (`le-trade/web/src/i18n/zh.names.json`).
+- Both files are display metadata only. They contain no game binaries, tables, saves, accounts or code; item and
+  modifier ids, values, decisions and persistence remain driven by the original English game data. The English
+  repository remains the source of truth for both files.

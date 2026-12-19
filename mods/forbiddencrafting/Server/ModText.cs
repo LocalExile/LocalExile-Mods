@@ -84,7 +84,7 @@ public static class ModText
 
     public static string Of(ItemMod m, ModCatalog mods)
     {
-        if (mods.ByHash(m.Hash) is not { } mod) return $"modifier 0x{m.Hash:x4}";
+        if (mods.ByHash(m.Hash) is not { } mod) return FcText.Tr($"modifier 0x{m.Hash:x4}", $"词缀 0x{m.Hash:x4}");
         var stats = mod.Stats.Select((s, i) => (s.Name, i < m.Values.Count ? m.Values[i] : 0)).ToList();
         string text = FormatStats(Descriptions.Value, stats);
         return string.IsNullOrWhiteSpace(text) ? mod.Id : text;
@@ -256,7 +256,7 @@ public static class ModText
             return rounded.ToString(CultureInfo.InvariantCulture);
         });
 
-        return formatted.Replace("\\n", " / ", StringComparison.Ordinal).Trim();
+        return FcText.Stat(formatted).Replace("\\n", " / ", StringComparison.Ordinal).Replace("\n", " / ", StringComparison.Ordinal).Trim();
     }
 
     private static bool MatchesStatCondition(string condition, int value)
@@ -292,14 +292,14 @@ public static class ModText
     /// names around the base, the rare or unique name from its name words (Siphon Orb's ResolveDisplayName).</summary>
     public static string ItemName(Item item, string baseName, ModCatalog mods, ItemRolls? rolls)
     {
-        if (!item.Identified) return baseName;
-        if (!string.IsNullOrWhiteSpace(item.CustomName)) return item.CustomName;
+        if (!item.Identified) return FcText.Name(baseName);
+        if (!string.IsNullOrWhiteSpace(item.CustomName)) return FcText.Name(item.CustomName);
         if (item.Rarity == ItemRarity.Magic)
         {
             var explicits = item.Mods.Where(m => m.Section == ModSection.Explicit).Select(m => mods.ByHash(m.Hash)).ToList();
             string? prefix = explicits.FirstOrDefault(m => m?.GenerationType == 1 && !string.IsNullOrWhiteSpace(m.Name))?.Name;
             string? suffix = explicits.FirstOrDefault(m => m?.GenerationType == 2 && !string.IsNullOrWhiteSpace(m.Name))?.Name;
-            return string.Join(' ', new[] { prefix, baseName, suffix }.Where(w => !string.IsNullOrWhiteSpace(w)));
+            return string.Join(' ', new[] { prefix, baseName, suffix }.Where(w => !string.IsNullOrWhiteSpace(w)).Select(FcText.Name));
         }
         if (item.Rarity is ItemRarity.Rare or ItemRarity.Unique && rolls is not null && item.NameWords.Count > 0)
         {
@@ -311,11 +311,11 @@ public static class ModText
                 string? word = null;
                 if (item.Rarity == ItemRarity.Rare && i < 2 && (i == 0 ? words.Prefixes : words.Suffixes).TryGetValue(key, out var listed)) word = listed;
                 if (word is null) words.All.TryGetValue(key, out word);
-                if (!string.IsNullOrWhiteSpace(word)) parts.Add(word.Trim());
+                if (!string.IsNullOrWhiteSpace(word)) parts.Add(FcText.Name(word.Trim()));
             }
             if (parts.Count > 0) return string.Join(' ', parts);
         }
-        return baseName;
+        return FcText.Name(baseName);
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ItemRolls, Words> WordsOf = new();

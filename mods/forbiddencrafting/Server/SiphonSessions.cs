@@ -42,11 +42,11 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
     async Task Offer(Player player, Pending pending, Inventory.Location target, string title, string prompt, string? stored)
     {
         Set(player, pending);
-        await Tell(player, $"{title}: {prompt} " + List(pending.Options) + " Type /fc pick <number> or /fc cancel" +
-            (Bridge?.IsPluginReady(player) == true ? " (or choose in the window)." : "."));
+        await Tell(player, $"{title}{FcText.Tr(": ", "：")}{prompt} " + List(pending.Options) + FcText.Tr(" Type /fc pick <number> or /fc cancel", " 输入 /fc pick <编号> 或 /fc cancel") +
+            (Bridge?.IsPluginReady(player) == true ? FcText.Tr(" (or choose in the window).", "（也可以直接在窗口中选取）。") : FcText.Tr(".", "。")));
         if (Bridge is not { } bridge || !bridge.IsPluginReady(player)) return;
         var type = Game.ItemsFor(player).ByHash(target.Item.TypeHash);
-        string baseName = type?.Name ?? "Item";
+        string baseName = FcText.Name(type?.Name ?? FcText.Tr("Item", "物品"));
         var mode = pending.Kind switch
         {
             Kind.Unique => pending.Imbue ? FcPickerMode.UniqueReplace : FcPickerMode.UniqueSiphon,
@@ -63,7 +63,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
     {
         if (Get(player) is not { } pending || pending.Token != token)
         {
-            if (Bridge is { } bridge) await bridge.SendResultAsync(player, new FcPickerResult(token, false, "This choice has expired. Use the orb again."));
+            if (Bridge is { } bridge) await bridge.SendResultAsync(player, new FcPickerResult(token, false, FcText.Tr("This choice has expired. Use the orb again.", "此选择已失效，请重新使用宝珠。")));
             return;
         }
         await Pick(player, index + 1);
@@ -71,7 +71,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
 
     public async Task CancelFromWindow(Player player, string token)
     {
-        if (Get(player) is { } pending && pending.Token == token) { Clear(player); await Tell(player, "Forbidden Crafting: cancelled; nothing was spent."); }
+        if (Get(player) is { } pending && pending.Token == token) { Clear(player); await Tell(player, FcText.Tr("Forbidden Crafting: cancelled; nothing was spent.", "禁忌制造：已取消，未消耗任何物品。")); }
     }
 
     Pending? Get(Player p) => _pending.TryGetValue(p, out var s) ? s.Current : null;
@@ -175,7 +175,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
         {
             Clear(player);
             log($"Forbidden Crafting siphoning failed: {e}");
-            await Tell(player, "Forbidden Crafting: craft interrupted. Check your inventory before retrying.");
+            await Tell(player, FcText.Tr("Forbidden Crafting: craft interrupted. Check your inventory before retrying.", "禁忌制造：制作过程已中断。请检查物品栏后再重试。"));
         }
     }
 
@@ -183,67 +183,68 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
     {
         var kind = KindOf(typeHash);
         bool imbue = typeHash == CurrenciesOf(kind).Charged.TypeHash;
-        string name = Currencies.Of(typeHash)!.Name;
+        string name = FcText.CurrencyName(Currencies.Of(typeHash)!.Name);
         Clear(player);
-        if (!IsEnabled(kind)) { await Tell(player, $"{name} is turned off. Nothing was spent."); return; }
+        if (!IsEnabled(kind)) { await Tell(player, FcText.Tr($"{name} is turned off. Nothing was spent.", $"{name}已关闭。未消耗任何物品。")); return; }
         var items = Game.ItemsOf(player);
         var stash = Game.StashOf(player);
         var catalog = Game.ItemsFor(player);
-        if (Inventory.Locate(items, stash, tgtInv, tgtId) is not { } target) { await Tell(player, $"{name}: the item could not be found."); return; }
+        if (Inventory.Locate(items, stash, tgtInv, tgtId) is not { } target) { await Tell(player, FcText.Tr($"{name}: the item could not be found.", $"{name}：找不到目标物品。")); return; }
         if (Inventory.Locate(items, stash, curInv, curId) is not { } orb || orb.Item.TypeHash != typeHash
             || !Inventory.Accessible(player, items, stash, orb) || !Inventory.Accessible(player, items, stash, target))
-        { await Tell(player, $"{name}: use accessible inventory items or an open private stash tab."); return; }
-        if (target.IsWorn) { await Tell(player, $"{name}: take the item off first. Nothing was spent."); return; }
+        { await Tell(player, FcText.Tr($"{name}: use accessible inventory items or an open private stash tab.", $"{name}：请使用可访问的物品栏物品或已打开的私人仓库页。")); return; }
+        if (target.IsWorn) { await Tell(player, FcText.Tr($"{name}: take the item off first. Nothing was spent.", $"{name}：请先脱下该物品。未消耗任何物品。")); return; }
         if (target.ItemId == curId && target.InventoryId == curInv) return;
 
         if (!imbue)
         {
             var plan = PlanSteal(kind, player, target.Item);
-            if (plan.Refusal is { } why) { await Tell(player, $"{name}: {why}. Nothing was spent."); return; }
+            if (plan.Refusal is { } why) { await Tell(player, FcText.Tr($"{name}: {why}. Nothing was spent.", $"{name}：{why}。未消耗任何物品。")); return; }
             string prompt = kind switch
             {
-                Kind.Unique => "which unique modifier goes into the Charged Orb? (it leaves the item)",
-                Kind.Standard => "which modifier goes into the Charged Orb? (it leaves the item)",
-                _ => "which implicit goes into the Charged Orb?",
+                Kind.Unique => FcText.Tr("which unique modifier goes into the Charged Orb? (it leaves the item)", "选择要封存进充能宝珠的传奇词缀（该词缀会从物品上移除）"),
+                Kind.Standard => FcText.Tr("which modifier goes into the Charged Orb? (it leaves the item)", "选择要封存进充能宝珠的词缀（该词缀会从物品上移除）"),
+                _ => FcText.Tr("which implicit goes into the Charged Orb?", "选择要封存进充能宝珠的基底词缀"),
             };
             await Offer(player, new Pending(NextToken(), kind, false, curInv, curId, tgtInv, tgtId, orb.Item, target.Item, plan.Options), target, name, prompt, null);
             return;
         }
 
         if (Siphoning.Stored(orb.Item) is not { } stored)
-        { await Tell(player, $"{name}: this orb holds no modifier."); return; }
+        { await Tell(player, FcText.Tr($"{name}: this orb holds no modifier.", $"{name}：这枚宝珠没有封存任何词缀。")); return; }
         var implant = PlanImplant(kind, player, target.Item, stored);
-        if (implant.Refusal is { } refusal) { await Tell(player, $"{name}: {refusal}. Nothing was spent."); return; }
-        if (implant.Warning is { } warning) await Tell(player, $"{name}: warning, {warning}.");
+        if (implant.Refusal is { } refusal) { await Tell(player, FcText.Tr($"{name}: {refusal}. Nothing was spent.", $"{name}：{refusal}。未消耗任何物品。")); return; }
+        if (implant.Warning is { } warning) await Tell(player, FcText.Tr($"{name}: warning, {warning}.", $"{name}：警告，{warning}。"));
         if (!implant.MustReplace) { await CommitImbue(player, null, kind, curInv, curId, tgtInv, tgtId, null); return; }
         string ask = kind switch
         {
-            Kind.Unique => "which unique modifier should the stored one replace?",
-            Kind.Standard => "which modifier should the stored one replace?",
-            _ => "the item is at its limit; which implicit should the stored modifier replace?",
+            Kind.Unique => FcText.Tr("which unique modifier should the stored one replace?", "选择要由已封存词缀替换的传奇词缀"),
+            Kind.Standard => FcText.Tr("which modifier should the stored one replace?", "选择要由已封存词缀替换的词缀"),
+            _ => FcText.Tr("the item is at its limit; which implicit should the stored modifier replace?", "物品已达到上限；请选择要由已封存词缀替换的基底词缀"),
         };
         await Offer(player, new Pending(NextToken(), kind, true, curInv, curId, tgtInv, tgtId, orb.Item, target.Item, implant.Choices), target, name, ask, ModText.Of(stored, catalog.Mods));
     }
 
     static string List(List<Siphoning.Option> options) =>
-        string.Join(" ", options.Select((o, i) => $"({i + 1}) {o.Text}" + (o.Disabled is { } why ? $" (locked: {why})." : ".")));
+        string.Join(" ", options.Select((o, i) => $"({i + 1}) {o.Text}" + (o.Disabled is { } why
+            ? FcText.Tr($" (locked: {why}).", $"（已锁定：{why}）。") : FcText.Tr(".", "。"))));
 
     public async Task Pick(Player player, int number)
     {
-        if (Get(player) is not { } pending) { await Tell(player, "Forbidden Crafting: there is no choice waiting. Use the orb again."); return; }
-        if (number < 1 || number > pending.Options.Count) { await Tell(player, $"Forbidden Crafting: pick 1 to {pending.Options.Count}."); return; }
+        if (Get(player) is not { } pending) { await Tell(player, FcText.Tr("Forbidden Crafting: there is no choice waiting. Use the orb again.", "禁忌制造：当前没有等待中的选择。请重新使用宝珠。")); return; }
+        if (number < 1 || number > pending.Options.Count) { await Tell(player, FcText.Tr($"Forbidden Crafting: pick 1 to {pending.Options.Count}.", $"禁忌制造：请输入 1 到 {pending.Options.Count} 之间的编号。")); return; }
         var items = Game.ItemsOf(player);
         var stash = Game.StashOf(player);
         if (Inventory.Locate(items, stash, pending.CurrencyInventory, pending.CurrencyId)?.Item != pending.Orb
             || Inventory.Locate(items, stash, pending.TargetInventory, pending.TargetId)?.Item != pending.Target)
         {
             Clear(player);
-            await Done(player, pending.Token, false, "The orb or item changed. Use the orb again.");
+            await Done(player, pending.Token, false, FcText.Tr("The orb or item changed. Use the orb again.", "宝珠或物品已发生变化，请重新使用宝珠。"));
             return;
         }
         var chosen = pending.Options[number - 1];
         // A locked row (Orb of Siphoning) stays a choice to make: the session and the window stay open.
-        if (chosen.Disabled is { } locked) { await Done(player, pending.Token, false, $"Forbidden Crafting: that one cannot be chosen: {locked}.", close: false); return; }
+        if (chosen.Disabled is { } locked) { await Done(player, pending.Token, false, FcText.Tr($"Forbidden Crafting: that one cannot be chosen: {locked}.", $"禁忌制造：该项无法选择：{locked}。"), close: false); return; }
         Clear(player);
         await Guarded(player, () => pending.Imbue
             ? CommitImbue(player, pending.Token, pending.Kind, pending.CurrencyInventory, pending.CurrencyId, pending.TargetInventory, pending.TargetId, chosen)
@@ -255,33 +256,34 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
         var had = Get(player);
         Clear(player);
         if (had is not null && Bridge is { } bridge && bridge.IsPluginReady(player))
-            await bridge.SendResultAsync(player, new FcPickerResult(had.Token, false, "Cancelled; nothing was spent."));
-        await Tell(player, had is not null ? "Forbidden Crafting: cancelled; nothing was spent." : "Forbidden Crafting: there is no choice waiting.");
+            await bridge.SendResultAsync(player, new FcPickerResult(had.Token, false, FcText.Tr("Cancelled; nothing was spent.", "已取消；未消耗任何物品。")));
+        await Tell(player, had is not null ? FcText.Tr("Forbidden Crafting: cancelled; nothing was spent.", "禁忌制造：已取消，未消耗任何物品。")
+            : FcText.Tr("Forbidden Crafting: there is no choice waiting.", "禁忌制造：当前没有等待中的选择。"));
     }
 
     async Task CommitSteal(Player player, string? token, Kind kind, uint curInv, uint curId, uint tgtInv, uint tgtId, Siphoning.Option chosen)
     {
         var (orbCurrency, chargedCurrency) = CurrenciesOf(kind);
-        string Name = orbCurrency.Name;
+        string Name = FcText.CurrencyName(orbCurrency.Name);
         var items = Game.ItemsOf(player);
         var stash = Game.StashOf(player);
         var catalog = Game.ItemsFor(player);
         var orb = Inventory.Locate(items, stash, curInv, curId);
         var target = Inventory.Locate(items, stash, tgtInv, tgtId);
         if (orb is null || orb.Item.TypeHash != orbCurrency.TypeHash || orb.Item.StackSize < 1)
-        { await Done(player, token, false, $"{Name}: the orb is no longer there. Nothing was spent."); return; }
+        { await Done(player, token, false, FcText.Tr($"{Name}: the orb is no longer there. Nothing was spent.", $"{Name}：宝珠已不在原处。未消耗任何物品。")); return; }
         if (target is null || target.IsWorn || !Inventory.Accessible(player, items, stash, orb)
-            || !Inventory.Accessible(player, items, stash, target)) { await Done(player, token, false, $"{Name}: the item is no longer there. Nothing was spent."); return; }
+            || !Inventory.Accessible(player, items, stash, target)) { await Done(player, token, false, FcText.Tr($"{Name}: the item is no longer there. Nothing was spent.", $"{Name}：目标物品已不在原处。未消耗任何物品。")); return; }
         // The item as it is now must still offer this modifier (it may have changed since the choice).
         var plan = PlanSteal(kind, player, target.Item);
         var current = Current(kind, target.Item, chosen, catalog);
         if (current is not { } now || !plan.Options.Any(o => o.Index == now.Index && o.Disabled is null))
-        { await Done(player, token, false, $"{Name}: the item changed; use the orb again. Nothing was spent."); return; }
+        { await Done(player, token, false, FcText.Tr($"{Name}: the item changed; use the orb again. Nothing was spent.", $"{Name}：物品已发生变化，请重新使用宝珠。未消耗任何物品。")); return; }
         if (catalog.ByHash(chargedCurrency.TypeHash) is not { Supported: true } chargedType || chargedType.Id != chargedCurrency.Id)
-        { await Done(player, token, false, $"{Name}: the Charged Orb is not registered."); return; }
+        { await Done(player, token, false, FcText.Tr($"{Name}: the Charged Orb is not registered.", $"{Name}：充能宝珠尚未注册。")); return; }
         bool orbFrees = orb.Tab is null && orb.Row == PlayerInventories.MainInventory && orb.Item.StackSize <= 1;
         if (!orbFrees && items.FreeCell(PlayerInventories.MainInventory, 1, 1, i => Inventory.ShapeOf(catalog, i)) is null)
-        { await Done(player, token, false, $"{Name}: the inventory needs a free cell for the Charged Orb. Nothing was spent."); return; }
+        { await Done(player, token, false, FcText.Tr($"{Name}: the inventory needs a free cell for the Charged Orb. Nothing was spent.", $"{Name}：物品栏需要为充能宝珠留出一个空格。未消耗任何物品。")); return; }
 
         var without = Siphoning.Without(target.Item, now);
         var charged = Siphoning.Charged(chargedType, now);
@@ -300,7 +302,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
             added = items.Add(PlayerInventories.MainInventory, cell.X, cell.Y, charged);
             orbLeft = left; changed = c; ok = true;
         });
-        if (!ok || changed is null || added is null) { await Done(player, token, false, $"{Name}: the orb or the item moved; nothing was spent."); return; }
+        if (!ok || changed is null || added is null) { await Done(player, token, false, FcText.Tr($"{Name}: the orb or the item moved; nothing was spent.", $"{Name}：宝珠或物品发生了移动；未消耗任何物品。")); return; }
         await Inventory.SendDiffs(player, items, stash,
         [
             (orb.Tab, orb.Row, [orb.ItemId], orbLeft is not null ? [orbLeft] : []),
@@ -309,30 +311,31 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
         ], "forbiddencrafting siphon");
         await Program.Send(player, InstanceItems.ItemUsed(orb.Item.TypeHash, curInv, curId), "0x0263 forbiddencrafting siphon used");
         log($"{Name}: siphoned \"{now.Text}\" into a Charged Orb");
-        await Done(player, token, true, $"{Name}: siphoned \"{now.Text}\" into a {chargedCurrency.Name}.");
+        await Done(player, token, true, FcText.Tr($"{Name}: siphoned \"{now.Text}\" into a {chargedCurrency.Name}.",
+            $"{Name}：已将“{now.Text}”抽取为一枚{FcText.CurrencyName(chargedCurrency.Name)}。"));
     }
 
     async Task CommitImbue(Player player, string? token, Kind kind, uint curInv, uint curId, uint tgtInv, uint tgtId, Siphoning.Option? replace)
     {
         var chargedCurrency = CurrenciesOf(kind).Charged;
-        string Name = chargedCurrency.Name;
+        string Name = FcText.CurrencyName(chargedCurrency.Name);
         var items = Game.ItemsOf(player);
         var stash = Game.StashOf(player);
         var catalog = Game.ItemsFor(player);
         var orb = Inventory.Locate(items, stash, curInv, curId);
         var target = Inventory.Locate(items, stash, tgtInv, tgtId);
         if (orb is null || orb.Item.StackSize != 1 || orb.Item.TypeHash != chargedCurrency.TypeHash || Siphoning.Stored(orb.Item) is not { } stored)
-        { await Done(player, token, false, $"{Name}: the orb is no longer there. Nothing was spent."); return; }
+        { await Done(player, token, false, FcText.Tr($"{Name}: the orb is no longer there. Nothing was spent.", $"{Name}：宝珠已不在原处。未消耗任何物品。")); return; }
         if (target is null || target.IsWorn || !Inventory.Accessible(player, items, stash, orb)
-            || !Inventory.Accessible(player, items, stash, target)) { await Done(player, token, false, $"{Name}: the item is no longer there. Nothing was spent."); return; }
+            || !Inventory.Accessible(player, items, stash, target)) { await Done(player, token, false, FcText.Tr($"{Name}: the item is no longer there. Nothing was spent.", $"{Name}：目标物品已不在原处。未消耗任何物品。")); return; }
         var plan = PlanImplant(kind, player, target.Item, stored);
-        if (plan.Refusal is { } why) { await Done(player, token, false, $"{Name}: {why}. Nothing was spent."); return; }
+        if (plan.Refusal is { } why) { await Done(player, token, false, FcText.Tr($"{Name}: {why}. Nothing was spent.", $"{Name}：{why}。未消耗任何物品。")); return; }
         Siphoning.Option? now = null;
         if (plan.MustReplace)
         {
             now = replace is null ? null : Current(kind, target.Item, replace, catalog);
             if (now is null || !plan.Choices.Any(o => o.Index == now.Index && o.Disabled is null))
-            { await Done(player, token, false, $"{Name}: the item changed; use the orb again. Nothing was spent."); return; }
+            { await Done(player, token, false, FcText.Tr($"{Name}: the item changed; use the orb again. Nothing was spent.", $"{Name}：物品已发生变化，请重新使用宝珠。未消耗任何物品。")); return; }
         }
         var implanted = kind switch
         {
@@ -351,7 +354,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
             if (Inventory.Change(items, stash, target, implanted) is not { } c) throw new InvalidOperationException("the item could not be changed");
             orbLeft = left; changed = c; ok = true;
         });
-        if (!ok || changed is null) { await Done(player, token, false, $"{Name}: the orb or the item moved; nothing was spent."); return; }
+        if (!ok || changed is null) { await Done(player, token, false, FcText.Tr($"{Name}: the orb or the item moved; nothing was spent.", $"{Name}：宝珠或物品发生了移动；未消耗任何物品。")); return; }
         await Inventory.SendDiffs(player, items, stash,
         [
             (orb.Tab, orb.Row, [orb.ItemId], orbLeft is not null ? [orbLeft] : []),
@@ -360,6 +363,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
         await Program.Send(player, InstanceItems.ItemUsed(orb.Item.TypeHash, curInv, curId), "0x0263 forbiddencrafting charged used");
         string text = ModText.Of(stored, catalog.Mods);
         log($"{Name}: implanted \"{text}\"" + (now is null ? "" : $" replacing \"{now.Text}\""));
-        await Done(player, token, true, $"{Name}: implanted \"{text}\"" + (now is null ? "." : $", replacing \"{now.Text}\"."));
+        await Done(player, token, true, FcText.Tr($"{Name}: implanted \"{text}\"" + (now is null ? "." : $", replacing \"{now.Text}\"."),
+            $"{Name}：已植入“{text}”" + (now is null ? "。" : $"，并替换了“{now.Text}”。")));
     }
 }

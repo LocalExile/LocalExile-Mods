@@ -212,14 +212,17 @@ left click a magic or rare item: the modifier becomes one of its explicits, afte
 | `siphonCrossSlot` | `true` | a stored prefix may replace a suffix (and back) within the caps |
 | `siphonExactValues` | `true` | exact values; off, rolled again in the modifier's range |
 | `allowGiveCommand` | `false` | `/fc give` works (a test tool; gm-commands gives items too) |
+| `language` | `en` | display language of the mod's server messages, generated wording and picker item names: `en` (English) or `zh-CN` (简体中文) |
 
 Icons (see `docs/PROVENANCE.md`): since 0.5.15 every orb, Orbs of Siphoning and of Implicit Siphoning included, has its
 own icon, and since 0.5.17 the mod has its own image in Waypoint (`icon.png`), each generated with ChatGPT on Gerden's account and free to use; the mod holds no art of the game or of another mod.
 
 ## Localization
 
-- **Picker UI**: automatically switches to Chinese when the client uses a Chinese locale or a community Chinese patch (detected from `BaseItemTypes` via LECE); English clients remain unchanged.
-- **Picker modifier text (optional)**: by default, modifier lines in the siphoning picker use the server's English `stat_descriptions`. If your client uses a translation patch that replaces the default block of `Metadata/StatDescriptions/stat_descriptions.txt`, extract that file from `Client/Content.ggpk` (for example with VisualGGPK3) and place it at `Client/Metadata/StatDescriptions/stat_descriptions.txt`. Restart the server and the picker will automatically load and cache the localized modifier lines.
+- **English by default; Simplified Chinese is optional.** Set `language` to `zh-CN` (in Waypoint, choose **简体中文 (Simplified Chinese)** for **Language / 语言**) to use Simplified Chinese for the mod's server replies and refusals, `/fc` help, picker results and generated modifier wording and item names. With the default `en`, those messages and the generated wording are the original English text. Item ids, modifier ids, stats, settings keys and values, stored data and bridge protocol fields are never translated. Settings labels and descriptions show English first, followed by Chinese.
+- **Picker UI**: automatically switches to Chinese when the client uses a Chinese locale or a community Chinese patch (detected from `BaseItemTypes` via LECE); English clients keep the original English labels. The Chinese labels use the canonical names listed above (for example 赋能宝珠, 基底词缀, 固定词缀 and 传奇词缀).
+- **Generated modifier and item-name wording**: `forbiddencrafting-zh-stats.json` and `forbiddencrafting-zh-names.json` are optional display memories loaded only for `language: zh-CN`. The stat memory rewrites already-formatted English modifier lines with the official Simplified Chinese wording while preserving their numbers and order; the name memory covers common base, rare-word and unique names shown in the picker and in Awakening's source note. Missing or unmatched names and modifier lines fall back to the English text; they never alter an item or a choice. `docs/PROVENANCE.md` records where these display tables came from.
+- **Picker modifier text from another patch**: the built-in `zh-CN` mode above needs no extracted game text. If your client uses a different translation patch that replaces the default block of `Metadata/StatDescriptions/stat_descriptions.txt`, you can also extract that file from `Client/Content.ggpk` (for example with VisualGGPK3) and place it at `Client/Metadata/StatDescriptions/stat_descriptions.txt`. Restart the server and the picker will load and cache those modifier lines instead of the server's English descriptions.
 
 ## License
 

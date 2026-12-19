@@ -68,10 +68,10 @@ public static class Scourge
 
     public static Awakening.Outcome Apply(Item item, ItemCatalog catalog, Rules rules, Random rng)
     {
-        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique)) return new(null, "needs a magic, rare or unique item");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new(null, "the item cannot be modified");
-        if (catalog.ByHash(item.TypeHash) is not { } type || type.Unmodifiable || !IsGear(type, catalog.Mods)) return new(null, "only equipment can be scourged");
+        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique)) return new(null, FcText.Tr("needs a magic, rare or unique item", "需要一件魔法、稀有或传奇物品"));
+        if (!item.Identified) return new(null, FcText.Tr("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new(null, FcText.Tr("the item cannot be modified", "物品无法被修改"));
+        if (catalog.ByHash(item.TypeHash) is not { } type || type.Unmodifiable || !IsGear(type, catalog.Mods)) return new(null, FcText.Tr("only equipment can be scourged", "只有装备可以进行天灾炼化"));
 
         int max = Math.Clamp(rules.MaxMods, 1, 3);
         var mods = item.Mods.ToList();
@@ -79,7 +79,8 @@ public static class Scourge
         int? replaced = null;
         if (ours.Count >= max)
         {
-            if (!rules.Replace) return new(null, $"the item already has {ours.Count} scourge modifier{(ours.Count == 1 ? "" : "s")} (at most {max})");
+            if (!rules.Replace) return new(null, FcText.Tr($"the item already has {ours.Count} scourge modifier{(ours.Count == 1 ? "" : "s")} (at most {max})",
+                $"该物品已有 {ours.Count} 条天灾词缀（上限为 {max} 条）"));
             replaced = ours[rng.Next(ours.Count)].i;
         }
 
@@ -96,15 +97,15 @@ public static class Scourge
                 : !s.Local || s.Kinds.Overlaps(kinds) ? s.AnyWeight : 0;
             if (weight > 0) open.Add((s.Mod, weight));
         }
-        if (open.Count == 0) return new(null, "no scourge modifier fits this item");
+        if (open.Count == 0) return new(null, FcText.Tr("no scourge modifier fits this item", "没有适合该物品的天灾词缀"));
 
         int roll = rng.Next(open.Sum(o => o.Weight));
         var pick = open.First(o => (roll -= o.Weight) < 0).Mod;
         var rolled = pick.Roll(ModSection.Scourge, rng);
-        string message = $"scourged the item with {ModText.Of(rolled, catalog.Mods)}";
+        string message = FcText.Tr($"scourged the item with {ModText.Of(rolled, catalog.Mods)}", $"已炼化该物品，获得：{ModText.Of(rolled, catalog.Mods)}");
         if (replaced is int at)
         {
-            message += $", replacing {ModText.Of(mods[at], catalog.Mods)}";
+            message += FcText.Tr($", replacing {ModText.Of(mods[at], catalog.Mods)}", $"，替换了：{ModText.Of(mods[at], catalog.Mods)}");
             mods[at] = rolled;
         }
         else mods.Add(rolled);
