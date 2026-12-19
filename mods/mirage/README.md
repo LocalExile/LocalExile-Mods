@@ -40,6 +40,15 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
   the Afarud uniques (Fleshrender, Khatal's Weeping, Saresh's Darkness, The Bane of Hope, The Desecrated Chalice).
   Zarokh's monsters, the Astral Wardens and Ridan can drop the Restored Maraketh uniques (Skysunder, Khatal's Geyser,
   Solerai's Radiance, The Flame of Hope, The Sacred Chalice) in a Mirage. The chances are estimates.
+- **Djinn coins.** In a Mirage, the monsters of Zarokh's anomalies can drop the coin of each chosen wish's djinn: a Coin
+  of Power (Ruzhan), of Knowledge (Navira) or of Skill (Kelari). A coin corrupts a level 20 skill gem and imbues it with
+  a random Strength, Intelligence or Dexterity support that can support it (not the hybrid supports such as Flamewood
+  or Prismatic Burst). Any monster of a Mirage can drop a Coin of Restoration, which turns an Afarud unique into its
+  Restored Maraketh form; a Beyond demon there can drop a Coin of Desecration, which turns a Restored Maraketh unique
+  into its Afarud form, corrupted, with a corrupted implicit added. Both keep the item's sockets, links, quality, item
+  level, enchantments and Foulborn modifiers, and roll the rest anew. The game published no drop rates: the settings'
+  defaults are estimates. LocalExile applies the imbued support: to the gem, and in a LocalExile that has it, also
+  to the other skills linked to it, as in 3.28.
 - **The Mirage's league encounters.** The Mirage carries 3.30's Faridun area stats. With the LocalExile change that
   acts on them (LocalExile#2440), LocalExile applies them: two packs of Afarud guard each strongbox ("Guarded by 2
   packs of Afarud Monsters" on a magic or rare one), a strongbox may be an Opalescent Strongbox (jewels), a shrine may
@@ -150,6 +159,9 @@ None.
 | `afarud_packs` | 4 | Packs of Afarud soldiers in each Mirage (12 at most) | — |
 | `wish_offer` | (empty) | Testing: the wishes each window offers, by name (the first ones not chosen yet) | — |
 | `empowered_chance` | 2% | Chance for a dropped map to be an Empowered Mirage map | — (the map then has `map_is_overrun_by_faridun`, which makes `mirage_chance` 100%) |
+| `coin_chance` | 500 per 100,000 kills | Chance for an anomaly's monster to drop the coin of each chosen wish's djinn | — |
+| `restoration_chance` | 25 per 100,000 kills | Chance for a Mirage's monster to drop a Coin of Restoration | — |
+| `desecration_chance` | 200 per 100,000 kills | Chance for a Beyond demon in a Mirage to drop a Coin of Desecration (25 times that for a Beyond boss) | — |
 
 The map stats are read from the map's own stats, so an Atlas passive tree, a map modifier or another mod that puts them
 on a map changes the Mirage there with nothing to change in this mod. `map_mirage_chance_+%` is 3.30's Atlas stat; the

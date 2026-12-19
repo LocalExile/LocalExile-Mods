@@ -70,6 +70,7 @@ public sealed class MirageMod : IMod, IDisposable
         mod.Lifetime.Own(MirageWishes.Overlay(id));
         mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageWishes.Drops));
         mod.Lifetime.Own(GameEvents.ChestDrops.Add(id, MirageWishes.ChestDrops));
+        mod.Lifetime.Own(GameEvents.CurrencyUse.Add(id, MirageCoins.Use));
         // The Wish for Providence: the Nameless Seer's gift window (MirageProvidence).
         mod.Lifetime.Own(GameEvents.NpcOption.Add(id, MirageProvidence.Option));
         mod.Lifetime.Own(GameEvents.NpcDialogueClosing.Add(id, MirageProvidence.Close));
