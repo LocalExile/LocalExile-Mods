@@ -41,7 +41,7 @@ public sealed class AtlasAscendancyMod : IMod, IDisposable
 
         // Players already online: their points are checked on their next frame.
         foreach (var player in global::Program.InGame.Keys.ToList())
-            Mark(player, RefreshDue);
+            if (AscService.HasAtlas(player)) Mark(player, RefreshDue);
 
         _subscriptions.Add(GameEvents.ClientReady.Add(owner, player => Refresh(player, "entering an area")));
         _subscriptions.Add(GameEvents.MapCompleted.Add(owner, player => Refresh(player, "map completed")));
@@ -51,7 +51,8 @@ public sealed class AtlasAscendancyMod : IMod, IDisposable
         {
             if (Active && _client.HasClient(player)) Mark(player, PushDue);
         }));
-        // Only in leagues with an Atlas: one table lookup per frame; the work runs only for a marked player.
+        // Only in leagues with an Atlas: there every player gets a per-frame pass (one table lookup); the work runs only
+        // for a marked player. Marks come from mod load and from Atlas tree changes, which can happen at any time.
         _subscriptions.Add(GameEvents.AreaTick.Add(owner, player =>
             AscService.HasAtlas(player) ? (ticking, _) => RunDue(ticking) : null));
         _subscriptions.Add(GameEvents.Command(owner, AscCommands.Name, AscCommands.Usage, async (player, args) =>

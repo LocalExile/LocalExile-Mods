@@ -58,7 +58,7 @@ Each tree has a start passive (free) and three branches of two passives. Numbers
 
 One key per account and league, `atlasascendancy.state`, in the account's stash data. If it cannot be read (damaged,
 or saved by a newer version of the mod), the mod changes nothing: `/atlasasc` says so, nothing is overwritten, and the
-Gateway log has one line per login. To start that account over, remove the key while the server is stopped; the points
+Gateway log has one line each time the player enters an area. To start that account over, remove the key while the server is stopped; the points
 come back from Atlas progress, the choice and allocations do not.
 
 ## Compatibility
@@ -70,8 +70,8 @@ come back from Atlas progress, the choice and allocations do not.
 - The client half will add gameplay tables (`PassiveSkills`, `Ascendancy`) and needs new LECE features (PLAN.md sections
   6.2 and 8.1: the stock client leaves ascendancy rows out of the Atlas tree); a server that installs it will admit only
   clients with the same LECE content. The server already answers the client protocol on the mod channel
-  (`AtlasAscendancyContract.cs`, PLAN.md 6.5); it never answers LECE's own handshake, and it sends nothing to a client
-  that has not spoken on that channel.
+  (`AtlasAscendancyContract.cs`, PLAN.md 6.5). It leaves LECE's own handshake to LocalExile and sends nothing to a
+  client that has not spoken on that channel.
 - The mod does not use Atlas Tree Expansion.
 
 Requires LocalExile 0.9.1-beta or later.

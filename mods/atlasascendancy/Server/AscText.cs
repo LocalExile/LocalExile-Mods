@@ -46,7 +46,7 @@ internal static class AscText
         }
         if (view.ReadStatus == AscReadStatus.Corrupt)
         {
-            yield return "Your Atlas Ascendancy save cannot be read, so nothing can change it. The server owner can reset it (the mod's README: Saved data).";
+            yield return Unreadable;
             yield break;
         }
 
@@ -132,14 +132,18 @@ internal static class AscText
         _ => $"{decision.Node?.Name ?? "That passive"} is not allocated.",
     };
 
+    const string Unreadable = "Your Atlas Ascendancy save cannot be read, so nothing can change it. The server owner can reset it (the mod's README: Saved data).";
+
     public static string Refusal(AscDefinitions defs, string code, AscDecision? d, AscView view)
     {
         var c = defs.Costs;
         string node = d?.Node?.Name ?? "That passive";
+        if (code == AscCode.Internal && view.ReadStatus == AscReadStatus.Corrupt) return Unreadable;
         return code switch
         {
             AscCode.HardcoreDead => "A dead hardcore character cannot change the Atlas Ascendancy.",
-            AscCode.Locked => $"Complete every map's bonus objective on the Atlas to unlock the Atlas Ascendancy ({N(view.MapsDone)}/{N(view.MapsTotal)}).",
+            AscCode.Locked => view.Partial ? "Complete every map's bonus objective on the Atlas to unlock the Atlas Ascendancy."
+                : $"Complete every map's bonus objective on the Atlas to unlock the Atlas Ascendancy ({N(view.MapsDone)}/{N(view.MapsTotal)}).",
             AscCode.AlreadyChosen => d?.Ascendancy is { } a && a.Id == view.State.Choice
                 ? $"You already follow {a.Name}. To change, use /atlasasc switch <name> confirm."
                 : "You already follow an Atlas Ascendancy. To change, use /atlasasc switch <name> confirm.",
@@ -151,7 +155,7 @@ internal static class AscText
             AscCode.PresetLocked => "This Atlas tree is locked.",
             AscCode.NotActivePreset => "Switch to that Atlas tree first.",
             AscCode.NotAdjacent => $"{node} must connect to the start or to an allocated passive.",
-            AscCode.NoPoints => $"No Atlas Ascendancy Points left ({view.Allocation?.Spent ?? 0}/{view.Earned} spent).",
+            AscCode.NoPoints => view.Allocation is { } spentNow ? $"No Atlas Ascendancy Points left ({spentNow.Spent}/{view.Earned} spent)." : "No Atlas Ascendancy Points left.",
             AscCode.WouldDisconnect => $"Refund the passives that depend on {node} first.",
             AscCode.NoRespec => $"Not enough Atlas Refund Points (requires {N(c.RefundRespecPoints)}). Or pay gold: /atlasasc refund <passive> gold ({N(c.RefundGold)}).",
             AscCode.NotEnoughGold => $"Not enough gold (requires {N(d?.Ascendancy is null ? c.RefundGold : c.SwitchGold)}).",

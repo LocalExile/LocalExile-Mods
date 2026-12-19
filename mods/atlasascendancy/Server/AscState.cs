@@ -35,7 +35,8 @@ public sealed record AscState
     /// <summary>Changes of ascendancy after the first choice: the first is free.</summary>
     public int Switches { get; init; }
 
-    /// <summary>Counts every change, for logs and the client's cache.</summary>
+    /// <summary>Raised by every write (by one or more in one transaction: a latch and the request both count), for logs
+    /// and the client's cache; nothing relies on steps of exactly one.</summary>
     public long Rev { get; init; }
 
     public IReadOnlyList<string> AllocOf(int preset) =>

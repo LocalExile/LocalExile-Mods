@@ -26,8 +26,9 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
     public static readonly uint OrbOfUnmaking = ItemCatalog.ComputeHash32(CurrencyEffects.OrbOfUnmaking);
     static readonly string EmptyJson = AscStore.Write(AscState.Empty);
     int _warnedNoMaps;
-    // Players whose unreadable state was already logged on this connection.
+    // Players whose unreadable state was already logged on this connection (one per area entry).
     readonly ConditionalWeakTable<Player, object> _loggedUnreadable = new();
+    static readonly object Logged = new();
 
     public AscDefinitions Definitions => defs;
     public AscSettings Settings => settings;
@@ -80,6 +81,9 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
         var read = AscStore.Read(json);
         var (done, total) = MapProgress(data);
         int voidstones = Voidstones(player);
+        if (!read.Writable && _loggedUnreadable.TryAdd(player, Logged))
+            mod.Log($"{Who(player)}: saved state {(read.Status == AscReadStatus.NewerVersion ? "comes from a newer version of the mod" : "cannot be read")}" +
+                $" ({read.Error}); left as it is, nothing changes (README: Saved data)");
         if (!read.Writable || global::Game.HardcoreProgressBlocked(player)) return (read, json, read.State, 0, done, total, voidstones);
 
         if (total == 0 && Interlocked.Exchange(ref _warnedNoMaps, 1) == 0)
@@ -222,7 +226,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
                     if (decision.Pay == AscPay.RespecPoints) await global::Game.SendAtlasSlots(player, "atlasasc refund");
                     else if (decision.Pay == AscPay.Gold) await global::Program.WorldOf(player).AddGoldAsync(0, "atlasasc");
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     mod.Log($"{Who(player)}: sync after payment failed: {ex.Message}");
                 }
@@ -253,15 +257,7 @@ internal sealed class AscService(IModContext mod, AscDefinitions defs, AscSettin
     {
         var snap = Snapshot(player);
         if (snap.Read.Status == AscReadStatus.NewerVersion) return (new AscDecision(AscCode.BadVersion), snap.State);
-        if (snap.Read.Status == AscReadStatus.Corrupt)
-        {
-            if (!_loggedUnreadable.TryGetValue(player, out _))
-            {
-                _loggedUnreadable.AddOrUpdate(player, this);
-                mod.Log($"{Who(player)}: saved state unreadable ({snap.Read.Error}); left as it is, nothing changes (README: Saved data)");
-            }
-            return (new AscDecision(AscCode.Internal), snap.State);
-        }
+        if (snap.Read.Status == AscReadStatus.Corrupt) return (new AscDecision(AscCode.Internal), snap.State);
 
         int active = global::Game.AtlasActivePreset(player);
         var resolved = request.Preset < 0 ? request with { Preset = active } : request;

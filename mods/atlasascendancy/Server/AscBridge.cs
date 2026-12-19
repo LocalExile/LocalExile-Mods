@@ -21,7 +21,8 @@ internal sealed record AscClientMessage(string Type, string? Id = null, string? 
 /// S→C <c>0x02C9</c> / C→S <c>0x02CA</c>, as <c>passiveloadouts</c> and <c>deathrecap</c> do it. JSON is read with
 /// <see cref="JsonDocument"/> and written with <see cref="Utf8JsonWriter"/>, so no serializer caches this mod's types.
 /// A client without the half never sends on the channel, and then nothing is sent to it. LECE's own handshake
-/// (<c>__host</c>) is the server's (Gateway's <c>LeceHandshake</c>): this mod neither reads nor answers it.
+/// (<c>__host</c>) is left to the Gateway (<c>LeceHandshake</c>), which answers it only on a server with mod areas;
+/// whether the client half needs that answer before it may use this channel is not tested yet (PLAN.md 6.5).
 /// </summary>
 internal sealed class AscBridge
 {

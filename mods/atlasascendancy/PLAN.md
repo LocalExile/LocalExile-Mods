@@ -390,7 +390,10 @@ replaces the first draft (`AscHello`/`AscResult`, a `rev` check on requests), wh
   as MODS `passiveloadouts` and `deathrecap` send it. Message type = the record's name, JSON camel case. Requests are at
   most 1 KiB of JSON and read strictly (exact fields, no duplicates, Ids 1-64 characters); anything else on the channel is
   dropped. A sent message is at most 60,000 bytes; `definitions.json` is checked against that when the mod loads.
-- **Handshake.** LECE's `__host` handshake is the server's (`LeceHandshake.cs`); the mod neither reads nor answers it.
+- **Handshake.** LECE's `__host` handshake is left to the Gateway (`LeceHandshake.cs`); the mod neither reads nor
+  answers it. The Gateway answers it only on a server with mod areas or merged content (`LeceHandshake.cs:38`), and lists
+  only `mod.areas` as a capability. Open: whether the client half needs that answer before it may use the channel on a
+  server where this mod is the only one; check it in the first live run of the client half.
   A connection is "with the client half" once it sends anything on the channel, and only then does the server push.
 - **Connections.** Every zone change is a new connection and a new `Player`; per-connection data is in
   `ConditionalWeakTable<Player, …>` and dies with it. The client asks again after each area load.
@@ -427,9 +430,13 @@ replaces the first draft (`AscHello`/`AscResult`, a `rev` check on requests), wh
   ascendancy (the start is never refunded), the tree (unlocked and active), adjacency or connectivity (a refund may not
   cut off a passive that hangs from the start), points, payment. Recompute, decision, payment and the write run in one
   `Saves.Atomically`; orbs are paid through `PayCurrency` with the decision repeated as its commit. Every write raises
-  `rev`.
-- **Client rules.** One snapshot per state message; while a request is pending, the node shows its old state; a stale
-  or partial answer never replaces the state the client shows.
+  `rev`, by one or more (a latch and the request in one transaction both count); `rev` is 0 for a state that is not
+  `ok`, restarts after an owner reset and differs per league.
+- **Client rules.** One snapshot per state message; apply a state whose `rev` is not below the held one (wallet, tree,
+  map progress, Voidstones and `freeRespec` change without a new `rev`), and drop the cache on a new connection. One
+  change at a time: a reply names no request. A request (`AtlasAscRequest`) within 100 ms of the previous one, or while
+  a change runs, is dropped without an answer, so the client asks again after a timeout. While a request is pending,
+  the node shows its old state; a stale or partial answer never replaces the state the client shows.
 
 ### 6.6 Storage and lifecycle
 

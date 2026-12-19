@@ -82,7 +82,10 @@ public sealed record AtlasAscNodeInfo(string Id, string Key, string Name, bool S
 /// <param name="RespecPoints">Atlas Refund Points held (-1 when unknown).</param>
 /// <param name="Gold">Gold held (-1 when unknown).</param>
 /// <param name="Orbs">Orbs of Unmaking held, inventory and stash (-1 when unknown).</param>
-/// <param name="Rev">Counts the changes of the saved state (every write raises it).</param>
+/// <param name="Rev">Version of the saved state: every write raises it, by one or more; 0 when <c>Status</c> is not
+/// <c>ok</c>, after an owner reset, and it differs per league. Apply a state when its Rev is not below the held one:
+/// wallet, Atlas tree, map progress, Voidstones and <c>FreeRespec</c> change without a new Rev. Drop the cache when
+/// the connection changes.</param>
 /// <param name="Code">The answered request's code (<c>ok</c>, <c>noop</c> or an error code), null when not an answer.</param>
 /// <param name="Message">What to tell the player about it, null when nothing.</param>
 public sealed record AtlasAscState(string DefinitionsHash, string Status, bool Unlocked, bool AtlasComplete,
@@ -93,5 +96,8 @@ public sealed record AtlasAscState(string DefinitionsHash, string Status, bool U
 /// <summary>Server to client: an answer without a state: a change or request was not done (<see cref="AtlasAscProtocol.CodeBusy"/>,
 /// <see cref="AtlasAscProtocol.CodeInternal"/>), or, rarely, a change was done (or refused) but the state could not be
 /// read afterwards (its code). The client keeps the state it has and shows <see cref="Message"/>; after <c>ok</c> it asks
-/// for the state again (<see cref="AtlasAscRequest"/>).</summary>
+/// for the state again (<see cref="AtlasAscRequest"/>). A reply names no request, so the client sends one change at a
+/// time and waits for its answer. A change within 100 ms of the previous change, or while another message of that
+/// player is handled, is answered <c>busy</c>; an <see cref="AtlasAscRequest"/> then (or within 100 ms of the previous
+/// one) is dropped without an answer: a client that gets no state asks again after a timeout, at least 100 ms later.</summary>
 public sealed record AtlasAscReply(string Code, string Message);
