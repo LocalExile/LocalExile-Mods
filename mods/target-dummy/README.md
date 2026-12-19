@@ -11,7 +11,7 @@ a few cells in front of you, with fixed defences from a profile. It does not mov
 | `/dummy list` | Prints every profile with its level, rarity, defences and life. |
 | `/dummy info [verbose]` | Prints your latest dummy: its defences, and the hits, damage-over-time ticks and life it took. `verbose` adds the precision check below. |
 | `/dummy reset` | Zeroes the counters of your dummies, for a new measurement. |
-| `/dummy clear` | Removes your dummies. |
+| `/dummy clear` | Removes your dummies, and any target dummy left standing in your area by an earlier session. |
 
 A player has at most `maxDummies` (setting, default 20) dummies at once.
 
@@ -50,6 +50,8 @@ samples with no event in between is only seen at the next event.
 
 ## Notes
 
+- Your dummies are removed when you leave the area or the game, and all dummies when the mod is reloaded or
+  disabled.
 - The dummy is held in place with the script-held state (as the bestiary net does) and is not aggroed. Hits do not
   release it.
 - Immortal: the dummy cannot die (no hit, damage over time or cull takes it below 1 life), and its life is restored to

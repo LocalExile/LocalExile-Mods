@@ -28,22 +28,35 @@ public sealed class TargetDummyMod : IMod, IDisposable
         _maxDummies = Math.Max(1, choices.MaxDummies);
         _subscriptions.Add(GameEvents.MonsterHitDealt.Add(id, hit => Record(hit.Target, hit.Now, hit.Damage, hit.LifeLost, hit.ShieldLost, dot: false)));
         _subscriptions.Add(GameEvents.MonsterDamageOverTime.Add(id, tick => Record(tick.Target, tick.Now, tick.Damage, tick.LifeLost, tick.ShieldLost, dot: true)));
+        // Leaving an area or the game removes the player's dummies: left standing, they would stay in the instance (a
+        // hideout is kept) with nothing tracking them.
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, (player, why) =>
         {
-            lock (_gate)
-            {
-                foreach (var d in _dummies.Values.Where(d => ReferenceEquals(d.Owner, player)).ToList()) _dummies.Remove(d.Monster);
-                _latest.Remove(player);
-            }
+            foreach (var d in Forget(player)) Despawn(d);
             return Task.CompletedTask;
         }));
         _subscriptions.Add(GameEvents.Command(id, "dummy", Usage, Run));
     }
 
+    /// <summary>Unloading removes every dummy the mod spawned, so a reload or disable leaves none behind.</summary>
     public void Dispose()
     {
         foreach (var s in _subscriptions) s.Dispose();
         _subscriptions.Clear();
+        List<Dummy> all;
+        lock (_gate)
+        {
+            all = [.. _dummies.Values];
+            _dummies.Clear();
+            _latest.Clear();
+        }
+        foreach (var d in all) Despawn(d);
+    }
+
+    static void Despawn(Dummy d)
+    {
+        try { DespawnMonster(d.Owner, d.Id); }
+        catch (Exception) { /* the owner's area is gone: the dummy went with it */ }
     }
 
     async Task Run(Player player, string[] args)
@@ -63,8 +76,14 @@ public sealed class TargetDummyMod : IMod, IDisposable
         if (verb == "clear")
         {
             var removed = Forget(player);
-            foreach (var d in removed) DespawnMonster(player, d.Id);
-            await Reply(player, $"Removed {removed.Count} target dummy(ies).");
+            foreach (var d in removed) Despawn(d);
+            // Dummies an earlier version or a restart left in this area: the game's Target Dummy held the way Hold holds one.
+            var leftovers = player.Area.Monsters
+                .Where(kv => kv.Value.Variety?.Id == DummyId && kv.Value.ScriptHeld && kv.Value.BusyUntil == double.MaxValue
+                    && !removed.Any(d => d.Id == kv.Key))
+                .Select(kv => kv.Key).ToList();
+            foreach (uint leftover in leftovers) DespawnMonster(player, leftover);
+            await Reply(player, $"Removed {removed.Count + leftovers.Count} target dummy(ies).");
             return;
         }
         if (verb == "info")
