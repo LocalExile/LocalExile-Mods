@@ -822,8 +822,9 @@ public sealed class CombatStatsMod : IMod, IDisposable
         return player.Commands!.Reply($"Test armed: {seconds} s starts at your next hit.");
     }
 
-    Task ResetAsync(Player player)
+    async Task ResetAsync(Player player)
     {
+        string? json = null;
         lock (_gate)
         {
             if (_states.TryGetValue(player, out var st))
@@ -833,9 +834,13 @@ public sealed class CombatStatsMod : IMod, IDisposable
                 st.PendingTest = 0;
                 st.TestSeconds = 0;
                 st.Announce = null;
+                json = SnapshotJsonLocked(st, false);
             }
         }
-        return player.Commands!.Reply("DPS tracker reset.");
+        // Snapshots go out only while an encounter runs: send the empty one now, or the meter shows the old numbers until
+        // the next hit.
+        if (json is not null && _bridge.IsReady(player)) await _bridge.SendSnapshotAsync(player, json);
+        await player.Commands!.Reply("DPS tracker reset.");
     }
 
     async Task ExportAsync(Player player)
