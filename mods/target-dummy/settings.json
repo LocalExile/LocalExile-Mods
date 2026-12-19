@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "settings": {
+    "profiles": {
+      "type": "map",
+      "label": "Defence profiles",
+      "description": "Each profile is a set of fixed defences for /dummy <name>. boss, pinnacle and uber are Path of Building's Standard Boss, Guardian/Pinnacle Boss and Uber Pinnacle Boss enemies. copyFrom takes the resistances, armour, evasion and life of a MonsterVarieties id at the profile's level instead of the typed values.",
+      "default": {
+        "plain": {
+          "level": 1,
+          "rarity": "normal",
+          "life": 0,
+          "fireResistance": 0,
+          "coldResistance": 0,
+          "lightningResistance": 0,
+          "chaosResistance": 0,
+          "armour": 0,
+          "evasion": 0,
+          "damageTakenPct": 0,
+          "copyFrom": ""
+        },
+        "boss": {
+          "level": 83,
+          "rarity": "unique",
+          "life": 0,
+          "fireResistance": 40,
+          "coldResistance": 40,
+          "lightningResistance": 40,
+          "chaosResistance": 25,
+          "armour": 38296,
+          "evasion": 7860,
+          "damageTakenPct": 0,
+          "copyFrom": ""
+        },
+        "pinnacle": {
+          "level": 84,
+          "rarity": "unique",
+          "life": 0,
+          "fireResistance": 50,
+          "coldResistance": 50,
+          "lightningResistance": 50,
+          "chaosResistance": 30,
+          "armour": 61989,
+          "evasion": 10143,
+          "damageTakenPct": 0,
+          "copyFrom": ""
+        },
+        "uber": {
+          "level": 85,
+          "rarity": "unique",
+          "life": 0,
+          "fireResistance": 50,
+          "coldResistance": 50,
+          "lightningResistance": 50,
+          "chaosResistance": 30,
+          "armour": 55739,
+          "evasion": 9778,
+          "damageTakenPct": -70,
+          "copyFrom": ""
+        }
+      },
+      "value": {
+        "type": "group",
+        "settings": {
+          "level": {
+            "type": "integer",
+            "default": 1,
+            "min": 1,
+            "max": 100,
+            "label": "Level"
+          },
+          "rarity": {
+            "type": "choice",
+            "default": "normal",
+            "options": [
+              "normal",
+              "magic",
+              "rare",
+              "unique"
+            ],
+            "label": "Rarity"
+          },
+          "life": {
+            "type": "integer",
+            "default": 0,
+            "min": 0,
+            "max": 2000000000,
+            "label": "Life",
+            "description": "Fixed maximum life. 0 keeps the game's life for the level (or copyFrom's life)."
+          },
+          "fireResistance": {
+            "type": "integer",
+            "default": 0,
+            "min": -1000,
+            "max": 1000,
+            "unit": "%",
+            "label": "Fire resistance"
+          },
+          "coldResistance": {
+            "type": "integer",
+            "default": 0,
+            "min": -1000,
+            "max": 1000,
+            "unit": "%",
+            "label": "Cold resistance"
+          },
+          "lightningResistance": {
+            "type": "integer",
+            "default": 0,
+            "min": -1000,
+            "max": 1000,
+            "unit": "%",
+            "label": "Lightning resistance"
+          },
+          "chaosResistance": {
+            "type": "integer",
+            "default": 0,
+            "min": -1000,
+            "max": 1000,
+            "unit": "%",
+            "label": "Chaos resistance"
+          },
+          "armour": {
+            "type": "integer",
+            "default": 0,
+            "min": 0,
+            "max": 2000000000,
+            "label": "Armour"
+          },
+          "evasion": {
+            "type": "integer",
+            "default": 0,
+            "min": 0,
+            "max": 2000000000,
+            "label": "Evasion"
+          },
+          "damageTakenPct": {
+            "type": "integer",
+            "default": 0,
+            "min": -100,
+            "max": 1000,
+            "unit": "%",
+            "label": "Damage taken",
+            "description": "Increased (+) or reduced (-) damage taken, final."
+          },
+          "copyFrom": {
+            "type": "text",
+            "default": "",
+            "label": "Copy from",
+            "description": "A MonsterVarieties id (for example Metadata/Monsters/AtlasBosses/TheShaperBoss). Empty for typed values."
+          }
+        }
+      }
+    },
+    "maxDummies": {
+      "type": "integer",
+      "default": 20,
+      "min": 1,
+      "max": 100,
+      "label": "Dummies per player",
+      "description": "The most target dummies one player can have at once (a pack counts each dummy)."
+    }
+  }
+}
