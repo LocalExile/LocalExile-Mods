@@ -464,8 +464,9 @@ static class MirageWishes
         bool anomalous;
         lock (state.Anomalous) anomalous = roll.Monster.ObjectId != 0 && state.Anomalous.Contains(roll.Monster.ObjectId);
         MirageAfarud.Drops(roll, mirage: true, astral: anomalous);
-        if (anomalous && MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats),
-            MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : []).AnomalyGoldIncreased is var gold and not 0)
+        int[] chosen = MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : [];
+        MirageCoins.Drops(roll, chosen, anomalous);
+        if (anomalous && MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats), chosen).AnomalyGoldIncreased is var gold and not 0)
             roll.Gold *= Math.Max(0, 1 + gold / 100.0);
         volatileId ??= Monsters.Find(Volatile)?.Id;
         ridanId ??= Monsters.Find(Ridan)?.Id;

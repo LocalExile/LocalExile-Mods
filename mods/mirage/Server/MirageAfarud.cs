@@ -17,10 +17,11 @@ static class MirageAfarud
     const int Shieldbearer = 10548, Bladedancer = 10543, AstralWarden = 10507, Ridan = 10489;
 
     /// <summary>The tainted uniques the Afarud carry.</summary>
-    static readonly string[] Afarud = ["Fleshrender", "Khatal's Weeping", "Saresh's Darkness", "The Bane of Hope", "The Desecrated Chalice"];
+    public static readonly string[] Afarud = ["Fleshrender", "Khatal's Weeping", "Saresh's Darkness", "The Bane of Hope", "The Desecrated Chalice"];
 
-    /// <summary>Their restored originals, from the Mirage's Astral monsters and Ridan.</summary>
-    static readonly string[] Restored = ["Skysunder", "Khatal's Geyser", "Solerai's Radiance", "The Flame of Hope", "The Sacred Chalice"];
+    /// <summary>Their restored originals, from the Mirage's Astral monsters and Ridan, in the same order (the pairs of
+    /// the Coins of Restoration and Desecration).</summary>
+    public static readonly string[] Restored = ["Skysunder", "Khatal's Geyser", "Solerai's Radiance", "The Flame of Hope", "The Sacred Chalice"];
 
     const double RidanRestored = 0.5;
 
