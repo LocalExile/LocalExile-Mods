@@ -10,18 +10,22 @@ namespace LocalExile.Mods.TargetDummy;
 public sealed class TargetDummyMod : IMod, IDisposable
 {
     const string DummyId = "Metadata/Monsters/Dummy/Dummy";
-    const string Usage = "/dummy [profile] [immortal|mortal] | /dummy list | /dummy info | /dummy clear";
+    const string Usage = "/dummy [profile] [immortal|mortal] [count] | /dummy list | /dummy info [verbose] | /dummy reset | /dummy clear";
+    const int MaxPack = 20;
 
     readonly List<IDisposable> _subscriptions = [];
     readonly object _gate = new();
     readonly Dictionary<SpawnedMonster, Dummy> _dummies = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<Player, Dummy> _latest = new(ReferenceEqualityComparer.Instance);
     Dictionary<string, TargetDummySettings.Profile> _profiles = new(StringComparer.OrdinalIgnoreCase);
+    int _maxDummies = 20;
 
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
-        _profiles = new(mod.Settings<TargetDummySettings.Choices>().Profiles, StringComparer.OrdinalIgnoreCase);
+        var choices = mod.Settings<TargetDummySettings.Choices>();
+        _profiles = new(choices.Profiles, StringComparer.OrdinalIgnoreCase);
+        _maxDummies = Math.Max(1, choices.MaxDummies);
         _subscriptions.Add(GameEvents.MonsterHitDealt.Add(id, hit => Record(hit.Target, hit.Now, hit.Damage, hit.LifeLost, hit.ShieldLost, dot: false)));
         _subscriptions.Add(GameEvents.MonsterDamageOverTime.Add(id, tick => Record(tick.Target, tick.Now, tick.Damage, tick.LifeLost, tick.ShieldLost, dot: true)));
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, (player, why) =>
@@ -68,18 +72,29 @@ public sealed class TargetDummyMod : IMod, IDisposable
             Dummy? d;
             lock (_gate) _latest.TryGetValue(player, out d);
             if (d is null) { await Reply(player, "No target dummy spawned by you."); return; }
-            foreach (var line in Info(d)) await Reply(player, line);
+            bool verbose = args.Length > 1 && args[1].Equals("verbose", StringComparison.OrdinalIgnoreCase);
+            foreach (var line in Info(d, verbose)) await Reply(player, line);
+            return;
+        }
+        if (verb == "reset")
+        {
+            List<Dummy> mine;
+            lock (_gate) mine = _dummies.Values.Where(d => ReferenceEquals(d.Owner, player)).ToList();
+            foreach (var d in mine) lock (d) d.Reset();
+            await Reply(player, $"Reset the counters of {mine.Count} target dummy(ies).");
             return;
         }
 
         bool? immortal = null;
         string? name = null;
+        int count = 1;
         foreach (string word in args)
         {
             string w = word.ToLowerInvariant();
             if (w is "immortal" or "mortal") immortal = w == "immortal";
-            else if (name is null) name = word;
-            else { await Reply(player, $"Usage: {Usage}"); return; }
+            else if (int.TryParse(w, out int n) && n >= 1 && n <= MaxPack) count = n;
+            else if (name is null && !int.TryParse(w, out _)) name = word;
+            else { await Reply(player, $"Usage: {Usage} (count 1 to {MaxPack})"); return; }
         }
         name ??= "plain";
         if (!_profiles.TryGetValue(name, out var profile))
@@ -98,24 +113,51 @@ public sealed class TargetDummyMod : IMod, IDisposable
         try { plan = TargetDummySettings.Build(name, profile, Monsters, dummy); }
         catch (ArgumentException ex) { await Reply(player, ex.Message); return; }
 
-        var (x, y) = SpawnSpot(player, player.Clock.Elapsed.TotalSeconds);
-        uint id = await SpawnMonster(player, dummy, plan.Level, plan.Rarity, x, y,
-            extraStats: plan.Stats, ownedMaximumLife: plan.Life,
-            rotation: FaceTowards(player, player.Clock.Elapsed.TotalSeconds));
-        if (!player.Area.Monsters.TryGetValue(id, out var monster))
+        int have;
+        lock (_gate) have = _dummies.Values.Count(d => ReferenceEquals(d.Owner, player));
+        if (have + count > _maxDummies)
         {
-            await Reply(player, "The target dummy did not spawn.");
+            await Reply(player, $"You have {have} target dummy(ies); the limit is {_maxDummies}. /dummy clear removes them.");
             return;
         }
-        var tracker = new Dummy(player, id, monster, name, immortal ?? true, plan.Summary);
-        monster.CannotDie = tracker.Immortal;
-        lock (_gate)
+        double now = player.Clock.Elapsed.TotalSeconds;
+        var (cx, cy) = SpawnSpot(player, now);
+        float rotation = FaceTowards(player, now);
+        int spawned = 0;
+        uint firstId = 0;
+        foreach (var (dx, dy) in PackOffsets(count))
         {
-            _dummies[monster] = tracker;
-            _latest[player] = tracker;
+            var (x, y) = count == 1 ? (cx, cy) : player.SpawnNear((cx + dx, cy + dy));
+            uint id = await SpawnMonster(player, dummy, plan.Level, plan.Rarity, x, y,
+                extraStats: plan.Stats, ownedMaximumLife: plan.Life, rotation: rotation);
+            if (!player.Area.Monsters.TryGetValue(id, out var monster)) continue;
+            var tracker = new Dummy(player, id, monster, name, immortal ?? true, plan.Summary);
+            monster.CannotDie = tracker.Immortal;
+            lock (_gate)
+            {
+                _dummies[monster] = tracker;
+                _latest[player] = tracker;
+            }
+            Hold(monster, player.Clock.Elapsed.TotalSeconds);
+            if (spawned++ == 0) firstId = id;
         }
-        Hold(monster, player.Clock.Elapsed.TotalSeconds);
-        await Reply(player, $"Target dummy {(tracker.Immortal ? "immortal" : "mortal")} (object 0x{id:x}): {plan.Summary}");
+        if (spawned == 0) { await Reply(player, "The target dummy did not spawn."); return; }
+        string what = spawned == 1 ? $"Target dummy (object 0x{firstId:x})" : $"{spawned} target dummies";
+        await Reply(player, $"{what}, {((immortal ?? true) ? "immortal" : "mortal")}: {plan.Summary}");
+    }
+
+    /// <summary>Offsets of a pack in world cells, around its centre: rings of six at 4 cells apart, so an area skill
+    /// catches several and a chain or pierce has the next target close.</summary>
+    static IEnumerable<(int Dx, int Dy)> PackOffsets(int count)
+    {
+        yield return (0, 0);
+        int placed = 1;
+        for (int ring = 1; placed < count; ring++)
+            for (int i = 0; i < 6 * ring && placed < count; i++, placed++)
+            {
+                double angle = 2 * Math.PI * i / (6 * ring);
+                yield return ((int)Math.Round(4 * ring * Math.Cos(angle)), (int)Math.Round(4 * ring * Math.Sin(angle)));
+            }
     }
 
     /// <summary>A hit or damage-over-time tick on a dummy: keeps the report sums, samples the life, restores it when immortal.</summary>
@@ -175,19 +217,25 @@ public sealed class TargetDummyMod : IMod, IDisposable
         return player.SpawnNear((tx, ty));
     }
 
-    static List<string> Info(Dummy d)
+    /// <summary>The latest dummy's lines; verbose adds the precision check (reported against actual life lost).</summary>
+    static List<string> Info(Dummy d, bool verbose)
     {
         lock (d)
         {
             long reportedLost = d.LifeLostReported + d.ShieldLostReported;
-            return
-            [
+            var lines = new List<string>
+            {
                 $"Target dummy 0x{d.Id:x} ({d.Profile}, {(d.Immortal ? "immortal" : "mortal")}): life {d.Monster.Life}/{d.Monster.MaxLife}" + (d.Died ? ", dead" : ""),
-                $"Applied: {d.Summary}",
-                $"Reported: {d.Hits} hits, {d.Dots} damage-over-time ticks, Damage {d.DamageReported}, LifeLost+ShieldLost {reportedLost}",
-                $"Actual: life lost {d.ActualLost}, healed {d.Healed}, immortal restores {d.Restores} (restored {d.Restored} life)",
-                $"Unreported damage: {d.ActualLost - reportedLost} (life lost that the reports do not explain)",
-            ];
+                $"Defences: {d.Summary}",
+                $"Taken: {d.Hits} hits, {d.Dots} damage-over-time ticks, {d.ActualLost} life lost",
+            };
+            if (verbose)
+            {
+                lines.Add($"Reported: Damage {d.DamageReported}, LifeLost+ShieldLost {reportedLost}");
+                lines.Add($"Actual: life lost {d.ActualLost}, healed {d.Healed}, immortal restores {d.Restores} (restored {d.Restored} life)");
+                lines.Add($"Unreported damage: {d.ActualLost - reportedLost} (life lost that the reports do not explain)");
+            }
+            return lines;
         }
     }
 
@@ -219,6 +267,14 @@ public sealed class TargetDummyMod : IMod, IDisposable
         public long DamageReported, LifeLostReported, ShieldLostReported;
         public long ActualLost, Healed, Restored;
         public bool Died;
+
+        /// <summary>Zeroes the counters for a new measurement; the dummy's life is taken as the new starting point.</summary>
+        public void Reset()
+        {
+            Hits = Dots = Restores = 0;
+            DamageReported = LifeLostReported = ShieldLostReported = ActualLost = Healed = Restored = 0;
+            LastLife = Monster.Life;
+        }
 
         public void Reported(int damage, int lifeLost, int shieldLost, bool dot)
         {

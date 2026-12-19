@@ -7,10 +7,13 @@ a few cells in front of you, with fixed defences from a profile. It does not mov
 
 | Command | What it does |
 |---|---|
-| `/dummy [profile] [immortal\|mortal]` | Spawns a dummy. Default: profile `plain`, immortal. |
+| `/dummy [profile] [immortal\|mortal] [count]` | Spawns a dummy, or a pack of `count` (1 to 20) in rings 4 cells apart, for area, chain and pierce tests. Default: profile `plain`, immortal, one. |
 | `/dummy list` | Prints every profile with its level, rarity, defences and life. |
-| `/dummy info` | Prints your latest dummy: its applied defences, what the damage events reported, the life it actually lost, and the unreported damage. |
+| `/dummy info [verbose]` | Prints your latest dummy: its defences, and the hits, damage-over-time ticks and life it took. `verbose` adds the precision check below. |
+| `/dummy reset` | Zeroes the counters of your dummies, for a new measurement. |
 | `/dummy clear` | Removes your dummies. |
+
+A player has at most `maxDummies` (setting, default 20) dummies at once.
 
 ## Profiles (settings)
 
@@ -23,13 +26,16 @@ Profiles are the `profiles` setting in `settings.json`. Each one has:
 - `copyFrom`: a `MonsterVarieties` id. When set, the resistances, armour, evasion and (when `life` is 0) life are taken from
   that monster's game data at the profile's level, instead of the typed values. Rarity and the rest stay as typed.
 
-Shipped profiles:
+Shipped profiles: `plain` (level 1, no defences) and Path of Building's three boss enemies, so a measured DPS compares
+with Path of Building's for the same enemy (its Configuration tab, "Is the enemy a Boss?"):
 
-- `plain`: level 1, all defences 0.
-- `mapboss`: level 83, unique. Its defences are the dummy's own (`copyFrom` the dummy), with the unique rarity's mods on top.
-- `shaper`, `elder`, `maven`, `exarch`: level 83, normal rarity, copying The Shaper, The Elder, The Maven and The Searing
-  Exarch (`TheShaperBoss`, `TheElder/TheElder`, `MavenBoss/TheMaven`, `AtlasInvaders/CleansingMonsters/CleansingBoss`).
-  Their mechanics and mods are not copied, only the numbers.
+| Profile | Path of Building | Level | Elemental / chaos resistance | Armour | Evasion | Other |
+|---|---|---|---|---|---|---|
+| `boss` | Standard Boss | 83 | 40% / 25% | 38296 | 7860 | |
+| `pinnacle` | Guardian/Pinnacle Boss | 84 | 50% / 30% | 61989 | 10143 | |
+| `uber` | Uber Pinnacle Boss | 85 | 50% / 30% | 55739 | 9778 | 70% less damage taken |
+
+All three are unique rarity. Path of Building's larger boss ailment threshold is not applied.
 
 ## Precision check
 

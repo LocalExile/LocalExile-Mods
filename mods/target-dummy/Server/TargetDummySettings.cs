@@ -6,7 +6,7 @@ namespace LocalExile.Mods.TargetDummy;
 /// <summary>The settings declarations' values, and the profile-to-spawn rules: what a profile's defences become as stats.</summary>
 public static class TargetDummySettings
 {
-    public sealed record Choices(Dictionary<string, Profile> Profiles);
+    public sealed record Choices(Dictionary<string, Profile> Profiles, int MaxDummies = 20);
 
     /// <summary>One defence profile. A copyFrom id replaces the typed defences with that variety's game values at the level.</summary>
     public sealed record Profile(int Level, string Rarity, int Life, int FireResistance, int ColdResistance, int LightningResistance,
