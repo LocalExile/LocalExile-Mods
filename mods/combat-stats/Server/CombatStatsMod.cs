@@ -851,7 +851,8 @@ public sealed class CombatStatsMod : IMod, IDisposable
             await player.Commands!.Reply("No encounter to export yet.");
             return;
         }
-        string dir = Path.Combine(_mod!.Folder, "exports");
+        // A mod keeps what it saves in data/mods/<id>/ (LocalExile), not in its own folder, which an update replaces.
+        string dir = Path.GetFullPath(Path.Combine("data", "mods", _mod!.Manifest.Id, "exports"));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, $"combat-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
         await File.WriteAllTextAsync(path, json);

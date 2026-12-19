@@ -28,8 +28,7 @@ player; the LECE client shows it in a movable DPS meter and an Overlay tab. Buil
   and the result (DPS, hits, crit rate, total, max hit) is printed in chat.
 - `/dps reset`: forget the current and last encounter.
 - `/dps export`: write the current (or last) encounter as indented JSON and print the file path. Files go to
-  `Mods/Binaries/combat-stats/exports/`. That folder is inside the mod's own folder, so a mod update replaces it; copy
-  exports out if you want to keep them.
+  `data/mods/combat-stats/exports/` in the LocalExile folder, so a mod update keeps them.
 - `/dps window [toggle|on|off]`: show, hide or toggle the DPS meter on the client (needs LECE). Default is `toggle`.
 
 Chat commands work without LECE, except `window`.
@@ -107,6 +106,7 @@ The meter's show and lock state is a client setting (saved in the LECE user sett
 
 ## Versions
 
+Version 2.3.3: `/dps export` writes to `data/mods/combat-stats/exports/` instead of the mod's own folder.
 Version 2.2.0: adds the Recovery tab (per pool sources, wasted share, sustain graph) and the meter's `Healed` figure.
 Version 2.1.0: adds the Taken tab and the meter's `Taken` line. Attacker skills are not listed yet: the server events do
 not carry the monster attack's skill name.
