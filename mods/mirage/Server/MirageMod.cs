@@ -65,7 +65,8 @@ public sealed class MirageMod : IMod, IDisposable
         mod.Lifetime.Own(GameEvents.PortalBlocked.Add(id, MirageSource.IsMirage));
         mod.Lifetime.Own(GameEvents.TravelRefusal.Add(id, MirageRealm.Refusal));
         mod.Lifetime.Own(GameEvents.GrantedSkills.Add(id, MirageRealm.Skills));
-        mod.Lifetime.Own(GameEvents.GroundItemPreparing.Add(id, MirageMaps.Prepare));
+        mod.Lifetime.Own(GameEvents.SkillBarBuilding.Add(id, MirageRealm.OnSkillBarBuilding));
+        mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageMaps.Drops));
         // The wishes' effects LocalExile does not apply itself (MirageWishes).
         mod.Lifetime.Own(MirageWishes.Overlay(id));
         mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageWishes.Drops));
@@ -118,7 +119,7 @@ public sealed class MirageMod : IMod, IDisposable
 
         mod.Log($"Mirage: a captive djinn in {(Settings.mirage_chance == MirageTuning.GameChance
             ? "the game's share of maps (5% of the Atlas's, 8% of older ones)" : $"{Settings.mirage_chance}% of maps")}; {MirageTuning.For(null)}; "
-            + $"{Settings.empowered_chance}% of dropped maps are Empowered Mirage maps");
+            + $"{Settings.empowered_chance}% of maps dropped by Astral-touched Mirage map bosses are Empowered Mirage maps");
     }
 
     public void Dispose() => _log = null;
