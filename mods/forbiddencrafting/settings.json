@@ -1412,7 +1412,7 @@
     },
     "language": {
       "type": "choice",
-      "default": "en",
+      "default": "zh-CN",
       "options": [
         {
           "value": "en",
@@ -1424,7 +1424,7 @@
         }
       ],
       "label": "Language / 语言",
-      "description": "Language of Forbidden Crafting's server messages, generated modifier wording and item names. English remains the default. / 禁忌制造的服务器消息、生成的词缀描述和物品名称所用语言。默认英文。"
+      "description": "Language of Forbidden Crafting's server messages, generated modifier wording and item names. Simplified Chinese (zh-CN) is the default; select English to use the original English runtime wording. / 禁忌制造的服务器消息、生成的词缀描述和物品名称所用语言。默认简体中文（zh-CN）；选择 English 可使用原始英文运行时文案。"
     }
   }
 }
