@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "settings": {
+    "enabled": {
+      "type": "bool", "default": true,
+      "label": "Damage numbers",
+      "description": "Floating damage numbers above the monsters you hit. Off for everyone on this server; /dmgnumbers off turns it off for one character."
+    },
+    "showDamageOverTime": {
+      "type": "bool", "default": true,
+      "label": "Damage over time",
+      "description": "Show the running total of damage over time (ignite, poison, bleed, degen) on the monsters you hit."
+    },
+    "showMinions": {
+      "type": "bool", "default": true,
+      "label": "Minion damage",
+      "description": "Show the running total of hits by your minions, totems and other proxies on the monsters you hit."
+    }
+  }
+}
