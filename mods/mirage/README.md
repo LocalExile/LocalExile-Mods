@@ -172,3 +172,7 @@ category is kept (Allflame plays its areas in 59, which its Deepwater world-pane
 Mirage map in another league needs the optional **LECE 1.8+ client half** (`mirage.Client.dll`, built from `Client/`).
 It is `required: false`: everything else works without LECE. The plugin hooks only that validation's enchant probe and
 leaves tooltips and the normal map checks unchanged; the map then opens and its Mirage covers the whole map.
+
+The same optional client half widens the Hive Fortress minimap icons: the stock `Breach` and `ChayulaBeanstalk` rows
+keep their art but use radius 3 instead of 2 (the server still sends the rows named by the object types). Without the
+client half the icons remain at their stock size; nothing else in the mod or server changes.
