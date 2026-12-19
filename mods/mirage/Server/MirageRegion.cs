@@ -425,14 +425,27 @@ static class MirageRegion
         var layout = player.Layout;
         int w = region.W, h = region.H;
         var core = new List<int>();
+        var interior = new List<int>();
         for (int j = 1; j < h - 1; j++)
             for (int i = 1; i < w - 1; i++)
             {
                 int c = j * w + i;
-                if (!region.Open[c] || region.Dist[c] < 0 || !Surrounded(region, (Cell(i), Cell(j)))) continue;
+                if (!region.Open[c] || region.Dist[c] < 0 || !region.In[c]) continue;
                 if (!layout.WalkableFor(Cell(i), Cell(j), 3)) continue;
                 core.Add(c);
+                if (Surrounded(region, (Cell(i), Cell(j)))) interior.Add(c);
             }
+        if (core.Count == 0)
+            for (int j = 1; j < h - 1; j++)
+                for (int i = 1; i < w - 1; i++)
+                {
+                    int c = j * w + i;
+                    if (region.Open[c] && region.Dist[c] >= 0 && region.In[c] && layout.WalkableFor(Cell(i), Cell(j), 1))
+                        core.Add(c);
+                }
+        // Prefer points with a full 3x3 point margin so the chain's anchors stay inside; in a narrow region whose mask
+        // is only a corridor, any open point in the region still works (the client's border leaves a margin around it).
+        if (interior.Count > 0) core = interior;
         var spots = new List<(int X, int Y)>();
         if (count <= 0 || core.Count == 0) return spots;
         int far = core.Max(c => region.Dist[c]);
