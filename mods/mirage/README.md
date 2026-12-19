@@ -163,5 +163,12 @@ them.
 
 LocalExile 0.9.0-beta (the instance copy and hold hand-overs) with the LocalExile change that acts on the Faridun area
 stats (LocalExile#2440) for the Mirage's league encounters listed above; without it those play as in an ordinary map.
-Path of Exile 3.29.3c and 3.29.3d. No client mod is needed: the 3.29 client already has Faridun's objects, monsters,
-chests and wish window.
+Path of Exile 3.29.3c and 3.29.3d. The 3.29 client already has Faridun's objects, monsters, chests and wish window,
+so the rest of the mod needs no client mod.
+
+**Empowered Mirage maps and the optional client plugin.** The 3.29 client's map-device validator refuses a map with the
+`MapEnchantmentFaridunOverrun` enchantment unless the current area's league category is Mirage (58). Every league's own
+category is kept (Allflame plays its areas in 59, which its Deepwater world-panel pin needs), so opening an Empowered
+Mirage map in another league needs the optional **LECE 1.8+ client half** (`mirage.Client.dll`, built from `Client/`).
+It is `required: false`: everything else works without LECE. The plugin hooks only that validation's enchant probe and
+leaves tooltips and the normal map checks unchanged; the map then opens and its Mirage covers the whole map.
