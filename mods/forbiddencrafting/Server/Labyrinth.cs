@@ -56,23 +56,23 @@ public static class Labyrinth
     public static Awakening.Outcome Apply(Item item, ItemCatalog catalog, Rules rules, Random rng)
     {
         if (item.Rarity is not (ItemRarity.Normal or ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique))
-            return new(null, "needs a helmet, gloves, boots or belt");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new(null, "the item cannot be modified");
+            return new(null, FcText.Tr("needs a helmet, gloves, boots or belt", "需要一件头盔、手套、鞋子或腰带"));
+        if (!item.Identified) return new(null, FcText.Tr("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new(null, FcText.Tr("the item cannot be modified", "物品无法被修改"));
         if (catalog.ByHash(item.TypeHash) is not { } type || !SlotOfClass.TryGetValue(type.Class, out string? slot))
-            return new(null, "only helmets, gloves, boots and belts can be enchanted from the Labyrinth");
+            return new(null, FcText.Tr("only helmets, gloves, boots and belts can be enchanted from the Labyrinth", "只有头盔、手套、鞋子和腰带可以获得迷宫附魔"));
 
         var excluded = rules.Excluded.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var old = item.Mods.FirstOrDefault(m => IsLabyrinth(m, catalog.Mods));
         var open = Pool(catalog.Mods).Where(s => s.Slot == slot && !excluded.Contains(s.Mod.Id)
             && s.Mod.Level <= item.ItemLevel && item.ItemLevel <= s.Mod.MaxLevel).ToList();
-        if (open.Count == 0) return new(null, "no Labyrinth enchantment fits this item");
+        if (open.Count == 0) return new(null, FcText.Tr("no Labyrinth enchantment fits this item", "没有适合该物品的迷宫附魔"));
 
         int roll = rng.Next(open.Sum(s => s.Weight));
         var pick = open.First(s => (roll -= s.Weight) < 0).Mod;
         var rolled = pick.Roll(ModSection.Enchant, rng);
         var mods = item.Mods.Where(m => !IsLabyrinth(m, catalog.Mods)).Append(rolled).ToList();
-        return new(item with { Mods = mods }, $"enchanted {ModText.Of(rolled, catalog.Mods)}"
-            + (old is null ? "" : $", replacing {ModText.Of(old, catalog.Mods)}"));
+        return new(item with { Mods = mods }, FcText.Tr($"enchanted {ModText.Of(rolled, catalog.Mods)}", $"已附魔：{ModText.Of(rolled, catalog.Mods)}")
+            + (old is null ? "" : FcText.Tr($", replacing {ModText.Of(old, catalog.Mods)}", $"，替换了：{ModText.Of(old, catalog.Mods)}")));
     }
 }

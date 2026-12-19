@@ -97,10 +97,10 @@ public static class UniqueSiphoning
     public static Siphoning.StealPlan PlanSteal(Item item, ItemCatalog catalog, Rules rules)
     {
         var type = catalog.ByHash(item.TypeHash);
-        if (item.Rarity != ItemRarity.Unique) return new([], "only unique items can be siphoned (a Charged Orb implants on magic and rare items)");
-        if (!item.Identified) return new([], "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new([], "the item cannot be modified");
-        if (Family(type?.Class) is null) return new([], "only unique equipment can be siphoned");
+        if (item.Rarity != ItemRarity.Unique) return new([], FcText.Tr("only unique items can be siphoned (a Charged Orb implants on magic and rare items)", "只有传奇物品可以被抽取（充能宝珠则用于植入魔法或稀有物品）"));
+        if (!item.Identified) return new([], FcText.Tr("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new([], FcText.Tr("the item cannot be modified", "物品无法被修改"));
+        if (Family(type?.Class) is null) return new([], FcText.Tr("only unique equipment can be siphoned", "只有传奇装备可以被抽取"));
         var options = new List<Siphoning.Option>();
         int explicitIndex = 0;
         for (int i = 0; i < item.Mods.Count; i++)
@@ -111,7 +111,7 @@ public static class UniqueSiphoning
             if (fractured || catalog.Mods.ByHash(m.Hash) is not { } mod || mod.GenerationType != UniqueGeneration || Excluded(mod, rules)) continue;
             options.Add(OptionAt(item, i, catalog));
         }
-        return options.Count == 0 ? new([], "the item has no unique modifier that can be siphoned") : new(options, null);
+        return options.Count == 0 ? new([], FcText.Tr("the item has no unique modifier that can be siphoned", "该物品没有可抽取的传奇词缀")) : new(options, null);
     }
 
     static Siphoning.Option OptionAt(Item item, int i, ItemCatalog catalog) =>
@@ -133,36 +133,41 @@ public static class UniqueSiphoning
     public static Siphoning.ImplantPlan PlanImplant(Item target, ItemMod stored, ItemCatalog catalog, UniqueCatalog uniques, Rules rules)
     {
         var type = catalog.ByHash(target.TypeHash);
-        if (target.Rarity is not (ItemRarity.Magic or ItemRarity.Rare)) return new([], false, "only magic and rare items can take a unique modifier", null);
-        if (!target.Identified) return new([], false, "the item is unidentified", null);
-        if (target.Corrupted || target.Mirrored) return new([], false, "the item cannot be modified", null);
-        if (Family(type?.Class) is not { } family) return new([], false, "only equipment can take a unique modifier", null);
-        if (!rules.Kinds.Contains(family, StringComparer.OrdinalIgnoreCase)) return new([], false, $"{Plural(family)} cannot take unique modifiers (settings)", null);
-        if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, "the stored modifier is unknown", null);
-        if (Excluded(mod, rules)) return new([], false, "the stored modifier is turned off (settings)", null);
+        if (target.Rarity is not (ItemRarity.Magic or ItemRarity.Rare)) return new([], false, FcText.Tr("only magic and rare items can take a unique modifier", "只有魔法和稀有物品可以承载传奇词缀"), null);
+        if (!target.Identified) return new([], false, FcText.Tr("the item is unidentified", "物品尚未鉴定"), null);
+        if (target.Corrupted || target.Mirrored) return new([], false, FcText.Tr("the item cannot be modified", "物品无法被修改"), null);
+        if (Family(type?.Class) is not { } family) return new([], false, FcText.Tr("only equipment can take a unique modifier", "只有装备可以承载传奇词缀"), null);
+        if (!rules.Kinds.Contains(family, StringComparer.OrdinalIgnoreCase)) return new([], false, FcText.Tr($"{EnglishPlural(family)} cannot take unique modifiers (settings)", $"{Plural(family)}不能承载传奇词缀（受设置限制）"), null);
+        if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, FcText.Tr("the stored modifier is unknown", "封存的词缀无法识别"), null);
+        if (Excluded(mod, rules)) return new([], false, FcText.Tr("the stored modifier is turned off (settings)", "封存的词缀已被关闭（受设置限制）"), null);
         var families = FamiliesFor(mod, catalog, uniques);
         if (!Fits(mod, family, families, rules))
-            return new([], false, $"this modifier goes only on {string.Join(", ", families.Order().Select(Plural))}" +
-                (rules.Mode == "nolimit" ? " (it works only on its own kind of item)" : ""), null);
-        if (target.Mods.Any(m => m.Hash == stored.Hash)) return new([], false, "the item already has this modifier", null);
+            return new([], false, FcText.Tr($"this modifier goes only on {string.Join(", ", families.Order().Select(EnglishPlural))}" +
+                (rules.Mode == "nolimit" ? " (it works only on its own kind of item)" : ""), $"此词缀只能用于{FcText.Families(families)}" +
+                (rules.Mode == "nolimit" ? "（它只会在对应种类的物品上生效）" : "")), null);
+        if (target.Mods.Any(m => m.Hash == stored.Hash)) return new([], false, FcText.Tr("the item already has this modifier", "该物品已有此词缀"), null);
 
         var implanted = Implanted(target, catalog.Mods);
         var groups = mod.Families.ToHashSet();
         var clashing = target.Mods.Select((m, i) => (m, i)).Where(p => (catalog.Mods.ByHash(p.m.Hash)?.Families ?? []).Any(groups.Contains)).Select(p => p.i).ToList();
         // Two modifiers of one group would be the same line twice: one that clashes must be the one replaced.
         if (clashing.FirstOrDefault(i => !implanted.Contains(i), -1) is int fixedClash and >= 0)
-            return new([], false, $"it clashes with \"{ModText.Of(target.Mods[fixedClash], catalog.Mods)}\"", null);
+            return new([], false, FcText.Tr($"it clashes with \"{ModText.Of(target.Mods[fixedClash], catalog.Mods)}\"",
+                $"它与“{ModText.Of(target.Mods[fixedClash], catalog.Mods)}”冲突"), null);
         if (clashing.Count > 0) return new([.. clashing.Select(i => OptionAt(target, i, catalog))], true, null, null);
         if (implanted.Count >= rules.Max)
         {
             if (!rules.ReplaceAtLimit)
-                return new([], false, $"the item already has {implanted.Count} unique modifier{(implanted.Count == 1 ? "" : "s")} (at most {rules.Max})", null);
+                return new([], false, FcText.Tr($"the item already has {implanted.Count} unique modifier{(implanted.Count == 1 ? "" : "s")} (at most {rules.Max})",
+                    $"该物品已有 {implanted.Count} 条传奇词缀（上限为 {rules.Max} 条）"), null);
             return new([.. implanted.Select(i => OptionAt(target, i, catalog))], true, null, null);
         }
         return new([], false, null, null);
     }
 
-    static string Plural(string family) => family switch
+    static string Plural(string family) => FcText.Family(family);
+
+    static string EnglishPlural(string family) => family switch
     {
         "weapon" => "weapons", "Body Armour" => "body armours", "Gloves" or "Boots" => family.ToLowerInvariant(),
         _ => family.ToLowerInvariant() + "s",

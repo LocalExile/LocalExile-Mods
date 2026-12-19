@@ -120,35 +120,35 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
         bool unique = picker.Mode is FcPickerMode.UniqueSiphon or FcPickerMode.UniqueReplace;
         bool standard = picker.Mode is FcPickerMode.StandardSiphon or FcPickerMode.StandardReplace;
         string what = unique ? "UNIQUE MODIFIER" : standard ? "MODIFIER" : "IMPLICIT";
-        string whatZh = unique ? "传奇词缀" : standard ? "词缀" : "固定词缀";
+        string whatZh = unique ? "传奇词缀" : standard ? "固定词缀" : "基底词缀";
         bool magic = string.Equals(picker.TargetRarity, "Magic", StringComparison.OrdinalIgnoreCase);
         _window.Visible = true;
 
         string title = (replace, unique, standard) switch
         {
-            (false, true, _) => L("Orb of Unique Siphoning", "传奇汲取石"),
-            (true, true, _) => L("Charged Orb of Unique Siphoning", "充能传奇汲取石"),
-            (false, _, true) => L(SiphonIdentity.EmptyName, "禁忌汲取石"),
-            (true, _, true) => L("Charged " + SiphonIdentity.EmptyName, "充能禁忌汲取石"),
-            (false, false, false) => L("Orb of Implicit Siphoning", "固定词缀汲取石"),
-            (true, false, false) => L("Charged Orb of Implicit Siphoning", "充能固定词缀汲取石"),
+            (false, true, _) => L("Orb of Unique Siphoning", "传奇抽取宝珠"),
+            (true, true, _) => L("Charged Orb of Unique Siphoning", "充能的传奇抽取宝珠"),
+            (false, _, true) => L(SiphonIdentity.EmptyName, "禁忌抽取宝珠"),
+            (true, _, true) => L("Charged " + SiphonIdentity.EmptyName, "充能的禁忌抽取宝珠"),
+            (false, false, false) => L("Orb of Implicit Siphoning", "基底抽取宝珠"),
+            (true, false, false) => L("Charged Orb of Implicit Siphoning", "充能的基底抽取宝珠"),
         };
         SetLabel("title_label", title);
         SetLabel("steal_mode_header", L(
             $"CLICK {(unique || standard ? "A" : "AN")} {what} ON THE ITEM CARD TO SIPHON",
-            $"点击下方物品卡片上的{whatZh}进行汲取"));
+            $"点击下方物品卡片上的{whatZh}进行抽取"));
         SetLabel("subtitle_label", _isZh ? LocalizedPrompt(picker.Mode, picker.PromptText) : picker.PromptText);
         SetVisible("steal_orb_box", !replace);
         SetVisible("stored_mod_box", replace && picker.StoredText is not null);
         if (replace && picker.StoredText is { } stored)
         {
             SetLabel("stored_mod_title", standard
-                ? L("IMBUE, REPLACING A MODIFIER", "灌注：替换一条词缀")
+                ? L("IMBUE, REPLACING A MODIFIER", "植入：替换一条固定词缀")
                 : L($"THE ITEM IS AT ITS LIMIT — IMPLANT, REPLACING AN {what}", $"物品已达上限 — 植入并替换一条{whatZh}"));
             SetLabel("stored_mod_label", stored);
             SetLabel("stored_mod_hint", L(
                 $"Click the {what.ToLowerInvariant()} on the item card below that the stored modifier replaces.",
-                $"点击下方物品卡片上要被已存词缀替换的{whatZh}。"));
+                $"点击下方物品卡片上要被已封存词缀替换的{whatZh}。"));
         }
 
         SetVisible("item_header_rare", !magic);
@@ -163,7 +163,7 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
             SetLabel("item_rare_base_label", string.IsNullOrWhiteSpace(picker.TargetBaseType) ? name : picker.TargetBaseType);
         }
         if (_window.Find<IButton>("confirm_button") is { } confirm)
-            confirm.Text = L((replace ? "Replace " : "Siphon ") + (unique || standard ? "Modifier" : "Implicit"), (replace ? "替换" : "汲取") + (unique || standard ? "词缀" : "固定词缀"));
+            confirm.Text = L((replace ? "Replace " : "Siphon ") + (unique || standard ? "Modifier" : "Implicit"), (replace ? "替换" : "抽取") + (unique || standard ? "词缀" : "基底词缀"));
         if (_window.Find<IButton>("cancel_button") is { } cancel)
             cancel.Text = L("Cancel", "取消");
         RefreshRows();
@@ -225,7 +225,7 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
         }
         SetLabel("status_label", L(
             !IsReplace(_active.Mode) ? $"Siphoning {chosen.Text}..." : $"Replacing {chosen.Text}...",
-            !IsReplace(_active.Mode) ? $"正在汲取 {chosen.Text}..." : $"正在替换 {chosen.Text}..."));
+            !IsReplace(_active.Mode) ? $"正在抽取 {chosen.Text}…" : $"正在替换 {chosen.Text}…"));
         _context.Net.Send(new FcSelectRequest(_active.SessionToken, _selected));
         return true;
     }
@@ -283,8 +283,8 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
         var chosen = options.FirstOrDefault(o => o.Index == _selected);
         SetLabel("status_label", chosen is null
             ? L("Click a modifier on the item card, then confirm.", "请在物品卡片上点击一条词缀，然后点击确认。")
-            : replace ? L($"Replace {Short(chosen.Text, 36)}  ->  {Short(_active.StoredText ?? "stored modifier", 36)}", $"将替换 {Short(chosen.Text, 36)}  ->  {Short(_active.StoredText ?? "已存词缀", 36)}")
-            : L($"Siphon {Short(chosen.Text, 54)}  ->  Charged Orb", $"将汲取 {Short(chosen.Text, 54)}  ->  充能石"));
+            : replace ? L($"Replace {Short(chosen.Text, 36)}  ->  {Short(_active.StoredText ?? "stored modifier", 36)}", $"将替换 {Short(chosen.Text, 36)}  →  {Short(_active.StoredText ?? "已封存词缀", 36)}")
+            : L($"Siphon {Short(chosen.Text, 54)}  ->  Charged Orb", $"将抽取 {Short(chosen.Text, 54)}  →  充能宝珠"));
     }
 
     static bool IsReplace(FcPickerMode mode) => mode is FcPickerMode.Replace or FcPickerMode.UniqueReplace or FcPickerMode.StandardReplace;
@@ -293,7 +293,7 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
     {
         if (text.StartsWith("[Prefix] ", StringComparison.Ordinal)) return (L("PREFIX", "前缀"), text[9..]);
         if (text.StartsWith("[Suffix] ", StringComparison.Ordinal)) return (L("SUFFIX", "后缀"), text[9..]);
-        return (mode is FcPickerMode.Siphon or FcPickerMode.Replace ? L("IMPLICIT", "固定") : L("MODIFIER", "词缀"), text);
+        return (mode is FcPickerMode.Siphon or FcPickerMode.Replace ? L("IMPLICIT", "基底") : L("MODIFIER", "词缀"), text);
     }
 
     void EnsureLanguage()
@@ -371,12 +371,12 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
 
     static string LocalizedPrompt(FcPickerMode mode, string fallback) => mode switch
     {
-        FcPickerMode.Siphon => "提取选中的额外固定词缀至充能固定词缀汲取石。",
-        FcPickerMode.Replace => "额外固定词缀已达上限，请选择要替换的固定词缀。",
-        FcPickerMode.UniqueSiphon => "提取传奇外延词缀至充能传奇汲取石（原词缀将移除）。",
-        FcPickerMode.UniqueReplace => "额外传奇词缀已达上限，请选择要替换的词缀。",
-        FcPickerMode.StandardSiphon => "提取选中的外延词缀至充能禁忌汲取石。",
-        FcPickerMode.StandardReplace => "请选择魔法或稀有物品上要被替换的词缀。",
+        FcPickerMode.Siphon => "将选中的额外基底词缀抽取进充能的基底抽取宝珠。",
+        FcPickerMode.Replace => "额外基底词缀已达上限，请选择要替换的基底词缀。",
+        FcPickerMode.UniqueSiphon => "将选中的传奇固定词缀抽取进充能的传奇抽取宝珠；该词缀会从传奇物品上移除。",
+        FcPickerMode.UniqueReplace => "传奇词缀已达上限，请选择要替换的词缀。",
+        FcPickerMode.StandardSiphon => "将选中的固定词缀抽取进充能的禁忌抽取宝珠；该词缀会从物品上移除。",
+        FcPickerMode.StandardReplace => "请选择要被已封存词缀替换的固定词缀。",
         _ => fallback,
     };
 

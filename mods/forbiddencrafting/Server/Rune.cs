@@ -40,10 +40,10 @@ public static class Rune
 
     public static Awakening.Outcome Apply(Item item, ItemCatalog catalog, Rules rules, Random rng)
     {
-        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique)) return new(null, "needs a magic, rare or unique weapon");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new(null, "the item cannot be modified");
-        if (catalog.ByHash(item.TypeHash) is not { } type || !IsWeapon(type)) return new(null, "only weapons can be enchanted with runes");
+        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique)) return new(null, FcText.Tr("needs a magic, rare or unique weapon", "需要一件魔法、稀有或传奇武器"));
+        if (!item.Identified) return new(null, FcText.Tr("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new(null, FcText.Tr("the item cannot be modified", "物品无法被修改"));
+        if (catalog.ByHash(item.TypeHash) is not { } type || !IsWeapon(type)) return new(null, FcText.Tr("only weapons can be enchanted with runes", "只有武器可以进行符文锻造附魔"));
 
         bool classic = !rules.Mode.Equals("nolimit", StringComparison.OrdinalIgnoreCase);
         bool twoHanded = IsTwoHanded(type);
@@ -51,11 +51,11 @@ public static class Rune
         var old = item.Mods.FirstOrDefault(m => IsRune(m, catalog.Mods));
         var open = Pool(catalog.Mods).Where(s => !excluded.Contains(s.Mod.Id)
             && (!classic || s.TwoHand is null || s.TwoHand == twoHanded)).ToList();
-        if (open.Count == 0) return new(null, "no rune enchantment fits this weapon");
+        if (open.Count == 0) return new(null, FcText.Tr("no rune enchantment fits this weapon", "没有适合该武器的符文锻造附魔"));
 
         var rolled = open[rng.Next(open.Count)].Mod.Roll(ModSection.Enchant, rng);
         var mods = item.Mods.Where(m => !IsRune(m, catalog.Mods)).Append(rolled).ToList();
-        return new(item with { Mods = mods }, $"enchanted {ModText.Of(rolled, catalog.Mods)}"
-            + (old is null ? "" : $", replacing {ModText.Of(old, catalog.Mods)}"));
+        return new(item with { Mods = mods }, FcText.Tr($"enchanted {ModText.Of(rolled, catalog.Mods)}", $"已附魔：{ModText.Of(rolled, catalog.Mods)}")
+            + (old is null ? "" : FcText.Tr($", replacing {ModText.Of(old, catalog.Mods)}", $"，替换了：{ModText.Of(old, catalog.Mods)}")));
     }
 }

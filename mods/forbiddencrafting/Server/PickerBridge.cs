@@ -137,7 +137,8 @@ public sealed class PickerBridge
     /// still exist (the server removes the area's projectiles at the same point), so the client hides a window that is
     /// still valid. LECE does not raise AreaLeft for every move (not for the first after logging in).</summary>
     public Task SendCloseOnLeavingAsync(Player player, string token) =>
-        SendEnvelopeAsync(player, ModChannel, nameof(FcPickerResult), ResultJson(new FcPickerResult(token, false, "The choice ended: you left the area. Nothing was spent.")),
+        SendEnvelopeAsync(player, ModChannel, nameof(FcPickerResult), ResultJson(new FcPickerResult(token, false,
+            FcText.Tr("The choice ended: you left the area. Nothing was spent.", "选择已结束：你离开了区域。未消耗任何物品。"))),
             "0x02c9 forbiddencrafting FcPickerResult (left the area)", whileLeaving: true);
 
     public static string ResultJson(FcPickerResult result)

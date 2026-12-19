@@ -24,10 +24,10 @@ public static class Siphoning
     static string? Unusable(Item item, ItemCatalog catalog, out ItemCatalog.BaseType? type)
     {
         type = catalog.ByHash(item.TypeHash);
-        if (!item.Identified) return "the item is unidentified";
-        if (item.Corrupted) return "the item is corrupted";
-        if (item.Mirrored) return "the item is mirrored";
-        if (type is null || !Awakening.Target(type)) return "this kind of item has no implicits to move";
+        if (!item.Identified) return FcText.Tr("the item is unidentified", "物品尚未鉴定");
+        if (item.Corrupted) return FcText.Tr("the item is corrupted", "物品已被腐化");
+        if (item.Mirrored) return FcText.Tr("the item is mirrored", "物品已被镜像");
+        if (type is null || !Awakening.Target(type)) return FcText.Tr("this kind of item has no implicits to move", "此类物品没有可转移的基底词缀");
         return null;
     }
 
@@ -42,7 +42,8 @@ public static class Siphoning
         if (Unusable(item, catalog, out var type) is { } why) return new([], why);
         var options = Movable(item, type!, catalog, uniques, pool, rules.Core).Select(i => OptionAt(item, i, catalog)).ToList();
         if (options.Count == 0)
-            return new([], rules.Core ? "the item has no implicit to siphon" : "the item has no extra implicit to siphon (only those Exciting Items or an Orb of Awakening added)");
+            return new([], FcText.Tr(rules.Core ? "the item has no implicit to siphon" : "the item has no extra implicit to siphon (only those Exciting Items or an Orb of Awakening added)",
+                rules.Core ? "该物品没有可抽取的基底词缀" : "该物品没有可抽取的额外基底词缀（只有惊喜装备或觉醒宝珠添加的才算）"));
         return new(options, null);
     }
 
@@ -77,8 +78,8 @@ public static class Siphoning
     public static ImplantPlan PlanImplant(Item target, ItemMod stored, ItemCatalog catalog, UniqueCatalog uniques, IReadOnlyList<Awakening.Source> pool, Rules rules)
     {
         if (Unusable(target, catalog, out var type) is { } why) return new([], false, why, null);
-        if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, "the stored modifier is unknown", null);
-        if (target.Mods.Any(m => m.Hash == stored.Hash)) return new([], false, "the item already has this modifier", null);
+        if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, FcText.Tr("the stored modifier is unknown", "封存的词缀无法识别"), null);
+        if (target.Mods.Any(m => m.Hash == stored.Hash)) return new([], false, FcText.Tr("the item already has this modifier", "该物品已有此词缀"), null);
 
         var natural = Awakening.NaturalImplicits(target, type!, catalog, uniques);
         var movable = Movable(target, type!, catalog, uniques, pool, rules.Core).Where(i => !natural.Contains(target.Mods[i].Hash)).ToList();
@@ -86,11 +87,13 @@ public static class Siphoning
         var families = mod.Families.ToHashSet();
         var clashing = target.Mods.Select((m, i) => (m, i)).Where(p => (catalog.Mods.ByHash(p.m.Hash)?.Families ?? []).Any(families.Contains)).Select(p => p.i).ToList();
         if (clashing.Any(i => !movable.Contains(i)))
-            return new([], false, $"it clashes with \"{ModText.Of(target.Mods[clashing.First(i => !movable.Contains(i))], catalog.Mods)}\"", null);
+            return new([], false, FcText.Tr($"it clashes with \"{ModText.Of(target.Mods[clashing.First(i => !movable.Contains(i))], catalog.Mods)}\"",
+                $"它与“{ModText.Of(target.Mods[clashing.First(i => !movable.Contains(i))], catalog.Mods)}”冲突"), null);
 
         string? warning = null;
         if (pool.FirstOrDefault(s => s.Mod.Hash == stored.Hash) is { Bound: true } source && !source.Classes.Contains(type!.Class))
-            warning = $"this modifier may only work on {string.Join(", ", source.Classes.Order())}";
+            warning = FcText.Tr($"this modifier may only work on {string.Join(", ", source.Classes.Order())}",
+                $"此词缀可能仅在以下种类的物品上生效：{FcText.Families(source.Classes)}");
 
         if (clashing.Count > 0) return new([.. clashing.Select(i => OptionAt(target, i, catalog))], true, null, warning);
         if (movable.Count >= rules.Max) return new([.. movable.Select(i => OptionAt(target, i, catalog))], true, null, warning);
