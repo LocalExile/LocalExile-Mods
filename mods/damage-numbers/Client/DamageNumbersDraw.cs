@@ -5,9 +5,11 @@ using LocalExile.Client.Sdk.Engine;
 namespace LocalExile.Mods.DamageNumbers.Client;
 
 /// <summary>The client settings the batches carry: hits as lines or a total, and the three sizes (1.0 = 18 px).</summary>
-public sealed record DrawOptions(bool Lines, int HitLines, double HitsSize, double DotSize, double MinionSize)
+public sealed record DrawOptions(bool Lines, int HitLines, double HitsSize, double DotSize, double MinionSize,
+    int MaxMonsters = 20, long HideBelow = 0)
 {
     public static DrawOptions Defaults { get; } = new(false, 4, 1.0, 1.0, 1.0);
+    public const int MonstersLimit = 60;
 }
 
 /// <summary>
@@ -16,7 +18,6 @@ public sealed record DrawOptions(bool Lines, int HitLines, double HitsSize, doub
 /// </summary>
 public sealed class DamageNumbersDraw
 {
-    public const int MaxMonsters = 60;
     const long IdleMs = 1500;          // a total without damage of its kind for this long starts to fade ...
     const long FadeMs = 300;           // ... and is gone after this; the next damage starts it from zero
     const long LineLifeMs = 1000;      // a line lives this long ...
@@ -83,12 +84,21 @@ public sealed class DamageNumbersDraw
     /// <summary>Adds one number to its monster. Called when its replay time has come.</summary>
     public void Add(DamageNumber n, long now)
     {
+        // lines mode: a hit below HideBelow shows no line (a total still counts everything).
+        if (Options.Lines && !n.Dot && !n.Minion && !n.Killing && n.Amount < Options.HideBelow) return;
         Monster? m = null;
         for (int i = _monsters.Count - 1; i >= 0; i--)
-            if (_monsters[i].Target == n.TargetId && _monsters[i].KilledMs < 0) { m = _monsters[i]; break; }
+            if (_monsters[i].Target == n.TargetId && _monsters[i].KilledMs < 0)
+            {
+                // The most recently damaged monster goes last, so the cap drops the one hit longest ago.
+                m = _monsters[i];
+                if (i != _monsters.Count - 1) { _monsters.RemoveAt(i); _monsters.Add(m); }
+                break;
+            }
         if (m is null)
         {
-            if (_monsters.Count >= MaxMonsters) _monsters.RemoveAt(0);
+            int cap = Math.Clamp(Options.MaxMonsters, 1, DrawOptions.MonstersLimit);
+            while (_monsters.Count >= cap) _monsters.RemoveAt(0);
             m = new Monster { Target = n.TargetId };
             _monsters.Add(m);
         }

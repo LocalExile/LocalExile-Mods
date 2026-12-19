@@ -3,7 +3,7 @@
   "name": "Damage Numbers",
   "description": "Floating damage numbers over the monsters you hit: your hits, damage over time and minion damage, coloured by damage type (LECE client half).",
   "author": "talarys",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "compatibleClientVersions": [
     "0.7.2-beta",
     "0.7.3-beta",

@@ -106,6 +106,8 @@ public sealed class DamageNumbersClientMod : IClientMod
         public double HitsSize { get; init; } = 1.0;
         public double DotSize { get; init; } = 1.0;
         public double MinionSize { get; init; } = 1.0;
+        public int MaxMonsters { get; init; } = 20;
+        public long HideBelow { get; init; }
     }
 
     void OnLookChanged() => ApplyLook();
@@ -119,7 +121,7 @@ public sealed class DamageNumbersClientMod : IClientMod
         lock (_gate)
         {
             _draw.Options = new DrawOptions(string.Equals(look.HitsMode, "lines", StringComparison.OrdinalIgnoreCase),
-                look.HitLines, look.HitsSize, look.DotSize, look.MinionSize);
+                look.HitLines, look.HitsSize, look.DotSize, look.MinionSize, look.MaxMonsters, Math.Max(0, look.HideBelow));
             if (!string.IsNullOrEmpty(look.Font)) _wantedFont = look.Font;
         }
     }

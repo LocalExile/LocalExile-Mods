@@ -30,3 +30,6 @@ Numbers read `950`, `12.4k`, `1.23M`.
 - `showMinions` (on): minion damage total.
 - `font` (friz): `friz` (Friz Quadrata) or `fontin` (Fontin SmallCaps).
 - `hitsSize`, `dotSize`, `minionSize` (1.0 each, 0.25 to 3.0): size of each row. 1.0 is 18 px.
+- `maxMonsters` (20, 1 to 60): how many monsters show numbers at once; past it, the monster hit longest ago loses its
+  numbers.
+- `hideBelow` (0): lines mode, a hit smaller than this shows no line (totals still count every hit).
