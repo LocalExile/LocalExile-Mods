@@ -56,7 +56,8 @@ internal static class AscText
         string atlasMark = state.AtlasCompleteAt is null ? "" : view.MapsDone >= view.MapsTotal ? " (complete)" : " (unlocked)";
         yield return $"Atlas: {N(view.MapsDone)}/{N(view.MapsTotal)} map bonus objectives{atlasMark}; " +
             $"voidstones {view.Voidstones}/4{(state.Voidstones4At is null ? "" : " (done)")}.";
-        yield return $"Points: {view.Earned}/{p.Max} (whole Atlas +{p.AtlasComplete}, four voidstones +{p.Voidstones}).";
+        string cap = p.Max < p.AtlasComplete + p.Voidstones ? $", at most {p.Max}" : "";
+        yield return $"Points: {view.Earned}/{p.Max} (whole Atlas +{p.AtlasComplete}, four voidstones +{p.Voidstones}{cap}).";
 
         if (!AscRules.Unlocked(state))
         {
@@ -70,7 +71,9 @@ internal static class AscText
             yield break;
         }
 
-        string tree = view.ActivePreset >= 0 ? $"Atlas tree {TreeName(view.ActivePreset)}" : "no Atlas tree";
+        string tree = view.ActivePreset < 0 ? "no Atlas tree"
+            : view.PresetUnlocked ? $"Atlas tree {TreeName(view.ActivePreset)}"
+            : $"Atlas tree {TreeName(view.ActivePreset)} (locked)";
         var alloc = view.Allocation!;
         yield return $"{asc.Name} on {tree}: {alloc.Spent}/{view.Earned} spent, {alloc.Available} available.";
         foreach (var node in asc.Nodes)
