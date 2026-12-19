@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prophecy (README.md): the server half of the 2.3.0 league mechanic. Everything else (id from the folder, output
+       into Mods/Binaries/prophecy, the LocalExile references) comes from Directory.Build.props. -->
+  <ItemGroup>
+    <!-- The 173-entry prophecy roster, read at load from the mod folder (roster.json beside the assembly). -->
+    <None Include="..\roster.json" Link="roster.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5259 @@
+{
+ "version": 1,
+ "comment": "Prophecy roster: order = mark (1-based, append only); texts from poewiki. Marks 1-22 legacy + 23-173 candidates (151); see PROPHECIES.md.",
+ "prophecies": [
+  {
+   "id": "the-corrupt",
+   "name": "The Corrupt",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheCorrupt",
+   "modId": "ProphecyTheCorruptMod",
+   "flavour": "To plow a field, you need a tool. To harvest grain, you need a tool. To spread corruption, you need a tool.",
+   "prediction": "You will slay a powerful enemy in a Vaal side area and it will drop a Vaal Orb.",
+   "kind": "kill",
+   "conditions": {
+    "rarity": "unique",
+    "vaalSideArea": true
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Vaal Orb",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "firm-foothold",
+   "name": "A Firm Foothold",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AFirmFoothold",
+   "modId": "ProphecyFirmFootholdMod",
+   "flavour": "Water slicks the stone, a misstep chills the bone, the living pools hold the cure.",
+   "prediction": "You will track down a powerful Seething Brine who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Seething Brine"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Ship Graveyard",
+     "The Ship Graveyard Cave"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Wanderlust"
+    }
+   ]
+  },
+  {
+   "id": "hungering-swarm",
+   "name": "The Hungering Swarm",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheHungeringSwarm",
+   "modId": "ProphecyTheHungeringSwarmMod",
+   "flavour": "Skittering across the ground, insects nest near unlikely allies.",
+   "prediction": "You will discover an area with large packs of Insects.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "effects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/InsectSpawner/InsectSpawner",
+     "count": 3,
+     "radius": 10
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/InsectMinion/InsectMinion",
+     "count": 3,
+     "radius": 10
+    }
+   ]
+  },
+  {
+   "id": "fated-connections",
+   "name": "Fated Connections",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/FatedConnections",
+   "modId": "ProphecyFatedConnectionsMod",
+   "flavour": "Five and fewer stand alone, but six draws them together.",
+   "prediction": "You will create a fully-linked six-socket item using only Jeweller's Orbs.",
+   "kind": "custom",
+   "handler": "FatedConnections"
+  },
+  {
+   "id": "RareSuturedAberrationDropsMaligarosVirtuosity",
+   "name": "A Prodigious Hand",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareSuturedAberrationDropsMaligarosVirtuosity",
+   "modId": "ProphecyRareSuturedAberrationDropsMaligarosVirtuosityMod",
+   "flavour": "The dead one brought back to life by means other than corruption now holds the hands that revived it.",
+   "prediction": "You will track down a powerful Sutured Aberration who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Sutured Aberration"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Chamber of Sins Level 1",
+     "The Chamber of Sins Level 2",
+     "The Toxic Conduits"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Maligaro's Virtuosity"
+    }
+   ]
+  },
+  {
+   "id": "RareFrostPriestDropsTheWhisperingIce",
+   "name": "A Whispered Prayer",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareFrostPriestDropsTheWhisperingIce",
+   "modId": "ProphecyRareFrostPriestDropsTheWhisperingIceMod",
+   "flavour": "A preacher whispers to the skies and the skies answer with a blanket of biting frost.",
+   "prediction": "You will track down a powerful Frost Preacher who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Frost Preacher"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Crypt Level 1",
+     "The Crypt Level 2",
+     "The Catacombs",
+     "The Crypt"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "The Whispering Ice"
+    }
+   ]
+  },
+  {
+   "id": "RareDeathBishopDropsGeofrisBaptism",
+   "name": "Baptism by Death",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareDeathBishopDropsGeofrisBaptism",
+   "modId": "ProphecyRareDeathBishopDropsGeofrisBaptismMod",
+   "flavour": "The bishop's flock is long gone, yet still he wields his hefty crook.",
+   "prediction": "You will track down a powerful Death Bishop who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Death Bishop"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Caverns",
+     "The Ancient Pyramid",
+     "The Catacombs"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Geofri's Baptism"
+    }
+   ]
+  },
+  {
+   "id": "RareUndyingEvangelistDropsTabulaRasa",
+   "name": "Cleanser of Sins",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareUndyingEvangelistDropsTabulaRasa",
+   "modId": "ProphecyRareUndyingEvangelistDropsTabulaRasaMod",
+   "flavour": "The Evangelist does not practise what he preaches, but death wipes clean the slate.",
+   "prediction": "You will track down a powerful Undying Evangelist who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Undying Evangelist"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Sceptre of God",
+     "The Upper Sceptre of God",
+     "The Grand Promenade"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Tabula Rasa"
+    }
+   ]
+  },
+  {
+   "id": "RareDrippingDeadDropsLifesprig",
+   "name": "From Death Springs Life",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareDrippingDeadDropsLifesprig",
+   "modId": "ProphecyRareDrippingDeadDropsLifesprigMod",
+   "flavour": "Fetid waters carry the dead downstream, but walking in the mud, the dead one carries life.",
+   "prediction": "You will track down a powerful Dripping Dead who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Dripping Dead"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Mud Flats",
+     "The Fetid Pool",
+     "The Submerged Passage",
+     "The Flooded Depths"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Lifesprig"
+    }
+   ]
+  },
+  {
+   "id": "RareUndyingIncineratorDropsSireOfShards",
+   "name": "Heart of the Fire",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareUndyingIncineratorDropsSireOfShards",
+   "modId": "ProphecyRareUndyingIncineratorDropsSireOfShardsMod",
+   "flavour": "Its one desire is to see the world burn. A shard of fury stokes the undying fire in its heart.",
+   "prediction": "You will track down a powerful Solar Guard who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Solar Guard"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Solaris Concourse",
+     "The Solaris Temple Level 1",
+     "The Solaris Temple Level 2",
+     "The Harbour Bridge"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Sire of Shards"
+    }
+   ]
+  },
+  {
+   "id": "RareOaksDevotedDropsRothsReach",
+   "name": "Roth's Legacy",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareOaksDevotedDropsRothsReach",
+   "modId": "ProphecyRareOaksDevotedDropsRothsReachMod",
+   "flavour": "The devotee holds a relic of the pirate's past, looted and lost for an age.",
+   "prediction": "You will track down a powerful Oak's Devoted who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Oak's Devoted"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Wetlands"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Roth's Reach"
+    }
+   ]
+  },
+  {
+   "id": "RareAncientArcherDropsDrillneck",
+   "name": "The Last Watch",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareAncientArcherDropsDrillneck",
+   "modId": "ProphecyRareAncientArcherDropsDrillneckMod",
+   "flavour": "A loyal soldier in life, he stands watch, bow in hand, waiting to be sent to the Mother of death.",
+   "prediction": "You will track down a powerful Ancient Archer who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Ancient Archer"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Coast",
+     "The Ledge",
+     "The Fellshrine Ruins"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Drillneck"
+    }
+   ]
+  },
+  {
+   "id": "RareBeardedDevilDropsAxiomPerpetuum",
+   "name": "The Prison Key",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBeardedDevilDropsAxiomPerpetuum",
+   "modId": "ProphecyRareBeardedDevilDropsAxiomPerpetuumMod",
+   "flavour": "The gate is unlocked, but the key remains in the hands of a devil.",
+   "prediction": "You will track down a powerful Bearded Devil who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Bearded Devil"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Prisoner's Gate"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Axiom Perpetuum"
+    }
+   ]
+  },
+  {
+   "id": "RareSinLordDropsStoneOfLazhwar",
+   "name": "The Sinner's Stone",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareSinLordDropsStoneOfLazhwar",
+   "modId": "ProphecyRareSinLordDropsStoneOfLazhwarMod",
+   "flavour": "A lord of sin roams hollow halls protected from the spells he sings.",
+   "prediction": "You will track down a powerful Sin Lord who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Sin Lord"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Chamber of Sins Level 2",
+     "The Caverns",
+     "The Ancient Pyramid"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Stone of Lazhwar"
+    }
+   ]
+  },
+  {
+   "id": "RareBeardedShamanDropsKaruiWard",
+   "name": "The Ward's Ward",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBeardedShamanDropsKaruiWard",
+   "modId": "ProphecyRareBeardedShamanDropsKaruiWardMod",
+   "flavour": "The false shaman's death uncovers ancestral allurement locked in ancient stone.",
+   "prediction": "You will track down a powerful Bearded Shaman who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Bearded Shaman"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Prisoner's Gate",
+     "The Crossroads"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Karui Ward"
+    }
+   ]
+  },
+  {
+   "id": "RareMadGladiatorDropsDaressosPassion",
+   "name": "The Sword King's Passion",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareMadGladiatorDropsDaressosPassion",
+   "modId": "ProphecyRareMadGladiatorDropsDaressosPassionMod",
+   "flavour": "Once a challenger to the crown, he holds in his hands the Sword King's blade.",
+   "prediction": "You will track down a powerful Mad Gladiator who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Mad Gladiator"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Grand Arena"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Daresso's Passion"
+    }
+   ]
+  },
+  {
+   "id": "RarePockedLanternbearerDropsTwyzel",
+   "name": "The Petrified",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RarePockedLanternbearerDropsTwyzel",
+   "modId": "ProphecyRarePockedLanternbearerDropsTwyzelMod",
+   "flavour": "Lightless halls hewn in stone swell with the malformed, the twisted, the hardened and the dangerous.",
+   "prediction": "You will track down a powerful Pocked Lanternbearer who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Pocked Lanternbearer"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Mines Level 1",
+     "The Mines Level 2"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Twyzel"
+    }
+   ]
+  },
+  {
+   "id": "RareBlackguardArcmageDropsReverberationRod",
+   "name": "The Lady in Black",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBlackguardArcmageDropsReverberationRod",
+   "modId": "ProphecyRareBlackguardArcmageDropsReverberationRodMod",
+   "flavour": "Lightning's hum grows louder and louder in the hands of the lady in black.",
+   "prediction": "You will track down a powerful Blackguard Arcmage who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Blackguard Arcmage"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Ebony Barracks",
+     "The Lunaris Temple Level 1"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Reverberation Rod"
+    }
+   ]
+  },
+  {
+   "id": "KillingUniqueDropsScouringOrb",
+   "name": "Erased from Memory",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KillingUniqueDropsScouringOrb",
+   "modId": "ProphecyKillingUniqueDropsScouringOrbMod",
+   "flavour": "A foe feared for an aeon falls and is scoured from the pages of history.",
+   "prediction": "You will slay a very powerful foe and it will drop an Orb of Scouring.",
+   "kind": "kill",
+   "conditions": {
+    "rarity": "unique"
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Orb of Scouring",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "AreaSpawnsSeaWitchesAndSpawn",
+   "name": "The Cursed Choir",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaSpawnsSeaWitchesAndSpawn",
+   "modId": "ProphecyAreaSpawnsSeaWitchesAndSpawnMod",
+   "flavour": "The sea witch whispers sweet nothings, and calms the hearts of unlikely allies.",
+   "prediction": "You will discover an area with large packs of Sea Witches.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "effects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Seawitch/SeaWitch",
+     "count": 8,
+     "radius": 10
+    }
+   ]
+  },
+  {
+   "id": "AreaSpawnsRareDevourers",
+   "name": "The Trembling Earth",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaSpawnsRareDevourers",
+   "modId": "ProphecyAreaSpawnsRareDevourersMod",
+   "flavour": "The earth shifts beneath the feet of many, but they are not the prey this monster seeks.",
+   "prediction": "You will discover an area with many Devourers.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "effects": [
+    {
+     "type": "spawn",
+     "monster": "Devourer",
+     "count": 8,
+     "rarity": "rare",
+     "radius": 10
+    }
+   ]
+  },
+  {
+   "id": "KillingMonsterSpawnsEmergingMagicMonsters",
+   "name": "Hidden Reinforcements",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KillingMonsterSpawnsEmergingMagicMonsters",
+   "modId": "ProphecyKillingMonsterSpawnsEmergingMagicMonstersMod",
+   "flavour": "Cowardly foes lay in wait. A show of force reveals their true intentions.",
+   "prediction": "You will be ambushed by several enemies upon slaying a foe.",
+   "kind": "kill",
+   "conditions": {
+    "rarity": "any"
+   },
+   "effects": [
+    {
+     "type": "spawn",
+     "monster": "Oak's Devoted",
+     "count": 10,
+     "rarity": "magic",
+     "radius": 14
+    }
+   ]
+  },
+  {
+   "id": "RareTalonArcherDropsVoltaxicRiftMap",
+   "name": "A Call into the Void",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareTalonArcherDropsVoltaxicRiftMap",
+   "modId": "ProphecyRareTalonArcherDropsVoltaxicRiftMapMod",
+   "flavour": "The dreaming cockerel crows thrice, and thunder bellows from the void.",
+   "prediction": "You will track down a powerful Talon Archer in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Talon Archer"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Pit",
+     "Museum",
+     "Promenade",
+     "Bone Crypt",
+     "Cells",
+     "Castle Ruins",
+     "Colosseum",
+     "Maze",
+     "Waterways"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Voltaxic Rift"
+    }
+   ]
+  },
+  {
+   "id": "MapExtraAlva",
+   "name": "A Master Seeks Help",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapExtraAlva",
+   "modId": "ProphecyMapExtraAlvaMod",
+   "flavour": "Blind to all but gold, a master treasure hunter seeks aid.",
+   "prediction": "You will find Alva and complete her mission.",
+   "kind": "enter",
+   "handler": "MasterMission",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "master": "alva"
+   }
+  },
+  {
+   "id": "MapExtraEinhar",
+   "name": "A Master Seeks Help",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapExtraEinhar",
+   "modId": "ProphecyMapExtraEinharMod",
+   "flavour": "Prognosticating impending doom, a master survivalist seeks aid.",
+   "prediction": "You will find Einhar and complete his mission.",
+   "kind": "enter",
+   "handler": "MasterMission",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "master": "einhar"
+   }
+  },
+  {
+   "id": "MapExtraJun",
+   "name": "A Master Seeks Help",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapExtraJun",
+   "modId": "ProphecyMapExtraJunMod",
+   "flavour": "Pursuing a world of perfect balance, a veiled master seeks aid.",
+   "prediction": "You will find Jun and complete her mission.",
+   "kind": "enter",
+   "handler": "MasterMission",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "master": "jun"
+   }
+  },
+  {
+   "id": "MapExtraNiko",
+   "name": "A Master Seeks Help",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapExtraNiko",
+   "modId": "ProphecyMapExtraNikoMod",
+   "flavour": "Maniacally digging in endless darkness, a master miner seeks aid.",
+   "prediction": "You will find Niko and complete his mission.",
+   "kind": "enter",
+   "handler": "MasterMission",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "master": "niko"
+   }
+  },
+  {
+   "id": "MapExtraZana",
+   "name": "A Master Seeks Help",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapExtraZana",
+   "modId": "ProphecyMapExtraZanaMod",
+   "flavour": "Lost in the miasma of dream, a master of many realms seeks aid.",
+   "prediction": "You will find Zana and complete her mission.",
+   "kind": "enter",
+   "handler": "MasterMission",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "master": "zana"
+   }
+  },
+  {
+   "id": "RoyalActBossDropsRegalOrb",
+   "name": "A Regal Death",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RoyalActBossDropsRegalOrb",
+   "modId": "ProphecyRoyalActBossDropsRegalOrbMod",
+   "flavour": "Blue blood drains from a cut-throat, and turns what it touches to gold.",
+   "prediction": "You will slay a very powerful king or queen, and it will drop a Regal Orb.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Atziri, Queen of the Vaal",
+     "Daresso, King of Swords",
+     "Garukhan, Queen of the Winds",
+     "King Kaom",
+     "Mutated Broodqueen",
+     "Queen of the Great Tangle",
+     "Shakari, Queen of the Sands",
+     "Shivrul Goatqueen",
+     "The Bone Queen",
+     "The Cursed King",
+     "The Dishonoured Queen",
+     "The Fallen Queen",
+     "The Infernal King",
+     "The Sunburst Queen",
+     "The Vulture Queen",
+     "Tsoagoth, The Brine King",
+     "Volkuur, the Unbreathing Queen"
+    ],
+    "rarity": "unique"
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Regal Orb",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "ChaosOrbRecipeCreatesAdditionalChaosOrb",
+   "name": "A Valuable Combination",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ChaosOrbRecipeCreatesAdditionalChaosOrb",
+   "modId": "ProphecyChaosOrbRecipeCreatesAdditionalChaosOrbMod",
+   "flavour": "When the sum is already greater than the parts, there is room to make it greater still.",
+   "prediction": "You will receive an extra Chaos Orb from a vendor when you trade items that would result in a Chaos Orb.",
+   "kind": "vendor",
+   "handler": "ValuableCombination",
+   "params": {
+    "hook": "VendorSaleCompleted",
+    "rewardCurrencyId": "Metadata/Items/Currency/CurrencyRerollRare",
+    "rewardCurrencyName": "Chaos Orb",
+    "rewardCount": 1,
+    "minRareItems": 8,
+    "chaosSetMinIlvl": 60,
+    "chaosSetMaxIlvl": 74
+   }
+  },
+  {
+   "id": "RareChaosSentinelDropsSingularity",
+   "name": "Abnormal Effulgence",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareChaosSentinelDropsSingularity",
+   "modId": "ProphecyRareChaosSentinelDropsSingularityMod",
+   "flavour": "Living stone and effulgence, nothing moves unhindered beneath the weight of its dark presence.",
+   "prediction": "You will track down a powerful Chaos Sentinel in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Chaos Sentinel"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Crystal Ore",
+     "Excavation"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Singularity"
+    }
+   ]
+  },
+  {
+   "id": "RareDockhandWraithDropsRothsReach",
+   "name": "Against the Tide",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareDockhandWraithDropsRothsReach",
+   "modId": "ProphecyRareDockhandWraithDropsRothsReachMod",
+   "flavour": "Taken by the fickle tides, the Captain's bow washes against the dock from which he set sail.",
+   "prediction": "You will track down a powerful Dockhand Wraith who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Dockhand Wraith"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Docks",
+     "The Aqueduct",
+     "The Quay",
+     "Pier",
+     "Shipyard"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Roth's Reach"
+    }
+   ]
+  },
+  {
+   "id": "StrongboxMonstersSpawnedAsMagicOrHigher",
+   "name": "An Unseen Peril",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/StrongboxMonstersSpawnedAsMagicOrHigher",
+   "modId": "ProphecyStrongboxMonstersSpawnedAsMagicOrHigherMod",
+   "flavour": "A trap is set, a lure is placed, but stronger foes lie in wait.",
+   "prediction": "You will be attacked by stronger than normal monsters when opening a Strongbox.",
+   "kind": "strongbox",
+   "handler": "UnseenPeril",
+   "params": {
+    "normalTo": "magic",
+    "hook": "StrongboxOpening",
+    "complete": "on box activation"
+   }
+  },
+  {
+   "id": "AnarchysEnd1",
+   "name": "Anarchy's End I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AnarchysEnd1",
+   "modId": "ProphecyAnarchysEnd1Mod",
+   "flavour": "A criminal of Theopolis flees into dream carrying a fortuneteller's tool.",
+   "prediction": "You will enter a map and slay a Rogue Exile who is carrying a Divination Card.",
+   "kind": "kill",
+   "chain": "anarchys-end",
+   "step": 1,
+   "next": "AnarchysEnd2",
+   "conditions": {
+    "map": true,
+    "rogueExile": true,
+    "kills": 1
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/DivinationCards/DivinationCardAnarchysPrice",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "AnarchysEnd2",
+   "name": "Anarchy's End II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AnarchysEnd2",
+   "modId": "ProphecyAnarchysEnd2Mod",
+   "flavour": "Two criminals carry the fortuneteller's tools as they hunt for the body of their dreaming ally.",
+   "prediction": "You will enter a map and slay two Rogue Exiles who are each carrying a Divination Card.",
+   "kind": "kill",
+   "chain": "anarchys-end",
+   "step": 2,
+   "next": "AnarchysEnd3",
+   "conditions": {
+    "map": true,
+    "rogueExile": true,
+    "kills": 2
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/DivinationCards/DivinationCardAnarchysPrice",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "AnarchysEnd3",
+   "name": "Anarchy's End III",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AnarchysEnd3",
+   "modId": "ProphecyAnarchysEnd3Mod",
+   "flavour": "A party of four criminals, each with the mark of the fortuneteller, hunt through dreams for their prosecutor.",
+   "prediction": "You will enter a map and slay four Rogue Exiles who are each carrying a Divination Card.",
+   "kind": "kill",
+   "chain": "anarchys-end",
+   "step": 3,
+   "next": "AnarchysEnd4",
+   "conditions": {
+    "map": true,
+    "rogueExile": true,
+    "kills": 4
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/DivinationCards/DivinationCardAnarchysPrice",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "id": "AnarchysEnd4",
+   "name": "Anarchy's End IV",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AnarchysEnd4",
+   "modId": "ProphecyAnarchysEnd4Mod",
+   "flavour": "Six criminals take to foot to stamp out the threat that tracks them through dreams.",
+   "prediction": "You will enter a map and slay six Rogue Exiles who are each carrying a Divination Card.",
+   "kind": "kill",
+   "chain": "anarchys-end",
+   "step": 4,
+   "conditions": {
+    "map": true,
+    "rogueExile": true,
+    "kills": 6
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/DivinationCards/DivinationCardAnarchysPrice",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 6
+    }
+   ]
+  },
+  {
+   "id": "BeyondSight1",
+   "name": "Beyond Sight I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/BeyondSight1",
+   "modId": "ProphecyBeyondSight1Mod",
+   "flavour": "A dark presence hides just out of sight. Only bodies betray its movements.",
+   "prediction": "You will slay the cultists and the foes they summon.",
+   "kind": "kill",
+   "chain": "beyond-sight",
+   "step": 1,
+   "next": "BeyondSight2",
+   "conditions": {
+    "monster": [
+     "Bameth Cultist"
+    ],
+    "excludeTowns": true,
+    "kills": 3
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalFemaleProphecy",
+     "count": 2,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalMaleProphecy",
+     "count": 1,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "BeyondSight2",
+   "name": "Beyond Sight II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/BeyondSight2",
+   "modId": "ProphecyBeyondSight2Mod",
+   "flavour": "A visible following forms around an invisible foe. It grows greater yet remains veiled.",
+   "prediction": "You will slay the cultists and the powerful foes they summon.",
+   "kind": "kill",
+   "chain": "beyond-sight",
+   "step": 2,
+   "next": "BeyondSight3",
+   "conditions": {
+    "monster": [
+     "Bameth Cultist"
+    ],
+    "areas": [
+     "The Chamber of Sins Level 1",
+     "The Chamber of Sins Level 2",
+     "The Crypt Level 1",
+     "The Crypt Level 2",
+     "The Crypt",
+     "The Blood Aqueduct",
+     "Necropolis",
+     "Shrine"
+    ],
+    "kills": 3
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalFemaleProphecy",
+     "count": 2,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalMaleProphecy",
+     "count": 1,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "BeyondSight3",
+   "name": "Beyond Sight III",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/BeyondSight3",
+   "modId": "ProphecyBeyondSight3Mod",
+   "flavour": "Monsters not of this world spill forth. Only shapes and movement. A warped vision.",
+   "prediction": "You will slay the cultists and the powerful foes they summon.",
+   "kind": "kill",
+   "chain": "beyond-sight",
+   "step": 3,
+   "next": "BeyondSight4",
+   "conditions": {
+    "monster": [
+     "Bameth Cultist"
+    ],
+    "excludeTowns": true,
+    "kills": 3
+   },
+   "params": {
+    "shrine": "Acceleration",
+    "cultistCount": 3,
+    "requireLarge": true
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalFemaleProphecy",
+     "count": 2
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalMaleProphecy",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "BeyondSight4",
+   "name": "Beyond Sight IV",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/BeyondSight4",
+   "modId": "ProphecyBeyondSight4Mod",
+   "flavour": "My vision grows dark. A horror draws near. Its soul would be a treasured prize for Hinekora.",
+   "prediction": "You will slay the Herald of Bameth and the very powerful foe it summons.",
+   "kind": "kill",
+   "chain": "beyond-sight",
+   "step": 4,
+   "conditions": {
+    "monster": [
+     "Bameth Cultist",
+     "Herald of Bameth"
+    ],
+    "excludeTowns": true,
+    "kills": 4
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalFemaleProphecy",
+     "count": 2,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalMaleProphecy",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Cannibal/CannibalMaleProphecyBoss",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "RareMadGladiatorDropsTheBringerOfRainMap",
+   "name": "Blood in the Eyes",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareMadGladiatorDropsTheBringerOfRainMap",
+   "modId": "ProphecyRareMadGladiatorDropsTheBringerOfRainMapMod",
+   "flavour": "Blood stains the fighter's eyes and rains upon the dirt. He sees and dreams in crimson.",
+   "prediction": "You will track down a powerful Mad Gladiator in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Mad Gladiator"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Arena",
+     "Racecourse"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "The Bringer of Rain"
+    }
+   ]
+  },
+  {
+   "id": "RareKaomsChosenDropsHezemanasBloodlust",
+   "name": "Blood of the Betrayed",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareKaomsChosenDropsHezemanasBloodlust",
+   "modId": "ProphecyRareKaomsChosenDropsHezemanasBloodlustMod",
+   "flavour": "Slain by their king, they live only in memory, but their lust for blood remains unsated.",
+   "prediction": "You will track down a powerful Kaom's Chosen in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Kaom's Chosen"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Caldera"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Hezmana's Bloodlust"
+    }
+   ]
+  },
+  {
+   "id": "MapExtraStrongboxes",
+   "name": "Bountiful Traps",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapExtraStrongboxes",
+   "modId": "ProphecyMapExtraStrongboxesMod",
+   "flavour": "In a distant dream, six traps with the promise of treasure wait to be sprung.",
+   "prediction": "You will enter a map that holds six additional Strongboxes.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "at": "MapOpening",
+    "stat": "map_num_extra_strongboxes",
+    "statId": 2506,
+    "value": 6,
+    "additive": true,
+    "complete": "PlayerEntered of the opened map"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_strongboxes",
+     "count": 6
+    }
+   ]
+  },
+  {
+   "id": "MapTempestPhysical",
+   "name": "Crushing Squall",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTempestPhysical",
+   "modId": "ProphecyMapTempestPhysicalMod",
+   "flavour": "The sky trembles and the ground below answers with crushing force.",
+   "prediction": "You will discover an area with a Crushing Tempest",
+   "kind": "enter",
+   "handler": "Tempest",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "type": "physical"
+   }
+  },
+  {
+   "id": "RareAssaultRibbonDropsTearOfPurity",
+   "name": "Custodians of Silence",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareAssaultRibbonDropsTearOfPurity",
+   "modId": "ProphecyRareAssaultRibbonDropsTearOfPurityMod",
+   "flavour": "The temple untouched for centuries, the guardians clean and pure, yet they too must meet the Mother.",
+   "prediction": "You will track down a powerful Assault Ribbon who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Assault Ribbon"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Battlefront",
+     "The Solaris Temple Level 1",
+     "The Solaris Temple Level 2",
+     "The Imperial Fields",
+     "The Solaris Concourse",
+     "The Lunaris Concourse",
+     "The Lunaris Temple Level 1",
+     "The Lunaris Temple Level 2",
+     "The Harbour Bridge"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Tear of Purity"
+    }
+   ]
+  },
+  {
+   "id": "DayOfSacrifice1",
+   "name": "Day of Sacrifice I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DayOfSacrifice1",
+   "modId": "ProphecyDayOfSacrifice1Mod",
+   "flavour": "The ancient red champion is fallen, but a killing blow reveals his final sacrifice beneath the morning sun.",
+   "prediction": "You will slay a powerful Vaal Fallen who will drop a Sacrifice at Dawn fragment.",
+   "kind": "kill",
+   "chain": "day-of-sacrifice",
+   "step": 1,
+   "next": "DayOfSacrifice2",
+   "conditions": {
+    "monster": [
+     "Vaal Fallen"
+    ],
+    "rarity": "rare",
+    "anyOf": [
+     {
+      "vaalSideArea": true
+     },
+     {
+      "areas": [
+       "The Vaal Ruins",
+       "The Causeway",
+       "Burial Chambers",
+       "The Apex of Sacrifice",
+       "The Alluring Abyss"
+      ]
+     }
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/MapFragments/CurrencyVaalFragment1_2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "DayOfSacrifice2",
+   "name": "Day of Sacrifice II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DayOfSacrifice2",
+   "modId": "ProphecyDayOfSacrifice2Mod",
+   "flavour": "Beneath the midday sun, treasure, stained by corruption, invites an ambush.",
+   "prediction": "You will open a corrupted rare strongbox that will contain a Sacrifice at Noon fragment.",
+   "kind": "strongbox",
+   "chain": "day-of-sacrifice",
+   "step": 2,
+   "next": "DayOfSacrifice3",
+   "handler": "CorruptedRare",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/MapFragments/CurrencyVaalFragment1_3",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn_strongboxes",
+     "count": 1,
+     "corrupted": true,
+     "rarity": "rare"
+    }
+   ]
+  },
+  {
+   "id": "DayOfSacrifice3",
+   "name": "Day of Sacrifice III",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DayOfSacrifice3",
+   "modId": "ProphecyDayOfSacrifice3Mod",
+   "flavour": "The ancient red army opens a powerful path before the setting sun.",
+   "prediction": "You will enter a difficult Vaal side area that contains an additional Sacrifice at Dusk fragment.",
+   "kind": "enter",
+   "chain": "day-of-sacrifice",
+   "step": 3,
+   "next": "DayOfSacrifice4",
+   "handler": "VaalVesselDusk",
+   "conditions": {
+    "vaalSideArea": true
+   },
+   "params": {
+    "vesselKind": "vaal_vessel",
+    "fragment": "Metadata/Items/MapFragments/CurrencyVaalFragment1_4",
+    "completeOn": "enter"
+   }
+  },
+  {
+   "id": "DayOfSacrifice4",
+   "name": "Day of Sacrifice IV",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DayOfSacrifice4",
+   "modId": "ProphecyDayOfSacrifice4Mod",
+   "flavour": "A corrupted dream invites an invader, who hunts in the deepest night.",
+   "prediction": "You will encounter an invading foe in a rare, corrupted map, who will drop a Sacrifice at Midnight fragment.",
+   "kind": "kill",
+   "chain": "day-of-sacrifice",
+   "step": 4,
+   "conditions": {
+    "monster": [
+     "The All-seeing Eye"
+    ],
+    "rarity": "unique",
+    "map": true,
+    "mapRarity": "rare",
+    "mapCorrupted": true
+   },
+   "params": {
+    "spawnIn": "any map",
+    "completeOnlyIn": "rare+corrupted map",
+    "mapRarity": "rare",
+    "mapCorrupted": true,
+    "count": 1
+   },
+   "effects": [
+    {
+     "type": "drop_item",
+     "item": "Metadata/Items/MapFragments/CurrencyVaalFragment1_1",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "The All-seeing Eye",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "DeadlyRivalry1",
+   "name": "Deadly Rivalry I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DeadlyRivalry1",
+   "modId": "ProphecyDeadlyRivalry1Mod",
+   "flavour": "You draw the ire of another, imbued with golden power.",
+   "prediction": "You will encounter a rival Exile imbued with Nemesis powers.",
+   "kind": "kill",
+   "chain": "deadly-rivalry",
+   "step": 1,
+   "next": "DeadlyRivalry2",
+   "conditions": {
+    "excludeTowns": true,
+    "rogueExile": true,
+    "kills": 1
+   },
+   "params": {
+    "nemesis": "Corrupting Blood",
+    "nemesisModRow": 7502,
+    "onslaught": false,
+    "possessed": false,
+    "shrine": null,
+    "retinue": 0,
+    "drop": null
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "nemesis"
+    }
+   ]
+  },
+  {
+   "id": "DeadlyRivalry2",
+   "name": "Deadly Rivalry II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DeadlyRivalry2",
+   "modId": "ProphecyDeadlyRivalry2Mod",
+   "flavour": "Their defeat will not stand, renewed and fueled by blind rage.",
+   "prediction": "You will encounter the rival Exile, now also imbued with Onslaught.",
+   "kind": "kill",
+   "chain": "deadly-rivalry",
+   "step": 2,
+   "next": "DeadlyRivalry3",
+   "conditions": {
+    "excludeTowns": true,
+    "rogueExile": true,
+    "kills": 1
+   },
+   "params": {
+    "nemesis": null,
+    "onslaught": true,
+    "onslaughtBuffRow": 215,
+    "onslaughtStats": {
+     "attack_speed_+%": 20,
+     "base_cast_speed_+%": 20,
+     "base_movement_velocity_+%": 20
+    },
+    "possessed": false,
+    "shrine": null,
+    "retinue": 0,
+    "drop": null
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "onslaught"
+    }
+   ]
+  },
+  {
+   "id": "DeadlyRivalry3",
+   "name": "Deadly Rivalry III",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DeadlyRivalry3",
+   "modId": "ProphecyDeadlyRivalry3Mod",
+   "flavour": "Their body broken and mended, now a conduit for a greater power.",
+   "prediction": "You will encounter the rival Exile, now possessed by a Tormented Spirit.",
+   "kind": "kill",
+   "chain": "deadly-rivalry",
+   "step": 3,
+   "next": "DeadlyRivalry4",
+   "conditions": {
+    "excludeTowns": true,
+    "rogueExile": true,
+    "kills": 1
+   },
+   "params": {
+    "nemesis": null,
+    "onslaught": false,
+    "possessed": true,
+    "spiritRow": 11,
+    "spiritName": "Tormented Rogue",
+    "possessedBuffRow": 389,
+    "shrine": null,
+    "retinue": 0,
+    "drop": null
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "possessed"
+    }
+   ]
+  },
+  {
+   "id": "DeadlyRivalry4",
+   "name": "Deadly Rivalry IV",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DeadlyRivalry4",
+   "modId": "ProphecyDeadlyRivalry4Mod",
+   "flavour": "Prayer at a dark altar mends torn flesh once again, but darkness still fills the soul. Each defeat feeds their determination.",
+   "prediction": "You will encounter the rival Exile, now imbued with the powers of a Shrine",
+   "kind": "kill",
+   "chain": "deadly-rivalry",
+   "step": 4,
+   "next": "DeadlyRivalry5",
+   "conditions": {
+    "excludeTowns": true,
+    "rogueExile": true,
+    "kills": 1
+   },
+   "params": {
+    "nemesis": null,
+    "onslaught": false,
+    "possessed": false,
+    "shrine": "Acceleration",
+    "shrineMonsterBuffRow": 384,
+    "retinue": 0,
+    "drop": null
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "shrine"
+    }
+   ]
+  },
+  {
+   "id": "DeadlyRivalry5",
+   "name": "Deadly Rivalry V",
+   "sealCost": 8,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/DeadlyRivalry5",
+   "modId": "ProphecyDeadlyRivalry5Mod",
+   "flavour": "Allies arrive for a final battle, filled with shared blood. The breaking and mending takes its toll.",
+   "prediction": "You will encounter the rival Exile, now backed by others of a shared Bloodline.",
+   "kind": "kill",
+   "chain": "deadly-rivalry",
+   "step": 5,
+   "conditions": {
+    "excludeTowns": true,
+    "rogueExile": true,
+    "kills": 1
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Kintsugi"
+    }
+   ],
+   "params": {
+    "nemesis": "Corrupting Blood",
+    "nemesisModRow": 7502,
+    "onslaught": true,
+    "onslaughtBuffRow": 215,
+    "possessed": true,
+    "spiritRow": 11,
+    "possessedBuffRow": 389,
+    "shrine": "Acceleration",
+    "shrineMonsterBuffRow": 384,
+    "retinue": 3,
+    "bloodline": true,
+    "drop": "Kintsugi"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "nemesis"
+    },
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 3,
+     "mod": "any"
+    }
+   ]
+  },
+  {
+   "id": "MapTwinned",
+   "name": "Deadly Twins",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTwinned",
+   "modId": "ProphecyMapTwinnedMod",
+   "flavour": "In a long-lost dream, one deadly foe becomes two.",
+   "prediction": "You will enter a map and slay the Twinned bosses in it.",
+   "kind": "enter",
+   "handler": "DoubleBosses",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "at": "MapOpening",
+    "stat": "map_spawn_two_bosses",
+    "statId": 984,
+    "value": 1,
+    "skipWhenStatPresent": 984,
+    "complete": "PlayerEntered of the opened map"
+   }
+  },
+  {
+   "id": "RareLunarisMiscreationsAppearAtScionCage",
+   "name": "Defiled in the Sceptre",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareLunarisMiscreationsAppearAtScionCage",
+   "modId": "ProphecyRareLunarisMiscreationsAppearAtScionCageMod",
+   "flavour": "Stolen from their homes, innocent flesh is twisted and shaped atop the tower.",
+   "prediction": "You will encounter a group of strong miscreations in the Upper Sceptre of God, and slay them all.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Miscreation",
+     "Tentacle Miscreation",
+     "Whipping Miscreation"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Upper Sceptre of God"
+    ],
+    "kills": 5
+   },
+   "effects": [],
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/DemonModular/DemonModularTowerPortal",
+     "count": 2,
+     "rarity": "rare"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/DemonModular/DemonFemaleRangedPortal",
+     "count": 2,
+     "rarity": "rare"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/DemonFemale/DemonFemalePortal",
+     "count": 1,
+     "rarity": "rare"
+    }
+   ]
+  },
+  {
+   "id": "MapDoedreStoneCircle",
+   "name": "Echoes of Witchcraft",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapDoedreStoneCircle",
+   "modId": "ProphecyMapDoedreStoneCircleMod",
+   "flavour": "A circle of silent giants imprisons a memory of undying misery. A dark tongue whispers dark words carried by the western winds.",
+   "prediction": "You will travel to the stone circle in the Western Forest, and destroy the Echo of Doedre Darktongue who waits there.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Echo of Doedre"
+    ],
+    "rarity": "unique",
+    "areas": [
+     "The Western Forest"
+    ],
+    "kills": 1
+   },
+   "effects": [],
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Doedre/DoedreProphecy",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "KillingRareSpawnsTormentedSpirit",
+   "name": "Ending the Torment",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KillingRareSpawnsTormentedSpirit",
+   "modId": "ProphecyKillingRareSpawnsTormentedSpiritMod",
+   "flavour": "A fearsome foe's inner torment spills out into the world.",
+   "prediction": "You will slay a powerful foe who will release a Tormented Spirit.",
+   "kind": "kill",
+   "handler": "EndingTheTorment",
+   "conditions": {
+    "rarity": "rare",
+    "excludeTowns": true
+   },
+   "effects": []
+  },
+  {
+   "id": "SkillGemDropsWith20QualityAllocatedToYou",
+   "name": "Erasmus' Gift",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/SkillGemDropsWith20QualityAllocatedToYou",
+   "modId": "ProphecySkillGemDropsWith20QualityAllocatedToYouMod",
+   "flavour": "The kind gemcutter scattered his beautiful craft for the paupers, but greedy hands hide them.",
+   "prediction": "You will discover a 20% quality gem.",
+   "kind": "gem",
+   "handler": "ErasmusGift",
+   "effects": [
+    {
+     "type": "gem_quality",
+     "quality": 20
+    }
+   ],
+   "params": {
+    "quality": 20,
+    "hooks": [
+     "GroundItemPreparing",
+     "GroundItemAllocating",
+     "GroundItemUse"
+    ],
+    "complete": "pickup of the 20% quality gem"
+   }
+  },
+  {
+   "id": "FarmerSkeletonsAtRuinedHouse",
+   "name": "Fallow At Last",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/FarmerSkeletonsAtRuinedHouse",
+   "modId": "ProphecyFarmerSkeletonsAtRuinedHouseMod",
+   "flavour": "The farmer's time came long ago, his ruined home the site of a dark harvest.",
+   "prediction": "You will fight waves of risen farmers amongst the ruins of a house in Crossroads.",
+   "kind": "enter",
+   "conditions": {
+    "areas": [
+     "1_2_3"
+    ]
+   },
+   "effects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Skeletons/ProphecySkeletonMeleeScythe",
+     "count": 8,
+     "radius": 10
+    }
+   ],
+   "params": {
+    "anchor": [
+     "Metadata/NPC/Info/CrossroadsLoreVilla",
+     "Metadata/NPC/Info/CrossroadsLoreVilla2"
+    ],
+    "fallback": {
+     "waypointOffset": [
+      -32,
+      0
+     ]
+    },
+    "monsters": [
+     "Metadata/Monsters/Skeletons/ProphecySkeletonMeleePitchfork_",
+     "Metadata/Monsters/Skeletons/ProphecySkeletonMeleeRake01",
+     "Metadata/Monsters/Skeletons/ProphecySkeletonMeleeRake02",
+     "Metadata/Monsters/Skeletons/ProphecySkeletonMeleeScythe",
+     "Metadata/Monsters/Skeletons/ProphecySkeletonMeleeSickle"
+    ],
+    "count": 8,
+    "complete": "all spawned dead"
+   }
+  },
+  {
+   "id": "RareDevourerDropsWideswing",
+   "name": "Fear's Wide Reach",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareDevourerDropsWideswing",
+   "modId": "ProphecyRareDevourerDropsWideswingMod",
+   "flavour": "The unseen enemy travels through unseen tunnels. Its reach is small, but its effect is large.",
+   "prediction": "You will track down a powerful Devourer who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Devourer"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Northern Forest",
+     "The Caverns",
+     "The Imperial Gardens",
+     "The Imperial Fields"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Wideswing"
+    }
+   ]
+  },
+  {
+   "id": "RareCinderElementalDropsMarohiErqi",
+   "name": "Fire, Wood and Stone",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareCinderElementalDropsMarohiErqi",
+   "modId": "ProphecyRareCinderElementalDropsMarohiErqiMod",
+   "flavour": "With crushing weight, the stone figure roams the halls. It burns eternally yet grows no lighter.",
+   "prediction": "You will track down a powerful Cinder Elemental in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Cinder Elemental"
+    ],
+    "rarity": "rare",
+    "map": true
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Marohi Erqi"
+    }
+   ]
+  },
+  {
+   "id": "MapTempestFire",
+   "name": "Fire from the Sky",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTempestFire",
+   "modId": "ProphecyMapTempestFireMod",
+   "flavour": "Fire rains down across the land. Beware the path you take.",
+   "prediction": "You will discover an area with an Infernal Tempest",
+   "kind": "enter",
+   "handler": "Tempest",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "type": "fire"
+   }
+  },
+  {
+   "id": "RareBonewarpedWarriorDropsBellyOfTheBeast",
+   "name": "Flesh of the Beast",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBonewarpedWarriorDropsBellyOfTheBeast",
+   "modId": "ProphecyRareBonewarpedWarriorDropsBellyOfTheBeastMod",
+   "flavour": "Stripped of its flesh, a warrior fights to protect the piece of the beast it has carved.",
+   "prediction": "You will track down a powerful Bonewarped Warrior who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Bonewarped Warrior"
+    ],
+    "rarity": "rare",
+    "anyOf": [
+     {
+      "areas": [
+       "The Belly of the Beast Level 1",
+       "The Belly of the Beast Level 2",
+       "The Harvest",
+       "The Quarry",
+       "The Belly of the Beast",
+       "Phantasmagoria"
+      ]
+     },
+     {
+      "mapMods": [
+       "abominations"
+      ]
+     }
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Belly of the Beast"
+    }
+   ]
+  },
+  {
+   "id": "PossessedMonsterSpawnsTormentedSpirit",
+   "name": "Forceful Exorcism",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/PossessedMonsterSpawnsTormentedSpirit",
+   "modId": "ProphecyPossessedMonsterSpawnsTormentedSpiritMod",
+   "flavour": "A pained spirit hijacks a body, and will not be stopped by that body's demise.",
+   "prediction": "You will kill a foe possessed by a Tormented Spirit, freeing the spirit.",
+   "kind": "kill",
+   "handler": "ForcefulExorcism",
+   "conditions": {
+    "possessed": true,
+    "excludeTowns": true
+   },
+   "effects": [],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "possessed"
+    }
+   ]
+  },
+  {
+   "id": "KillingRareDropsRareItem",
+   "name": "Gilded Within",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KillingRareDropsRareItem",
+   "modId": "ProphecyKillingRareDropsRareItemMod",
+   "flavour": "Gold without, gold within. Blood comes in many colours, but the gilded always bleed gold.",
+   "prediction": "You will slay a powerful foe and it will drop a rare item.",
+   "kind": "kill",
+   "conditions": {
+    "rarity": "rare"
+   },
+   "effects": [
+    {
+     "type": "extra_rare",
+     "count": 1
+    }
+   ],
+   "params": {
+    "at": "Drops",
+    "api": "DropsFor(player).RollRareArmour(roll.Monster.Level, MonsterRarity.Rare, rng)",
+    "add": "roll.Made.Add(item)",
+    "complete": "same Drops"
+   }
+  },
+  {
+   "id": "TransmuteUpgradesItemToThreeModRare",
+   "name": "Golden Touch",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TransmuteUpgradesItemToThreeModRare",
+   "modId": "ProphecyTransmuteUpgradesItemToThreeModRareMod",
+   "flavour": "Blue tendrils entangle and change. All that remains is gold.",
+   "prediction": "You will use an Orb of Transmutation on an item and it will grant extra mods.",
+   "kind": "craft",
+   "handler": "GoldenTouch",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+    "trigger": "transmute",
+    "beforeRarity": "normal",
+    "excludeClasses": [
+     "LifeFlask",
+     "ManaFlask",
+     "HybridFlask",
+     "UtilityFlask",
+     "UtilityFlaskCritical",
+     "Tincture",
+     "AtlasUpgradeItem"
+    ],
+    "excludeComponents": [
+     "Flask",
+     "Tincture"
+    ],
+    "resultRarity": "rare",
+    "resultMods": 3
+   }
+  },
+  {
+   "id": "RareFlameSentinelDropsGoldrim",
+   "name": "Graceful Flames",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareFlameSentinelDropsGoldrim",
+   "modId": "ProphecyRareFlameSentinelDropsGoldrimMod",
+   "flavour": "Crimson fabric flutters with fury and flame, but a gilded prize lies within.",
+   "prediction": "You will track down a powerful Flame Sentinel who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Flame Sentinel"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Battlefront",
+     "The Solaris Temple Level 1",
+     "The Solaris Temple Level 2",
+     "The Imperial Fields",
+     "The Solaris Concourse",
+     "The Harbour Bridge"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Goldrim"
+    }
+   ]
+  },
+  {
+   "id": "MapCorruptedSideArea",
+   "name": "Hidden Vaal Pathways",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapCorruptedSideArea",
+   "modId": "ProphecyMapCorruptedSideAreaMod",
+   "flavour": "Ancient foes open new paths to the land they left barren.",
+   "prediction": "You will enter a hidden Vaal area that contains powerful enemies.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "params": {
+    "hook": "InstanceEvents.AreaStats",
+    "stat": "map_force_side_area",
+    "statId": 5945,
+    "value": 1,
+    "eligible": "non-town/hideout; !HardMode; campaign: WorldAreas.VaalArea non-empty; maps: MapDevices.IsMapArea(target); not a Vaal side area",
+    "complete": "PlayerEntered of the eligible area"
+   }
+  },
+  {
+   "id": "TwoUniqueBlackguardCaptainsAppearAtFarEnd",
+   "name": "Holding the Bridge",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TwoUniqueBlackguardCaptainsAppearAtFarEnd",
+   "modId": "ProphecyTwoUniqueBlackguardCaptainsAppearAtFarEndMod",
+   "flavour": "Where those in black swarm across the stone steps, one's blood runs cold with hatred and one's eyes crackle with wrath.",
+   "prediction": "You will encounter and slay two powerful Blackguard captains near the Ebony Barracks bridge.",
+   "kind": "enter",
+   "handler": "BridgeCaptains",
+   "conditions": {
+    "areas": [
+     "1_3_13"
+    ]
+   },
+   "params": {
+    "anchor": {
+     "waypointOffset": [
+      0,
+      32
+     ],
+     "alt": "live Gravicius (Metadata/Monsters/Axis/AxisGeneral, row 1402) position offset (-10,0)"
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/Axis/ProphecyGuardLieutenantCold",
+      "name": "Blackguard of Hatred",
+      "rarity": "unique",
+      "offset": [
+       -6,
+       0
+      ]
+     },
+     {
+      "monster": "Metadata/Monsters/Axis/ProphecyGuardLieutenantLightning",
+      "name": "Blackguard of Wrath",
+      "rarity": "unique",
+      "offset": [
+       6,
+       0
+      ]
+     }
+    ],
+    "complete": "both spawned killed"
+   }
+  },
+  {
+   "id": "KillingRareStealsMods",
+   "name": "Hunter's Lesson",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KillingRareStealsMods",
+   "modId": "ProphecyKillingRareStealsModsMod",
+   "flavour": "An adversary, slain, briefly lives on in the lessons taught to the slayer.",
+   "prediction": "You will slay a powerful foe and gain its powers.",
+   "kind": "kill",
+   "handler": "HuntersLesson",
+   "conditions": {
+    "rarity": "rare",
+    "killContext": true
+   },
+   "effects": []
+  },
+  {
+   "id": "MapTempestIce",
+   "name": "Ice from Above",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTempestIce",
+   "modId": "ProphecyMapTempestIceMod",
+   "flavour": "The cold blusters from above, chilling the unwary to the bone.",
+   "prediction": "You will discover an area with an Arctic Tempest",
+   "kind": "enter",
+   "handler": "Tempest",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "type": "cold"
+   }
+  },
+  {
+   "id": "UniqueZombieBlackguardAtRuinedCart",
+   "name": "In the Grasp of Corruption",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UniqueZombieBlackguardAtRuinedCart",
+   "modId": "ProphecyUniqueZombieBlackguardAtRuinedCartMod",
+   "flavour": "A soldier in black's journey is cut short at the foot of the tower. The flesh rots, but the bone grows yet.",
+   "prediction": "You will encounter a powerful undead Blackguard in the Imperial Gardens.",
+   "kind": "enter",
+   "handler": "GraspOfCorruption",
+   "conditions": {
+    "areas": [
+     "1_3_15"
+    ]
+   },
+   "params": {
+    "anchor": {
+     "waypointOffset": [
+      -30,
+      0
+     ],
+     "alt": "live Thistlesage (Metadata/Monsters/Spiker/SpikerBoss, row 1744) position offset (-12,0)"
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/ZombieDismember/Blackguard/ProphecyBlackguardZombieBoss",
+      "name": "Captain of the Damned",
+      "rarity": "unique"
+     }
+    ],
+    "complete": "spawned killed"
+   }
+  },
+  {
+   "id": "ReceiveARareItemGetFourMirroredInstead",
+   "name": "Kalandra's Craft",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ReceiveARareItemGetFourMirroredInstead",
+   "modId": "ProphecyReceiveARareItemGetFourMirroredInsteadMod",
+   "flavour": "A grand treasure fractures like a dropped mirror, yet somehow goes unharmed.",
+   "prediction": "You will slay a foe who drops four identical rare items.",
+   "kind": "kill",
+   "handler": "KalandraCraft",
+   "conditions": {
+    "kills": 1
+   },
+   "effects": [],
+   "phase": "drops"
+  },
+  {
+   "id": "ReadLoreGrantsWisdomScrolls",
+   "name": "Lasting Impressions",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ReadLoreGrantsWisdomScrolls",
+   "modId": "ProphecyReadLoreGrantsWisdomScrollsMod",
+   "flavour": "A hand scrawls on a wall, or carves into bone, a tale that undoes the world and teaches those who come after.",
+   "prediction": "You will read something written long ago.",
+   "kind": "object",
+   "handler": "EnvironmentalLore",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Scroll of Wisdom",
+     "count": 15
+    }
+   ],
+   "params": {
+    "lorePrefix": "Metadata/NPC/Info/",
+    "exclude": [
+     "Metadata/NPC/Info/TutorialNPC",
+     "Metadata/NPC/Info/CraftingBenchPlaceholder"
+    ],
+    "reward": {
+     "item": "Scroll of Wisdom",
+     "count": 15
+    },
+    "hook": "new GameEvents.LoreRead"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_object",
+     "object": "Metadata/NPC/Info/CrossroadsLoreChapel",
+     "count": 1,
+     "name": "Environmental Lore"
+    }
+   ]
+  },
+  {
+   "id": "MapTempestLightning",
+   "name": "Lightning Falls",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTempestLightning",
+   "modId": "ProphecyMapTempestLightningMod",
+   "flavour": "The storms above strike with precision. A deft foot will avoid the blows.",
+   "prediction": "You will discover an area with an Electrocuting Tempest",
+   "kind": "enter",
+   "handler": "Tempest",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "type": "lightning"
+   }
+  },
+  {
+   "id": "UniqueFireGolemAtFireFurysCamp",
+   "name": "Living Fires",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UniqueFireGolemAtFireFurysCamp",
+   "modId": "ProphecyUniqueFireGolemAtFireFurysCampMod",
+   "flavour": "Where the sand meets the water, the flesheater's flames shine brighter and brighter still.",
+   "prediction": "You will discover a powerful fire golem at Fire Fury's camp in The Coast.",
+   "kind": "enter",
+   "handler": "LivingFires",
+   "conditions": {
+    "areas": [
+     "1_1_2"
+    ]
+   },
+   "params": {
+    "anchor": {
+     "boss": "Metadata/Monsters/Cannibal/CannibalFemaleBossWitch",
+     "offset": [
+      0,
+      -8
+     ],
+     "fallback": {
+      "waypointOffset": [
+       24,
+       0
+      ]
+     }
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/FireElemental/ProphecyFireElementalBoss",
+      "name": "Hateful Fire",
+      "rarity": "unique"
+     }
+    ],
+    "complete": "spawned killed"
+   }
+  },
+  {
+   "id": "RareUndyingArchivistDropsAstramentis",
+   "name": "Lost in the Pages",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareUndyingArchivistDropsAstramentis",
+   "modId": "ProphecyRareUndyingArchivistDropsAstramentisMod",
+   "flavour": "Hundreds of years with nothing but books twists a once great mind.",
+   "prediction": "You will track down a powerful Undying Archivist in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Undying Archivist"
+    ],
+    "rarity": "rare",
+    "map": true
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Astramentis"
+    }
+   ]
+  },
+  {
+   "id": "AreaHasOnlyStrongboxes",
+   "name": "Monstrous Treasure",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaHasOnlyStrongboxes",
+   "modId": "ProphecyAreaHasOnlyStrongboxesMod",
+   "flavour": "In a long lost dream, great foes hide in tiny boxes, but so do great rewards.",
+   "prediction": "You will travel to a map where the monsters lie in wait, open the boxes they guard, and slay them all.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "at": "MapOpening",
+    "stats": [
+     {
+      "id": 2506,
+      "stat": "map_num_extra_strongboxes",
+      "value": 36,
+      "fragmentAdd": true
+     },
+     {
+      "id": 10073,
+      "stat": "map_monstrous_treasure_no_monsters",
+      "value": 1
+     }
+    ],
+    "complete": "PlayerEntered of the opened map"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_strongboxes",
+     "count": 36
+    }
+   ]
+  },
+  {
+   "id": "MysteriousInvadersChaos",
+   "name": "Mysterious Invaders",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MysteriousInvadersChaos",
+   "modId": "ProphecyMysteriousInvadersChaosMod",
+   "flavour": "Beyond the golden gears, the edges of reality crack, and something hidden from sight spills through.",
+   "prediction": "You will find and destroy monsters from Beyond who are trying to invade Wraeclast through the map device.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "damage": "chaos",
+    "pack": "ProphecyRandomBeyondMonstersChaos",
+    "packRow": 1637,
+    "boss": "Metadata/Monsters/BeyondDemons/BeyondDemon3-4",
+    "bossName": "Bameth, Shifting Darkness",
+    "bossRow": 3650,
+    "bossChance": 100,
+    "count": "10..14",
+    "complete": "spawned unique Beyond boss killed (preferred) or map entry"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_beyond",
+     "damage": "chaos",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "MysteriousInvadersCold",
+   "name": "Mysterious Invaders",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MysteriousInvadersCold",
+   "modId": "ProphecyMysteriousInvadersColdMod",
+   "flavour": "Beyond the golden gears, the edges of reality crack, and something hidden from sight spills through.",
+   "prediction": "You will find and destroy monsters from Beyond who are trying to invade Wraeclast through the map device.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "damage": "cold",
+    "pack": "ProphecyRandomBeyondMonstersCold",
+    "packRow": 1634,
+    "boss": "Metadata/Monsters/BeyondDemons/BeyondDemon3-3",
+    "bossName": "Haast, Unrelenting Frost",
+    "bossRow": 3649,
+    "bossChance": 100,
+    "count": "10..14",
+    "complete": "spawned unique Beyond boss killed (preferred) or map entry"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_beyond",
+     "damage": "cold",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "MysteriousInvadersFire",
+   "name": "Mysterious Invaders",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MysteriousInvadersFire",
+   "modId": "ProphecyMysteriousInvadersFireMod",
+   "flavour": "Beyond the golden gears, the edges of reality crack, and something hidden from sight spills through.",
+   "prediction": "You will find and destroy monsters from Beyond who are trying to invade Wraeclast through the map device.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "damage": "fire",
+    "pack": "ProphecyRandomBeyondMonstersFire",
+    "packRow": 1633,
+    "boss": "Metadata/Monsters/BeyondDemons/BeyondDemon3-1",
+    "bossName": "Tzteosh, Hungering Flame",
+    "bossRow": 3647,
+    "bossChance": 100,
+    "count": "10..14",
+    "complete": "spawned unique Beyond boss killed (preferred) or map entry"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_beyond",
+     "damage": "fire",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "MysteriousInvadersLightning",
+   "name": "Mysterious Invaders",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MysteriousInvadersLightning",
+   "modId": "ProphecyMysteriousInvadersLightningMod",
+   "flavour": "Beyond the golden gears, the edges of reality crack, and something hidden from sight spills through.",
+   "prediction": "You will find and destroy monsters from Beyond who are trying to invade Wraeclast through the map device.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "damage": "lightning",
+    "pack": "ProphecyRandomBeyondMonstersLightning",
+    "packRow": 1635,
+    "boss": "Metadata/Monsters/BeyondDemons/BeyondDemon3-2",
+    "bossName": "Ephij, Crackling Sky",
+    "bossRow": 3648,
+    "bossChance": 100,
+    "count": "10..14",
+    "complete": "spawned unique Beyond boss killed (preferred) or map entry"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_beyond",
+     "damage": "lightning",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "MysteriousInvadersPhysical",
+   "name": "Mysterious Invaders",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MysteriousInvadersPhysical",
+   "modId": "ProphecyMysteriousInvadersPhysicalMod",
+   "flavour": "Beyond the golden gears, the edges of reality crack, and something hidden from sight spills through.",
+   "prediction": "You will find and destroy monsters from Beyond who are trying to invade Wraeclast through the map device.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "damage": "physical",
+    "pack": "ProphecyRandomBeyondMonstersPhysical",
+    "packRow": 1636,
+    "boss": "Metadata/Monsters/BeyondDemons/BeyondDemon3-5",
+    "bossName": "Na'em, Bending Stone",
+    "bossRow": 3653,
+    "bossChance": 100,
+    "count": "10..14",
+    "complete": "spawned unique Beyond boss killed (preferred) or map entry"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_beyond",
+     "damage": "physical",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "InnerTreasureMonsterDropsAdditionalUnique",
+   "name": "Nemesis of Greed",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/InnerTreasureMonsterDropsAdditionalUnique",
+   "modId": "ProphecyInnerTreasureMonsterDropsAdditionalUniqueMod",
+   "flavour": "A collector of antiquities doubles their treasures, relinquishing them only with their final breath.",
+   "prediction": "You will slay a rare but powerful foe who then drops two unique items instead of one.",
+   "kind": "kill",
+   "handler": "NemesisOfGreed",
+   "conditions": {
+    "rarity": "rare",
+    "excludeTowns": true
+   },
+   "effects": [],
+   "phase": "drops"
+  },
+  {
+   "id": "RarePockedMinerDropsInfractem",
+   "name": "Notched Flesh",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RarePockedMinerDropsInfractem",
+   "modId": "ProphecyRarePockedMinerDropsInfractemMod",
+   "flavour": "Stiff is the bow. Brittle is the flesh that holds it. Deep are the holes it leaves.",
+   "prediction": "You will track down a powerful Pocked Mason who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Pocked Mason"
+    ],
+    "rarity": "rare",
+    "anyOf": [
+     {
+      "areas": [
+       "The Tunnel",
+       "The Quarry"
+      ]
+     },
+     {
+      "map": true
+     }
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Infractem"
+    }
+   ]
+  },
+  {
+   "id": "MonsterKillChanceToSpawnCurrencyFountain",
+   "name": "Overflowing Riches",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MonsterKillChanceToSpawnCurrencyFountain",
+   "modId": "ProphecyMonsterKillChanceToSpawnCurrencyFountainMod",
+   "flavour": "A full pocket, severed, spills forth like a struck spring.",
+   "prediction": "You will slay a foe who erupts into currency.",
+   "kind": "kill",
+   "conditions": {
+    "kills": 1
+   },
+   "effects": [
+    {
+     "type": "random_currency",
+     "count": 10
+    }
+   ]
+  },
+  {
+   "id": "KaruiWarriorsNearWeatheredCarvings",
+   "name": "Path of Betrayal",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KaruiWarriorsNearWeatheredCarvings",
+   "modId": "ProphecyKaruiWarriorsNearWeatheredCarvingsMod",
+   "flavour": "Cut down by the king's hand, southern spirits linger near the bones of giants.",
+   "prediction": "You will encounter Karui Spirits near Weathered Carvings, and send them back to Hinekora.",
+   "kind": "enter",
+   "handler": "KaruiSpirits",
+   "conditions": {
+    "areas": [
+     "The Coast",
+     "The Tidal Island",
+     "The Mud Flats",
+     "The Ledge",
+     "The Climb",
+     "The Ship Graveyard",
+     "Kaom's Dream",
+     "Kaom's Stronghold"
+    ]
+   },
+   "params": {
+    "carvingTypes": [
+     "Metadata/NPC/Info/Karui/Stone1",
+     "Metadata/NPC/Info/Karui/Stone2",
+     "Metadata/NPC/Info/Karui/Stone3",
+     "Metadata/NPC/Info/Karui/Stone4",
+     "Metadata/NPC/Info/Karui/Stone5",
+     "Metadata/NPC/Info/Karui/Stone6",
+     "Metadata/NPC/Info/Karui/Stone7",
+     "Metadata/NPC/Info/KaomCarving1",
+     "Metadata/NPC/Info/KaomCarving2",
+     "Metadata/NPC/Info/KaomCarving3",
+     "Metadata/NPC/Info/KaomCarving4"
+    ],
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/Ancestor/ProphecyKaruiSpiritAxe",
+      "count": 5
+     },
+     {
+      "monster": "Metadata/Monsters/Ancestor/ProphecyKaruiSpiritMace",
+      "count": 2
+     }
+    ],
+    "anchor": "Weathered Carving NPC nearest to the player in player.Npcs",
+    "complete": "all spawned dead"
+   }
+  },
+  {
+   "id": "FrogFlood",
+   "name": "Plague of Frogs",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/FrogFlood",
+   "modId": "ProphecyFrogFloodMod",
+   "flavour": "Wet and slippery flesh, clinging feet and tongue. No matter the colour before, now the earth is green.",
+   "prediction": "You will discover an outdoor location flooded with frogs.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "params": {
+    "indoor": false,
+    "pack": "ProphecyFrogTreasurePack",
+    "hook": "InstancePacks + MonsterKilled",
+    "complete": "no living frog monsters remain after at least one frog killed"
+   }
+  },
+  {
+   "id": "RatFlood",
+   "name": "Plague of Rats",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RatFlood",
+   "modId": "ProphecyRatFloodMod",
+   "flavour": "They run, they bite, they flee, they die. Swarms of fur and teeth and tail drown each and every room.",
+   "prediction": "You will discover a series of indoor chambers flooded with rats.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "params": {
+    "indoor": true,
+    "pack": "ProphecyRatTreasurePack",
+    "hook": "InstancePacks + MonsterKilled",
+    "complete": "no living rat monsters remain after at least one rat killed"
+   }
+  },
+  {
+   "id": "GoldenWaterElementalsRiseFromGoldPiles",
+   "name": "Pools of Wealth",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/GoldenWaterElementalsRiseFromGoldPiles",
+   "modId": "ProphecyGoldenWaterElementalsRiseFromGoldPilesMod",
+   "flavour": "Beckoned by the Siren's song, wrathful gold rises from the ground.",
+   "prediction": "You will encounter and slay golden elementals deep in the Cavern of Anger.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Bubbling Gold"
+    ],
+    "areas": [
+     "The Cavern of Anger"
+    ],
+    "kills": 4
+   },
+   "effects": [
+    {
+     "type": "random_currency",
+     "count": 2
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Bubbling Gold",
+     "count": 4,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "AreaAllUniquesArePossessedByTormentedSpirits",
+   "name": "Possessed Foe",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaAllUniquesArePossessedByTormentedSpirits",
+   "modId": "ProphecyAreaAllUniquesArePossessedByTormentedSpiritsMod",
+   "flavour": "A name remembered all this time, their will stolen by a vengeful spirit.",
+   "prediction": "You will encounter one or more very powerful monsters possessed by a Tormented Spirit.",
+   "kind": "kill",
+   "conditions": {
+    "rarity": "unique",
+    "possessed": true,
+    "excludeTowns": true
+   },
+   "effects": [],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1,
+     "mod": "possessed"
+    }
+   ]
+  },
+  {
+   "id": "KillingNormalRevivesAsRare",
+   "name": "Rebirth",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/KillingNormalRevivesAsRare",
+   "modId": "ProphecyKillingNormalRevivesAsRareMod",
+   "flavour": "An ordinary life, an ordinary death, marked by an extraordinary rebirth.",
+   "prediction": "You will slay a normal foe, who will be resurrected and granted new power.",
+   "kind": "kill",
+   "handler": "Rebirth",
+   "conditions": {
+    "rarity": "normal"
+   },
+   "effects": []
+  },
+  {
+   "id": "BloodlinePackDropsFiveOrbsOfFusing",
+   "name": "Reforged Bonds",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/BloodlinePackDropsFiveOrbsOfFusing",
+   "modId": "ProphecyBloodlinePackDropsFiveOrbsOfFusingMod",
+   "flavour": "A bond of blood breaks, but from the carnage new bonds may be formed.",
+   "prediction": "You will end a Bloodline.",
+   "kind": "kill",
+   "conditions": {
+    "rarity": "magic",
+    "kills": 5,
+    "excludeTowns": true
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Orb of Fusing",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "TransmuteEquipmentAddResistance",
+   "name": "Resistant to Change",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TransmuteEquipmentAddResistance",
+   "modId": "ProphecyTransmuteEquipmentAddResistanceMod",
+   "flavour": "Wreathed in blue sinew, it is protected from the flames, the storms and the snow alike.",
+   "prediction": "You will use an Orb of Transmutation on a ring, shield, or amulet, and it will gain resistances.",
+   "kind": "craft",
+   "handler": "ResistantToChange",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+    "trigger": "transmute",
+    "beforeRarity": "normal",
+    "classes": [
+     "Ring",
+     "Amulet",
+     "Shield"
+    ],
+    "guaranteedTag": "resistance",
+    "guaranteedCount": 1,
+    "resultRarity": "magic",
+    "resultMods": 2
+   }
+  },
+  {
+   "id": "RareMonsterKillSpawnsUniqueBloodElementalWithSlainMonstersMods",
+   "name": "Risen Blood",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareMonsterKillSpawnsUniqueBloodElementalWithSlainMonstersMods",
+   "modId": "ProphecyRareMonsterKillSpawnsUniqueBloodElementalWithSlainMonstersModsMod",
+   "flavour": "Life flows through the blood. Let slip the blood, and the life will continue in a new form.",
+   "prediction": "You will kill a powerful monster, whose blood takes on a new form.",
+   "kind": "kill",
+   "handler": "RisenBlood",
+   "conditions": {
+    "rarity": "rare"
+   },
+   "effects": []
+  },
+  {
+   "id": "TransmuteMapAddMod",
+   "name": "Smothering Tendrils",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TransmuteMapAddMod",
+   "modId": "ProphecyTransmuteMapAddModMod",
+   "flavour": "Blue tendrils wrap around the markings, constricting and smothering the stone beneath.",
+   "prediction": "You will use an Orb of Transmutation on a map and it will gain a smothering atmosphere.",
+   "kind": "craft",
+   "handler": "SmotheringTendrils",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+    "trigger": "transmute",
+    "beforeRarity": "normal",
+    "classes": [
+     "Map"
+    ],
+    "addModId": "MapPlayerReducedRegen1Map2Tier",
+    "addModRow": 5739,
+    "addModHash16": 44360,
+    "section": "suffix"
+   }
+  },
+  {
+   "id": "AreaSpawnsUndead",
+   "name": "Soil, Worms and Blood",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaSpawnsUndead",
+   "modId": "ProphecyAreaSpawnsUndeadMod",
+   "flavour": "The unliving crowd into the dwellings of unlikely allies.",
+   "prediction": "You will discover an area with large packs of Undead monsters.",
+   "kind": "kill",
+   "conditions": {
+    "areas": [
+     "The Mud Flats",
+     "The Fetid Pool",
+     "The Riverways",
+     "The Aqueduct"
+    ],
+    "kills": 20
+   },
+   "effects": []
+  },
+  {
+   "id": "RareBrittlePoacherDropsStormCloud",
+   "name": "Storm on the Horizon",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBrittlePoacherDropsStormCloud",
+   "modId": "ProphecyRareBrittlePoacherDropsStormCloudMod",
+   "flavour": "The poacher's bowstring snaps like dry bone and crackles like thunder.",
+   "prediction": "You will track down a powerful Brittle Poacher who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Brittle Poacher"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Lower Prison",
+     "The Upper Prison",
+     "The Beacon",
+     "The Refinery",
+     "Cells",
+     "Chateau",
+     "Museum"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Storm Cloud"
+    }
+   ]
+  },
+  {
+   "id": "RareDrownedDropsMoonbendersWing",
+   "name": "Storm on the Reef",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareDrownedDropsMoonbendersWing",
+   "modId": "ProphecyRareDrownedDropsMoonbendersWingMod",
+   "flavour": "Lightning flashes overhead. Bloated bodies wash ashore. One stands, walks, and stretches its wing.",
+   "prediction": "You will track down a powerful Brine Vassal who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Brine Vassal"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Brine King's Reef",
+     "Reef"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Moonbender's Wing"
+    }
+   ]
+  },
+  {
+   "id": "RareFightingBullDropsMeginordsGirdle",
+   "name": "Strong as a Bull",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareFightingBullDropsMeginordsGirdle",
+   "modId": "ProphecyRareFightingBullDropsMeginordsGirdleMod",
+   "flavour": "Strength to rival the Karui King charges through the Sword King's dream.",
+   "prediction": "You will track down a powerful Fighting Bull who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Fighting Bull"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Grand Arena",
+     "Arena"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Meginord's Girdle"
+    }
+   ]
+  },
+  {
+   "id": "PathOfTheThaumaturgist1",
+   "name": "Thaumaturgical History I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/PathOfTheThaumaturgist1",
+   "modId": "ProphecyPathOfTheThaumaturgist1Mod",
+   "flavour": "The Aesthete's monstrous techniques are protected by the shadows.",
+   "prediction": "You will read Shavronne's Journal in the Warden's Quarters.",
+   "kind": "object",
+   "chain": "thaumaturgical-history",
+   "step": 1,
+   "next": "PathOfTheThaumaturgist2",
+   "handler": "ProphecyObjectRead",
+   "conditions": {
+    "areas": [
+     "The Upper Prison"
+    ],
+    "excludeTowns": true
+   },
+   "params": {
+    "npcId": "Metadata/NPC/Info/PrisonDiary",
+    "area": "1_1_7_2",
+    "onReadSpawns": 3,
+    "spawnName": "Tentacle Miscreation"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_object",
+     "object": "Metadata/NPC/Info/CrossroadsLoreChapel",
+     "count": 1,
+     "name": "Shavronne's Journal"
+    }
+   ]
+  },
+  {
+   "id": "PathOfTheThaumaturgist2",
+   "name": "Thaumaturgical History II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/PathOfTheThaumaturgist2",
+   "modId": "ProphecyPathOfTheThaumaturgist2Mod",
+   "flavour": "The Tongueless Witch's words speak through the stone to desperate followers.",
+   "prediction": "You will read Doedre's Proclamation in The Western Forest in Act 2.",
+   "kind": "object",
+   "chain": "thaumaturgical-history",
+   "step": 2,
+   "next": "PathOfTheThaumaturgist3",
+   "handler": "ProphecyObjectRead",
+   "conditions": {
+    "areas": [
+     "The Chamber of Sins Level 1"
+    ],
+    "excludeTowns": true
+   },
+   "params": {
+    "npcId": "Metadata/NPC/Info/DoedreManifesto",
+    "area": "1_2_9",
+    "spawnNpc": true,
+    "onReadSpawns": 4,
+    "spawnName": "Skeleton"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_object",
+     "object": "Metadata/NPC/Info/CrossroadsLoreChapel",
+     "count": 1,
+     "name": "Ancient Reverie Device"
+    }
+   ]
+  },
+  {
+   "id": "PathOfTheThaumaturgist3",
+   "name": "Thaumaturgical History III",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/PathOfTheThaumaturgist3",
+   "modId": "ProphecyPathOfTheThaumaturgist3Mod",
+   "flavour": "The Soulless One's gift to the Prodigy draws forth those who seek the same unnatural power.",
+   "prediction": "You will inspect the Ancient Reverie Device in the Chamber of Sins.",
+   "kind": "object",
+   "chain": "thaumaturgical-history",
+   "step": 3,
+   "next": "PathOfTheThaumaturgist4",
+   "handler": "ProphecyObjectRead",
+   "conditions": {
+    "areas": [
+     "The Harvest"
+    ],
+    "excludeTowns": true
+   },
+   "params": {
+    "npcId": "Metadata/NPC/Info/MapDeviceOld",
+    "area": "1_2_6_1",
+    "onReadSpawns": 4,
+    "spawnName": "Skeleton (Storm Call)"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_object",
+     "object": "Metadata/NPC/Info/CrossroadsLoreChapel",
+     "count": 1,
+     "name": "Malachai's Dedication"
+    }
+   ]
+  },
+  {
+   "id": "PathOfTheThaumaturgist4",
+   "name": "Thaumaturgical History IV",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/PathOfTheThaumaturgist4",
+   "modId": "ProphecyPathOfTheThaumaturgist4Mod",
+   "flavour": "Where the Soulless One left his physical form behind, a dangerous new threat emerges.",
+   "prediction": "You will read Malachai's Dedication in The Harvest.",
+   "kind": "kill",
+   "chain": "thaumaturgical-history",
+   "step": 4,
+   "conditions": {
+    "monster": [
+     "Malachai's Laureate"
+    ],
+    "areas": [
+     "The Harvest"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Ascent From Flesh"
+    }
+   ],
+   "params": {
+    "npcId": "Metadata/NPC/Info/MalachaiSkinscrawl",
+    "area": "1_4_6_3",
+    "summon": "Metadata/Monsters/ProphecyBoss/GemlingThaumaturge",
+    "summonName": "Malachai's Laureate",
+    "reward": "Ascent From Flesh",
+    "itemLevel": 40
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/ProphecyBoss/GemlingThaumaturge",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "AlchemistDropsAlchemyOrb",
+   "name": "The Alchemist",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AlchemistDropsAlchemyOrb",
+   "modId": "ProphecyAlchemistDropsAlchemyOrbMod",
+   "flavour": "A fool tries to turn lead to gold, but a deft hand takes it by force.",
+   "prediction": "You will slay an Undying Alchemist, and it will drop an Orb of Alchemy.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Undying Alchemist"
+    ],
+    "anyOf": [
+     {
+      "areas": [
+       "The Sewers",
+       "Doedre's Cesspool"
+      ]
+     },
+     {
+      "map": true
+     }
+    ]
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Orb of Alchemy",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "TheAmbitiousBandit1",
+   "name": "The Ambitious Bandit I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheAmbitiousBandit1",
+   "modId": "ProphecyTheAmbitiousBandit1Mod",
+   "flavour": "A bandit's ambition grows, and so too does the path it walks.",
+   "prediction": "You will encounter and slay bandits in an area where they do not ordinarily appear.",
+   "kind": "kill",
+   "chain": "the-ambitious-bandit",
+   "step": 1,
+   "next": "TheAmbitiousBandit2",
+   "conditions": {
+    "monster": [
+     "Devoted Bandit"
+    ],
+    "areas": [
+     "The Den",
+     "The Chamber of Sins Level 1",
+     "The Chamber of Sins Level 2",
+     "The Fellshrine Ruins",
+     "The Crypt Level 1",
+     "The Crypt Level 2",
+     "The Weaver's Chambers",
+     "The Northern Forest",
+     "The Dread Thicket",
+     "Vaal Pyramid"
+    ],
+    "kills": 4
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Bandits/ProphecyBanditMeleeChaos",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Bandits/ProphecyBanditMeleePuncture",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Bandits/ProphecyBanditPoisonArrow",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Bandits/ProphecyBanditPoisonArrowMagic",
+     "count": 1,
+     "rarity": "magic"
+    }
+   ]
+  },
+  {
+   "id": "TheAmbitiousBandit2",
+   "name": "The Ambitious Bandit II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheAmbitiousBandit2",
+   "modId": "ProphecyTheAmbitiousBandit2Mod",
+   "flavour": "A bandit seeks a relic for the greedy where greed was once a great virtue.",
+   "prediction": "You will encounter and slay bandits in the Marketplace, Arcade Map, Bazaar Map, Port Map or Alleyways Map.",
+   "kind": "kill",
+   "chain": "the-ambitious-bandit",
+   "step": 2,
+   "conditions": {
+    "monster": [
+     "Enterprising Bandit"
+    ],
+    "areas": [
+     "The Marketplace",
+     "Port",
+     "Arcade",
+     "Bazaar",
+     "Alleyways"
+    ],
+    "kills": 2
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Bandits/ProphecyBanditBowRare",
+     "count": 1,
+     "rarity": "rare"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Bandits/ProphecyBanditMeleeRare",
+     "count": 1,
+     "rarity": "rare"
+    }
+   ]
+  },
+  {
+   "id": "SpawnNecromancerAndSkeletonsInArea",
+   "name": "The Brothers of Necromancy",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/SpawnNecromancerAndSkeletonsInArea",
+   "modId": "ProphecySpawnNecromancerAndSkeletonsInAreaMod",
+   "flavour": "Four of shared flesh and blood raise an army of borrowed blood and bone.",
+   "prediction": "You will encounter four necromancers with their undead minions and slay them all.",
+   "kind": "enter",
+   "handler": "BrothersOfNecromancy",
+   "conditions": {
+    "areas": [
+     "The Coast",
+     "The Mud Flats",
+     "The Ship Graveyard",
+     "The Ship Graveyard Cave",
+     "The Marketplace",
+     "The Catacombs",
+     "The Library",
+     "The Sceptre of God",
+     "Kaom's Dream",
+     "Kaom's Stronghold",
+     "The Harvest",
+     "Cemetery",
+     "Tropical Island"
+    ]
+   },
+   "params": {
+    "at": "AreaPopulated",
+    "anchor": "deep normal monster spawn point from area.Taken (same PickAreaAnchor as enter packs), fallback arrival anchor",
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/Necromancer/ProphecyNecromancer",
+      "name": "Fated Necromancer",
+      "count": 4,
+      "rarity": "rare"
+     },
+     {
+      "monster": "Metadata/Monsters/Skeletons/ProphecySkeletonBow",
+      "name": "Fated Archer",
+      "count": 8,
+      "rarity": "normal"
+     }
+    ],
+    "complete": "all 4 necromancers dead"
+   }
+  },
+  {
+   "id": "RareBlackguardEliteDropsFacebreaker",
+   "name": "The Brutal Enforcer",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBlackguardEliteDropsFacebreaker",
+   "modId": "ProphecyRareBlackguardEliteDropsFacebreakerMod",
+   "flavour": "In a society that values violence, the violent rise through the ranks like oil through water.",
+   "prediction": "You will track down a powerful Blackguard Elite who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Blackguard Elite"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Crematorium",
+     "The Battlefront",
+     "The Ebony Barracks",
+     "The Lunaris Temple Level 1"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Facebreaker"
+    }
+   ]
+  },
+  {
+   "id": "ChildOfLunarisAppearsInChapel",
+   "name": "The Child of Lunaris",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ChildOfLunarisAppearsInChapel",
+   "modId": "ProphecyChildOfLunarisAppearsInChapelMod",
+   "flavour": "The light of Lunaris shines on her child who walks in stone shrine's ruins.",
+   "prediction": "Near the Crossroads, you will encounter the Child of Lunaris in the ruins of a temple, and slay it.",
+   "kind": "enter",
+   "handler": "ChildOfLunaris",
+   "conditions": {
+    "areas": [
+     "1_2_3"
+    ]
+   },
+   "params": {
+    "anchor": [
+     "Metadata/NPC/Info/CrossroadsLoreChapel"
+    ],
+    "fallback": {
+     "waypointOffset": [
+      30,
+      0
+     ]
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/ZombieDismember/ProphecyZombieBoss",
+      "name": "Child of Lunaris",
+      "rarity": "unique"
+     }
+    ],
+    "complete": "spawned killed"
+   }
+  },
+  {
+   "id": "MapContainsTrial",
+   "name": "The Dream Trial",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapContainsTrial",
+   "modId": "ProphecyMapContainsTrialMod",
+   "flavour": "The depths of a dream hide a gauntlet that sharpens the body and mind.",
+   "prediction": "You will discover a Trial of Ascendancy in a map.",
+   "kind": "enter",
+   "handler": "DreamTrial",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "hook": "InstanceEvents.AreaStats",
+    "stat": "map_force_labyrinth_trial",
+    "statId": 4874,
+    "value": 1,
+    "complete": "PlayerEntered of the opened map"
+   }
+  },
+  {
+   "id": "MapBossDropsRareMap",
+   "name": "The Dreamer's Dream",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapBossDropsRareMap",
+   "modId": "ProphecyMapBossDropsRareMapMod",
+   "flavour": "The greatest threat, deep in dream, holds the key to another world.",
+   "prediction": "You will enter a certain map, and when you slay the very powerful foe that has made it its home, it will drop a rare map.",
+   "kind": "kill",
+   "conditions": {
+    "map": true,
+    "mapBoss": true
+   },
+   "effects": [],
+   "params": {
+    "at": "Drops",
+    "add": "roll.Made.Add(rareMap)",
+    "tier": "same as the map (run.Area.Tier)",
+    "complete": "same Drops"
+   }
+  },
+  {
+   "id": "RareMurkRunnerDropsTheScreamingEagle",
+   "name": "The Eagle's Cry",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareMurkRunnerDropsTheScreamingEagle",
+   "modId": "ProphecyRareMurkRunnerDropsTheScreamingEagleMod",
+   "flavour": "A flightless fowl charges through rotten wooden ribs; its scream gives even the battle-hardened pause.",
+   "prediction": "You will track down a powerful Murk Runner who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Murk Runner"
+    ],
+    "rarity": "rare"
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "The Screaming Eagle"
+    }
+   ]
+  },
+  {
+   "id": "TheFeralLord1",
+   "name": "The Feral Lord I",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheFeralLord1",
+   "modId": "ProphecyTheFeralLord1Mod",
+   "flavour": "The Feral Lord in the southern wood twists the wild to his will.",
+   "prediction": "You will encounter corrupted animals in the Southern Forest or Tropical Island Map and slay them.",
+   "kind": "kill",
+   "chain": "the-feral-lord",
+   "step": 1,
+   "next": "TheFeralLord2",
+   "conditions": {
+    "monster": [
+     "Echo of the Verdant"
+    ],
+    "areas": [
+     "The Southern Forest",
+     "Tropical Island"
+    ],
+    "kills": 4
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Monkeys/ProphecyMonkey",
+     "count": 2,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Snake/ProphecySnake",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Spiders/ProphecySpider",
+     "count": 1,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "TheFeralLord2",
+   "name": "The Feral Lord II",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheFeralLord2",
+   "modId": "ProphecyTheFeralLord2Mod",
+   "flavour": "The Feral Lord's cold breath imbues and empowers the beast in the northern wood.",
+   "prediction": "You will encounter a powerful beast in the Northern Forest, Jungle Valley Map, or Dark Forest Map and slay it.",
+   "kind": "kill",
+   "chain": "the-feral-lord",
+   "step": 2,
+   "next": "TheFeralLord3",
+   "conditions": {
+    "monster": [
+     "Kartarus"
+    ],
+    "areas": [
+     "The Northern Forest",
+     "Jungle Valley",
+     "Dark Forest",
+     "Forbidden Woods"
+    ],
+    "rarity": "unique"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Beast/ProphecyBeastBoss",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "TheFeralLord3",
+   "name": "The Feral Lord III",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheFeralLord3",
+   "modId": "ProphecyTheFeralLord3Mod",
+   "flavour": "Where water shimmers no more, thunderous beasts are dragged into the Feral Lord's domain.",
+   "prediction": "You will encounter corrupted animals in the Dried Lake, Desert Map, or Wasteland Map and slay them.",
+   "kind": "kill",
+   "chain": "the-feral-lord",
+   "step": 3,
+   "next": "TheFeralLord4",
+   "conditions": {
+    "monster": [
+     "Echo of the Verdant"
+    ],
+    "areas": [
+     "The Dried Lake",
+     "Desert",
+     "Wasteland",
+     "Dry Sea"
+    ],
+    "kills": 5
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Monkeys/ProphecyMonkey",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Snake/ProphecySnake",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Spiders/ProphecySpider",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/SandLeaper/ProphecySandLeaper",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/VultureParasite/ProphecyVultureParasite",
+     "count": 1,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "TheFeralLord4",
+   "name": "The Feral Lord IV",
+   "sealCost": 8,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheFeralLord4",
+   "modId": "ProphecyTheFeralLord4Mod",
+   "flavour": "The Feral Lord senses your presence. In the shell of the snail, the vulture seeks a fresh carcass.",
+   "prediction": "You will discover and slay a very powerful Vulture within Sarn's borders or Maps of Sarn.",
+   "kind": "kill",
+   "chain": "the-feral-lord",
+   "step": 4,
+   "conditions": {
+    "monster": [
+     "Meritarus"
+    ],
+    "areas": [
+     "The City of Sarn",
+     "The Ebony Barracks",
+     "The Grand Promenade",
+     "The Quay",
+     "The Grain Gate",
+     "The High Gardens",
+     "The Imperial Fields",
+     "The Harbour Bridge",
+     "The Solaris Concourse",
+     "The Lunaris Concourse",
+     "Arsenal",
+     "Colonnade",
+     "Ghetto",
+     "Precinct",
+     "Promenade"
+    ],
+    "rarity": "unique"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/VultureParasite/ProphecyVultureParasiteBoss",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "RareGutFlayerDropsBinosKitchenKnifeMap",
+   "name": "The Flayed Man",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareGutFlayerDropsBinosKitchenKnifeMap",
+   "modId": "ProphecyRareGutFlayerDropsBinosKitchenKnifeMapMod",
+   "flavour": "The flayed becomes the flayer, stripping flesh from muscle with a sharpened edge.",
+   "prediction": "You will track down a powerful Gut Flayer in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Gut Flayer"
+    ],
+    "rarity": "rare",
+    "anyOf": [
+     {
+      "mapMods": [
+       "abominations"
+      ]
+     },
+     {
+      "areas": [
+       "The Belly of the Beast"
+      ]
+     }
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Bino's Kitchen Knife"
+    }
+   ]
+  },
+  {
+   "id": "ArmyOfUndeadSoldiersAppearInRuinedFortress",
+   "name": "The Forgotten Garrison",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ArmyOfUndeadSoldiersAppearInRuinedFortress",
+   "modId": "ProphecyArmyOfUndeadSoldiersAppearInRuinedFortressMod",
+   "flavour": "Where bandits have taken hold, a lifeless army rises to guard the ruined fortress.",
+   "prediction": "Near the Broken Bridge, you will encounter and slay an army of undead in the ruins of the fortress.",
+   "kind": "enter",
+   "handler": "ForgottenGarrison",
+   "conditions": {
+    "areas": [
+     "1_2_4"
+    ]
+   },
+   "params": {
+    "anchor": {
+     "boss": "Metadata/Monsters/BanditLeaderDexInt/BanditLeaderKraityn",
+     "offset": [
+      10,
+      0
+     ],
+     "fallback": "deep area spawn point (Area.Taken) or unique boss cell"
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/Skeletons/ProphecySkeletonGuard",
+      "count": 8
+     },
+     {
+      "monster": "Metadata/Monsters/Skeletons/ProphecySkeletonGuardMace",
+      "count": 4
+     }
+    ],
+    "complete": "all spawned dead"
+   }
+  },
+  {
+   "id": "WeaponsRiseUpAroundLioneyesStandard",
+   "name": "The Forgotten Soldiers",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/WeaponsRiseUpAroundLioneyesStandard",
+   "modId": "ProphecyWeaponsRiseUpAroundLioneyesStandardMod",
+   "flavour": "The banner in the breeze marks the resting place of lions, whose metal fangs still thirst for blood.",
+   "prediction": "You will encounter the risen weapons of a fallen army around Lioneye's Standard in The Climb.",
+   "kind": "enter",
+   "handler": "ForgottenSoldiers",
+   "conditions": {
+    "areas": [
+     "1_1_6"
+    ]
+   },
+   "params": {
+    "anchor": [
+     "Metadata/NPC/Info/LioneyesStandard"
+    ],
+    "fallback": {
+     "waypointOffset": [
+      0,
+      0
+     ]
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/AnimatedItem/ProphecyAnimatedWeaponFire",
+      "count": 3
+     },
+     {
+      "monster": "Metadata/Monsters/AnimatedItem/ProphecyAnimatedWeaponCold",
+      "count": 3
+     },
+     {
+      "monster": "Metadata/Monsters/AnimatedItem/ProphecyAnimatedWeaponLightning",
+      "count": 3
+     }
+    ],
+    "complete": "all 9 spawned dead"
+   }
+  },
+  {
+   "id": "ChestWithDivinationCards",
+   "name": "The Fortune Teller's Collection",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ChestWithDivinationCards",
+   "modId": "ProphecyChestWithDivinationCardsMod",
+   "flavour": "The dreaming seeker finds what a fortune teller forgets.",
+   "prediction": "You will find a chest containing Divination Cards in a map.",
+   "kind": "enter",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "object": "Metadata/Chests/Prophecy/Divination",
+    "model": "Metadata/Chests/GoldenChests/GoldenChest3.ao",
+    "cards": {
+     "min": 4,
+     "max": 6
+    },
+    "anchor": "FindOpenSpot(near: player, minRadius: 10, maxRadius: 20)",
+    "complete": "chest opened"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_strongboxes",
+     "count": 1,
+     "kind": "card"
+    }
+   ]
+  },
+  {
+   "id": "MapSpawnRogueExiles",
+   "name": "The Four Feral Exiles",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapSpawnRogueExiles",
+   "modId": "ProphecyMapSpawnRogueExilesMod",
+   "flavour": "In a faraway dream, four souls far from home prepare to fight to the death.",
+   "prediction": "You will enter a map that holds four additional Rogue Exiles.",
+   "kind": "enter",
+   "handler": "FourFeralExiles",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "hook": "GameEvents.AdditionalRogueExiles",
+    "count": 4,
+    "complete": "PlayerEntered of the map"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "id": "MapKadakaKuduku",
+   "name": "The God of Misfortune",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapKadakaKuduku",
+   "modId": "ProphecyMapKadakaKudukuMod",
+   "flavour": "Pagan mouths worship pagan gods; false idols for false promises.",
+   "prediction": "You will destroy the false idols Kuduku and Kadaka",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Kuduku, the False God",
+     "Kadaka, the Goddess of Luck"
+    ],
+    "areas": [
+     "The Ledge"
+    ],
+    "kills": 2
+   },
+   "effects": [
+    {
+     "type": "grant_currency",
+     "item": "Orb of Fusing",
+     "count": 3
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Kadaka, the Goddess of Luck",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "UseArmourersScrapGetMaxQuality",
+   "name": "The Hardened Armour",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UseArmourersScrapGetMaxQuality",
+   "modId": "ProphecyUseArmourersScrapGetMaxQualityMod",
+   "flavour": "The rings that bind grow tighter, the plate thicker, the leather denser, all with a single touch.",
+   "prediction": "You will greatly enhance the quality of an armour piece with a single Armourer's Scrap",
+   "kind": "craft",
+   "handler": "HardenedArmour",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyArmourQuality",
+    "trigger": "quality",
+    "targetComponent": "Armour",
+    "targetQuality": 20
+   }
+  },
+  {
+   "id": "AreaContainsInvasionBoss",
+   "name": "The Invader",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaContainsInvasionBoss",
+   "modId": "ProphecyAreaContainsInvasionBossMod",
+   "flavour": "A horror from the past returns to cause pain in a place that it never called home.",
+   "prediction": "You will encounter a very powerful invading monster and slay it.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "params": {
+    "bosses": [
+     "Metadata/Monsters/Axis/AxisCasterBossInvasion",
+     "Metadata/Monsters/Axis/AxisExperimenterBossInvasion",
+     "Metadata/Monsters/Axis/AxisSoldierBossInvasion",
+     "Metadata/Monsters/Bandits/BanditBowBossInvasion",
+     "Metadata/Monsters/Bandits/BanditMeleeBossInvasion",
+     "Metadata/Monsters/Beasts/BeastBossInvasion",
+     "Metadata/Monsters/Beasts/BeastSkeletonBossInvasion",
+     "Metadata/Monsters/BloodChieftain/BloodChieftainBossInvasion",
+     "Metadata/Monsters/BloodElemental/BloodElementalBossInvasion",
+     "Metadata/Monsters/Cannibal/CannibalFemaleBossInvasion",
+     "Metadata/Monsters/Cannibal/CannibalMaleBossInvasion",
+     "Metadata/Monsters/DemonFemale/DemonFemaleBossInvasion",
+     "Metadata/Monsters/DemonModular/DemonFemaleRangedBossInvasion",
+     "Metadata/Monsters/DemonModular/DemonModularBossInvasion",
+     "Metadata/Monsters/Frog/FrogBossInvasion",
+     "Metadata/Monsters/GemMonster/GemFrogBossInvasion",
+     "Metadata/Monsters/GemMonster/IguanaBossInvasion",
+     "Metadata/Monsters/GhostPirates/GhostPirateBossInvasion",
+     "Metadata/Monsters/Goatman/GoatmanBossInvasion",
+     "Metadata/Monsters/Goatman/GoatmanShamanBossInvasion",
+     "Metadata/Monsters/Grappler/GrapplerBossInvasion",
+     "Metadata/Monsters/Guardians/GuardianFireBossInvasion",
+     "Metadata/Monsters/Guardians/GuardianHeadColdBossInvasion",
+     "Metadata/Monsters/Guardians/GuardianHeadFireBossInvasion",
+     "Metadata/Monsters/Guardians/GuardianHeadLightningBossInvasion",
+     "Metadata/Monsters/Guardians/GuardianLightningBossInvasion",
+     "Metadata/Monsters/Hellion/LionBossInvasion_",
+     "Metadata/Monsters/InsectSpawner/CarrionQueenBossInvasion",
+     "Metadata/Monsters/Kiweth/KiwethBossInvasion",
+     "Metadata/Monsters/Lion/LionBossInvasion",
+     "Metadata/Monsters/Monkeys/FlameBearerBossInvasion",
+     "Metadata/Monsters/Monkeys/MonkeyBossInvasion1",
+     "Metadata/Monsters/Monkeys/MonkeyBossInvasion2",
+     "Metadata/Monsters/MossMonster/FireMonsterBossInvasion",
+     "Metadata/Monsters/MossMonster/MossMonsterBossInvasion",
+     "Metadata/Monsters/Necromancer/NecromancerBossInvasion",
+     "Metadata/Monsters/Pyromaniac/PyromaniacBossInvasion",
+     "Metadata/Monsters/Rhoas/RhoaBossInvasion",
+     "Metadata/Monsters/Rhoas/RhoaUndeadBossInvasion",
+     "Metadata/Monsters/RootSpiders/RootSpiderBossInvasion",
+     "Metadata/Monsters/SandSpitterEmerge/SandSpitterBossInvasion",
+     "Metadata/Monsters/SandSpitters/SandSpitterFromCrabBossInvasion",
+     "Metadata/Monsters/Seawitch/SeaWitchBossInvasion",
+     "Metadata/Monsters/ShieldCrabs/ShieldCrabBossInvasion",
+     "Metadata/Monsters/Skeletons/ConstructBossInvasion",
+     "Metadata/Monsters/Skeletons/SkeletonBowBossInvasion",
+     "Metadata/Monsters/Skeletons/SkeletonElementalBossInvasion",
+     "Metadata/Monsters/Skeletons/SkeletonLargeBossInvasion",
+     "Metadata/Monsters/Skeletons/SkeletonMeleeBossInvasion",
+     "Metadata/Monsters/Snake/SnakeMeleeBossInvasion",
+     "Metadata/Monsters/Snake/SnakeRangedBossInvasion",
+     "Metadata/Monsters/Spawn/SpawnBossInvasion",
+     "Metadata/Monsters/Spiders/SpiderBossInvasion",
+     "Metadata/Monsters/Spikers/SpikerBossInvasion",
+     "Metadata/Monsters/Squid/SquidBossInvasion",
+     "Metadata/Monsters/Totems/TotemBossInvasion",
+     "Metadata/Monsters/Undying/CityStalkerFemaleBossInvasion",
+     "Metadata/Monsters/Undying/CityStalkerMaleBossInvasion",
+     "Metadata/Monsters/Undying/UndyingBossInvasion",
+     "Metadata/Monsters/WaterElemental/WaterElementalBossInvasion",
+     "Metadata/Monsters/ZombieDismember/ZombieBossInvasion",
+     "Metadata/Monsters/incaminion/FragmentBossInvasion"
+    ],
+    "anchor": "world.FindOpenSpot(near: player.Walk.Position(now), minRadius: 12, maxRadius: 22)",
+    "complete": "spawned boss killed; tell its name"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Squid/SquidBossSideAreaInvasion",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "ArmourAbleToBecomesFiveLinkedWhenJewellersOrbApplied",
+   "name": "The Jeweller's Touch",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ArmourAbleToBecomesFiveLinkedWhenJewellersOrbApplied",
+   "modId": "ProphecyArmourAbleToBecomesFiveLinkedWhenJewellersOrbAppliedMod",
+   "flavour": "The Jeweller leaves five fingerprints and connects them with a single thread.",
+   "prediction": "You will create a fully-linked five-socket item with a single Jeweller's Orb",
+   "kind": "craft",
+   "handler": "JewellersTouch",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyRerollSocketNumbers",
+    "trigger": "jewellers",
+    "classes": [
+     "Body Armour",
+     "Bow",
+     "Staff",
+     "Warstaff",
+     "Two Hand Sword",
+     "Two Hand Axe",
+     "Two Hand Mace"
+    ],
+    "beforeMaxSockets": 4,
+    "resultSockets": 5,
+    "resultLinks": [
+     5
+    ],
+    "recolour": "attribute-weighted RGB (CurrencyEffects.AllowedColour)"
+   }
+  },
+  {
+   "id": "Tier1MapsSpawnedAtMapDevice",
+   "name": "The Lost Maps",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/Tier1MapsSpawnedAtMapDevice",
+   "modId": "ProphecyTier1MapsSpawnedAtMapDeviceMod",
+   "flavour": "A device of great power once held by the prodigy spills forth the keys to new worlds.",
+   "prediction": "You will find maps near the centre of the Chamber of Sins.",
+   "kind": "enter",
+   "handler": "LostMaps",
+   "conditions": {
+    "areas": [
+     "The Chamber of Sins Level 1"
+    ]
+   },
+   "params": {
+    "at": "PlayerEntered",
+    "count": 6,
+    "tier": 1,
+    "drop": "ground near the waypoint",
+    "complete": "same PlayerEntered"
+   }
+  },
+  {
+   "id": "RareSkulkingDwellerDropsWindsOfChange",
+   "name": "The Lost Undying",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareSkulkingDwellerDropsWindsOfChange",
+   "modId": "ProphecyRareSkulkingDwellerDropsWindsOfChangeMod",
+   "flavour": "Trapped with his emperor when the crown was taken, he seeks to change his fate.",
+   "prediction": "You will track down a powerful Skulking Dweller who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Skulking Dweller"
+    ],
+    "rarity": "rare",
+    "labyrinth": true
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Winds of Change"
+    }
+   ]
+  },
+  {
+   "id": "SellingFiveUniquesToVendorReturnsRandomUnique",
+   "name": "The Mysterious Gift",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/SellingFiveUniquesToVendorReturnsRandomUnique",
+   "modId": "ProphecySellingFiveUniquesToVendorReturnsRandomUniqueMod",
+   "flavour": "A merchant seeks to trade misfitting gifts. Five for one, but what is the one?",
+   "prediction": "You will trade five unique items with a vendor.",
+   "kind": "vendor",
+   "handler": "FiveUniques",
+   "effects": []
+  },
+  {
+   "id": "RareBroodingTarantulaDropsRatsNestMap",
+   "name": "The Nest",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareBroodingTarantulaDropsRatsNestMap",
+   "modId": "ProphecyRareBroodingTarantulaDropsRatsNestMapMod",
+   "flavour": "Rats become tangled in the spider's web; a meal within a nest within a dream.",
+   "prediction": "You will track down a powerful Noxious Tarantula in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Noxious Tarantula"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Arachnid Nest",
+     "Spider Lair",
+     "Primordial Blocks",
+     "Residence",
+     "Peninsula",
+     "Spider Forest",
+     "Jungle Valley"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Rat's Nest"
+    }
+   ]
+  },
+  {
+   "id": "ThePlaguemaw1",
+   "name": "The Plaguemaw I",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ThePlaguemaw1",
+   "modId": "ProphecyThePlaguemaw1Mod",
+   "flavour": "The Plaguemaw enters the red realm and leaves a swirling mass of living stone.",
+   "prediction": "You will encounter a powerful golem in a Vaal side area and defeat it.",
+   "kind": "kill",
+   "chain": "the-plaguemaw",
+   "step": 1,
+   "next": "ThePlaguemaw2",
+   "conditions": {
+    "monster": [
+     "Eber's Colossus"
+    ],
+    "rarity": "unique",
+    "vaalSideArea": true
+   },
+   "params": {
+    "vaalSideArea": true,
+    "ambushOn": "any unique monster in a Vaal side area except Eber's Colossus",
+    "spawn": "Metadata/Monsters/ChaosElemental/ProphecyChaosElementalBoss",
+    "spawnName": "Eber's Colossus",
+    "rarity": "unique",
+    "completeOn": "Eber's Colossus",
+    "oncePerArea": true
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/ChaosElemental/ProphecyChaosElementalBoss",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "ThePlaguemaw2",
+   "name": "The Plaguemaw II",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ThePlaguemaw2",
+   "modId": "ProphecyThePlaguemaw2Mod",
+   "flavour": "The Plaguemaw's followers feed on the flesh of the dead; a desecration of the Mother's work.",
+   "prediction": "You will encounter shadowy monsters in the Crypt, Bone Crypt Map, Cursed Crypt Map, or Necropolis Map and slay them.",
+   "kind": "kill",
+   "chain": "the-plaguemaw",
+   "step": 2,
+   "next": "ThePlaguemaw3",
+   "conditions": {
+    "monster": [
+     "Undying Shade"
+    ],
+    "areas": [
+     "The Crypt Level 1",
+     "The Crypt",
+     "Bone Crypt",
+     "Cursed Crypt",
+     "Necropolis"
+    ],
+    "kills": 4
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy1",
+     "count": 2,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy2",
+     "count": 1,
+     "rarity": "normal"
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy3",
+     "count": 1,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "ThePlaguemaw3",
+   "name": "The Plaguemaw III",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ThePlaguemaw3",
+   "modId": "ProphecyThePlaguemaw3Mod",
+   "flavour": "The Plaguemaw watches you with a glistening grin, waiting for a moment to send his shadows.",
+   "prediction": "You will be ambushed by the Plaguemaw's followers after you kill a certain very powerful monster.",
+   "kind": "kill",
+   "chain": "the-plaguemaw",
+   "step": 3,
+   "next": "ThePlaguemaw4",
+   "conditions": {
+    "monster": [
+     "Metadata/Monsters/Undying/CityStalkerMaleProphecy1",
+     "Metadata/Monsters/Undying/CityStalkerMaleProphecy2",
+     "Metadata/Monsters/Undying/CityStalkerMaleProphecy3"
+    ],
+    "excludeTowns": true,
+    "kills": 4
+   },
+   "params": {
+    "trigger": {
+     "rarity": "unique",
+     "excludeTowns": true
+    },
+    "spawn": [
+     {
+      "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy1",
+      "count": 2
+     },
+     {
+      "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy2",
+      "count": 1
+     },
+     {
+      "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy3",
+      "count": 1
+     }
+    ],
+    "count": 4,
+    "completeOn": "all spawned followers killed",
+    "oncePerArea": true
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy1",
+     "count": 2
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy2",
+     "count": 1
+    },
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Undying/CityStalkerMaleProphecy3",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "ThePlaguemaw4",
+   "name": "The Plaguemaw IV",
+   "sealCost": 8,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ThePlaguemaw4",
+   "modId": "ProphecyThePlaguemaw4Mod",
+   "flavour": "In a maze of green, the Plaguemaw sets a trap baited with treasures.",
+   "prediction": "You will be ambushed by the Plaguemaw's followers in the Imperial Gardens, Gardens Map, Courtyard Map, or Orchard Map.",
+   "kind": "strongbox",
+   "chain": "the-plaguemaw",
+   "step": 4,
+   "handler": "PlaguemawOffering",
+   "conditions": {
+    "areas": [
+     "The Imperial Gardens",
+     "Orchard",
+     "Courtyard"
+    ]
+   },
+   "params": {
+    "unique": "ProphecyWickedKing4",
+    "chest": "Metadata/Chests/StrongBoxes/ArcanistProphecy",
+    "name": "The Plaguemaw's Offering",
+    "placement": "area monster spawn point (area.Taken deep anchor) via MapStrongboxes.SpawnAt(player, [new SpawnRequest(x, y, null, AreaLevel, mods) { Unique = \"ProphecyWickedKing4\" }], rng); area generation if safe, else PlayerEntered arrival",
+    "ambush": [
+     "Metadata/Monsters/Undying/CityStalkerMaleProphecy1Chest",
+     "Metadata/Monsters/Undying/CityStalkerMaleProphecy2Chest",
+     "Metadata/Monsters/Undying/CityStalkerMaleProphecy3Chest"
+    ],
+    "completeOn": [
+     "ChestDrops id == Metadata/Chests/StrongBoxes/ArcanistProphecy",
+     "or 3 Undying Shade Chest-variant kills"
+    ],
+    "catalogFix": "StrongboxCatalog.LoadUniques must load ProphecyWickedKing4 (SpawnWeight 0, not in FixedUniqueIds): add to an always-loaded set, NOT FixedUniqueIds."
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_strongboxes",
+     "count": 1,
+     "kind": "currency"
+    }
+   ]
+  },
+  {
+   "id": "RareAxiomThunderGuardDropsStormPrison",
+   "name": "The Prison Guard",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareAxiomThunderGuardDropsStormPrison",
+   "modId": "ProphecyRareAxiomThunderGuardDropsStormPrisonMod",
+   "flavour": "Clad in black, the guard holds the key to unleashing the storm.",
+   "prediction": "You will track down a powerful Axiom Thunderguard who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Axiom Thunderguard"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Upper Prison",
+     "The Chamber of Sins Level 2",
+     "Cemetery",
+     "Vault"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Storm Prison"
+    }
+   ]
+  },
+  {
+   "id": "AtziriDropsVaults",
+   "name": "The Queen's Vaults",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AtziriDropsVaults",
+   "modId": "ProphecyAtziriDropsVaultsMod",
+   "flavour": "The Red Queen holds the key to her vaults, and only death will loosen her grip.",
+   "prediction": "You will slay Atziri, Queen of the Vaal, and gain access to her Vaults.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Atziri, Queen of the Vaal"
+    ],
+    "rarity": "unique",
+    "areas": [
+     "The Apex of Sacrifice",
+     "The Alluring Abyss",
+     "The Temple of Atzoatl"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Vaults of Atziri"
+    }
+   ]
+  },
+  {
+   "id": "ExileSummonsWarband",
+   "name": "The Scout",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ExileSummonsWarband",
+   "modId": "ProphecyExileSummonsWarbandMod",
+   "flavour": "One like you roams the land, but they are just the first of many.",
+   "prediction": "You will encounter and slay a Rogue Exile, who calls forth a Warband.",
+   "kind": "kill",
+   "handler": "TheScout",
+   "conditions": {
+    "rogueExile": true,
+    "excludeTowns": true
+   },
+   "effects": [],
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "UseWhetstoneGetMaxQuality",
+   "name": "The Sharpened Blade",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UseWhetstoneGetMaxQuality",
+   "modId": "ProphecyUseWhetstoneGetMaxQualityMod",
+   "flavour": "The metal softens beneath the stone, reshaping with great ease.",
+   "prediction": "You will greatly enhance the quality of a weapon with a single Blacksmith's Whetstone.",
+   "kind": "craft",
+   "handler": "SharpenedBlade",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyWeaponQuality",
+    "trigger": "quality",
+    "targetComponent": "Weapon",
+    "targetQuality": 20
+   }
+  },
+  {
+   "id": "TormentedSpiritDropsUnique",
+   "name": "The Singular Spirit",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TormentedSpiritDropsUnique",
+   "modId": "ProphecyTormentedSpiritDropsUniqueMod",
+   "flavour": "A life spent fleeing from the law leaves the spirit ready to escape with its newfound treasure.",
+   "prediction": "You will slay a Tormented spirit that carries a unique item.",
+   "kind": "kill",
+   "conditions": {
+    "tormentedSpirit": true
+   },
+   "effects": [
+    {
+     "type": "second_unique",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "RareAncientConstructDropsAtzirisFoible",
+   "name": "The Soulless Beast",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareAncientConstructDropsAtzirisFoible",
+   "modId": "ProphecyRareAncientConstructDropsAtzirisFoibleMod",
+   "flavour": "Powered by twin wings, the mechanical monster roams the ruins.",
+   "prediction": "You will track down a powerful Ancient Construct who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Ancient Construct"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Vaal Ruins",
+     "The Caverns",
+     "The Ancient Pyramid",
+     "The Temple of Decay Level 2",
+     "The Apex of Sacrifice"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Atziri's Foible"
+    }
+   ]
+  },
+  {
+   "id": "TheStockkeeperAppears",
+   "name": "The Stockkeeper",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheStockkeeperAppears",
+   "modId": "ProphecyTheStockkeeperAppearsMod",
+   "flavour": "A man survives only by his greed, but a single weapon cuts down the man who has many.",
+   "prediction": "You will encounter the Stockkeeper at the Grain Gate and slay him.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "The Stockkeeper"
+    ],
+    "rarity": "unique",
+    "areas": [
+     "The Grain Gate"
+    ]
+   },
+   "effects": [
+    {
+     "type": "second_unique",
+     "count": 1
+    }
+   ],
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "The Stockkeeper",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "AreaAllRaresAreCloned",
+   "name": "The Twins",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaAllRaresAreCloned",
+   "modId": "ProphecyAreaAllRaresAreClonedMod",
+   "flavour": "What was one is now two. The strong find greater strength in numbers.",
+   "prediction": "You will encounter an area where powerful monsters are duplicated.",
+   "kind": "enter",
+   "conditions": {
+    "excludeTowns": true
+   },
+   "params": {
+    "hook": "new GameEvents.AreaSpawns",
+    "duplicateRarity": "rare",
+    "offset": "+4..6 cells (layout.Near)",
+    "complete": "PlayerEntered"
+   }
+  },
+  {
+   "id": "TheUnbreathingQueen1",
+   "name": "The Unbreathing Queen I",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheUnbreathingQueen1",
+   "modId": "ProphecyTheUnbreathingQueen1Mod",
+   "flavour": "The Unbreathing Queen masterminds an unholy heist, a defilement of the dead.",
+   "prediction": "You will encounter spectres in the Fellshrine Ruins, Cemetery Map, or Graveyard Map and slay them.",
+   "kind": "kill",
+   "chain": "the-unbreathing-queen",
+   "step": 1,
+   "next": "TheUnbreathingQueen2",
+   "conditions": {
+    "monster": [
+     "Ancient Dead"
+    ],
+    "areas": [
+     "The Fellshrine Ruins"
+    ],
+    "kills": 3
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/ProphecyMonster/FallenHeroSpectre",
+     "count": 3,
+     "rarity": "normal"
+    }
+   ]
+  },
+  {
+   "id": "TheUnbreathingQueen2",
+   "name": "The Unbreathing Queen II",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheUnbreathingQueen2",
+   "modId": "ProphecyTheUnbreathingQueen2Mod",
+   "flavour": "The flesh is taken by the Unbreathing Queen. But the hero's soul, bitter and cold, remains trapped in the Emperor's greatest trial.",
+   "prediction": "You will encounter the spirit of a hero in the Lord's Labyrinth and defeat it.",
+   "kind": "kill",
+   "chain": "the-unbreathing-queen",
+   "step": 2,
+   "next": "TheUnbreathingQueen3",
+   "conditions": {
+    "monster": [
+     "Lora, the Contender"
+    ],
+    "rarity": "unique",
+    "labyrinth": true
+   },
+   "params": {
+    "step": 2,
+    "areaPrefix": "1_Labyrinth_",
+    "firstAreaOnly": true,
+    "spawn": "Metadata/Monsters/ProphecyBoss/HeroOfIce",
+    "spawnName": "Lora, the Contender",
+    "rarity": "unique",
+    "completeOn": "Lora, the Contender"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/ProphecyBoss/HeroOfIce",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "TheUnbreathingQueen3",
+   "name": "The Unbreathing Queen III",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheUnbreathingQueen3",
+   "modId": "ProphecyTheUnbreathingQueen3Mod",
+   "flavour": "Water crashes against stone; A victim of the Unbreathing Queen burns with desire for The Mother's domain.",
+   "prediction": "You will encounter the spirit of a hero in the Beacon or Lighthouse Map and defeat it.",
+   "kind": "kill",
+   "chain": "the-unbreathing-queen",
+   "step": 3,
+   "next": "TheUnbreathingQueen4",
+   "conditions": {
+    "monster": [
+     "Rania Skyborne"
+    ],
+    "areas": [
+     "The Beacon",
+     "Lighthouse"
+    ],
+    "rarity": "unique"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/ProphecyBoss/HeroOfFire",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "TheUnbreathingQueen4",
+   "name": "The Unbreathing Queen IV",
+   "sealCost": 8,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheUnbreathingQueen4",
+   "modId": "ProphecyTheUnbreathingQueen4Mod",
+   "flavour": "A tangle of web trapped the body, now stolen. The Unbreathing Queen leaves behind a sorrowful soul whose howls thunder through the halls.",
+   "prediction": "You will encounter the spirit of a hero in the Temple of Decay or Arachnid Tomb Map and defeat it.",
+   "kind": "kill",
+   "chain": "the-unbreathing-queen",
+   "step": 4,
+   "conditions": {
+    "monster": [
+     "Terese Napora"
+    ],
+    "areas": [
+     "The Temple of Decay Level 1",
+     "Arachnid Tomb"
+    ],
+    "rarity": "unique"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/ProphecyBoss/HeroOfLightning",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "MapSpawnRareZombies",
+   "name": "The Undead Brutes",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapSpawnRareZombies",
+   "modId": "ProphecyMapSpawnRareZombiesMod",
+   "flavour": "Powerful soldiers of a forgotten time reunite and march once again.",
+   "prediction": "You will seek out and destroy a group of seven powerful undead.",
+   "kind": "enter",
+   "handler": "UndeadBrutes",
+   "conditions": {
+    "areas": [
+     "The Coast",
+     "The Sewers",
+     "The Marketplace",
+     "The Catacombs",
+     "The Battlefront",
+     "The Grain Gate",
+     "The Bath House",
+     "The Quay"
+    ]
+   },
+   "params": {
+    "at": "AreaPopulated",
+    "anchor": "deep normal monster spawn point from area.Taken (PickAreaAnchor), fallback arrival anchor",
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/ZombieDismember/ProphecyZombie1",
+      "count": 3,
+      "rarity": "rare"
+     },
+     {
+      "monster": "Metadata/Monsters/ZombieDismember/ProphecyZombie2",
+      "count": 2,
+      "rarity": "rare"
+     },
+     {
+      "monster": "Metadata/Monsters/ZombieDismember/ProphecyZombie3",
+      "count": 2,
+      "rarity": "rare"
+     }
+    ],
+    "complete": "all 7 dead"
+   }
+  },
+  {
+   "id": "MapTempestUndead",
+   "name": "The Undead Storm",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTempestUndead",
+   "modId": "ProphecyMapTempestUndeadMod",
+   "flavour": "Bones fall from the sky and take the shape of the men they once were.",
+   "prediction": "You will discover an area with a Morbid Tempest",
+   "kind": "enter",
+   "handler": "Tempest",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "type": "morbid"
+   }
+  },
+  {
+   "id": "RareVollsVanguardDropsDeathsHarp",
+   "name": "The Vanguard",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareVollsVanguardDropsDeathsHarp",
+   "modId": "ProphecyRareVollsVanguardDropsDeathsHarpMod",
+   "flavour": "The Vanguard lead the funereal march, playing hymns of death with their bowstrings.",
+   "prediction": "You will track down a powerful Voll's Vanguard who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Voll's Vanguard"
+    ],
+    "rarity": "rare",
+    "anyOf": [
+     {
+      "areas": [
+       "The Dried Lake",
+       "The Foothills"
+      ]
+     },
+     {
+      "vaalSideArea": true
+     },
+     {
+      "map": true
+     }
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Death's Harp"
+    }
+   ]
+  },
+  {
+   "id": "RareRuinedTitanDropsClayShaper",
+   "name": "The Walking Mountain",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareRuinedTitanDropsClayShaper",
+   "modId": "ProphecyRareRuinedTitanDropsClayShaperMod",
+   "flavour": "Shaped by magic, the tool that breathes life into the titan's stone lies at its heart.",
+   "prediction": "You will track down a powerful Ruined Titan who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Ruined Titan"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Old Fields",
+     "The Ashen Fields",
+     "Lair"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Clayshaper"
+    }
+   ]
+  },
+  {
+   "id": "TheWarmongers1",
+   "name": "The Warmongers I",
+   "sealCost": 4,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheWarmongers1",
+   "modId": "ProphecyTheWarmongers1Mod",
+   "flavour": "A vanguard seeks to claim land that is not theirs.",
+   "prediction": "You will encounter and slay several Warbands.",
+   "kind": "kill",
+   "chain": "the-warmongers",
+   "step": 1,
+   "next": "TheWarmongers2",
+   "conditions": {
+    "excludeTowns": true,
+    "warband": true,
+    "kills": 9
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_warband",
+     "tier": 1,
+     "count": 1,
+     "band": "fire"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 1,
+     "count": 1,
+     "band": "cold"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 1,
+     "count": 1,
+     "band": "lightning"
+    }
+   ]
+  },
+  {
+   "id": "TheWarmongers2",
+   "name": "The Warmongers II",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheWarmongers2",
+   "modId": "ProphecyTheWarmongers2Mod",
+   "flavour": "The vanguard did not return, so more have followed their path, bringing war with them.",
+   "prediction": "You will encounter and slay several Warbands and their reinforcements.",
+   "kind": "kill",
+   "chain": "the-warmongers",
+   "step": 2,
+   "next": "TheWarmongers3",
+   "conditions": {
+    "excludeTowns": true,
+    "warband": true,
+    "kills": 12
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_warband",
+     "tier": 2,
+     "count": 1,
+     "band": "fire"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 2,
+     "count": 1,
+     "band": "cold"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 2,
+     "count": 1,
+     "band": "lightning"
+    }
+   ]
+  },
+  {
+   "id": "TheWarmongers3",
+   "name": "The Warmongers III",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheWarmongers3",
+   "modId": "ProphecyTheWarmongers3Mod",
+   "flavour": "Failure twice draws the ire of higher ranking soldiers. They come to spill blood.",
+   "prediction": "You will encounter and slay several Warbands and their elite soldiers.",
+   "kind": "kill",
+   "chain": "the-warmongers",
+   "step": 3,
+   "next": "TheWarmongers4",
+   "conditions": {
+    "excludeTowns": true,
+    "warband": true,
+    "kills": 15
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_warband",
+     "tier": 3,
+     "count": 1,
+     "band": "fire"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 3,
+     "count": 1,
+     "band": "cold"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 3,
+     "count": 1,
+     "band": "lightning"
+    }
+   ]
+  },
+  {
+   "id": "TheWarmongers4",
+   "name": "The Warmongers IV",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TheWarmongers4",
+   "modId": "ProphecyTheWarmongers4Mod",
+   "flavour": "The leader arrives, and lays plans to paint the land red with your blood.",
+   "prediction": "You will encounter and slay several Warbands and their leader.",
+   "kind": "kill",
+   "chain": "the-warmongers",
+   "step": 4,
+   "handler": "Warmongers",
+   "conditions": {
+    "excludeTowns": true,
+    "warband": true,
+    "kills": 18
+   },
+   "params": {
+    "leaderDrop": true,
+    "leaderNames": [
+     "Musky \"Two-Eyes\" Grenn",
+     "Susara, Siren of Pondium",
+     "Lussi \"Rotmother\" Roth",
+     "Yorishi, Aurora-sage",
+     "Jeinei Yuushu",
+     "Otesha, the Giantslayer",
+     "Uruk Baleh",
+     "El'Abin, Bloodeater",
+     "Leli Goya, Daughter of Ash",
+     "Bin'aia, Crimson Rain"
+    ],
+    "leaderUniques": {
+     "Brinerot": [
+      "Brinerot Flag",
+      "Brinerot Whalers",
+      "Brinerot Mark"
+     ],
+     "Mutewind": [
+      "Mutewind Pennant",
+      "Mutewind Seal",
+      "Mutewind Whispersteps"
+     ],
+     "Redblade": [
+      "Redblade Banner",
+      "Redblade Band",
+      "Redblade Tramplers"
+     ],
+     "Renegades (optional)": [
+      "The Pariah",
+      "Steppan Eard",
+      "Broken Faith"
+     ]
+    }
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_warband",
+     "tier": 4,
+     "count": 1,
+     "band": "fire"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 4,
+     "count": 1,
+     "band": "cold"
+    },
+    {
+     "type": "spawn_warband",
+     "tier": 4,
+     "count": 1,
+     "band": "lightning"
+    }
+   ],
+   "phase": "drops"
+  },
+  {
+   "id": "RareWanderingEyeDropsEyeOfChayula",
+   "name": "The Watcher's Watcher",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareWanderingEyeDropsEyeOfChayula",
+   "modId": "ProphecyRareWanderingEyeDropsEyeOfChayulaMod",
+   "flavour": "Unblinking, it watches. Unendingly, it is watched.",
+   "prediction": "You will track down a powerful Wandering Eye who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Wandering Eye"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "The Belly of the Beast Level 1",
+     "The Belly of the Beast Level 2",
+     "The Harvest",
+     "The Belly of the Beast",
+     "Underground River"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Eye of Chayula"
+    }
+   ]
+  },
+  {
+   "id": "ExileDropsAllRare",
+   "name": "The Wealthy Exile",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/ExileDropsAllRare",
+   "modId": "ProphecyExileDropsAllRareMod",
+   "flavour": "They flee from the eyes of Oriath, coated in gold from head to toe.",
+   "prediction": "You will encounter and slay a Rogue Exile who wears only rare items.",
+   "kind": "kill",
+   "handler": "WealthyExile",
+   "conditions": {
+    "rogueExile": true,
+    "excludeTowns": true
+   },
+   "effects": [],
+   "phase": "drops",
+   "enterEffects": [
+    {
+     "type": "spawn_rogue_exiles",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "TransmuteBootsAddMovementSpeed",
+   "name": "Touched by the Wind",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TransmuteBootsAddMovementSpeed",
+   "modId": "ProphecyTransmuteBootsAddMovementSpeedMod",
+   "flavour": "Stitched with blue thread, a swift boot covers great distances.",
+   "prediction": "You will use an Orb of Transmutation on a pair of boots and it will gain movement speed.",
+   "kind": "craft",
+   "handler": "TouchedByTheWind",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+    "trigger": "transmute",
+    "beforeRarity": "normal",
+    "classes": [
+     "Boots"
+    ],
+    "guaranteedTag": "speed",
+    "guaranteedStat": "MovementVelocityPlusPct",
+    "guaranteedCount": 1,
+    "resultRarity": "magic",
+    "resultMods": 2
+   }
+  },
+  {
+   "id": "CompletingLabyrinthRewardsTwoEnchantmentUses",
+   "name": "Twice Enchanted",
+   "sealCost": 1,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/CompletingLabyrinthRewardsTwoEnchantmentUses",
+   "modId": "ProphecyCompletingLabyrinthRewardsTwoEnchantmentUsesMod",
+   "flavour": "A golden device hidden by a rotting emperor overflows with power.",
+   "prediction": "You will be rewarded with an additional use of the Divine Font on completing the Labyrinth.",
+   "kind": "enter",
+   "handler": "TwiceEnchanted",
+   "conditions": {
+    "labyrinth": true
+   },
+   "params": {
+    "completionHook": "MonsterKilled + IzaroFights (Gateway)",
+    "extraUseHook": "GameEvents.DivineFontExtraUses (NEW, 2-line base hook; see notes)",
+    "extraUses": 1,
+    "izaroVarieties": [
+     "Metadata/Monsters/Labyrinth/LabyrinthBossMaul",
+     "Metadata/Monsters/Labyrinth/LabyrinthBossOneHandAndShield",
+     "Metadata/Monsters/Labyrinth/LabyrinthBossDualWield"
+    ],
+    "completeFlags": [
+     "LabyrinthKilledIzaro",
+     "LabyrinthComplete1",
+     "LabyrinthComplete2",
+     "LabyrinthComplete3",
+     "LabyrinthCompleteMaps"
+    ]
+   }
+  },
+  {
+   "id": "UnbearableWhispers1",
+   "name": "Unbearable Whispers I",
+   "sealCost": 5,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UnbearableWhispers1",
+   "modId": "ProphecyUnbearableWhispers1Mod",
+   "flavour": "Dark runes skitter across the pages of the tome, concealing the Whisperer's allies.",
+   "prediction": "You will discover a tome in the Library, Academy Map, Museum Map, or Scriptorium Map.",
+   "kind": "object",
+   "chain": "unbearable-whispers",
+   "step": 1,
+   "next": "UnbearableWhispers2",
+   "handler": "UnbearableWhispersDarkTome",
+   "conditions": {
+    "areas": [
+     "The Library",
+     "Academy",
+     "Museum",
+     "Scriptorium"
+    ]
+   },
+   "params": {
+    "object": "Metadata/Chests/QuestChests/Siosa/GoldenBookStand1",
+    "objectName": "Dark Tome (approximated by a Book Stand)",
+    "replacementFor": "Metadata/NPC/League/Prophecy/ProphecyDarkTome",
+    "pack": [
+     {
+      "monster": "Metadata/Monsters/DemonModular/DemonModularLightningProphecy",
+      "count": 2
+     },
+     {
+      "monster": "Metadata/Monsters/DemonFemale/DemonFemaleProphecy",
+      "count": 1
+     },
+     {
+      "monster": "Metadata/Monsters/DemonModular/DemonFemaleRangedProphecy",
+      "count": 1
+     }
+    ],
+    "onObjectUse": "spawn pack 3-8 cells around the object/player, tell 'Dark Tome: the Whisperer\\'s allies attack!', complete step",
+    "fallback": "if SpawnWorldObjectAsync returns null: spawn the 4 pack monsters on arrival, tell and complete on their kill (or immediately) so the chain never blocks"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn_object",
+     "object": "Metadata/NPC/Info/CrossroadsLoreChapel",
+     "count": 1,
+     "name": "Dark Tome"
+    }
+   ]
+  },
+  {
+   "id": "UnbearableWhispers2",
+   "name": "Unbearable Whispers II",
+   "sealCost": 6,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UnbearableWhispers2",
+   "modId": "ProphecyUnbearableWhispers2Mod",
+   "flavour": "The Whisperer leaves a tome in the tower, held by a maddened follower.",
+   "prediction": "You will discover a tome upon slaying a monster in the Sceptre of God, Palace Map, Residence Map, or Villa Map.",
+   "kind": "kill",
+   "handler": "WhisperersTome",
+   "chain": "unbearable-whispers",
+   "step": 2,
+   "next": "UnbearableWhispers3",
+   "conditions": {
+    "monster": [
+     "Whisperer's Attendant"
+    ],
+    "areas": [
+     "The Sceptre of God",
+     "The Upper Sceptre of God",
+     "Palace",
+     "Residence",
+     "Villa"
+    ],
+    "rarity": "unique"
+   },
+   "params": {
+    "target": [
+     "Whisperer's Attendant"
+    ],
+    "targetIds": [
+     "Metadata/Monsters/Axis/ProphecyExperimenterBoss",
+     "Metadata/Monsters/Axis/ProphecyExperimenterBossStandalone"
+    ],
+    "tomeObject": "Metadata/Chests/QuestChests/Siosa/GoldenBookStand1",
+    "tomeName": "Whisperer's Tome",
+    "onTargetKill": "spawn tome object at the killed monster's (X,Y) or 2-4 cells from the player; tell 'Whisperer\\'s Tome dropped - destroy it.'; do not complete",
+    "onObjectUse": "if use.TargetId == tome object id: RemoveWorldObjectAsync(id), tell, Complete(step); return true",
+    "fallback": "if SpawnWorldObjectAsync returns null: complete on target kill and log"
+   },
+   "enterEffects": [
+    {
+     "type": "spawn",
+     "monster": "Metadata/Monsters/Axis/ProphecyExperimenterBoss",
+     "count": 1,
+     "rarity": "unique"
+    }
+   ]
+  },
+  {
+   "id": "UnbearableWhispers3",
+   "name": "Unbearable Whispers III",
+   "sealCost": 7,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UnbearableWhispers3",
+   "modId": "ProphecyUnbearableWhispers3Mod",
+   "flavour": "The Aesthete holds the Whisperer's forbidden words safe, deep in the beast's belly.",
+   "prediction": "You will slay Shavronne, and she will drop a tome.",
+   "kind": "kill",
+   "handler": "WhisperersTome",
+   "chain": "unbearable-whispers",
+   "step": 3,
+   "next": "UnbearableWhispers4",
+   "conditions": {
+    "kills": 1,
+    "anyOf": [
+     {
+      "monster": [
+       "Shavronne of Umbra"
+      ],
+      "areas": [
+       "The Harvest"
+      ]
+     },
+     {
+      "monster": [
+       "Shavronne the Returned"
+      ],
+      "areas": [
+       "Shavronne's Tower"
+      ]
+     },
+     {
+      "monster": [
+       "Shavronne, Unbound"
+      ],
+      "areas": [
+       "The Rotting Core"
+      ]
+     },
+     {
+      "monster": [
+       "Liantra"
+      ],
+      "areas": [
+       "Tower"
+      ]
+     },
+     {
+      "monster": [
+       "Gisale, Thought Thief"
+      ],
+      "areas": [
+       "Scriptorium"
+      ]
+     },
+     {
+      "monster": [
+       "Shavronne the Sickening"
+      ],
+      "areas": [
+       "MapWorldsCells"
+      ]
+     },
+     {
+      "monster": [
+       "Prodigy of Darkness"
+      ],
+      "areas": [
+       "Core"
+      ]
+     }
+    ]
+   },
+   "effects": [],
+   "params": {
+    "targets": {
+     "The Harvest": [
+      "Shavronne of Umbra"
+     ],
+     "Shavronne's Tower": [
+      "Shavronne the Returned"
+     ],
+     "The Rotting Core": [
+      "Shavronne, Unbound"
+     ],
+     "Tower": [
+      "Liantra"
+     ],
+     "Scriptorium": [
+      "Gisale, Thought Thief"
+     ],
+     "MapWorldsCells": [
+      "Shavronne the Sickening"
+     ],
+     "Core": [
+      "Prodigy of Darkness"
+     ]
+    },
+    "tomeObject": "Metadata/Chests/QuestChests/Siosa/GoldenBookStand1",
+    "tomeName": "Whisperer's Tome",
+    "onTargetKill": "spawn tome object at the killed monster's (X,Y)/near player; tell; do not complete",
+    "onObjectUse": "destroy tome -> complete",
+    "extraSpawn": "Prodigy of Darkness (Metadata/Monsters/Shavronne/ShavronneMapBoss, unique) is NOT a boss of any WorldAreas row in 3.29 (Core maps have Eater of Souls); spawn it at area generation in Core maps. Cells: only MapWorldsCells has Shavronne the Sickening as boss; the other Cells rows (MapAtlasCells/Map2Tier8_1/MapTier8_1) have 'Shock and Horror' -> either restrict Cells to literal id MapWorldsCells or handler spawns Metadata/Monsters/Shavronne/ShavronneSoulMap in those variants. The other 6 targets are natural area bosses (no spawn needed).",
+    "fallback": "if SpawnWorldObjectAsync returns null: complete on target kill and log"
+   }
+  },
+  {
+   "id": "UnbearableWhispers4",
+   "name": "Unbearable Whispers IV",
+   "sealCost": 8,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UnbearableWhispers4",
+   "modId": "ProphecyUnbearableWhispers4Mod",
+   "flavour": "Forbidden words ring in the ears of the powerful; the Whisperer's influence spreads.",
+   "prediction": "You will slay a certain powerful monster and it will drop a tome.",
+   "kind": "kill",
+   "handler": "WhisperersTome",
+   "chain": "unbearable-whispers",
+   "step": 4,
+   "conditions": {
+    "rarity": "rare",
+    "excludeTowns": true
+   },
+   "effects": [],
+   "params": {
+    "target": "any rare monster (first one killed after the step is active; the marked/certain rare)",
+    "rareOnly": true,
+    "tomeObject": "Metadata/Chests/QuestChests/Siosa/GoldenBookStand1",
+    "tomeName": "Whisperer's Tome",
+    "onTargetKill": "first rare kill while step active: spawn tome object at the killed rare's (X,Y) or 2-4 cells from the player; tell 'Whisperer\\'s Tome dropped - destroy it.'; state tome=id; later rare kills ignored while a tome is pending",
+    "onObjectUse": "use.TargetId == tome id -> RemoveWorldObjectAsync(id), tell, Complete(step)",
+    "fallback": "if SpawnWorldObjectAsync returns null: complete on the rare kill and log"
+   }
+  },
+  {
+   "id": "UndeadSpawnInOldFields",
+   "name": "Undead Uprising",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UndeadSpawnInOldFields",
+   "modId": "ProphecyUndeadSpawnInOldFieldsMod",
+   "flavour": "The green and verdant field is swathed in night, the farmers who tended to it rise again.",
+   "prediction": "You will travel to the Old Fields, where you will encounter and slay an army of the undead.",
+   "kind": "enter",
+   "conditions": {
+    "areas": [
+     "1_2_2"
+    ]
+   },
+   "params": {
+    "hook": "InstancePacks + MonsterKilled + Bosses override",
+    "packs": [
+     "ProphecyAdditionalPack2Fire",
+     "ProphecyAdditionalPack2Cold",
+     "ProphecyAdditionalPack2Lightning"
+    ],
+    "boss": "Metadata/Monsters/MassSkeleton/MassSkeletonProphecy",
+    "bossRow": 4138,
+    "complete": "boss killed"
+   }
+  },
+  {
+   "id": "UniqueLightningGolemAppearsOutsideBubble",
+   "name": "Unnatural Energy",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/UniqueLightningGolemAppearsOutsideBubble",
+   "modId": "ProphecyUniqueLightningGolemAppearsOutsideBubbleMod",
+   "flavour": "Unnatural energies hold those in black at bay, but the barrier bends for crackling kin.",
+   "prediction": "You will encounter a powerful Lightning Elemental near the Battlefront bridge.",
+   "kind": "enter",
+   "handler": "UnnaturalEnergy",
+   "conditions": {
+    "areas": [
+     "1_3_7"
+    ]
+   },
+   "params": {
+    "anchor": {
+     "waypointOffset": [
+      -35,
+      35
+     ],
+     "alt": "live Captain Aurelianus (Metadata/Monsters/Axis/AxisBossEliteSoldier, row 1318) position offset (-10,0); the bridge/energy-shield barricade end"
+    },
+    "spawns": [
+     {
+      "monster": "Metadata/Monsters/LightningGolem/ProphecyLightningGolem",
+      "name": "Energy Aberration",
+      "rarity": "unique"
+     }
+    ],
+    "complete": "spawned killed"
+   }
+  },
+  {
+   "id": "AreaHasVaalMonstersAndOversoul",
+   "name": "Vaal Invasion",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaHasVaalMonstersAndOversoul",
+   "modId": "ProphecyAreaHasVaalMonstersAndOversoulMod",
+   "flavour": "At the site of a great atrocity, the shadows of the distant past hang over the risen red army.",
+   "prediction": "You will find Vaal invaders in the Temple of Lunaris and destroy the monster who is leading them.",
+   "kind": "enter",
+   "conditions": {
+    "areas": [
+     "The Lunaris Temple Level 1",
+     "The Lunaris Temple Level 2"
+    ]
+   },
+   "params": {
+    "hook": "InstancePacks + MonsterKilled + Bosses override",
+    "packs": [
+     "ProphecyVaalInvasionPack1",
+     "ProphecyVaalInvasionPack2",
+     "ProphecyVaalInvasionPack3"
+    ],
+    "boss": "Metadata/Monsters/Prophecy/Oversoul",
+    "bossRow": 5131,
+    "complete": "Echo of the Vaal killed"
+   }
+  },
+  {
+   "id": "MapTempestCorrupt",
+   "name": "Vaal Winds",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/MapTempestCorrupt",
+   "modId": "ProphecyMapTempestCorruptMod",
+   "flavour": "Corruption is carried on a red wind, and spreads to all who are touched.",
+   "prediction": "You will discover an area with a Corrupting Tempest",
+   "kind": "enter",
+   "handler": "Tempest",
+   "conditions": {
+    "map": true
+   },
+   "params": {
+    "type": "corrupting"
+   }
+  },
+  {
+   "id": "AreaContainsWashedUpCorpses",
+   "name": "Visions of the Drowned",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/AreaContainsWashedUpCorpses",
+   "modId": "ProphecyAreaContainsWashedUpCorpsesMod",
+   "flavour": "Damp and bloated with water and goods. Sometimes treasure washes ashore.",
+   "prediction": "You will find an area littered with the drowned.",
+   "kind": "enter",
+   "handler": "VisionsOfTheDrowned",
+   "conditions": {
+    "areas": [
+     "The Submerged Passage",
+     "The Coast",
+     "The Tidal Island",
+     "The Ship Graveyard",
+     "The Ship Graveyard Cave"
+    ]
+   },
+   "params": {
+    "objects": [
+     "Metadata/Chests/ProdWounded1",
+     "Metadata/Chests/ProdWounded2",
+     "Metadata/Chests/ProdWounded3",
+     "Metadata/Chests/ProdWounded4"
+    ],
+    "models": [
+     "Metadata/Chests/DeadPlayerProds/ProdWounded1.ao",
+     "Metadata/Chests/DeadPlayerProds/ProdWounded2.ao",
+     "Metadata/Chests/DeadPlayerProds/ProdWounded3.ao",
+     "Metadata/Chests/DeadPlayerProds/ProdWounded4.ao"
+    ],
+    "count": 8,
+    "anchor": "waypoint / player + ring 8..20 cells via world.FindOpenSpot",
+    "complete": "PlayerEntered (corpses spawned); optional: first corpse looted"
+   }
+  },
+  {
+   "id": "TransmuteRingOrJewelAddLife",
+   "name": "Vital Transformation",
+   "sealCost": 3,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/TransmuteRingOrJewelAddLife",
+   "modId": "ProphecyTransmuteRingOrJewelAddLifeMod",
+   "flavour": "Blue tendrils envelop, breathing life into the beautifully inert.",
+   "prediction": "You will use an Orb of Transmutation on a ring or amulet and it will gain a life mod.",
+   "kind": "craft",
+   "handler": "VitalTransformation",
+   "params": {
+    "hook": "CurrencyCrafted",
+    "currencyId": "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+    "trigger": "transmute",
+    "beforeRarity": "normal",
+    "classes": [
+     "Ring",
+     "Amulet"
+    ],
+    "guaranteedTag": "life",
+    "guaranteedCount": 1,
+    "resultRarity": "magic",
+    "resultMods": 2
+   }
+  },
+  {
+   "id": "StrongboxSpawnsExile",
+   "name": "Waiting in Ambush",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/StrongboxSpawnsExile",
+   "modId": "ProphecyStrongboxSpawnsExileMod",
+   "flavour": "A chest of goods hides many challenges, but one goes unseen even to the wise.",
+   "prediction": "You will be attacked by a Rogue Exile when opening a Strongbox.",
+   "kind": "strongbox",
+   "handler": "AmbushRogueExile",
+   "params": {
+    "rogueExiles": 1,
+    "hook": "StrongboxOpening (same new hook as mark 33)"
+   }
+  },
+  {
+   "id": "RareDrippingDeadDropsRainbowstrides",
+   "name": "Weeping Death",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareDrippingDeadDropsRainbowstrides",
+   "modId": "ProphecyRareDrippingDeadDropsRainbowstridesMod",
+   "flavour": "Striding dryly through the mud, yet dripping with rot, he waits for the Mother's touch.",
+   "prediction": "You will track down a powerful Dripping Dead in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Dripping Dead"
+    ],
+    "rarity": "rare",
+    "map": true
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Rainbowstride"
+    }
+   ]
+  },
+  {
+   "id": "RareGalvanicRibbonDropsWindripper",
+   "name": "Wind and Thunder",
+   "sealCost": 2,
+   "metaId": "Metadata/Items/Currency/Mods/prophecy/RareGalvanicRibbonDropsWindripper",
+   "modId": "ProphecyRareGalvanicRibbonDropsWindripperMod",
+   "flavour": "The dreaming fabric flutters and cracks in the wind like thunder. A sharp sound that freezes the blood.",
+   "prediction": "You will track down a powerful Galvanic Ribbon in a map who will drop a unique item when slain.",
+   "kind": "kill",
+   "conditions": {
+    "monster": [
+     "Galvanic Ribbon"
+    ],
+    "rarity": "rare",
+    "areas": [
+     "Arcade",
+     "Colonnade",
+     "Temple",
+     "Waste Pool",
+     "Defiled Cathedral"
+    ]
+   },
+   "effects": [
+    {
+     "type": "drop_unique",
+     "name": "Windripper"
+    }
+   ]
+  }
+ ]
+}
