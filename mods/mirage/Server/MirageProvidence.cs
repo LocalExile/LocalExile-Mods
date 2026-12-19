@@ -16,7 +16,9 @@ static class MirageProvidence
     const string SeerPath = "Metadata/NPC/League/Azmeri/UniqueDealerMaps";
     const string SeerFallback = "Metadata/NPC/League/Azmeri/UniqueDealerSpecialNode";
     static readonly int[] GiftOptions = [3526, 3529];   // NPCTalk "Choose Gift" of the two Seers
-    const int OfferSize = 3;   // as the Atlas Anomaly's (local policy there too)
+    // Retail clips show a selection of 8-13 uniques (the wiki gives no number); the count is derived from the instance's
+    // seed so it stays the same on every visit, like the items themselves.
+    const int MinOffer = 8, MaxOffer = 13;
     const uint TabId = NpcShops.FirstTabId + 0x38;
     public const string KeyTaken = "mirage.seer";
     const string KeySeed = "mirage.seer.seed";
@@ -175,6 +177,7 @@ static class MirageProvidence
                 instance.ContentState[KeySeed] = (seed = Random.Shared.Next()).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         var rng = new Random(seed);
+        int offerSize = MinOffer + rng.Next(MaxOffer - MinOffer + 1);
         byte level = MirageSource.Level(player);
         var catalog = ItemsFor(player);
         var uniques = UniquesFor(player);
@@ -185,7 +188,7 @@ static class MirageProvidence
             && catalog.Find(d.BaseTypeId) is { Supported: true } type && ItemDrops.Droppable(type)).ToList();
         var result = new List<(Item, string)>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int attempt = 0; attempt < 300 && result.Count < OfferSize && pool.Count > 0; attempt++)
+        for (int attempt = 0; attempt < 600 && result.Count < offerSize && pool.Count > 0; attempt++)
         {
             if (drops.PickUnique(pool, rng, level, context) is not { } def) continue;
             if (names.Contains(def.Name) || uniques.Create(def with { ItemLevel = level }, rng) is not { } item) continue;

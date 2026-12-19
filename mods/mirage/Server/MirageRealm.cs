@@ -942,13 +942,28 @@ static class MirageRealm
     // ── F7: Return to Mirage Portal ────────────────────────────────────────────────────────────────────────────
 
     /// <summary>The skill in every mirage (GameEvents.GrantedSkills: the skill list is built once per area).</summary>
-    /// The handler runs on every skill list and stat refresh: the skill is made once per catalog.
+    /// The skill is made once per catalog.
     public static IReadOnlyList<GrantedSkill> Skills(Player player) =>
         MirageSource.IsMirage(player)
             ? ReturnSkills.GetValue(SkillsFor(player), c => c.Find(MirageData.ReturnSkill, MirageData.ReturnEffect, 1) is { } s ? [s] : [])
             : [];
 
     static readonly ConditionalWeakTable<SkillCatalog, GrantedSkill[]> ReturnSkills = new();
+
+    /// <summary>
+    /// Puts the return skill on the client's skill bar inside a Mirage (the Crucible temporary-skill pattern): the
+    /// 3.29 client draws the bottom-right "Return to Mirage Portal" HUD button and binds F7 only for a skill on the bar.
+    /// </summary>
+    public static void OnSkillBarBuilding(Player player, ushort[] ids)
+    {
+        if (!MirageSource.IsMirage(player) || Array.IndexOf(ids, MirageData.ReturnSkill) >= 0) return;
+        for (int i = 3; i < ids.Length; i++)
+            if (ids[i] == 0)
+            {
+                ids[i] = MirageData.ReturnSkill;
+                return;
+            }
+    }
 
     /// <summary>
     /// F7: a one-second cast on the spot (a move or a hit cancels it), then a fade to the entrance, where the players
