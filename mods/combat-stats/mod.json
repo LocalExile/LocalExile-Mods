@@ -1,0 +1,42 @@
+{
+  "id": "combat-stats",
+  "name": "Combat Stats",
+  "description": "Combat statistics: DPS meter, damage dealt, hit inspector, damage over time, a Path of Building comparison and fixed-length tests, in a movable meter and an Overlay tab.",
+  "author": "talarys",
+  "version": "2.3.3",
+  "compatibleClientVersions": [
+    "0.9.1-beta"
+  ],
+  "tags": [
+    "Statistics",
+    "UI"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.2.3 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "combat-stats.Client.dll",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "combat-stats",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "combat-stats"
+    }
+  }
+}

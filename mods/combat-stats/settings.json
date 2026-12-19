@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "settings": {
+    "idleSeconds": {
+      "type": "integer", "default": 4, "min": 1, "max": 60, "unit": "s",
+      "label": "Encounter idle timeout", "description": "An encounter ends after this many seconds without damage."
+    },
+    "includeReflected": {
+      "type": "bool", "default": false,
+      "label": "Include reflected hits", "description": "Count reflected damage in the encounter totals."
+    }
+  }
+}
