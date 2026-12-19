@@ -1,0 +1,450 @@
+{
+  "All white": {
+    "ru": "Все белые",
+    "zh-CN": "全白孔"
+  },
+  "All white makes every socket white so any gem colour fits. By attributes rolls red, green and blue weighted by the base item's Strength, Dexterity and Intelligence requirements.": {
+    "ru": "«Все белые» делает каждое гнездо белым, чтобы в него можно было вставить камень любого цвета. В режиме «По характеристикам» шансы красного, зелёного и синего цветов зависят от требований базового предмета к силе, ловкости и интеллекту.",
+    "zh-CN": "「全白孔」使所有插槽变为白色，可放入任意颜色的宝石。「按属性」根据物品基底的力量、敏捷和智慧需求，按权重随机生成红、绿、蓝色插槽。"
+  },
+  "Anomalies in each Mirage. One wakes when a player comes near, with a pack of Zarokh's monsters. The Wish for Meddling adds 12 more; a map's map_mirage_astral_anomalies_+% increases them (40 at most).": {
+    "ru": "Число аномалий в каждом мираже. Когда игрок приближается, аномалия пробуждается и появляется группа монстров Зароха. Желание вмешательства добавляет ещё 12 аномалий. Свойство карты map_mirage_astral_anomalies_+% увеличивает их число до предела в 40.",
+    "zh-CN": "每个幻境中的异常现象数量。玩家靠近时，异常现象会激活并出现一群扎洛卡的怪物。干涉之愿额外增加 12 个，地图属性 map_mirage_astral_anomalies_+% 也会增加数量，上限为 40 个。"
+  },
+  "Anomaly Monsters": {
+    "ru": "Монстры из аномалий",
+    "zh-CN": "异常现象中的怪物"
+  },
+  "As the pack has them": {
+    "ru": "Сохранить редкость монстров группы",
+    "zh-CN": "沿用怪群原有稀有度"
+  },
+  "At least Magic": {
+    "ru": "Не ниже волшебной",
+    "zh-CN": "至少为魔法"
+  },
+  "At least Rare": {
+    "ru": "Не ниже редкой",
+    "zh-CN": "至少为稀有"
+  },
+  "Auto / 自动检测": {
+    "ru": "Определять автоматически",
+    "zh-CN": "自动检测"
+  },
+  "Beam Effect / 地面光柱": {
+    "ru": "Луч над добычей",
+    "zh-CN": "地面光柱"
+  },
+  "Beam color / 光柱颜色": {
+    "ru": "Цвет луча",
+    "zh-CN": "光柱颜色"
+  },
+  "Blue / 蓝色": {
+    "ru": "Синий",
+    "zh-CN": "蓝色"
+  },
+  "Brown / 棕色": {
+    "ru": "Коричневый",
+    "zh-CN": "棕色"
+  },
+  "By attributes (red/green/blue)": {
+    "ru": "По характеристикам",
+    "zh-CN": "按属性（红、绿、蓝）"
+  },
+  "Caches for Breaking the Chain": {
+    "ru": "Число тайников за разрушение цепи",
+    "zh-CN": "打破锁链获得的宝箱数"
+  },
+  "Cap only (lower above upper bound)": {
+    "ru": "Только максимум",
+    "zh-CN": "仅封顶（高于上限时降低）"
+  },
+  "Captive Djinn Chance": {
+    "ru": "Шанс появления пленённого джинна",
+    "zh-CN": "受困巨灵出现几率"
+  },
+  "Cards per Wish": {
+    "ru": "Карт на выбор при каждом желании",
+    "zh-CN": "每次许愿的可选卡牌数"
+  },
+  "Chance for a map to hold a captive djinn guarded by Rotheld Wardens (Varashta's Wishes and a Mirage of the map). A map's map_mirage_chance_+% increases it.": {
+    "ru": "Шанс встретить на карте пленённого джинна под охраной гнилостных тюремщиков. Освобождение джинна открывает желания Варашты и мираж карты. Свойство карты map_mirage_chance_+% повышает этот шанс.",
+    "zh-CN": "地图中出现受困巨灵和罗斯尔德守卫的几率。解救巨灵后可向瓦拉煞许愿并进入该地图的幻境。地图属性 map_mirage_chance_+% 会提高此几率。"
+  },
+  "Chance for each anomaly to leave a Bronze, Silver or Golden Djinn's Cache. A map's map_mirage_djinn_cache_chance_+% increases it.": {
+    "ru": "Шанс появления бронзового, серебряного или золотого тайника джинна после каждой аномалии. Свойство карты map_mirage_djinn_cache_chance_+% повышает этот шанс.",
+    "zh-CN": "每个异常现象留下青铜、白银或黄金巨灵宝箱的几率。地图属性 map_mirage_djinn_cache_chance_+% 会提高此几率。"
+  },
+  "Chat Alert / 聊天框播报": {
+    "ru": "Оповещения в чате",
+    "zh-CN": "聊天提醒"
+  },
+  "Check all stash tabs / 检查全部仓库页": {
+    "ru": "Проверять все секции хранилища",
+    "zh-CN": "检查全部仓库页"
+  },
+  "Circle / 圆形": {
+    "ru": "Круг",
+    "zh-CN": "圆形"
+  },
+  "Control where the mod checks whether you already own a dropped unique item. / 设置检查“是否已拥有”的仓库与背包范围。": {
+    "ru": "Выберите, где искать предметы, чтобы определить, есть ли у вас выпавший уникальный предмет.",
+    "zh-CN": "选择检查哪些仓库页以及是否检查背包，以判断掉落的传奇物品是否已收藏。"
+  },
+  "Controls socket counts, link groups, and socket colours on dropped equipment, with configurable ranges, modes, and rarity filters.": {
+    "ru": "Настраивает число, связи и цвета гнёзд на выпадающем снаряжении. Можно задать диапазоны, режимы и фильтры редкости.",
+    "zh-CN": "调整掉落装备的插槽数量、连接分组和插槽颜色。可设置数值范围、调整模式和稀有度筛选条件。"
+  },
+  "Crafting currencies that move, empower and add modifiers, among them unique items' modifiers, Necropolis, runesmithing, Labyrinth enchantments and Scourge modifiers, and a Forbidden Orb of Siphoning beside Siphon Orb.": {
+    "ru": "Добавляет валюту для переноса, усиления и добавления свойств, включая свойства уникальных предметов, Некрополя, рунной ковки и Нашествия, а также зачарования Лабиринта. Запретная сфера поглощения работает наряду с обычной сферой поглощения.",
+    "zh-CN": "新增可转移、强化和添加词缀的工艺通货，支持传奇物品词缀、死寂亡城、符文锻造、迷宫附魔和灾魇词缀。还加入了可与虹吸石共存的禁忌虹吸石。"
+  },
+  "Cross / 十字": {
+    "ru": "Крест",
+    "zh-CN": "十字形"
+  },
+  "Cyan / 青色": {
+    "ru": "Голубой",
+    "zh-CN": "青色"
+  },
+  "Diamond / 菱形": {
+    "ru": "Ромб",
+    "zh-CN": "菱形"
+  },
+  "Djinn's Cache Chance": {
+    "ru": "Шанс появления тайника джинна",
+    "zh-CN": "巨灵宝箱出现几率"
+  },
+  "Djinn's Caches beside the Astral Chain once its wardens are dead. A map's map_mirage_additional_chain_caches adds more.": {
+    "ru": "Число тайников джинна, которые появятся у астральной цепи после гибели её стражей. Свойство карты map_mirage_additional_chain_caches добавляет тайники.",
+    "zh-CN": "消灭守卫后，星界锁链旁出现的巨灵宝箱数量。地图属性 map_mirage_additional_chain_caches 会增加宝箱数量。"
+  },
+  "Dropped sockets": {
+    "ru": "Число гнёзд на выпавших предметах",
+    "zh-CN": "掉落装备的插槽数"
+  },
+  "Drops and works: enchants a helmet, gloves, boots or belt with a random Labyrinth enchantment (Izaro's Divine Font), replacing the one it had from this orb.": {
+    "ru": "Разрешает выпадение и применение. Накладывает на шлем, перчатки, сапоги или пояс случайное зачарование Лабиринта из божественной купели Изария. Заменяет предыдущее зачарование от этой сферы.",
+    "zh-CN": "允许掉落和使用。为头盔、手套、鞋子或腰带随机赋予一条迷宫附魔（伊泽洛的神圣之泉），替换此前由迷宫石赋予的附魔。"
+  },
+  "Enable beam / 开启光柱": {
+    "ru": "Включить луч",
+    "zh-CN": "开启光柱"
+  },
+  "Enable chat alert / 开启聊天播报": {
+    "ru": "Включить оповещения в чате",
+    "zh-CN": "开启聊天提醒"
+  },
+  "Enable minimap icon / 开启小地图图标": {
+    "ru": "Включить значок на мини-карте",
+    "zh-CN": "开启小地图图标"
+  },
+  "English / 英文": {
+    "ru": "Английский",
+    "zh-CN": "英文"
+  },
+  "Fully linked": {
+    "ru": "Все связаны",
+    "zh-CN": "全连"
+  },
+  "Game's own link odds": {
+    "ru": "Обычные шансы игры",
+    "zh-CN": "游戏默认连接几率"
+  },
+  "Green / 绿色": {
+    "ru": "Зелёный",
+    "zh-CN": "绿色"
+  },
+  "Grey / 灰色": {
+    "ru": "Серый",
+    "zh-CN": "灰色"
+  },
+  "Hexagon / 六边形": {
+    "ru": "Шестиугольник",
+    "zh-CN": "六边形"
+  },
+  "Highlights dropped unique items missing from your Unique Stash Tab with configurable ground beams, minimap icons, and chat alerts (English & Chinese).": {
+    "ru": "Отмечает выпавшие уникальные предметы, которых нет в секции хранилища для уникальных предметов. Можно настроить лучи над добычей, значки на мини-карте и оповещения в чате на английском или китайском языке.",
+    "zh-CN": "掉落的传奇物品若尚未收录在传奇仓库页中，就会高亮显示。可设置地面光柱、小地图图标和中英文聊天提醒。"
+  },
+  "How many wishes Varashta grants: after each one a new window opens without the wishes already chosen, and the Mirage has all of them. A map's map_mirage_additional_wishes adds more.": {
+    "ru": "Сколько желаний исполнит Варашта. После каждого выбора открывается новое окно без уже выбранных желаний. В мираже действуют все выбранные желания. Свойство карты map_mirage_additional_wishes увеличивает их число.",
+    "zh-CN": "瓦拉煞可满足的愿望数量。每次许愿后都会打开新窗口，已选的愿望不再出现。所有已选愿望都会在幻境中生效。地图属性 map_mirage_additional_wishes 会增加许愿次数。"
+  },
+  "Icon color / 图标颜色": {
+    "ru": "Цвет значка",
+    "zh-CN": "图标颜色"
+  },
+  "Icon shape / 图标形状": {
+    "ru": "Форма значка",
+    "zh-CN": "图标形状"
+  },
+  "Icon size / 图标大小": {
+    "ru": "Размер значка",
+    "zh-CN": "图标大小"
+  },
+  "Include character inventory / 包含当前角色背包": {
+    "ru": "Учитывать инвентарь персонажа",
+    "zh-CN": "包含当前角色背包"
+  },
+  "Increased Effect of Wishes": {
+    "ru": "Усиление желаний",
+    "zh-CN": "愿望效果提高"
+  },
+  "Increases the percentages of the wishes (Wealth, Foreknowledge, Scarabs, Hordes, Gold, Knowledge). A map's map_mirage_wish_effect_+% adds to it.": {
+    "ru": "Повышает процентные бонусы желаний богатства, предвидения, скарабеев, полчищ, золота и знаний. Свойство карты map_mirage_wish_effect_+% дополнительно усиливает их.",
+    "zh-CN": "提高财富、先知、圣甲虫、群怪、金币和知识愿望的百分比效果。地图属性 map_mirage_wish_effect_+% 会进一步提高效果。"
+  },
+  "Kite / 菱盾": {
+    "ru": "Воздушный змей",
+    "zh-CN": "菱盾形"
+  },
+  "Labyrinth Orb": {
+    "ru": "Сфера Лабиринта",
+    "zh-CN": "迷宫石"
+  },
+  "Labyrinth Orb drop chance": {
+    "ru": "Шанс выпадения сферы Лабиринта",
+    "zh-CN": "迷宫石掉落几率"
+  },
+  "Labyrinth Orb minimum area level": {
+    "ru": "Минимальный уровень области для выпадения сферы Лабиринта",
+    "zh-CN": "迷宫石最低掉落区域等级"
+  },
+  "Labyrinth Orb: left out of the pool": {
+    "ru": "Сфера Лабиринта: исключённые зачарования",
+    "zh-CN": "迷宫石：排除的附魔"
+  },
+  "Labyrinth enchantments (Mods Ids) the orb never adds.": {
+    "ru": "Зачарования Лабиринта, которые сфера никогда не добавляет. Укажите идентификаторы из таблицы Mods.",
+    "zh-CN": "迷宫石不会赋予的迷宫附魔（填写 Mods 表中的 ID）。"
+  },
+  "Language / 提示语言": {
+    "ru": "Язык уведомлений",
+    "zh-CN": "提示语言"
+  },
+  "Language for chat alerts and /uniques commands. Auto detects Chinese from system locale or extracted client files. / 聊天播报与 /uniques 指令的显示语言，选择自动将根据系统或客户端汉化环境识别。": {
+    "ru": "Язык оповещений в чате и команд /uniques. При автоопределении китайский язык распознаётся по языку системы или извлечённым файлам клиента.",
+    "zh-CN": "聊天提醒和 /uniques 命令的显示语言。选择自动检测时，根据系统语言或已提取的客户端文件判断是否使用中文。"
+  },
+  "Language of the Endless Strand windows, HUD and messages. Needs the LECE client plugin.": {
+    "ru": "Язык окон, игрового интерфейса и сообщений «Бесконечного взморья». Нужен клиентский плагин LECE.",
+    "zh-CN": "无尽岩滩的窗口、界面和消息使用的语言。需要 LECE 客户端插件。"
+  },
+  "Large / 大": {
+    "ru": "Большой",
+    "zh-CN": "大"
+  },
+  "Largest link group": {
+    "ru": "Размер наибольшей группы связанных гнёзд",
+    "zh-CN": "最大连孔数"
+  },
+  "Link mode": {
+    "ru": "Режим связей",
+    "zh-CN": "连接模式"
+  },
+  "Links only (keep socket count and colours)": {
+    "ru": "Только связи",
+    "zh-CN": "仅重置连接（保留插槽数量和颜色）"
+  },
+  "Maximum empowered modifiers, including those from Exciting Items. At the limit, rerolling is optional.": {
+    "ru": "Максимум усиленных свойств, включая усиления от мода «Необычные предметы». При достижении предела можно разрешить повторный выбор свойства.",
+    "zh-CN": "可强化的词缀数量上限，包含「惊喜装备」强化的词缀。达到上限后可选择是否允许重掷。"
+  },
+  "Medium / 中": {
+    "ru": "Средний",
+    "zh-CN": "中"
+  },
+  "Minimap Icon / 小地图图标": {
+    "ru": "Значок на мини-карте",
+    "zh-CN": "小地图图标"
+  },
+  "Minimum only (raise below lower bound)": {
+    "ru": "Только минимум",
+    "zh-CN": "仅保底（低于下限时提高）"
+  },
+  "Mirage": {
+    "ru": "Мираж",
+    "zh-CN": "沙海幻境"
+  },
+  "Moon / 月亮": {
+    "ru": "Луна",
+    "zh-CN": "月亮"
+  },
+  "Off (default): only checks your Unique Stash Tab(s). On: checks every visible stash tab in the league. / 关闭（默认）：仅检查传奇仓库页；开启：检查当前联盟全部仓库页。": {
+    "ru": "По умолчанию проверяются только секции хранилища для уникальных предметов. При включении проверяются все видимые секции хранилища в текущей лиге.",
+    "zh-CN": "默认关闭，仅检查传奇仓库页。开启后检查当前联盟中所有可见的仓库页。"
+  },
+  "Orange / 橙色": {
+    "ru": "Оранжевый",
+    "zh-CN": "橙色"
+  },
+  "Orb of Empowerment: reroll the modifier too": {
+    "ru": "Сфера усиления: повторный выбор свойства",
+    "zh-CN": "强化石：允许重新选择强化词缀"
+  },
+  "Ownership Scope / 拥有判定范围": {
+    "ru": "Где проверять наличие предмета",
+    "zh-CN": "收藏判定范围"
+  },
+  "Pentagon / 五边形": {
+    "ru": "Пятиугольник",
+    "zh-CN": "五边形"
+  },
+  "Pink / 粉色": {
+    "ru": "Розовый",
+    "zh-CN": "粉色"
+  },
+  "Purple / 紫色": {
+    "ru": "Фиолетовый",
+    "zh-CN": "紫色"
+  },
+  "Raindrop / 水滴": {
+    "ru": "Капля",
+    "zh-CN": "水滴"
+  },
+  "Rarities": {
+    "ru": "Редкость предметов",
+    "zh-CN": "物品稀有度"
+  },
+  "Red / 红色": {
+    "ru": "Красный",
+    "zh-CN": "红色"
+  },
+  "Replace (roll in range)": {
+    "ru": "Заменить (случайно в диапазоне)",
+    "zh-CN": "重置（在范围内随机）"
+  },
+  "Replace rolls every dropped item within the socket range. Minimum only raises items below the lower bound while keeping higher rolls. Cap only lowers items above the upper bound. Links only keeps socket counts and colours untouched and rerolls links.": {
+    "ru": "«Заменить» заново определяет число гнёзд на каждом выпавшем предмете в заданном диапазоне. «Только минимум» повышает число гнёзд лишь до нижней границы, если их меньше. «Только максимум» снижает его до верхней границы, если их больше. «Только связи» меняет лишь связи, сохраняя число и цвета гнёзд.",
+    "zh-CN": "「重置」会为每件掉落装备在指定范围内重新生成插槽数量。「仅保底」只提高低于下限的数量。「仅封顶」只降低高于上限的数量。「仅重置连接」保留插槽数量和颜色，只重新生成连接。"
+  },
+  "Restore the old values and randomly empower an eligible modifier. The same modifier can be picked again. Each successful reroll costs one new orb.": {
+    "ru": "Восстанавливает исходные значения и случайно усиливает одно из подходящих свойств. Можно снова получить то же свойство. Каждый успешный повторный выбор расходует ещё одну сферу усиления.",
+    "zh-CN": "还原原有数值，再随机强化一条符合条件的词缀。可能再次选中同一条词缀。每次成功重掷消耗一颗新的强化石。"
+  },
+  "Reveal unique name / 显示传奇名称": {
+    "ru": "Показывать название уникального предмета",
+    "zh-CN": "显示传奇物品名称"
+  },
+  "Roll largest link group in range": {
+    "ru": "Случайный размер группы",
+    "zh-CN": "随机最大连孔数（在范围内）"
+  },
+  "Roll largest link group uses the Links range below. Game's own link odds uses standard link rolling. Fully linked connects all sockets into one group. Unlinked leaves every socket separate.": {
+    "ru": "В режиме «Случайный размер группы» размер наибольшей группы выбирается из диапазона ниже. «Обычные шансы игры» создаёт связи по правилам игры. «Все связаны» объединяет все гнёзда в одну группу. «Без связей» оставляет каждое гнездо отдельным.",
+    "zh-CN": "「随机最大连孔数」使用下方的连孔数范围。「游戏默认连接几率」按游戏原有规则生成连接。「全连」将全部插槽连成一组。「无连接」使每个插槽相互独立。"
+  },
+  "Send a chat message whenever an unowned unique drops. / 当未拥有的传奇掉落时在聊天栏发送提醒。": {
+    "ru": "Отправляет сообщение в чат при выпадении уникального предмета, которого нет в коллекции.",
+    "zh-CN": "每当尚未收藏的传奇物品掉落时，在聊天栏发送提醒。"
+  },
+  "Show a minimap and overlay map icon on unowned unique drops until picked up. / 在小地图与大地图上为未拥有传奇显示专属图标，拾取后自动消失。": {
+    "ru": "Показывает значок выпавшего уникального предмета, которого нет в коллекции, на мини-карте и на карте поверх игры, пока вы его не подберёте.",
+    "zh-CN": "尚未收藏的传奇物品掉落时，在小地图和大地图上显示图标，拾取后消失。"
+  },
+  "Show a persistent ground beam on unowned unique drops until picked up (no loot filter changes needed). / 在未拥有传奇装备的掉落位置显示常驻光柱，拾取后自动熄灭（无需修改过滤器）。": {
+    "ru": "Показывает луч над выпавшим уникальным предметом, которого нет в коллекции, пока вы его не подберёте. Менять фильтр предметов не нужно.",
+    "zh-CN": "尚未收藏的传奇物品掉落时，在地面显示光柱，拾取后消失。无需修改物品过滤器。"
+  },
+  "Show the unique item's name even while unidentified. Turn off to only show its base type. / 即使装备未鉴定也直接显示传奇名称；关闭则仅显示基底名。": {
+    "ru": "Показывает название даже неопознанного уникального предмета. Если отключить, будет виден только базовый тип предмета.",
+    "zh-CN": "即使传奇物品尚未鉴定，也显示其名称。关闭后只显示物品基底名称。"
+  },
+  "Size range for the largest linked group (e.g. 4 and 4 guarantees a 4-link, 6 and 6 guarantees a 6-link). Clamped to the item's actual socket count.": {
+    "ru": "Диапазон размера самой большой группы связанных гнёзд. Границы 4 и 4 гарантируют группу из четырёх гнёзд, а 6 и 6 — из шести. Размер ограничен числом гнёзд на предмете.",
+    "zh-CN": "最大一组相连插槽的数量范围。例如，上下限都设为 4 时保证四连，都设为 6 时保证六连。最多不超过物品的实际插槽数。"
+  },
+  "Small / 小": {
+    "ru": "Маленький",
+    "zh-CN": "小"
+  },
+  "Socket Control": {
+    "ru": "Управление гнёздами",
+    "zh-CN": "插槽控制"
+  },
+  "Socket colours": {
+    "ru": "Цвета гнёзд",
+    "zh-CN": "插槽颜色"
+  },
+  "Socket count range for dropped items. Set both ends equal for a fixed count (e.g. 6 and 6 for always 6 sockets). Respects item class and grid size limits (1-wide staves, one-handed weapons and shields hold at most 3).": {
+    "ru": "Диапазон числа гнёзд на выпавших предметах. Чтобы задать фиксированное число, укажите одинаковые границы (например, 6 и 6 для шести гнёзд). Действуют ограничения класса и размера предмета. У посохов шириной в одну клетку, одноручного оружия и щитов не более трёх гнёзд.",
+    "zh-CN": "掉落装备的插槽数量范围。上下限相同即可固定数量，例如都设为 6 即固定为 6 孔。仍受物品类别和占格大小限制，宽度为一格的长杖、单手武器和盾牌最多有 3 个插槽。"
+  },
+  "Socket mode": {
+    "ru": "Режим гнёзд",
+    "zh-CN": "插槽模式"
+  },
+  "Square / 正方形": {
+    "ru": "Квадрат",
+    "zh-CN": "正方形"
+  },
+  "Star / 星星": {
+    "ru": "Звезда",
+    "zh-CN": "星形"
+  },
+  "The Mirage league (3.28): Faridun's captive djinn, Wishes and mirage areas in maps, in every league and Standard.": {
+    "ru": "Лига «Мираж» (3.28). Пленённые фаридунцами джинны, желания и области миражей на картах всех лиг, включая Стандартную.",
+    "zh-CN": "沙海幻境联盟（3.28）。在所有联盟（包括标准联盟）的地图中加入被法里顿囚禁的巨灵、许愿和幻境区域。"
+  },
+  "The least rarity of the anomalies' monsters. A map's map_mirage_astral_anomaly_monsters_are_at_least_magic (or _rare) raises it.": {
+    "ru": "Минимальная редкость монстров из аномалий. Свойство карты map_mirage_astral_anomaly_monsters_are_at_least_magic (или _rare) повышает этот минимум.",
+    "zh-CN": "异常现象产生的怪物的最低稀有度。地图属性 map_mirage_astral_anomaly_monsters_are_at_least_magic（或 _rare）会提高下限。"
+  },
+  "Triangle / 三角形": {
+    "ru": "Треугольник",
+    "zh-CN": "三角形"
+  },
+  "Unique Collection Tracker": {
+    "ru": "Отслеживание коллекции уникальных предметов",
+    "zh-CN": "传奇收藏追踪器"
+  },
+  "Unlinked": {
+    "ru": "Без связей",
+    "zh-CN": "无连接"
+  },
+  "UpsideDownHouse / 倒屋": {
+    "ru": "Перевёрнутый дом",
+    "zh-CN": "倒置房屋"
+  },
+  "When enabled, uniques currently carried in your inventory (not yet stashed) are also counted as owned. / 开启后，当前背包中已捡起但尚未存仓的同名传奇也会视作已拥有，不再重复提醒。": {
+    "ru": "Учитывает и те уникальные предметы, которые персонаж уже подобрал, но ещё не положил в хранилище. Повторных уведомлений о них не будет.",
+    "zh-CN": "开启后，角色背包中尚未存入仓库的传奇物品也会视为已收藏，不再重复提醒。"
+  },
+  "Which item rarities are modified. All four are checked by default; leaving none selected applies to all rarities.": {
+    "ru": "Выберите редкость предметов для изменения. По умолчанию отмечены все четыре варианта. Если снять все отметки, изменения также затронут предметы любой редкости.",
+    "zh-CN": "选择要调整的物品稀有度。默认勾选四种稀有度，全部取消勾选时也会应用于所有稀有度。"
+  },
+  "White / 白色": {
+    "ru": "Белый",
+    "zh-CN": "白色"
+  },
+  "Wishes per Captive Djinn": {
+    "ru": "Число желаний на одного пленённого джинна",
+    "zh-CN": "每解救一个巨灵可许愿的次数"
+  },
+  "Wishes to choose from in each window. A map's map_mirage_additional_wish_choices adds more, up to the window's three places.": {
+    "ru": "Число желаний на выбор в каждом окне. Свойство карты map_mirage_additional_wish_choices добавляет варианты. В окне помещается до трёх карт.",
+    "zh-CN": "每次许愿时可选的愿望数量。地图属性 map_mirage_additional_wish_choices 会增加选项，每个窗口最多显示三张卡。"
+  },
+  "Yellow / 黄色": {
+    "ru": "Жёлтый",
+    "zh-CN": "黄色"
+  },
+  "Zarokh Anomalies per Mirage": {
+    "ru": "Аномалии Зароха в каждом мираже",
+    "zh-CN": "每个幻境中的扎洛卡异常现象数量"
+  },
+  "Русский (Russian)": {
+    "ru": "Русский",
+    "zh-CN": "俄语"
+  },
+  "中文 / Chinese": {
+    "ru": "Китайский",
+    "zh-CN": "中文"
+  },
+  "简体中文 (Simplified Chinese)": {
+    "ru": "Китайский (упрощённый)",
+    "zh-CN": "简体中文"
+  }
+}
