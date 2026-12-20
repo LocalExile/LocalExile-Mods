@@ -43,37 +43,16 @@ public static class FcText
     public static string CurrencyName(string name) =>
         IsChinese && CurrencyNames.TryGetValue(name, out string? translated) ? translated : name;
 
-    /// <summary>Selects the display language for this load. Simplified Chinese also needs the optional name and stat
-    /// memories shipped beside the mod; when a file is missing or unreadable the game's English wording is kept.</summary>
+    /// <summary>Selects the display language for this load. Both Simplified Chinese display
+    /// memories are compiled into this mod; no sidecar file or other mod is consulted.</summary>
     public static void Configure(string modFolder, string? language)
     {
         IsChinese = string.Equals(language, Chinese, StringComparison.OrdinalIgnoreCase);
         Names.Clear();
         Stats.Clear();
         if (!IsChinese) return;
-        try
-        {
-            string names = Path.Combine(modFolder, "forbiddencrafting-zh-names.json");
-            if (File.Exists(names))
-            {
-                var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(names));
-                if (loaded is not null)
-                    foreach (var pair in loaded)
-                        if (!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value)) Names[pair.Key] = pair.Value;
-            }
-            string stats = Path.Combine(modFolder, "forbiddencrafting-zh-stats.json");
-            if (File.Exists(stats))
-            {
-                var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(stats));
-                if (loaded is not null)
-                    foreach (var pair in loaded)
-                        if (!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value)) Stats[pair.Key] = pair.Value;
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        {
-            // Display text falls back to the game's English wording; it never changes an item or a choice.
-        }
+        foreach (var pair in FcTextEmbedded.Names()) Names[pair.Key] = pair.Value;
+        foreach (var pair in FcTextEmbedded.Stats()) Stats[pair.Key] = pair.Value;
     }
 
     /// <summary>Localized item name, or the original name in English mode or when the memory has no entry.</summary>

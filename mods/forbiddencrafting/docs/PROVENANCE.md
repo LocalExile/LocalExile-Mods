@@ -60,20 +60,22 @@ maintainers how they see mod licensing.
 
 ## Simplified Chinese display tables
 
-`Server/FcText.cs` and the two display memories were added for the 0.7.0 localization. They are consulted when
-the `language` setting is `zh-CN` (the 0.7.0 default); selecting `en` renders the original English runtime strings.
+`Server/FcText.cs` and the two display memories were added for the 0.7.0 localization. The memories live inside
+`Server/FcTextEmbedded.cs` as compressed string data and are compiled with the mod; the runtime reads no external
+translation file. They are consulted when the `language` setting is `zh-CN` (the 0.7.0 default); selecting `en`
+renders the original English runtime strings.
 
 - The 12 `BaseItemTypes.Name` values and all 36 `CurrencyItems.Directions`, `XBoxDirections` and `Description` fields
   in `client-assets/patches/forbiddencrafting.datpatch.json` are reviewed Simplified Chinese names and tooltips.
   Client datpatch rows cannot follow the server-side language switch, so these display fields are always Chinese.
   The English item-card copy remains archived in the upstream mod history; ids, references, actions, stacks and all
   other fields stay unchanged.
-- `forbiddencrafting-zh-stats.json` maps normalized English stat-description templates (numeric values replaced by
-  ordered slots) to Simplified Chinese templates. The wording was checked against the project's archived Chinese item
+- The embedded stat memory (`FcTextEmbedded.Stats`) maps normalized English stat-description templates (numeric
+  values replaced by ordered slots) to Simplified Chinese templates. The wording was checked against the project's archived Chinese item
   editor export, the game's stat descriptions, and the reviewed translation memory in LocalExile's LE.trade tree
   (`le-trade/web/src/i18n/zh.statmap.json`). The project's canonical modifier terms replace older variants.
-- `forbiddencrafting-zh-names.json` maps English base-type, rare-name and unique words to the Simplified Chinese names in
-  the same reviewed memory (`le-trade/web/src/i18n/zh.names.json`).
-- Both files are display metadata only. They contain no game binaries, tables, saves, accounts or code; item and
+- The embedded name memory (`FcTextEmbedded.Names`) maps English base-type, rare-name and unique words to the
+  Simplified Chinese names in the same reviewed memory (`le-trade/web/src/i18n/zh.names.json`).
+- Both memories are display metadata only. They contain no game binaries, tables, saves or accounts; item and
   modifier ids, values, decisions and persistence remain driven by the original English game data. The English
-  repository remains the source of truth for both files.
+  repository remains the source of truth for both memories.
