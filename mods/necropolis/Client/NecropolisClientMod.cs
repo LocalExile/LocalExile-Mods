@@ -159,6 +159,8 @@ public sealed class NecropolisClientMod : IClientMod
     bool _hudTopmostWarned;
     long _hudOpenClickTicks;
     long _hudClaimClickTicks;
+    bool _hudPointerWasInside;
+    bool _hudHoverResetPending;
 
     readonly object _stateLock = new();
     MorgueStateSyncMsg _state = new([], [], null, [], "Auto", ["Auto"]);
@@ -646,10 +648,22 @@ public sealed class NecropolisClientMod : IClientMod
     {
         if (_unloading || _ctx is not { } ctx) return;
         if (_hudUiRetryDelay > 0f) _hudUiRetryDelay -= deltaSeconds;
+        if (_hudHoverResetPending)
+        {
+            _hudHoverResetPending = false;
+            CloseHudQuickButtons();
+        }
 
-        if (!ctx.Game.Screens.IsInGame || _open)
+        if (!ctx.Game.Screens.IsInGame)
         {
             HideHudQuickButtons();
+            return;
+        }
+        if (_open)
+        {
+            // Recreate the native buttons after the Morgue window closes so a Button that was
+            // hidden while hovered/pressed cannot keep its stale highlight state.
+            CloseHudQuickButtons();
             return;
         }
 
@@ -719,6 +733,13 @@ public sealed class NecropolisClientMod : IClientMod
             _hudUiRetryDelay = 2f;
         }
         EnsureHudQuickButtonsTopmost();
+        // OnMouse does not reliably deliver Move events, so poll the actual cursor like qolhub does.
+        try
+        {
+            var pointer = ctx.Game.Input.MousePosition;
+            UpdateHudPointerHover(pointer.X, pointer.Y);
+        }
+        catch { }
     }
 
     // CreateWindowInto appends below existing HUD children and native panels/bars can be added
@@ -828,7 +849,6 @@ public sealed class NecropolisClientMod : IClientMod
             }
             _hudOpenFrameId = openRootId;
             _hudOpenLabel.ForegroundColor = HudQuickTextColour;
-            _hudOpenButton.Clicked += OnHudOpenClicked;
 
             int claimSeq = ++_hudUiSeq;
             string claimRootId = $"necropolis_hud_claim_{claimSeq}";
@@ -853,7 +873,6 @@ public sealed class NecropolisClientMod : IClientMod
             }
             _hudClaimFrameId = claimRootId;
             _hudClaimLabel.ForegroundColor = HudQuickTextColour;
-            _hudClaimButton.Clicked += OnHudClaimClicked;
             _hudNativeHandle = hud.NativeHandle;
             ctx.Logger.Info("necropolis: native HUD quick buttons created");
             return true;
@@ -916,7 +935,10 @@ public sealed class NecropolisClientMod : IClientMod
             _hudLayoutHeight = screen.Height;
             _hudLayoutClaimVisible = claimVisible;
             if (_ctx is { } lctx)
-                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} centre={cx:0},{cy:0} openTL={left:0},{top:0}");
+            {
+                UiRect br = _hudOpenButton?.Rect ?? default;
+                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} centre={cx:0},{cy:0} openTL={left:0},{top:0} btn={br.X:0},{br.Y:0} {br.Width:0}x{br.Height:0}");
+            }
         }
         catch (Exception e)
         {
@@ -947,40 +969,60 @@ public sealed class NecropolisClientMod : IClientMod
         SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
     }
 
-    bool HandleHudQuickButtonClick(float x, float y)
+    bool TryHitHudQuickButton(float x, float y, out bool claim)
     {
+        claim = false;
         try
         {
-            // Mouse input arrives in overlay screen pixels (3840x2160 here); the native Frame
-            // Rect is in HUD UI units (2560x1600). Convert before hit-testing.
+            // Mouse input arrives in overlay screen pixels (3840x2160 here); the native HUD is
+            // scaled to the 1600-high UI height (2560x1600), so use the height ratio for both axes.
+            // Scaling x by DisplayWidth instead shifted the hit area right and missed the left edge.
             OverlayState display = _ctx?.Game.Overlay.GetState() ?? OverlayState.Empty;
-            if (display.DisplayWidth > 0f && display.DisplayHeight > 0f
-                && _hudLayoutWidth > 0f && _hudLayoutHeight > 0f)
+            if (display.DisplayWidth > 0f && display.DisplayHeight > 0f && _hudLayoutHeight > 0f)
             {
-                x *= _hudLayoutWidth / display.DisplayWidth;
-                y *= _hudLayoutHeight / display.DisplayHeight;
+                float uiScale = _hudLayoutHeight / display.DisplayHeight;
+                x *= uiScale;
+                y *= uiScale;
             }
             if (_hudClaimFrame is { Visible: true } claimFrame)
             {
-                UiRect r = claimFrame.Rect;
-                if (x >= r.X && x <= r.X + r.Width && y >= r.Y && y <= r.Y + r.Height)
+                UiRect r = _hudClaimButton?.Rect ?? claimFrame.Rect;
+                float hitW = Math.Min(r.Width, HudQuickButtonWidth);
+                if (x >= r.X && x <= r.X + hitW && y >= r.Y && y <= r.Y + r.Height)
                 {
-                    OnHudClaimClicked();
+                    claim = true;
                     return true;
                 }
             }
             if (_hudOpenFrame is { Visible: true } openFrame)
             {
-                UiRect r = openFrame.Rect;
-                if (x >= r.X && x <= r.X + r.Width && y >= r.Y && y <= r.Y + r.Height)
+                UiRect r = _hudOpenButton?.Rect ?? openFrame.Rect;
+                float hitW = Math.Min(r.Width, HudQuickButtonWidth);
+                if (x >= r.X && x <= r.X + hitW && y >= r.Y && y <= r.Y + r.Height)
                 {
-                    OnHudOpenClicked();
                     return true;
                 }
             }
         }
         catch { }
         return false;
+    }
+
+    bool HandleHudQuickButtonClick(float x, float y)
+    {
+        if (!TryHitHudQuickButton(x, y, out bool claim)) return false;
+        _ctx?.Logger.Info($"necropolis: HUD click hit {(claim ? "claim" : "open")} at {x:0},{y:0}");
+        if (claim) OnHudClaimClicked();
+        else OnHudOpenClicked();
+        return true;
+    }
+
+    void UpdateHudPointerHover(float x, float y)
+    {
+        bool inside = TryHitHudQuickButton(x, y, out _);
+        if (_hudPointerWasInside && !inside)
+            _hudHoverResetPending = true;
+        _hudPointerWasInside = inside;
     }
 
     void OnMouseBlockClickThrough(MouseEventArgs e)
@@ -996,16 +1038,16 @@ public sealed class NecropolisClientMod : IClientMod
         if (_unloading || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
 
+        UpdateHudPointerHover(e.X, e.Y);
+
         if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
             return;
 
         if (e.Kind == InputEventKind.Down && e.Button == MouseButton.Left)
         {
-            if (HandleHudQuickButtonClick(e.X, e.Y))
-            {
-                e.Handled = true;
-                return;
-            }
+            // Do not consume the event: the native UI must still see the matching mouse-down/up
+            // to clear its hover/pressed visual state. The handler is debounced against double calls.
+            HandleHudQuickButtonClick(e.X, e.Y);
         }
 
         if (e.Handled) return;

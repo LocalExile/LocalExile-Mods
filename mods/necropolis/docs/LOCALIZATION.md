@@ -85,6 +85,6 @@ incomplete.
 
 Before shipping, compare SHA-256 hashes: the archive's server `necropolis.dll` with
 `Mods/Binaries/necropolis/necropolis.dll`, and the archive's `necropolis.Client.dll` and `mod.json` with
-`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.2.4 both installed
+`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.2.5 both installed
 copies matched the ZIP. A mod without `nativeClient` needs no client half, but the packaging check should record
 that conclusion.
