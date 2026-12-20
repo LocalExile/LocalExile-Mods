@@ -117,6 +117,10 @@ public sealed class NecropolisClientMod : IClientMod
 
     IClientContext? _ctx;
     bool _unloading;
+    OverlayFontHandle _zhFont;
+    string _fontLang = "en";
+    int _glyphWarm;
+    IDisposable? _hubTab;
     bool _open;
     int _activeTab; // 0 = Morgue Craft (default), 1 = Coffin Locker
     bool _hideoutWidgetDismissed;
@@ -267,6 +271,7 @@ public sealed class NecropolisClientMod : IClientMod
     {
         _ctx = context;
         _unloading = false;
+        NecropolisText.Log = msg => context.Logger.Info(msg);
 
         context.TrackDisposable(context.Net.OnGameThread<MorgueOpenMsg>(msg =>
         {
@@ -301,6 +306,7 @@ public sealed class NecropolisClientMod : IClientMod
 
         context.TrackDisposable(context.Net.OnGameThread<MorgueStateSyncMsg>(msg =>
         {
+            UpdateLanguage(msg.Language);
             lock (_stateLock)
             {
                 _state = msg;
@@ -377,48 +383,40 @@ public sealed class NecropolisClientMod : IClientMod
             if (!string.IsNullOrWhiteSpace(msg.StatusToast))
             {
                 _lastStatus = msg.StatusToast;
-                try { context.Game.Toasts.Show("Necropolis", msg.StatusToast, ToastSeverity.Info, TimeSpan.FromSeconds(3.5)); }
+                try { context.Game.Toasts.Show(NecropolisText.T("Necropolis"), msg.StatusToast, ToastSeverity.Info, TimeSpan.FromSeconds(3.5)); }
                 catch { }
             }
         }, NecropolisProtocol.MsgMorgueState));
 
-        context.TrackDisposable(context.Game.Overlay.RegisterTab(
-            new OverlayTabDescriptor(
-                Id: "necropolis.morgue_tab",
-                Label: "Necropolis Morgue",
-                Group: "MODS",
-                Order: 55,
-                Summary: "Coffin Locker, 64-grave Morgue map, live craft preview, and Reward Tray.",
-                OwnerModId: "necropolis"),
-            DrawHubTab));
+        RegisterHubTab();
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.morgue_window",
-            DrawMorgueWindow,
+            DrawMorgueWindowLocalized,
             priority: 30,
             drawWhenHidden: true));
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.hideout_widget",
-            DrawHideoutWidget,
+            DrawHideoutWidgetLocalized,
             priority: 25,
             drawWhenHidden: true));
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.coffin_toast",
-            DrawCoffinToast,
+            DrawCoffinToastLocalized,
             priority: 35,
             drawWhenHidden: true));
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.auto_delete_filter",
-            DrawAutoDeleteFilterWindow,
+            DrawAutoDeleteFilterWindowLocalized,
             priority: 32,
             drawWhenHidden: true));
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.delete_coffins",
-            DrawDeleteCoffinsWindow,
+            DrawDeleteCoffinsWindowLocalized,
             priority: 32,
             drawWhenHidden: true));
 
@@ -442,9 +440,109 @@ public sealed class NecropolisClientMod : IClientMod
         context.Logger.Info("Necropolis 2D Morgue Client UI loaded (Arimor / Hideout Widget / /necro_morgue).");
     }
 
+    // -------------------------------------------------------------------------------------
+    // Simplified Chinese display: language comes from the server state (same Waypoint
+    // setting as the server wording); the LECE client translates what it draws. The font
+    // and all wording are the mod's own (hkyt.ttf is the game's Chinese font), with no
+    // runtime dependency on LocalExile's localization workspace or any other mod.
+    // -------------------------------------------------------------------------------------
+    void RegisterHubTab()
+    {
+        _hubTab?.Dispose();
+        _hubTab = null;
+        if (_ctx is null) return;
+        _hubTab = _ctx.Game.Overlay.RegisterTab(
+            new OverlayTabDescriptor(
+                Id: "necropolis.morgue_tab",
+                Label: NecropolisText.T("Necropolis Morgue"),
+                Group: "MODS",
+                Order: 55,
+                Summary: NecropolisText.T("Coffin Locker, 64-grave Morgue map, live craft preview, and Reward Tray."),
+                OwnerModId: "necropolis"),
+            DrawHubTabLocalized);
+    }
+
+    void UpdateLanguage(string? language)
+    {
+        string want = NecropolisText.Normalize(language);
+        if (want == NecropolisText.Code) return;
+        NecropolisText.Set(want);
+        _glyphWarm = 0;
+        _lockerCacheDirty = true;
+        _cachedAutoDeleteMinLevelLabel = "";
+        UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
+        _lastStatus = null;
+        if (NecropolisText.On && _fontLang != NecropolisText.Code && _ctx is { } ctx)
+        {
+            try
+            {
+                var ov = ctx.Game.Overlay;
+                if (_zhFont.IsValid) ov.DestroyFont(_zhFont);
+                _zhFont = default;
+                _zhFont = ov.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
+                _fontLang = NecropolisText.Code;
+                ctx.Logger.Info($"Necropolis language {NecropolisText.Code} font: {(_zhFont.IsValid ? "loaded" : "not loaded")}");
+            }
+            catch (Exception e)
+            {
+                ctx.Logger.Info($"Necropolis language font failed: {e.Message}");
+            }
+        }
+        if (_ctx is not null) RegisterHubTab();
+    }
+
+    void DrawLocalized(IOverlayDraw ui, Action<IOverlayDraw> draw)
+    {
+        if (!NecropolisText.On || !_zhFont.IsValid)
+        {
+            draw(ui);
+            return;
+        }
+        ui.PushFont(_zhFont, 13f);
+        try
+        {
+            WarmZhGlyphs(ui);
+            draw(ui);
+        }
+        finally { ui.PopFont(); }
+    }
+
+    void WarmZhGlyphs(IOverlayDraw ui)
+    {
+        if (_glyphWarm >= 8) return;
+        _glyphWarm++;
+        string chars = NecropolisText.Chars;
+        if (chars.Length == 0) return;
+        ui.BeginScreenDraw(OverlayDrawLayer.Background);
+        try
+        {
+            for (int i = 0; i < chars.Length; i += 120)
+                ui.DrawText(0f, 0f, 0x01FFFFFFu, chars.Substring(i, Math.Min(120, chars.Length - i)), 1f);
+        }
+        finally { ui.EndScreenDraw(); }
+    }
+
+    void DrawHubTabLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawHubTab);
+    void DrawMorgueWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawMorgueWindow);
+    void DrawHideoutWidgetLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawHideoutWidget);
+    void DrawCoffinToastLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawCoffinToast);
+    void DrawAutoDeleteFilterWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawAutoDeleteFilterWindow);
+    void DrawDeleteCoffinsWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawDeleteCoffinsWindow);
+
     public void Unload()
     {
         _unloading = true;
+        _hubTab?.Dispose();
+        _hubTab = null;
+        if (_zhFont.IsValid && _ctx is { } zctx)
+        {
+            try { zctx.Game.Overlay.DestroyFont(_zhFont); } catch { }
+        }
+        _zhFont = default;
+        _fontLang = "en";
+        _glyphWarm = 0;
+        NecropolisText.Set(NecropolisText.English);
+        NecropolisText.Log = null;
         _open = false;
         _suppressEscapeUntilTicks = 0;
         ResetDragAndPaintState();
@@ -599,11 +697,11 @@ public sealed class NecropolisClientMod : IClientMod
         MorgueStateSyncMsg snap;
         lock (_stateLock) snap = _state;
 
-        ui.TextColored(PoeGoldText, "Necropolis Morgue & Coffin Locker");
+        ui.TextColored(PoeGoldText, NecropolisText.T("Necropolis Morgue & Coffin Locker"));
         ui.Separator();
-        ui.Text($"Locker: {snap.LockerCoffins.Count} coffin(s) | Buried: {snap.BuriedGraves.Count}/64 | Reward Tray: {snap.RewardTray.Count} item(s)");
+        ui.Text(NecropolisText.T($"Locker: {snap.LockerCoffins.Count} coffin(s) | Buried: {snap.BuriedGraves.Count}/64 | Reward Tray: {snap.RewardTray.Count} item(s)"));
         ui.Spacing();
-        if (ui.Button(_open ? "Close Morgue Window" : "Open Craft Menu", 210f, 34f))
+        if (ui.Button(NecropolisText.T(_open ? "Close Morgue Window" : "Open Craft Menu"), 210f, 34f))
         {
             if (_open)
                 _open = false;
@@ -615,14 +713,14 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }
         ui.SameLine();
-        if (ui.Button("Open Coffin Locker", 170f, 34f))
+        if (ui.Button(NecropolisText.T("Open Coffin Locker"), 170f, 34f))
         {
             _activeTab = 1;
             _open = true;
             RequestState();
         }
         ui.SameLine();
-        if (ui.Button("Refresh State", 120f, 34f))
+        if (ui.Button(NecropolisText.T("Refresh State"), 120f, 34f))
             RequestState();
     }
 
@@ -729,9 +827,9 @@ public sealed class NecropolisClientMod : IClientMod
             if (canvas.IsHovered)
             {
                 ui.BeginTooltip();
-                ui.TextColored(PoeGoldText, "Necropolis - Coffin Locker & Morgue");
-                ui.TextDisabled("Left-Click to Open Morgue Craft");
-                ui.TextDisabled("Right-Click to Remove icon");
+                ui.TextColored(PoeGoldText, NecropolisText.T("Necropolis - Coffin Locker & Morgue"));
+                ui.TextDisabled(NecropolisText.T("Left-Click to Open Morgue Craft"));
+                ui.TextDisabled(NecropolisText.T("Right-Click to Remove icon"));
                 ui.EndTooltip();
 
                 if (canvas.LeftClicked)
@@ -839,16 +937,17 @@ public sealed class NecropolisClientMod : IClientMod
 
                 var (kind, tagColor) = ResolveTagStyle($"{t.Tag} {t.SummaryText}");
                 uint pastelTagColor = ResolvePastelTagColor(kind);
-                string tagLabel = ResolveShortCardTag("", $"{t.Tag} {t.SummaryText}", kind);
+                string tagLabel = NecropolisText.T(ResolveShortCardTag("", $"{t.Tag} {t.SummaryText}", kind));
                 var (chipBg, _, chipBorder) = ComputeChipColors(tagColor, active: true);
-                string cleanSummary = t.SummaryText.IndexOfAny(['—', '–', '?']) >= 0
-                ? t.SummaryText.Replace('—', '-').Replace('–', '-').Replace("?", "")
-                : t.SummaryText;
+                string summaryText = NecropolisText.On && !string.IsNullOrEmpty(t.SummaryTextZh) ? t.SummaryTextZh : t.SummaryText;
+                string cleanSummary = summaryText.IndexOfAny(['—', '–', '?']) >= 0
+                ? summaryText.Replace('—', '-').Replace('–', '-').Replace("?", "")
+                : summaryText;
 
                 string opStr = t.IsDeleted ? "× " : "+ ";
-                string lvlStr = $"Lv.{t.ItemLevel} ";
-                string catStr = t.Category;
-                string ownedStr = $" (Owned: {t.OwnedCount})";
+                string lvlStr = NecropolisText.T($"Lv.{t.ItemLevel} ");
+                string catStr = NecropolisText.T(t.Category);
+                string ownedStr = NecropolisText.T($" (Owned: {t.OwnedCount})");
 
                 float opW = ui.CalcTextSize(opStr).X;
                 float lvlW = ui.CalcTextSize(lvlStr).X;
@@ -930,7 +1029,7 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             bool open = _open;
-            if (!ui.BeginWindow("Necropolis - Coffin Locker & Morgue###necropolis_morgue_win", ref open))
+            if (!ui.BeginWindow(NecropolisText.T("Necropolis - Coffin Locker & Morgue###necropolis_morgue_win"), ref open))
             {
                 ui.EndWindow();
                 _open = open;
@@ -948,13 +1047,13 @@ public sealed class NecropolisClientMod : IClientMod
             ui.SetWindowFontScale(fontScale);
 
             // Top status bar
-            ui.TextColored(PoeGoldText, "NECROPOLIS");
+            ui.TextColored(PoeGoldText, NecropolisText.T("NECROPOLIS"));
             ui.SameLine();
-            ui.BadgeChip($"Locker: {snap.LockerCoffins.Count}", OverlayColors.ChipBg, OverlayColors.Text);
+            ui.BadgeChip(NecropolisText.T($"Locker: {snap.LockerCoffins.Count}"), OverlayColors.ChipBg, OverlayColors.Text);
             ui.SameLine();
-            ui.BadgeChip($"Buried: {snap.BuriedGraves.Count}/64", OverlayColors.ChipOkBg, OverlayColors.Ok);
+            ui.BadgeChip(NecropolisText.T($"Buried: {snap.BuriedGraves.Count}/64"), OverlayColors.ChipOkBg, OverlayColors.Ok);
             ui.SameLine();
-            ui.BadgeChip($"Tray: {snap.RewardTray.Count}",
+            ui.BadgeChip(NecropolisText.T($"Tray: {snap.RewardTray.Count}"),
                 snap.RewardTray.Count > 0 ? OverlayColors.ChipWarnBg : OverlayColors.ChipBg,
                 snap.RewardTray.Count > 0 ? OverlayColors.Warn : OverlayColors.Muted);
             if (!string.IsNullOrWhiteSpace(_lastStatus))
@@ -967,10 +1066,10 @@ public sealed class NecropolisClientMod : IClientMod
             float fallbackH = MathF.Max(420f, initH - 125f);
 
             // Direct PoE-styled Tab Buttons (zero BeginTabBar/BeginTabItem flicker)
-            if (DrawTabButton(ui, "Morgue Craft##poe_tab_craft", active: _activeTab == 0, width: 150f))
+            if (DrawTabButton(ui, NecropolisText.T("Morgue Craft##poe_tab_craft"), active: _activeTab == 0, width: 150f))
                 _activeTab = 0;
             ui.SameLine(0f, 6f);
-            if (DrawTabButton(ui, $"Coffin Locker ({snap.LockerCoffins.Count})##poe_tab_locker", active: _activeTab == 1, width: 185f))
+            if (DrawTabButton(ui, NecropolisText.T($"Coffin Locker ({snap.LockerCoffins.Count})##poe_tab_locker"), active: _activeTab == 1, width: 185f))
                 _activeTab = 1;
             ui.Separator();
 
@@ -1017,7 +1116,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.Button, PoeCraftBtn);
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeCraftBtnHover);
         }
-        if (ui.Button($"Deposit Coffins from Inv ({snap.InventoryCoffinCount})##tab_deposit", 240f, 30f))
+        if (ui.Button(NecropolisText.T($"Deposit Coffins from Inv ({snap.InventoryCoffinCount})##tab_deposit"), 240f, 30f))
             SendAction(new MorgueCollectMsg(), NecropolisProtocol.MsgCollectFromInventory);
         if (hasInv)
             ui.PopStyleColor(2);
@@ -1026,7 +1125,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.SameLine(0f, 10f);
         int selCount = _selectedLockerIds.Count;
         ui.BeginDisabled(selCount == 0);
-        if (ui.Button($"Take Selected to Inv ({selCount})##tab_take_sel", 210f, 30f))
+        if (ui.Button(NecropolisText.T($"Take Selected to Inv ({selCount})##tab_take_sel"), 210f, 30f))
         {
             SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory);
             _selectedLockerIds.Clear();
@@ -1034,12 +1133,12 @@ public sealed class NecropolisClientMod : IClientMod
         ui.EndDisabled();
 
         ui.SameLine(0f, 10f);
-        if (ui.Button("Clear Sel##tab_clear_sel", 85f, 30f))
+        if (ui.Button(NecropolisText.T("Clear Sel##tab_clear_sel"), 85f, 30f))
             _selectedLockerIds.Clear();
 
         ui.SameLine(0f, 18f);
         bool autoLoot = snap.AutoCollectEnabled;
-        if (ui.Checkbox("Auto-Collect Coffins (Radius)##tab_autoloot", ref autoLoot))
+        if (ui.Checkbox(NecropolisText.T("Auto-Collect Coffins (Radius)##tab_autoloot"), ref autoLoot))
             SendAction(new MorgueSetAutoLootMsg(autoLoot), NecropolisProtocol.MsgSetAutoLoot);
 
         if (snap.AutoCollectEnabled)
@@ -1047,7 +1146,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.SameLine(0f, 16f);
             ui.SetNextItemWidth(120f);
             float toastDur = snap.ToastDurationSec;
-            if (ui.SliderFloat("Toast (s)##tab_toast_dur", ref toastDur, 0.0f, 10.0f, "%.1f"))
+            if (ui.SliderFloat(NecropolisText.T("Toast (s)##tab_toast_dur"), ref toastDur, 0.0f, 10.0f, "%.1f"))
             {
                 float snapped = MathF.Round(Math.Clamp(toastDur, 0.0f, 10.0f) * 2f) * 0.5f;
                 if (MathF.Abs(snapped - snap.ToastDurationSec) > 0.01f)
@@ -1083,7 +1182,7 @@ public sealed class NecropolisClientMod : IClientMod
         bool autoDel = snap.AutoDeleteEnabled;
         ui.PushStyleColor(OverlayStyleColor.Text, OverlayColors.Rgba(244, 152, 128));
         ui.PushStyleColor(OverlayStyleColor.CheckMark, OverlayColors.Rgba(235, 86, 92));
-        bool autoDelClicked = ui.Checkbox("Auto-Delete Filtered Coffins##tab_autodel", ref autoDel);
+        bool autoDelClicked = ui.Checkbox(NecropolisText.T("Auto-Delete Filtered Coffins##tab_autodel"), ref autoDel);
         ui.PopStyleColor(2);
         if (autoDelClicked)
         {
@@ -1103,7 +1202,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(118, 44, 46, 255));
             ui.PushStyleColor(OverlayStyleColor.Border, OverlayColors.Rgba(220, 102, 86, 230));
             ui.PushStyleVar(OverlayStyleVar.FrameBorderSize, 1.2f);
-            bool filterBtnClicked = ui.Button(btnLabel, 215f, 26f);
+                bool filterBtnClicked = ui.Button(NecropolisText.T(btnLabel), 215f, 26f);
             ui.PopStyleVar();
             ui.PopStyleColor(3);
             if (filterBtnClicked)
@@ -1142,8 +1241,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (stacks.Count == 0)
         {
             ui.TextWrapped(snap.LockerCoffins.Count == 0
-                ? "Locker is empty. Pick up Filled Coffins on maps or deposit from inventory."
-                : "No coffins match the current filters.", OverlayColors.Muted);
+                ? NecropolisText.T("Locker is empty. Pick up Filled Coffins on maps or deposit from inventory.")
+                : NecropolisText.T("No coffins match the current filters."), OverlayColors.Muted);
         }
         else
         {
@@ -1222,17 +1321,17 @@ public sealed class NecropolisClientMod : IClientMod
                     ui.BeginTooltip();
                     if (isMulti)
                     {
-                        ui.TextColored(stack.TypeColor, $"×{stack.Count} Stack | Lv.{c.CorpseLevel} {c.CorpseType}");
-                        DrawTagBadgeAndLabel(ui, stack.GridTooltipId, $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
-                        ui.TextDisabled($"Selected: {selInStack}/{stack.Count}. Click arrow to {(isExpanded ? "collapse" : "expand")}, click card to {(allSelected ? "deselect" : "select")} stack.");
+                        ui.TextColored(stack.TypeColor, NecropolisText.T($"×{stack.Count} Stack | Lv.{c.CorpseLevel} {c.CorpseType}"));
+                        DrawTagBadgeAndLabel(ui, stack.GridTooltipId, $"{c.ModId} {c.ModText}", DisplayModText(c), stack.PastelTagColor);
+                        ui.TextDisabled(NecropolisText.T($"Selected: {selInStack}/{stack.Count}. Click arrow to {(isExpanded ? "collapse" : "expand")}, click card to {(allSelected ? "deselect" : "select")} stack."));
                     }
                     else
                     {
-                        ui.TextColored(stack.TypeColor, $"#{c.Id} | Lv.{c.CorpseLevel} {c.CorpseType} ({c.MonsterName})");
-                        DrawTagBadgeAndLabel(ui, stack.GridTooltipId, $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
+                        ui.TextColored(stack.TypeColor, NecropolisText.T($"#{c.Id} | Lv.{c.CorpseLevel} {c.CorpseType} ({c.MonsterName})"));
+                        DrawTagBadgeAndLabel(ui, stack.GridTooltipId, $"{c.ModId} {c.ModText}", DisplayModText(c), stack.PastelTagColor);
                         ui.TextDisabled(allSelected
-                            ? "Selected - Left-Click to deselect."
-                            : "Left-Click to select for withdrawal.");
+                            ? NecropolisText.T("Selected - Left-Click to deselect.")
+                            : NecropolisText.T("Left-Click to select for withdrawal."));
                     }
                     ui.EndTooltip();
 
@@ -1289,9 +1388,9 @@ public sealed class NecropolisClientMod : IClientMod
                         if (subCell.IsHovered)
                         {
                             ui.BeginTooltip();
-                            ui.TextColored(stack.TypeColor, $"#{item.Id} | Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})");
-                            DrawTagBadgeAndLabel(ui, $"grid_sub_tt_{item.Id}", $"{item.ModId} {item.ModText}", item.ModText, stack.PastelTagColor);
-                            ui.TextDisabled(itemSel ? "Selected - Left-Click to deselect." : "Left-Click to select.");
+                            ui.TextColored(stack.TypeColor, NecropolisText.T($"#{item.Id} | Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})"));
+                            DrawTagBadgeAndLabel(ui, $"grid_sub_tt_{item.Id}", $"{item.ModId} {item.ModText}", DisplayModText(item), stack.PastelTagColor);
+                            ui.TextDisabled(itemSel ? NecropolisText.T("Selected - Left-Click to deselect.") : NecropolisText.T("Left-Click to select."));
                             ui.EndTooltip();
 
                             if (subCell.LeftClicked)
@@ -1313,6 +1412,14 @@ public sealed class NecropolisClientMod : IClientMod
             return text;
         return maxChars > 3 ? text[..(maxChars - 3)] + "..." : text[..maxChars];
     }
+
+    // Chinese display wording of server-sent texts: the English fields stay untouched for tagging,
+    // filtering and search logic; only what is drawn uses the translated copies.
+    static string DisplayModText(MorgueLockerItemDto c) =>
+        NecropolisText.On && !string.IsNullOrEmpty(c.ModTextZh) ? c.ModTextZh : c.ModText;
+
+    static string DisplayModText(MorgueGraveDto g) =>
+        NecropolisText.On && !string.IsNullOrEmpty(g.ModTextZh) ? g.ModTextZh : g.ModText;
 
     void DrawMorgueCraftTab(IOverlayDraw ui, MorgueStateSyncMsg snap, float fallbackW, float fallbackH)
     {
@@ -1359,20 +1466,20 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawCraftLockerSidebar(IOverlayDraw ui, MorgueStateSyncMsg snap, float fallbackPaneW, float fallbackBodyH)
     {
-        ui.TextColored(PoeGoldText, $"Coffin Locker ({snap.LockerCoffins.Count})");
+        ui.TextColored(PoeGoldText, NecropolisText.T($"Coffin Locker ({snap.LockerCoffins.Count})"));
         ui.Separator();
 
         var (rawPaneW, _) = ui.GetContentRegionAvail();
         float paneW = rawPaneW >= 180f ? rawPaneW : MathF.Max(200f, fallbackPaneW - 16f);
         float btnW = MathF.Max(80f, (paneW - 8f) * 0.5f);
 
-        if (ui.Button("Collect Inv##necro_collect", btnW, 26f))
+        if (ui.Button(NecropolisText.T("Collect Inv##necro_collect"), btnW, 26f))
             SendAction(new MorgueCollectMsg(), NecropolisProtocol.MsgCollectFromInventory);
         ui.SameLine();
         bool hasSelected = _selectedLockerIds.Count > 0 || _selectedLockerId > 0;
         ui.BeginDisabled(!hasSelected);
         int takeCount = _selectedLockerIds.Count > 0 ? _selectedLockerIds.Count : 1;
-        if (ui.Button($"Take to Inv ({takeCount})##necro_take", btnW, 26f))
+        if (ui.Button(NecropolisText.T($"Take to Inv ({takeCount})##necro_take"), btnW, 26f))
         {
             if (_selectedLockerIds.Count > 0)
             {
@@ -1400,8 +1507,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (stacks.Count == 0)
         {
             ui.TextWrapped(snap.LockerCoffins.Count == 0
-                ? "Locker is empty. Collect coffins from inventory."
-                : "No coffins match the current filters.", OverlayColors.Muted);
+                ? NecropolisText.T("Locker is empty. Collect coffins from inventory.")
+                : NecropolisText.T("No coffins match the current filters."), OverlayColors.Muted);
         }
         else
         {
@@ -1478,7 +1585,7 @@ public sealed class NecropolisClientMod : IClientMod
                     string countTxt = (!stackContainsDragged && (selInStack == 0 || selInStack == displayCount))
                         ? stack.SidebarCountText
                         : ((selInStack > 0 && selInStack < displayCount)
-                            ? $"×{displayCount} ({selInStack}/{displayCount})"
+                            ? NecropolisText.T($"×{displayCount} ({selInStack}/{displayCount})")
                             : $"×{displayCount}");
                     ui.CanvasText(curX, 3.5f, PoeGoldText, countTxt);
                     curX += ui.CalcTextSize(countTxt).X + 5f;
@@ -1525,15 +1632,15 @@ public sealed class NecropolisClientMod : IClientMod
                     ui.BeginItemTooltip();
                     if (isMulti)
                     {
-                        ui.TextColored(stack.TypeColor, $"×{stack.Count} Stack | Lv.{c.CorpseLevel} {c.CorpseType} (Selected: {selInStack}/{stack.Count})");
-                        DrawTagBadgeAndLabel(ui, $"lk_tt_{c.Id}", $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
-                        ui.TextDisabled("Click to select/deselect entire stack (hold LMB over graves to paint), or drag onto a grave.");
+                        ui.TextColored(stack.TypeColor, NecropolisText.T($"×{stack.Count} Stack | Lv.{c.CorpseLevel} {c.CorpseType} (Selected: {selInStack}/{stack.Count})"));
+                        DrawTagBadgeAndLabel(ui, $"lk_tt_{c.Id}", $"{c.ModId} {c.ModText}", DisplayModText(c), stack.PastelTagColor);
+                        ui.TextDisabled(NecropolisText.T("Click to select/deselect entire stack (hold LMB over graves to paint), or drag onto a grave."));
                     }
                     else
                     {
-                        ui.TextColored(stack.TypeColor, $"#{c.Id} | Lv.{c.CorpseLevel} {c.CorpseType} ({c.MonsterName})");
-                        DrawTagBadgeAndLabel(ui, $"lk_tt_{c.Id}", $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
-                        ui.TextDisabled("Click to select, or drag onto an empty grave slot to bury.");
+                        ui.TextColored(stack.TypeColor, NecropolisText.T($"#{c.Id} | Lv.{c.CorpseLevel} {c.CorpseType} ({c.MonsterName})"));
+                        DrawTagBadgeAndLabel(ui, $"lk_tt_{c.Id}", $"{c.ModId} {c.ModText}", DisplayModText(c), stack.PastelTagColor);
+                        ui.TextDisabled(NecropolisText.T("Click to select, or drag onto an empty grave slot to bury."));
                     }
                     ui.EndTooltip();
                 }
@@ -1605,8 +1712,8 @@ public sealed class NecropolisClientMod : IClientMod
                         if (_draggingLockerItem is null)
                         {
                             ui.BeginItemTooltip();
-                            ui.TextColored(stack.TypeColor, $"#{item.Id} | Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})");
-                            DrawTagBadgeAndLabel(ui, $"lk_sub_tt_{item.Id}", $"{item.ModId} {item.ModText}", item.ModText, stack.PastelTagColor);
+                            ui.TextColored(stack.TypeColor, NecropolisText.T($"#{item.Id} | Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})"));
+                            DrawTagBadgeAndLabel(ui, $"lk_sub_tt_{item.Id}", $"{item.ModId} {item.ModText}", DisplayModText(item), stack.PastelTagColor);
                             ui.EndTooltip();
                         }
                     }
@@ -1623,12 +1730,12 @@ public sealed class NecropolisClientMod : IClientMod
 
         // 1. Search bar
         ui.SetNextItemWidth(wrapW);
-        ui.InputText("##necro_search", ref _searchQuery, hint: "Search mod or monster...", maxLength: 96);
+        ui.InputText("##necro_search", ref _searchQuery, hint: NecropolisText.T("Search mod or monster..."), maxLength: 96);
 
         bool hasMoreActive = _moreFilterTag != "All";
-        string moreText = _moreFiltersExpanded
+        string moreText = NecropolisText.T(_moreFiltersExpanded
             ? "Less Tags"
-            : (hasMoreActive ? $"More Tags ({_moreFilterTag})" : "More Tags");
+            : (hasMoreActive ? $"More Tags ({_moreFilterTag})" : "More Tags"));
         float moreW = MathF.Max(78f, ui.CalcTextSize(moreText).X + 22f);
         float chipH = MathF.Max(18f, ui.CalcTextSize(moreText).Y + 4f);
 
@@ -1676,7 +1783,7 @@ public sealed class NecropolisClientMod : IClientMod
         }
 
         // 4b. Always-visible Sort bar (Default / Stack / Lvl + direction)
-        ui.TextDisabled("Sort:");
+        ui.TextDisabled(NecropolisText.T("Sort:"));
         ui.SameLine(0f, 6f);
         DrawSortButton(ui, "Default", LockerSortMode.Default);
         ui.SameLine(0f, 4f);
@@ -1686,7 +1793,7 @@ public sealed class NecropolisClientMod : IClientMod
         if (_sortMode != LockerSortMode.Default)
         {
             ui.SameLine(0f, 6f);
-            if (ui.SmallButton($"{(_sortDescending ? "Desc" : "Asc")}##necro_sort_dir"))
+            if (ui.SmallButton(NecropolisText.T($"{(_sortDescending ? "Desc" : "Asc")}##necro_sort_dir")))
                 _sortDescending = !_sortDescending;
         }
     }
@@ -1695,7 +1802,7 @@ public sealed class NecropolisClientMod : IClientMod
     {
         bool active = _sortMode == mode;
         if (active) ui.PushStyleColor(OverlayStyleColor.Button, PoeHeaderActive);
-        if (ui.SmallButton($"{label}##necro_sort_{mode}"))
+        if (ui.SmallButton(NecropolisText.T($"{label}##necro_sort_{mode}")))
         {
             if (active && mode != LockerSortMode.Default)
                 _sortDescending = !_sortDescending;
@@ -1759,7 +1866,7 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawResetFiltersButton(IOverlayDraw ui, float chipH)
     {
-        const string label = "Reset Filters";
+        string label = NecropolisText.T("Reset Filters");
         float w = ui.CalcTextSize(label).X + 16f;
         uint bg = OverlayColors.Rgba(44, 46, 54, 255);
         uint hover = OverlayColors.Rgba(64, 67, 78, 255);
@@ -1851,8 +1958,9 @@ public sealed class NecropolisClientMod : IClientMod
         for (int i = 0; i < labels.Length; i++)
         {
             string label = labels[i];
+            string shown = NecropolisText.T(label);
             bool active = isActive(i);
-            float estW = CalcChipWidth(ui, label, active);
+            float estW = CalcChipWidth(ui, shown, active);
             if (i > 0 && rowX + estW <= wrapW)
                 ui.SameLine(0f, 4f);
             else if (i > 0)
@@ -1860,7 +1968,7 @@ public sealed class NecropolisClientMod : IClientMod
             rowX += estW + 4f;
 
             uint? col = colorResolver?.Invoke(label);
-            if (DrawChipButton(ui, $"{prefix}_{i}", label, col, active))
+            if (DrawChipButton(ui, $"{prefix}_{i}", shown, col, active))
                 onToggle(i, label, active);
         }
         return rowX;
@@ -1902,6 +2010,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (!string.IsNullOrWhiteSpace(_searchQuery))
             {
                 bool match = c.ModText.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                    || (c.ModTextZh is { } zhText && zhText.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
                     || c.ModId.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
                     || c.MonsterName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase);
                 if (!match)
@@ -1992,29 +2101,29 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawGraveyardPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(PoeGoldText, $"Graveyard Map (14x7, {snap.BuriedGraves.Count}/64)");
+        ui.TextColored(PoeGoldText, NecropolisText.T($"Graveyard Map (14x7, {snap.BuriedGraves.Count}/64)"));
         ui.Separator();
 
-        if (ui.Button("Smart Auto-Layout##necro_autobury", 150f, 25f))
+        if (ui.Button(NecropolisText.T("Smart Auto-Layout##necro_autobury"), 150f, 25f))
             SendAction(new MorgueAutoBuryMsg(64), NecropolisProtocol.MsgAutoBury);
         ui.SameLine();
         ui.BeginDisabled(snap.BuriedGraves.Count == 0);
-        if (ui.Button("Clear All##necro_clear", 90f, 25f))
+        if (ui.Button(NecropolisText.T("Clear All##necro_clear"), 90f, 25f))
             SendAction(new MorgueUnburyMsg(-1), NecropolisProtocol.MsgUnburyCoffin);
         ui.EndDisabled();
         ui.SameLine();
         if (_selectedLockerIds.Count > 1)
         {
-            ui.TextColored(PoeGoldText, $"Selected: {_selectedLockerIds.Count} coffins (hold LMB to paint)");
+            ui.TextColored(PoeGoldText, NecropolisText.T($"Selected: {_selectedLockerIds.Count} coffins (hold LMB to paint)"));
         }
         else if (_selectedLockerId > 0)
         {
             var sel = FindLockerCoffinById(snap.LockerCoffins, _selectedLockerId);
-            ui.TextColored(PoeGoldText, sel is not null ? $"Selected: #{sel.Id} Lv.{sel.CorpseLevel}" : "Selected: Auto");
+            ui.TextColored(PoeGoldText, NecropolisText.T(sel is not null ? $"Selected: #{sel.Id} Lv.{sel.CorpseLevel}" : "Selected: Auto"));
         }
         else
         {
-            ui.TextDisabled("LMB: Bury | RMB: Unbury");
+            ui.TextDisabled(NecropolisText.T("LMB: Bury | RMB: Unbury"));
         }
 
         var buriedMap = _cachedBuriedMap;
@@ -2206,25 +2315,25 @@ public sealed class NecropolisClientMod : IClientMod
             var node = Slots[_hoveredSlotId];
             if (buriedMap.TryGetValue(_hoveredSlotId, out var g))
             {
-                ui.TextColored(CorpseColor(g.CorpseType), $"Grave #{g.SlotId} ({node.X},{node.Y}) - Lv.{g.CorpseLevel} {g.CorpseType}");
-                ui.TextDisabled($"Monster: {g.MonsterName}");
+                ui.TextColored(CorpseColor(g.CorpseType), NecropolisText.T($"Grave #{g.SlotId} ({node.X},{node.Y}) - Lv.{g.CorpseLevel} {g.CorpseType}"));
+                ui.TextDisabled(NecropolisText.T($"Monster: {g.MonsterName}"));
                 var (tagKind, _) = ResolveTagStyle($"{g.ModId} {g.ModText}");
                 uint ttPastel = ResolvePastelTagColor(tagKind);
                 DrawTagIcon(ui, $"gr_tt_{g.SlotId}", tagKind, ttPastel);
                 ui.SameLine(0f, 6f);
                 double dispMult = IsEffectScalableByNeighborBonus(g.ModId) ? g.EffectMultiplier : 1.0;
-                DrawModTextWithGreenBonus(ui, g.ModText, dispMult, ttPastel);
+                DrawModTextWithGreenBonus(ui, DisplayModText(g), dispMult, ttPastel);
                 bool isPureMeta = !IsEffectScalableByNeighborBonus(g.ModId) || IsCorpseEffectMetaLine(g.ModText);
                 double shownMult = isPureMeta ? 1.0 : g.EffectMultiplier;
                 uint multCol = shownMult > 1.001 ? OverlayColors.Rgba(90, 245, 115) : OverlayColors.Muted;
-                ui.TextColored(multCol, isPureMeta ? "Neighbor Effect Multiplier: N/A (Meta)" : $"Neighbor Effect Multiplier: x{shownMult:0.00}");
-                ui.TextDisabled("Right-click to unbury back to Locker.");
+                ui.TextColored(multCol, NecropolisText.T(isPureMeta ? "Neighbor Effect Multiplier: N/A (Meta)" : $"Neighbor Effect Multiplier: x{shownMult:0.00}"));
+                ui.TextDisabled(NecropolisText.T("Right-click to unbury back to Locker."));
             }
             else
             {
-                ui.TextColored(PoeGoldText, $"Empty Grave #{node.SlotId} ({node.X},{node.Y})");
-                ui.TextDisabled($"Adjacent graves: {node.AdjacentSlotIds.Count}");
-                ui.TextDisabled("Left-click to bury selected (or first) coffin.");
+                ui.TextColored(PoeGoldText, NecropolisText.T($"Empty Grave #{node.SlotId} ({node.X},{node.Y})"));
+                ui.TextDisabled(NecropolisText.T($"Adjacent graves: {node.AdjacentSlotIds.Count}"));
+                ui.TextDisabled(NecropolisText.T("Left-click to bury selected (or first) coffin."));
             }
             ui.EndTooltip();
         }
@@ -2232,14 +2341,15 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawPreviewPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(PoeGoldText, "Live Preview & Craft");
+        ui.TextColored(PoeGoldText, NecropolisText.T("Live Preview & Craft"));
         ui.Separator();
 
         if (snap.AvailableArchetypes.Count > 0)
         {
             ui.SetNextItemWidth(-1f);
             int idx = Math.Clamp(_selectedArchetypeIndex, 0, snap.AvailableArchetypes.Count - 1);
-            if (ui.Combo("##necro_arch", ref idx, snap.AvailableArchetypes))
+            var archetypeLabels = snap.AvailableArchetypes.Select(a => NecropolisText.T(a)).ToList();
+            if (ui.Combo("##necro_arch", ref idx, archetypeLabels))
             {
                 _selectedArchetypeIndex = idx;
                 RequestState(snap.AvailableArchetypes[idx]);
@@ -2250,7 +2360,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.BeginDisabled(!canCraft);
         ui.PushStyleColor(OverlayStyleColor.Button, PoeCraftBtn);
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeCraftBtnHover);
-        if (ui.Button("CRAFT ITEM##necro_craft_btn", -1f, 34f))
+        if (ui.Button(NecropolisText.T("CRAFT ITEM##necro_craft_btn"), -1f, 34f))
         {
             string? arch = snap.AvailableArchetypes.ElementAtOrDefault(_selectedArchetypeIndex);
             SendAction(new MorgueCraftMsg(arch), NecropolisProtocol.MsgExecuteCraft);
@@ -2268,7 +2378,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.BeginDisabled(!canEstimate);
         ui.PushStyleColor(OverlayStyleColor.Button, PoeEstimateBtn);
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeEstimateBtnHover);
-        if (ui.Button("Estimate Result##necro_estimate_btn", -1f, 24f))
+        if (ui.Button(NecropolisText.T("Estimate Result##necro_estimate_btn"), -1f, 24f))
         {
             _simInFlight = true;
             _simInFlightSinceTicks = Stopwatch.GetTimestamp();
@@ -2280,9 +2390,9 @@ public sealed class NecropolisClientMod : IClientMod
         ui.EndDisabled();
 
         if (snap.RewardTray.Count > 0)
-            ui.TextWrapped("Claim items from Reward Tray first!", OverlayColors.Warn);
+            ui.TextWrapped(NecropolisText.T("Claim items from Reward Tray first!"), OverlayColors.Warn);
         else if (snap.BuriedGraves.Count == 0)
-            ui.TextWrapped("Bury at least 1 coffin to preview & craft.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisText.T("Bury at least 1 coffin to preview & craft."), OverlayColors.Muted);
 
         ui.Separator();
 
@@ -2292,15 +2402,15 @@ public sealed class NecropolisClientMod : IClientMod
 
         ui.BeginChild("necro_preview_scroll", 0f, 0f, OverlayChildFlags.None);
 
-        ui.TextWrapped($"Target: {p.TargetCraftItemTypeName}", PoeGoldText);
-        ui.TextWrapped($"Final iLvl: {p.FinalItemLevel} (Avg Corpse Lv.{p.AverageCorpseLevel})", OverlayColors.Text);
+        ui.TextWrapped(NecropolisText.T($"Target: {p.TargetCraftItemTypeName}"), PoeGoldText);
+        ui.TextWrapped(NecropolisText.T($"Final iLvl: {p.FinalItemLevel} (Avg Corpse Lv.{p.AverageCorpseLevel})"), OverlayColors.Text);
 
         ui.TextWrapped(_cachedGlobalTierHintText, p.GlobalTierRating > 0 ? OverlayColors.Ok : OverlayColors.Muted);
 
-        ui.SeparatorText("Top-5 Probable Bases");
+        ui.SeparatorText(NecropolisText.T("Top-5 Probable Bases"));
         if (p.TopBases.Count == 0)
         {
-            ui.TextDisabled("No matching base types.");
+            ui.TextDisabled(NecropolisText.T("No matching base types."));
         }
         else
         {
@@ -2308,7 +2418,7 @@ public sealed class NecropolisClientMod : IClientMod
             foreach (var b in p.TopBases)
             {
                 float frac = Math.Clamp((float)(b.ProbabilityPct / 100.0), 0f, 1f);
-                ui.ProgressBar(frac, -1f, 18f, $"{b.Name} ({b.ProbabilityPct:0.#}%)");
+                ui.ProgressBar(frac, -1f, 18f, NecropolisText.T($"{b.Name} ({b.ProbabilityPct:0.#}%)"));
             }
             ui.PopStyleColor();
         }
@@ -2316,7 +2426,7 @@ public sealed class NecropolisClientMod : IClientMod
         // Active Craft Modifiers (only non-zero effects)
         if (_cachedActiveMods.Count > 0)
         {
-            ui.SeparatorText("Active Craft Modifiers");
+            ui.SeparatorText(NecropolisText.T("Active Craft Modifiers"));
             foreach (var line in _cachedActiveMods)
             {
                 if (line.TagWord is null)
@@ -2354,7 +2464,7 @@ public sealed class NecropolisClientMod : IClientMod
 
         if (_cachedActiveTagWeights.Count > 0)
         {
-            ui.SeparatorText("Tag Multipliers");
+            ui.SeparatorText(NecropolisText.T("Tag Multipliers"));
             foreach (var item in _cachedActiveTagWeights)
             {
                 DrawTagIcon(ui, $"pv_tag_{item.Tag}", item.Kind, item.TagPastelColor);
@@ -2387,18 +2497,18 @@ public sealed class NecropolisClientMod : IClientMod
 
         _cachedActiveMods.Clear();
         _cachedActiveTagWeights.Clear();
-        _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
+        _cachedGlobalTierHintText = NecropolisText.T("Tier Rating: +0 (all tiers possible)");
         if (msg.Preview is { } p)
         {
-            _cachedGlobalTierHintText = p.GlobalTierRating > 0
+            _cachedGlobalTierHintText = NecropolisText.T(p.GlobalTierRating > 0
                 ? $"Tier Rating: +{p.GlobalTierRating:0.#} ({p.GlobalTierCutHint ?? "removes low-tier mods"})"
-                : "Tier Rating: +0 (all tiers possible)";
+                : "Tier Rating: +0 (all tiers possible)");
             if (p.GlobalTierRating > 0)
                 _cachedActiveMods.Add(new ActiveModLine(
-                    $"+{p.GlobalTierRating:0.#} Global Tier Rating",
+                    NecropolisText.T($"+{p.GlobalTierRating:0.#} Global Tier Rating"),
                     null,
                     string.Empty,
-                    string.IsNullOrEmpty(p.GlobalTierCutHint) ? null : $" ({p.GlobalTierCutHint})",
+                    string.IsNullOrEmpty(p.GlobalTierCutHint) ? null : NecropolisText.T($" ({p.GlobalTierCutHint})"),
                     OverlayColors.Ok,
                     OverlayColors.Ok));
             foreach (var t in p.TagEffects.Where(t => t.TierRating > 0.01))
@@ -2406,55 +2516,55 @@ public sealed class NecropolisClientMod : IClientMod
                 uint tagCol = ResolvePastelTagColor(ResolveTagStyle(t.Tag).Kind);
                 _cachedActiveMods.Add(new ActiveModLine(
                     $"+{t.TierRating:0.#} ",
-                    TitleCase(t.Tag),
-                    " Tier Rating",
-                    string.IsNullOrEmpty(t.TierCutHint) ? null : $" ({t.TierCutHint})",
+                    NecropolisText.T(TitleCase(t.Tag)),
+                    NecropolisText.T(" Tier Rating"),
+                    string.IsNullOrEmpty(t.TierCutHint) ? null : NecropolisText.T($" ({t.TierCutHint})"),
                     OverlayColors.Ok,
                     tagCol));
             }
             if (p.ExplicitModDelta != 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.ExplicitModDelta:+#;-#;0} Explicit Modifiers", null, string.Empty, null, p.ExplicitModDelta > 0 ? OverlayColors.Ok : OverlayColors.Warn, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.ExplicitModDelta:+#;-#;0} Explicit Modifiers"), null, string.Empty, null, p.ExplicitModDelta > 0 ? OverlayColors.Ok : OverlayColors.Warn, OverlayColors.Ok));
             if (p.QualityBonus > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"+{p.QualityBonus}% Quality", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"+{p.QualityBonus}% Quality"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.FractureChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.FractureChancePct:0.#}% Chance to Fracture", null, string.Empty, null, PoeGoldText, PoeGoldText));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.FractureChancePct:0.#}% Chance to Fracture"), null, string.Empty, null, PoeGoldText, PoeGoldText));
             if (p.SplitChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.SplitChancePct:0.#}% Chance to Split", null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.SplitChancePct:0.#}% Chance to Split"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.MirrorChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.MirrorChancePct:0.#}% Chance to Mirror", null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.MirrorChancePct:0.#}% Chance to Mirror"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.AdditionalCopyChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.AdditionalCopyChancePct:0.#}% Additional Copy", null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.AdditionalCopyChancePct:0.#}% Additional Copy"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.UniqueCraftChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.UniqueCraftChancePct:0.#}% Unique Chance{(p.UniqueFamily is not null ? $" ({p.UniqueFamily})" : "")}", null, string.Empty, null, PoeGoldText, PoeGoldText));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.UniqueCraftChancePct:0.#}% Unique Chance{(p.UniqueFamily is not null ? $" ({p.UniqueFamily})" : "")}"), null, string.Empty, null, PoeGoldText, PoeGoldText));
             if (p.AddShaperOrElderInfluence)
-                _cachedActiveMods.Add(new ActiveModLine("Adds Shaper or Elder Influence", null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T("Adds Shaper or Elder Influence"), null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
             if (p.AddConquerorInfluence)
-                _cachedActiveMods.Add(new ActiveModLine("Adds Conqueror Influence", null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T("Adds Conqueror Influence"), null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
             if (p.CorruptItem)
-                _cachedActiveMods.Add(new ActiveModLine($"Corrupts Item ({p.CorruptedImplicitChancePct:0.#}% Implicit)", null, string.Empty, null, OverlayColors.Bad, OverlayColors.Bad));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Corrupts Item ({p.CorruptedImplicitChancePct:0.#}% Implicit)"), null, string.Empty, null, OverlayColors.Bad, OverlayColors.Bad));
             if (Math.Abs(p.PrefixWeightBonusPct) > 0.01)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.PrefixWeightBonusPct:+#;-#;0}% Prefix Weighting", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.PrefixWeightBonusPct:+#;-#;0}% Prefix Weighting"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (Math.Abs(p.SuffixWeightBonusPct) > 0.01)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.SuffixWeightBonusPct:+#;-#;0}% Suffix Weighting", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"{p.SuffixWeightBonusPct:+#;-#;0}% Suffix Weighting"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.ExplicitValueRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Explicit Values {p.ExplicitValueRerolls} Times (Keep Best)", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Reroll Explicit Values {p.ExplicitValueRerolls} Times (Keep Best)"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.BaseDefenceRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Base Defences {p.BaseDefenceRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Reroll Base Defences {p.BaseDefenceRerolls} Times"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.ImplicitRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Implicits {p.ImplicitRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Reroll Implicits {p.ImplicitRerolls} Times"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.SocketRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Sockets {p.SocketRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Reroll Sockets {p.SocketRerolls} Times"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.LinkRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Links {p.LinkRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Reroll Links {p.LinkRerolls} Times"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.MinLinkedSockets > 0)
             {
                 string linkLabel = p.MaxPossibleBaseSockets > 0 && p.MinLinkedSockets >= p.MaxPossibleBaseSockets
                     ? $"Minimum {p.MinLinkedSockets} Linked Sockets (Base Cap: {p.MaxPossibleBaseSockets})"
                     : $"Minimum {p.MinLinkedSockets} Linked Sockets";
-                _cachedActiveMods.Add(new ActiveModLine(linkLabel, null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T(linkLabel), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             }
             if (p.RollBaseHigherLevelCount > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Roll Base {p.RollBaseHigherLevelCount} Times for Highest Level", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisText.T($"Roll Base {p.RollBaseHigherLevelCount} Times for Highest Level"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.SpecialEffects is { Count: > 0 })
             {
                 foreach (string eff in p.SpecialEffects)
@@ -2470,14 +2580,14 @@ public sealed class NecropolisClientMod : IClientMod
                     : OverlayColors.Ok;
                 var parts = new List<string>();
                 if (Math.Abs(t.WeightBonusPct) > 0.01)
-                    parts.Add(t.WeightBonusPct >= 0 ? $"+{t.WeightBonusPct:0.#}% More" : $"{t.WeightBonusPct:0.#}% Scarcer");
+                    parts.Add(NecropolisText.T(t.WeightBonusPct >= 0 ? $"+{t.WeightBonusPct:0.#}% More" : $"{t.WeightBonusPct:0.#}% Scarcer"));
                 if (t.CondensingPct > 0.01)
-                    parts.Add($"{t.CondensingPct:0.#}% Scarcer Modifiers");
+                    parts.Add(NecropolisText.T($"{t.CondensingPct:0.#}% Scarcer Modifiers"));
                 var kind = ResolveTagStyle(t.Tag).Kind;
                 _cachedActiveTagWeights.Add(new ActiveTagWeightLine(
                     t.Tag,
                     kind,
-                    TitleCase(t.Tag),
+                    NecropolisText.T(TitleCase(t.Tag)),
                     $": {string.Join(" | ", parts)}",
                     col,
                     ResolvePastelTagColor(kind)));
@@ -2502,18 +2612,18 @@ public sealed class NecropolisClientMod : IClientMod
                 (pv.ExplicitModDelta != 0 || pv.FractureChancePct > 0 || pv.SplitChancePct > 0 ||
                  pv.AdditionalCopyChancePct > 0 || pv.MirrorChancePct > 0))
             {
-                var metaParts = new List<string>(5) { $"Avg mods: ~{sim.AvgExplicitMods:0.0}" };
-                if (pv.FractureChancePct > 0) metaParts.Add($"Fracture: {pv.FractureChancePct:0.#}%");
-                if (pv.SplitChancePct > 0) metaParts.Add($"Split: {pv.SplitChancePct:0.#}%");
-                if (pv.AdditionalCopyChancePct > 0) metaParts.Add($"Additional Item: {pv.AdditionalCopyChancePct:0.#}%");
-                if (pv.MirrorChancePct > 0) metaParts.Add($"Mirror: {pv.MirrorChancePct:0.#}%");
+                var metaParts = new List<string>(5) { NecropolisText.T($"Avg mods: ~{sim.AvgExplicitMods:0.0}") };
+                if (pv.FractureChancePct > 0) metaParts.Add(NecropolisText.T($"Fracture: {pv.FractureChancePct:0.#}%"));
+                if (pv.SplitChancePct > 0) metaParts.Add(NecropolisText.T($"Split: {pv.SplitChancePct:0.#}%"));
+                if (pv.AdditionalCopyChancePct > 0) metaParts.Add(NecropolisText.T($"Additional Item: {pv.AdditionalCopyChancePct:0.#}%"));
+                if (pv.MirrorChancePct > 0) metaParts.Add(NecropolisText.T($"Mirror: {pv.MirrorChancePct:0.#}%"));
                 _cachedSimMetaSummary = string.Join("  |  ", metaParts);
             }
 
             for (int i = 0; i < sim.TagOdds.Count; i++)
             {
                 var t = sim.TagOdds[i];
-                string tagTitle = TitleCase(t.Tag);
+                string tagTitle = NecropolisText.T(TitleCase(t.Tag));
                 uint tagCol = ResolvePastelTagColor(ResolveTagStyle(t.Tag).Kind);
                 double delta = t.Chance1PlusPct - t.BaselineChance1PlusPct;
                 bool isMoreLikely = delta >= 0.05 || (Math.Abs(delta) < 0.05 && t.Chance1PlusPct >= 20.0);
@@ -2527,14 +2637,14 @@ public sealed class NecropolisClientMod : IClientMod
                 var line = new SimOddsLine(
                     CanvasId: $"sim_row_{i}_{t.Tag}",
                     PctText: pct1,
-                    MidText: " chance for 1+ ",
+                    MidText: NecropolisText.T(" chance for 1+ "),
                     TagWord: tagTitle,
-                    TailText: " modifier",
+                    TailText: NecropolisText.T(" modifier"),
                     PctColor: pctCol,
                     TagColor: tagCol,
-                    Tooltip1Plus: $"1+ modifier: {pct1} (Base: {basePct1})",
-                    Tooltip2Plus: $"2+ modifiers: {FormatSimPct(t.Chance2PlusPct)}",
-                    Tooltip3Plus: $"3+ modifiers: {FormatSimPct(t.Chance3PlusPct)}");
+                    Tooltip1Plus: NecropolisText.T($"1+ modifier: {pct1} (Base: {basePct1})"),
+                    Tooltip2Plus: NecropolisText.T($"2+ modifiers: {FormatSimPct(t.Chance2PlusPct)}"),
+                    Tooltip3Plus: NecropolisText.T($"3+ modifiers: {FormatSimPct(t.Chance3PlusPct)}"));
 
                 if (isMoreLikely)
                     _cachedSimMoreLikely.Add(line);
@@ -2615,9 +2725,9 @@ public sealed class NecropolisClientMod : IClientMod
             var (tagChipBg, _, tagChipBorder) = ComputeChipColors(tagColor, active: true);
             uint typeCol = CorpseColor(c.CorpseType);
             CorpseKind corpseKind = ResolveCorpseKind(c.CorpseType);
-            string typeText = c.IsAdjacencyBuffer ? $"{c.CorpseType} [BUF]" : c.CorpseType;
+            string typeText = NecropolisText.T(c.IsAdjacencyBuffer ? $"{c.CorpseType} [BUF]" : c.CorpseType);
             string stackId = $"{c.CorpseLevel}|{c.CorpseType}|{c.ModId}|{c.ModText}";
-            string cleanMod = c.ModText.Replace('—', '-').Replace('–', '-');
+            string cleanMod = DisplayModText(c).Replace('—', '-').Replace('–', '-');
             var stack = new CachedCoffinStack
             {
                 Key = key,
@@ -2629,15 +2739,15 @@ public sealed class NecropolisClientMod : IClientMod
                 PastelTagColor = pastelTagColor,
                 TypeColor = typeCol,
                 SidebarCanvasId = $"sb_row_{stackId}",
-                SidebarLevelText = $"Lv.{c.CorpseLevel} ",
+                SidebarLevelText = NecropolisText.T($"Lv.{c.CorpseLevel} "),
                 SidebarTypeText = typeText,
                 SidebarModText = TruncateCellText(cleanMod, maxSidebarChars),
-                GridHeaderLeft = $"Lv.{c.CorpseLevel}",
+                GridHeaderLeft = NecropolisText.T($"Lv.{c.CorpseLevel}"),
                 GridCatText = typeText,
                 GridCellId = $"grid_stk_{stackId}",
                 GridTooltipId = $"grid_tt_{stackId}",
                 GridTruncatedSummary = TruncateCellText(cleanMod, maxModChars),
-                GridTagLabel = ResolveShortCardTag(c.ModId, c.ModText, tagKind),
+                GridTagLabel = NecropolisText.T(ResolveShortCardTag(c.ModId, c.ModText, tagKind)),
                 GridTagChipBg = tagChipBg,
                 GridTagChipBorder = tagChipBorder,
             };
@@ -2780,6 +2890,8 @@ public sealed class NecropolisClientMod : IClientMod
 
     static bool IsCorpseEffectMetaLine(string line) =>
         line.Contains("Corpse Effect", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("灵柩效果", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("工艺效果", StringComparison.OrdinalIgnoreCase) ||
         (line.Contains("Effect of", StringComparison.OrdinalIgnoreCase) &&
          (line.Contains("Corpse", StringComparison.OrdinalIgnoreCase) ||
           line.Contains("Row", StringComparison.OrdinalIgnoreCase) ||
@@ -2796,7 +2908,7 @@ public sealed class NecropolisClientMod : IClientMod
     {
         var (tagKind, tagColor) = ResolveTagStyle($"{item.ModId} {item.ModText}");
         var (chipBg, _, chipBorder) = ComputeChipColors(tagColor, active: true);
-        string tagLabel = tagKind.ToString();
+        string tagLabel = NecropolisText.T(tagKind.ToString());
         float tagChipW = MathF.Max(34f, ui.CalcTextSize(tagLabel).X + 12f);
 
         ui.BeginCanvas("drag_tt_chip", tagChipW, 17f, chipBg);
@@ -2808,36 +2920,36 @@ public sealed class NecropolisClientMod : IClientMod
         uint typeCol = CorpseColor(item.CorpseType);
         uint pastelTagCol = ResolvePastelTagColor(tagKind);
         uint brightGreen = OverlayColors.Rgba(90, 245, 115);
-        ui.TextColored(typeCol, $"Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})");
+        ui.TextColored(typeCol, NecropolisText.T($"Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})"));
 
         if (targetSlotId < 0)
         {
-            ui.TextDisabled("Drag onto an empty Grave #0..63 to bury");
-            ui.TextColored(pastelTagCol, item.ModText);
+            ui.TextDisabled(NecropolisText.T("Drag onto an empty Grave #0..63 to bury"));
+            ui.TextColored(pastelTagCol, DisplayModText(item));
             return;
         }
 
         if (buriedMap.ContainsKey(targetSlotId))
         {
-            ui.TextColored(OverlayColors.Bad, $"Grave #{targetSlotId} (Occupied)");
-            ui.TextColored(pastelTagCol, item.ModText);
+            ui.TextColored(OverlayColors.Bad, NecropolisText.T($"Grave #{targetSlotId} (Occupied)"));
+            ui.TextColored(pastelTagCol, DisplayModText(item));
             return;
         }
 
         var (mult, bonusPct) = ComputeLiveDropMultiplier(item, targetSlotId, buriedMap, adjacencyEffectMultiplier, sourcesScratch);
         bool isPureMeta = !IsEffectScalableByNeighborBonus(item.ModId) || IsCorpseEffectMetaLine(item.ModText);
         double effectiveMult = isPureMeta ? 1.0 : mult;
-        ui.TextColored(PoeGoldText, $"Target: Grave #{targetSlotId}");
+        ui.TextColored(PoeGoldText, NecropolisText.T($"Target: Grave #{targetSlotId}"));
         if (!isPureMeta && bonusPct > 0.01 && effectiveMult > 1.001)
         {
             ui.SameLine(0f, 8f);
             ui.TextColored(brightGreen, $"x{effectiveMult:0.##} (+{bonusPct:0.#}%)");
         }
 
-        DrawModTextWithGreenBonus(ui, item.ModText, effectiveMult, pastelTagCol);
+        DrawModTextWithGreenBonus(ui, DisplayModText(item), effectiveMult, pastelTagCol);
 
         if (!isPureMeta && sourcesScratch.Count > 0 && effectiveMult > 1.001)
-            ui.TextColored(OverlayColors.Rgba(125, 220, 140), $"Bonuses: {string.Join(", ", sourcesScratch)}");
+            ui.TextColored(OverlayColors.Rgba(125, 220, 140), NecropolisText.T($"Bonuses: {string.Join(", ", sourcesScratch)}"));
     }
 
     static (double Multiplier, double BonusPct) ComputeLiveDropMultiplier(
@@ -2862,14 +2974,14 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 double scaled = rowPct * adjMult;
                 bonusPct += scaled;
-                sources.Add($"+{scaled:0.#}% Row (#{g.SlotId})");
+                sources.Add(NecropolisText.T($"+{scaled:0.#}% Row (#{g.SlotId})"));
             }
             else if (gNode.X == targetNode.X && g.ModId.Contains("ColumnEffect", StringComparison.OrdinalIgnoreCase) &&
                      TryExtractFirstNumber(g.ModText, out double colPct, out _))
             {
                 double scaled = colPct * adjMult;
                 bonusPct += scaled;
-                sources.Add($"+{scaled:0.#}% Col (#{g.SlotId})");
+                sources.Add(NecropolisText.T($"+{scaled:0.#}% Col (#{g.SlotId})"));
             }
             else if (targetNode.AdjacentSlotIds.Contains(g.SlotId) &&
                      TryMatchAdjacentCorpseType(g.ModId, g.ModText, out string? adjType) &&
@@ -2878,7 +2990,7 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 double scaled = adjPct * adjMult;
                 bonusPct += scaled;
-                sources.Add($"+{scaled:0.#}% Adj {adjType} (#{g.SlotId})");
+                sources.Add(NecropolisText.T($"+{scaled:0.#}% Adj {adjType} (#{g.SlotId})"));
             }
         }
 
@@ -3074,28 +3186,28 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawEstimatedCraftPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(SimHeaderColor, "ESTIMATED CRAFT RESULT (SIMULATION)");
-        ui.TextWrapped("This is just a simulation of which modifier are likely to roll on craft.", LevelMutedGray);
+        ui.TextColored(SimHeaderColor, NecropolisText.T("ESTIMATED CRAFT RESULT (SIMULATION)"));
+        ui.TextWrapped(NecropolisText.T("This is just a simulation of which modifier are likely to roll on craft."), LevelMutedGray);
         bool hasResults = !_simInFlight && !_simStale && _cachedSimulation is not null;
         if (hasResults)
-            ui.TextWrapped("You can hover over the values to see all the chances of the tag.", LevelMutedGray);
+            ui.TextWrapped(NecropolisText.T("You can hover over the values to see all the chances of the tag."), LevelMutedGray);
         ui.Separator();
 
         if (_simInFlight)
         {
-            ui.TextColored(OverlayColors.Accent, "Calculating odds...");
+            ui.TextColored(OverlayColors.Accent, NecropolisText.T("Calculating odds..."));
             return;
         }
 
         if (_simStale)
         {
-            ui.TextWrapped("Grid changed - click \"Estimate Result\" to recalculate.", OverlayColors.Warn);
+            ui.TextWrapped(NecropolisText.T("Grid changed - click \"Estimate Result\" to recalculate."), OverlayColors.Warn);
             return;
         }
 
         if (_cachedSimulation is null)
         {
-            ui.TextWrapped("Click \"Estimate Result\" below Craft Item to simulate modifier odds.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisText.T("Click \"Estimate Result\" below Craft Item to simulate modifier odds."), OverlayColors.Muted);
             return;
         }
 
@@ -3108,7 +3220,7 @@ public sealed class NecropolisClientMod : IClientMod
 
         if (_cachedSimMoreLikely.Count == 0 && _cachedSimLessLikely.Count == 0)
         {
-            ui.TextWrapped("No boosted modifier tags on the grid.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisText.T("No boosted modifier tags on the grid."), OverlayColors.Muted);
         }
         else
         {
@@ -3118,7 +3230,7 @@ public sealed class NecropolisClientMod : IClientMod
 
             if (_cachedSimMoreLikely.Count > 0)
             {
-                ui.TextColored(SimMoreLikelyColor, "More Likely");
+                ui.TextColored(SimMoreLikelyColor, NecropolisText.T("More Likely"));
                 DrawSimOddsSection(ui, _cachedSimMoreLikely, rowW, rowH);
             }
 
@@ -3126,7 +3238,7 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 if (_cachedSimMoreLikely.Count > 0)
                     ui.Separator();
-                ui.TextColored(SimLessLikelyColor, "Less Likely");
+                ui.TextColored(SimLessLikelyColor, NecropolisText.T("Less Likely"));
                 DrawSimOddsSection(ui, _cachedSimLessLikely, rowW, rowH);
             }
         }
@@ -3174,17 +3286,17 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawRewardTrayPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(PoeGoldText, $"Reward Tray ({snap.RewardTray.Count})");
+        ui.TextColored(PoeGoldText, NecropolisText.T($"Reward Tray ({snap.RewardTray.Count})"));
         ui.SameLine();
         ui.BeginDisabled(snap.RewardTray.Count == 0);
-        if (ui.SmallButton("Claim All##necro_claim_all"))
+        if (ui.SmallButton(NecropolisText.T("Claim All##necro_claim_all")))
             SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
         ui.EndDisabled();
         ui.Separator();
 
         if (snap.RewardTray.Count == 0)
         {
-            ui.TextWrapped("Crafted items (including Split / Mirrored / Additional Copies) appear here.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisText.T("Crafted items (including Split / Mirrored / Additional Copies) appear here."), OverlayColors.Muted);
             return;
         }
 
@@ -3195,20 +3307,21 @@ public sealed class NecropolisClientMod : IClientMod
             string namePart = item.Name.Equals(item.BaseName, StringComparison.OrdinalIgnoreCase)
                 ? item.BaseName
                 : $"{item.Name} ({item.BaseName})";
-            string classPart = string.IsNullOrWhiteSpace(item.ItemClass) ? item.Rarity : $"{item.Rarity} {item.ItemClass}";
-            string flags = $"{(item.FracturedCount > 0 ? $" [Frac:{item.FracturedCount}]" : "")}{(item.Split ? " [Split]" : "")}{(item.Mirrored ? " [Mirrored]" : "")}{(item.Corrupted ? " [Corrupted]" : "")}";
+            string rarityText = NecropolisText.T(item.Rarity);
+            string classPart = string.IsNullOrWhiteSpace(item.ItemClass) ? rarityText : $"{rarityText} {item.ItemClass}";
+            string flags = $"{(item.FracturedCount > 0 ? NecropolisText.T($" [Frac:{item.FracturedCount}]") : "")}{(item.Split ? NecropolisText.T(" [Split]") : "")}{(item.Mirrored ? NecropolisText.T(" [Mirrored]") : "")}{(item.Corrupted ? NecropolisText.T(" [Corrupted]") : "")}";
 
-            if (ui.SmallButton($"Claim##claim_{item.Id}"))
+            if (ui.SmallButton(NecropolisText.T($"Claim##claim_{item.Id}")))
                 SendAction(new MorgueClaimMsg(item.Id), NecropolisProtocol.MsgClaimReward);
             ui.SameLine();
-            ui.TextWrapped($"{namePart} - {classPart} | iLvl {item.ItemLevel} | Quality {item.Quality}%{flags}", rCol);
+            ui.TextWrapped(NecropolisText.T($"{namePart} - {classPart} | iLvl {item.ItemLevel} | Quality {item.Quality}%{flags}"), rCol);
 
             if (item.Mods.Count > 0)
             {
                 ui.Indent(14f);
                 foreach (var mod in item.Mods)
                 {
-                    uint modCol = mod.Contains("[Fractured]", StringComparison.Ordinal)
+                    uint modCol = (mod.Contains("[Fractured]", StringComparison.Ordinal) || mod.Contains("[破裂]", StringComparison.Ordinal))
                         ? PoeGoldText
                         : (mod.StartsWith("[I]", StringComparison.Ordinal) ? OverlayColors.Accent : OverlayColors.Text);
                     ui.TextWrapped(mod, modCol);
@@ -3540,7 +3653,7 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             bool open = _showAutoDeleteFilterWindow;
-            if (!ui.BeginWindow("Coffin Auto-Delete Filter###necropolis_autodel_win", ref open))
+            if (!ui.BeginWindow(NecropolisText.T("Coffin Auto-Delete Filter###necropolis_autodel_win"), ref open))
             {
                 ui.EndWindow();
                 _showAutoDeleteFilterWindow = open;
@@ -3554,7 +3667,7 @@ public sealed class NecropolisClientMod : IClientMod
             var size = ui.GetWindowSize();
             _autoDeleteFilterRect = new WindowRect(pos.X, pos.Y, size.X, size.Y);
 
-            ui.TextWrapped("Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast).", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisText.T("Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast)."), OverlayColors.Muted);
             ui.Separator();
 
             // Minimum iLvl threshold (above all tag chips)
@@ -3562,7 +3675,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.TextColored(ilvlActive ? OverlayColors.Rgba(244, 152, 128) : OverlayColors.Muted, _cachedAutoDeleteMinLevelLabel);
             int minLvl = _autoDeleteMinLevelDraft;
             ui.SetNextItemWidth(270f);
-            bool sliderChanged = ui.SliderInt("##autodel_min_ilvl_slider", ref minLvl, 0, 100, minLvl > 1 ? "%d" : "Off");
+            bool sliderChanged = ui.SliderInt("##autodel_min_ilvl_slider", ref minLvl, 0, 100, minLvl > 1 ? "%d" : NecropolisText.T("Off"));
             ui.SameLine(0f, 8f);
             ui.SetNextItemWidth(110f);
             bool inputChanged = ui.InputInt("##autodel_min_ilvl_input", ref minLvl, 1);
@@ -3582,9 +3695,9 @@ public sealed class NecropolisClientMod : IClientMod
                 ScheduleAutoDeleteSync(0.15);
 
             ui.Separator();
-            ui.Text($"Active rules: {_autoDeleteRulesDraft.Count}");
+            ui.Text(NecropolisText.T($"Active rules: {_autoDeleteRulesDraft.Count}"));
             ui.SameLine();
-            if (ui.Button("Done##autodel_done", 90f, 28f))
+            if (ui.Button(NecropolisText.T("Done##autodel_done"), 90f, 28f))
             {
                 _showAutoDeleteFilterWindow = false;
                 FlushPendingAutoDeleteSync();
@@ -3605,9 +3718,9 @@ public sealed class NecropolisClientMod : IClientMod
         if (clamped == _autoDeleteMinLevelDraft && !string.IsNullOrEmpty(_cachedAutoDeleteMinLevelLabel))
             return;
         _autoDeleteMinLevelDraft = clamped;
-        _cachedAutoDeleteMinLevelLabel = clamped > 1
+        _cachedAutoDeleteMinLevelLabel = NecropolisText.T(clamped > 1
             ? $"Auto-delete below iLvl: {clamped} (keeps Lv.{clamped}+)"
-            : "Auto-delete below iLvl: Off (all levels kept)";
+            : "Auto-delete below iLvl: Off (all levels kept)");
     }
 
     void ScheduleAutoDeleteSync(double delaySec = 0.28)
@@ -3648,7 +3761,7 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             bool open = _showDeleteCoffinsWindow;
-            if (!ui.BeginWindow("Delete Coffins from Locker###necropolis_delete_win", ref open))
+            if (!ui.BeginWindow(NecropolisText.T("Delete Coffins from Locker###necropolis_delete_win"), ref open))
             {
                 ui.EndWindow();
                 _showDeleteCoffinsWindow = open;
@@ -3660,9 +3773,9 @@ public sealed class NecropolisClientMod : IClientMod
             var size = ui.GetWindowSize();
             _deleteWindowRect = new WindowRect(pos.X, pos.Y, size.X, size.Y);
 
-            ui.TextColored(OverlayColors.Rgba(242, 118, 128), "Permanent Deletion from Coffin Locker");
+            ui.TextColored(OverlayColors.Rgba(242, 118, 128), NecropolisText.T("Permanent Deletion from Coffin Locker"));
             ui.SameLine();
-            ui.Checkbox("Confirm before deleting##del_confirm", ref _confirmBeforeDelete);
+            ui.Checkbox(NecropolisText.T("Confirm before deleting##del_confirm"), ref _confirmBeforeDelete);
             ui.Separator();
 
             // Mode 1: Delete Selected
@@ -3670,7 +3783,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.BeginDisabled(selCount == 0);
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(122, 32, 38, 245));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(158, 42, 48, 255));
-            if (ui.Button($"Delete Selected ({selCount} coffins)##del_sel_btn", 230f, 30f))
+            if (ui.Button(NecropolisText.T($"Delete Selected ({selCount} coffins)##del_sel_btn"), 230f, 30f))
             {
                 SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins);
                 _selectedLockerIds.Clear();
@@ -3680,11 +3793,11 @@ public sealed class NecropolisClientMod : IClientMod
             ui.EndDisabled();
 
             ui.SameLine();
-            ui.TextDisabled(selCount == 0 ? "Select coffins in Locker first, or use Tags below." : "Deletes only checked/selected coffins.");
+            ui.TextDisabled(NecropolisText.T(selCount == 0 ? "Select coffins in Locker first, or use Tags below." : "Deletes only checked/selected coffins."));
             ui.Separator();
 
             // Mode 2: Delete by Tags / Sub-tags
-            ui.TextColored(PoeGoldText, "Delete by Tags / Sub-tags");
+            ui.TextColored(PoeGoldText, NecropolisText.T("Delete by Tags / Sub-tags"));
             if (DrawTagSubTagSelector(ui, "deltag", _deleteFilterRules, ref _deleteSearch, out _))
                 _deleteMatchCountDirty = true;
 
@@ -3706,12 +3819,12 @@ public sealed class NecropolisClientMod : IClientMod
 
             ui.Separator();
             ui.TextColored(matchCount > 0 ? OverlayColors.Warn : OverlayColors.Muted,
-                $"Matches {matchCount} coffin(s) in locker");
+                NecropolisText.T($"Matches {matchCount} coffin(s) in locker"));
             ui.SameLine();
             ui.BeginDisabled(matchCount == 0);
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(122, 32, 38, 245));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(158, 42, 48, 255));
-            if (ui.Button($"Delete Matching ({matchCount})##del_match_btn", 190f, 30f))
+            if (ui.Button(NecropolisText.T($"Delete Matching ({matchCount})##del_match_btn"), 190f, 30f))
             {
                 SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins);
                 _showDeleteCoffinsWindow = false;
@@ -3719,7 +3832,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PopStyleColor(2);
             ui.EndDisabled();
             ui.SameLine();
-            if (ui.Button("Cancel##del_cancel", 85f, 30f))
+            if (ui.Button(NecropolisText.T("Cancel##del_cancel"), 85f, 30f))
                 _showDeleteCoffinsWindow = false;
 
             ui.EndWindow();
@@ -3736,7 +3849,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(104, 28, 34, 245));
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(142, 38, 46, 255));
         ui.PushStyleColor(OverlayStyleColor.ButtonActive, OverlayColors.Rgba(168, 46, 54, 255));
-        if (ui.Button("Delete Coffins##tab_delete_coffins", width, 28f))
+        if (ui.Button(NecropolisText.T("Delete Coffins##tab_delete_coffins"), width, 28f))
         {
             if (!_confirmBeforeDelete && _selectedLockerIds.Count > 0)
             {
@@ -3762,9 +3875,9 @@ public sealed class NecropolisClientMod : IClientMod
         cleared = false;
 
         ui.SetNextItemWidth(260f);
-        ui.InputText($"##{prefix}_search", ref searchQuery, hint: "Filter tags / sub-tags...", maxLength: 64);
+        ui.InputText($"##{prefix}_search", ref searchQuery, hint: NecropolisText.T("Filter tags / sub-tags..."), maxLength: 64);
         ui.SameLine();
-        if (ui.Button($"Clear All ({selectedRules.Count})##{prefix}_clear", 130f, 26f))
+        if (ui.Button(NecropolisText.T($"Clear All ({selectedRules.Count})##{prefix}_clear"), 130f, 26f))
         {
             if (selectedRules.Count > 0)
             {
@@ -3782,7 +3895,9 @@ public sealed class NecropolisClientMod : IClientMod
         {
             bool groupMatches = string.IsNullOrEmpty(q)
                 || group.GroupName.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || group.Options.Any(o => o.Label.Contains(q, StringComparison.OrdinalIgnoreCase));
+                || NecropolisText.T(group.GroupName).Contains(q, StringComparison.OrdinalIgnoreCase)
+                || group.Options.Any(o => o.Label.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || NecropolisText.T(o.Label).Contains(q, StringComparison.OrdinalIgnoreCase));
             if (!groupMatches)
                 continue;
 
@@ -3792,9 +3907,9 @@ public sealed class NecropolisClientMod : IClientMod
             string groupKey = $"{prefix}_{group.GroupName}";
             bool isExpanded = !string.IsNullOrEmpty(q) || _expandedFilterGroups.Contains(groupKey);
             string arrow = isExpanded ? "v" : ">";
-            string header = activeInGroup > 0
+            string header = NecropolisText.T(activeInGroup > 0
                 ? $"[{arrow}] {group.GroupName} ({activeInGroup} active)###{prefix}_hdr_{group.GroupName}"
-                : $"[{arrow}] {group.GroupName}###{prefix}_hdr_{group.GroupName}";
+                : $"[{arrow}] {group.GroupName}###{prefix}_hdr_{group.GroupName}");
 
             ui.PushStyleColor(OverlayStyleColor.Button, isExpanded ? OverlayColors.Rgba(52, 42, 28, 240) : OverlayColors.Rgba(32, 28, 36, 230));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(70, 56, 36, 245));
@@ -3814,7 +3929,7 @@ public sealed class NecropolisClientMod : IClientMod
                 if (group.WholeTagKey is not null)
                 {
                     bool whole = selectedRules.Contains(group.WholeTagKey);
-                    if (ui.Checkbox($"All {group.GroupName} (Weight + Tier + Scarcer)##{prefix}_{group.WholeTagKey}", ref whole))
+                    if (ui.Checkbox(NecropolisText.T($"All {group.GroupName} (Weight + Tier + Scarcer)##{prefix}_{group.WholeTagKey}"), ref whole))
                     {
                         if (whole) selectedRules.Add(group.WholeTagKey);
                         else selectedRules.Remove(group.WholeTagKey);
@@ -3825,7 +3940,7 @@ public sealed class NecropolisClientMod : IClientMod
                 foreach (var opt in group.Options)
                 {
                     bool on = selectedRules.Contains(opt.RuleKey);
-                    if (ui.Checkbox($"{opt.Label}##{prefix}_{opt.RuleKey}", ref on))
+                    if (ui.Checkbox(NecropolisText.T($"{opt.Label}##{prefix}_{opt.RuleKey}"), ref on))
                     {
                         if (on) selectedRules.Add(opt.RuleKey);
                         else selectedRules.Remove(opt.RuleKey);

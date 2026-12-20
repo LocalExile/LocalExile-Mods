@@ -75,7 +75,8 @@ public sealed record CoffinToastMsg(
     string Tag,
     string SummaryText,
     bool IsDeleted = false,
-    int OwnedCount = 0);
+    int OwnedCount = 0,
+    string? SummaryTextZh = null);
 
 public sealed record MorgueLockerItemDto(
     long Id,
@@ -84,7 +85,8 @@ public sealed record MorgueLockerItemDto(
     string ModId,
     string ModText,
     string MonsterName,
-    bool IsAdjacencyBuffer);
+    bool IsAdjacencyBuffer,
+    string? ModTextZh = null);
 
 public sealed record MorgueGraveDto(
     int SlotId,
@@ -93,7 +95,8 @@ public sealed record MorgueGraveDto(
     string ModId,
     string ModText,
     string MonsterName,
-    double EffectMultiplier);
+    double EffectMultiplier,
+    string? ModTextZh = null);
 
 public sealed record MorgueBasePreviewDto(
     string Name,
@@ -182,4 +185,5 @@ public sealed record MorgueStateSyncMsg(
     IReadOnlyList<string>? AutoDeleteRules = null,
     double AdjacencyEffectMultiplier = 1.0,
     int AutoDeleteMinItemLevel = 0,
-    MorgueSimulationDto? Simulation = null);
+    MorgueSimulationDto? Simulation = null,
+    string Language = "en");

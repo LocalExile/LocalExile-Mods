@@ -1,0 +1,334 @@
+# necropolis (LECE client) — English<TAB>Simplified Chinese. {0}/{1?} are placeholders; see NecropolisText.cs.
+Necropolis	亡城
+All	全部
+Auto	自动
+Undead	亡灵
+Beast	野兽
+Demon	恶魔
+Construct	构造体
+Humanoid	人形生物
+Eldritch	邪魔
+Life	生命
+Mana	魔力
+Speed	速度
+Crit	暴击
+Fire	火焰
+Cold	冰霜
+Lightning	闪电
+Chaos	混沌
+Physical	物理
+Defence	防御
+Defences	防御
+Critical	暴击
+Caster	施法
+Attack	攻击
+Minion	召唤生物
+Elemental	元素
+Resistance	抗性
+Attribute	属性
+Gem	宝石
+More	更多
+Tier Rating	词缀等阶
+Scarcer	更稀有
+Mirror	镜像
+Fracture	破裂
+Split	分裂
+Copy	复制
+Unique	传奇
+Quality	品质
+Explicit	外延词缀
+Adjacent	相邻
+Base	基底
+Normal	普通
+Magic	魔法
+Rare	稀有
+Default	默认
+Stack	数量
+Lvl	等级
+Desc	降序
+Asc	升序
+collapse	折叠
+expand	展开
+deselect	取消选择
+select	选择
+Off	关闭
+removes low-tier mods	剔除低阶词缀
+v	v
+>	>
+None	无
+none	无
+Resist	抗性
+Adj	相邻
+Special	特殊
+Helmet	头盔
+Body Armour	胸甲
+Gloves	手套
+Boots	鞋子
+Shield	盾牌
+Belt	腰带
+Amulet	项链
+Ring	戒指
+Dagger	匕首
+Rune Dagger	符文匕首
+Bow	弓
+Quiver	箭袋
+One-Handed Mace	单手锤
+Sceptre	短杖
+Two-Handed Mace	双手锤
+One-Handed Axe	单手斧
+Two-Handed Axe	双手斧
+One-Handed Sword	单手剑
+Two-Handed Sword	双手剑
+Staff	长杖
+Warstaff	战杖
+Claw	爪
+Wand	法杖
+Talisman	魔符
+Necropolis Morgue & Coffin Locker	亡城灵殿与灵柩柜
+Locker: {0} coffin(s) | Buried: {1}/64 | Reward Tray: {2} item(s)	灵柩柜：{0} 具 | 已埋葬：{1}/64 | 奖励托盘：{2} 件
+Close Morgue Window	关闭灵殿窗口
+Open Craft Menu	打开制作菜单
+Open Coffin Locker	打开灵柩柜
+Refresh State	刷新状态
+Necropolis Morgue	亡城灵殿
+Coffin Locker, 64-grave Morgue map, live craft preview, and Reward Tray.	灵柩柜、64 格灵殿墓穴图、实时制作预览与奖励托盘。
+Necropolis - Coffin Locker & Morgue	亡城 - 灵柩柜与灵殿
+Left-Click to Open Morgue Craft	左键点击打开灵殿制作
+Right-Click to Remove icon	右键点击移除图标
+Locker: {0}	灵柩柜：{0}
+Buried: {0}/64	已埋葬：{0}/64
+Tray: {0}	奖励托盘：{0}
+Morgue Craft	灵殿制作
+Coffin Locker ({0})	灵柩柜（{0}）
+Deposit Coffins from Inv ({0})	存入背包中的灵柩（{0}）
+Take Selected to Inv ({0})	取回所选到背包（{0}）
+Clear Sel	清除选择
+Auto-Collect Coffins (Radius)	自动收集灵柩（范围）
+Toast (s)	提示时长（秒）
+Auto-Delete Filtered Coffins	自动删除被过滤的灵柩
+Coffin Auto-Delete Filter ({0})	灵柩自动删除过滤器（{0}）
+Coffin Auto-Delete Filter	灵柩自动删除过滤器
+Collect Inv	收取背包灵柩
+Take to Inv ({0})	取回背包（{0}）
+Search mod or monster...	搜索词缀或怪物……
+Less Tags	收起标签
+More Tags ({0})	更多标签（{0}）
+More Tags	更多标签
+Sort:	排序：
+Reset Filters	重置筛选
+Smart Auto-Layout	智能自动布局
+Clear All	全部清除
+LMB: Bury | RMB: Unbury	左键：埋葬 | 右键：取出
+Live Preview & Craft	实时预览与制作
+CRAFT ITEM	制作物品
+Estimate Result	估算结果
+Claim items from Reward Tray first!	请先领取奖励托盘中的物品！
+Bury at least 1 coffin to preview & craft.	埋葬至少 1 具灵柩以预览并制作。
+Top-5 Probable Bases	最可能的 5 种基底
+No matching base types.	没有匹配的基底类型。
+Active Craft Modifiers	当前制作词缀
+Tag Multipliers	标签倍率
+ESTIMATED CRAFT RESULT (SIMULATION)	预计制作结果（模拟）
+This is just a simulation of which modifier are likely to roll on craft.	这只是对制作时可能出现哪些词缀的模拟。
+You can hover over the values to see all the chances of the tag.	将鼠标悬停在数值上可查看各标签的全部几率。
+Calculating odds...	正在计算几率……
+Grid changed - click "Estimate Result" to recalculate.	布局已变化 - 点击“估算结果”重新计算。
+Click "Estimate Result" below Craft Item to simulate modifier odds.	点击制作物品下方的“估算结果”来模拟词缀几率。
+No boosted modifier tags on the grid.	布局中没有被加成的词缀标签。
+More Likely	更高几率
+Less Likely	更低几率
+Reward Tray ({0})	奖励托盘（{0}）
+Claim All	全部领取
+Crafted items (including Split / Mirrored / Additional Copies) appear here.	已制作的物品（包括分裂 / 镜像 / 额外复制）会显示在这里。
+Claim	领取
+Delete Coffins from Locker	从灵柩柜删除灵柩
+Permanent Deletion from Coffin Locker	从灵柩柜永久删除
+Confirm before deleting	删除前确认
+Delete Selected ({0} coffins)	删除所选（{0} 具灵柩）
+Select coffins in Locker first, or use Tags below.	请先在灵柩柜中选择灵柩，或使用下方的标签。
+Deletes only checked/selected coffins.	只删除已勾选/选中的灵柩。
+Delete by Tags / Sub-tags	按标签 / 子标签删除
+Matches {0} coffin(s) in locker	灵柩柜中匹配 {0} 具灵柩
+Delete Matching ({0})	删除匹配项（{0}）
+Cancel	取消
+Delete Coffins	删除灵柩
+Filter tags / sub-tags...	筛选标签 / 子标签……
+Clear All ({0})	全部清除（{0}）
+Done	完成
+Active rules: {0}	生效规则：{0}
+Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast).	选中的标签或子标签（以及低于最低物品等级的灵柩）会在拾取 / 自动收集时自动销毁（并显示深红色的 × 提示）。
+Auto-delete below iLvl: {0} (keeps Lv.{1}+)	自动删除低于物品等级的灵柩：{0}（保留 {1} 级及以上）
+Auto-delete below iLvl: Off (all levels kept)	自动删除低于物品等级的灵柩：关闭（保留所有等级）
+Locker is empty. Pick up Filled Coffins on maps or deposit from inventory.	灵柩柜是空的。可在地图中拾取满载之棺，或从背包存入。
+No coffins match the current filters.	没有灵柩符合当前筛选条件。
+Locker is empty. Collect coffins from inventory.	灵柩柜是空的。请从背包收集灵柩。
+×{0} Stack | Lv.{1} {2}	×{0} 具叠放 | 等级 {1} {2}
+×{0} Stack | Lv.{1} {2} (Selected: {3}/{0})	×{0} 具叠放 | 等级 {1} {2}（已选择：{3}/{0}）
+Selected: {0}/{1}. Click arrow to {2}, click card to {3} stack.	已选择：{0}/{1}。点击箭头{2}，点击卡片{3}整组。
+#{0} | Lv.{1} {2} ({3})	#{0} | 等级 {1} {2}（{3}）
+Selected - Left-Click to deselect.	已选择 - 左键点击取消选择。
+Left-Click to select for withdrawal.	左键点击选择以取出。
+Left-Click to select.	左键点击选择。
+×{0} ({1}/{2})	×{0}（{1}/{2}）
+Click to select/deselect entire stack (hold LMB over graves to paint), or drag onto a grave.	点击选择/取消选择整组（在墓穴上按住鼠标左键可连续埋葬），或拖到墓穴上埋葬。
+Click to select, or drag onto an empty grave slot to bury.	点击选择，或拖到空的墓穴槽位埋葬。
+{0} [BUF]	{0} [增益]
+Graveyard Map (14x7, {0}/64)	墓穴地图（14x7，{0}/64）
+Selected: {0} coffins (hold LMB to paint)	已选择：{0} 具灵柩（按住鼠标左键可连续埋葬）
+Selected: #{0} Lv.{1}	已选择：#{0} 等级 {1}
+Selected: {0}	已选择：{0}
+Grave #{0} ({1},{2}) - Lv.{3} {4}	#{0} 号墓穴（{1},{2}）- 等级 {3} {4}
+Monster: {0}	怪物：{0}
+Neighbor Effect Multiplier: N/A (Meta)	相邻效果倍率：不适用（元效果）
+Neighbor Effect Multiplier: x{0}	相邻效果倍率：x{0}
+Right-click to unbury back to Locker.	右键点击取回灵柩柜。
+Empty Grave #{0} ({1},{2})	空墓穴 #{0}（{1},{2}）
+Adjacent graves: {0}	相邻墓穴：{0}
+Left-click to bury selected (or first) coffin.	左键点击埋葬所选（或首具）灵柩。
+Target: {0}	目标：{0}
+Final iLvl: {0} (Avg Corpse Lv.{1})	最终物品等级：{0}（平均灵柩等级 {1}）
+{0} ({1}%)	{0}（{1}%）
+Tier Rating: +0 (all tiers possible)	词缀等阶：+0（所有等阶均可能出现）
+Tier Rating: +{0} ({1?})	词缀等阶：+{0}（{1}）
++{0} Global Tier Rating	全域词缀等阶 +{0}
+{0} Explicit Modifiers	外延词缀 {0}
+{0}% Quality	品质 {0}%
+{0}% Chance to Fracture	{0}% 破裂几率
+{0}% Chance to Split	{0}% 分裂几率
+{0}% Chance to Mirror	{0}% 镜像几率
+{0}% Additional Copy	{0}% 额外复制
+{0}% Unique Chance{1?}	{0}% 传奇几率{1}
+Adds Shaper or Elder Influence	添加塑界者或裂界者影响
+Adds Conqueror Influence	添加征服者影响
+Corrupts Item ({0}% Implicit)	腐化物品（{0}% 基底词缀）
+{0}% Prefix Weighting	前缀权重 {0}%
+{0}% Suffix Weighting	后缀权重 {0}%
+Reroll Explicit Values {0} Times (Keep Best)	重置外延词缀数值 {0} 次（保留最佳）
+Reroll Base Defences {0} Times	重置基底防御 {0} 次
+Reroll Implicits {0} Times	重置基底词缀 {0} 次
+Reroll Sockets {0} Times	重置插槽 {0} 次
+Reroll Links {0} Times	重置连接 {0} 次
+Minimum {0} Linked Sockets (Base Cap: {1})	最低连接插槽 {0}（基底上限：{1}）
+Minimum {0} Linked Sockets	最低连接插槽 {0}
+Roll Base {0} Times for Highest Level	重掷基底 {0} 次并取最高等级
+{0}% More	{0}% 更多
+{0}% Scarcer	{0}% 更稀有
+{0}% Scarcer Modifiers	{0}% 词缀更稀有
+Avg mods: ~{0}	平均词缀数：约 {0}
+Fracture: {0}%	破裂：{0}%
+Split: {0}%	分裂：{0}%
+Additional Item: {0}%	额外物品：{0}%
+Mirror: {0}%	镜像：{0}%
+chance for 1+	的几率获得至少 1 条
+modifier	词缀
+1+ modifier: {0} (Base: {1})	至少 1 条词缀：{0}（基础：{1}）
+2+ modifiers: {0}	至少 2 条词缀：{0}
+3+ modifiers: {0}	至少 3 条词缀：{0}
+[Frac:{0}]	[破裂:{0}]
+[Split]	[分裂]
+[Mirrored]	[已镜像]
+[Corrupted]	[已腐化]
+[Fractured]	[破裂]
+{0} - {1} | iLvl {2} | Quality {3}%{4?}	{0} - {1} | 物品等级 {2} | 品质 {3}%{4}
+({0})	（{0}）
+({0} active)	（{0} 项生效）
+[{0}] {1} ({2} active)	[{0}] {1}（{2} 项生效）
+[{0}] {1}	[{0}] {1}
+All {0} (Weight + Tier + Scarcer)	全部{0}（权重 + 等阶 + 更稀有）
+Lv.{0}	{0} 级
+(Owned: {0})	（拥有：{0}）
+Lv.{0} {1} ({2})	等级 {0} {1}（{2}）
+Bonuses: {0}	加成：{0}
++{0}% Row (#{1})	+{0}% 行（#{1}）
++{0}% Col (#{1})	+{0}% 列（#{1}）
++{0}% Adj {1} (#{2})	+{0}% 相邻{1}（#{2}）
+Grave #{0} (Occupied)	#{0} 号墓穴（已占用）
+Target: Grave #{0}	目标：#{0} 号墓穴
+Drag onto an empty Grave #0..63 to bury	拖到空的 0..63 号墓穴上埋葬
+Fire Weight (More)	火焰词缀权重（更多）
+Fire Tier Rating	火焰词缀等阶
+Fire Scarcer	火焰词缀更稀有
+Cold Weight (More)	冰霜词缀权重（更多）
+Cold Tier Rating	冰霜词缀等阶
+Cold Scarcer	冰霜词缀更稀有
+Lightning Weight (More)	闪电词缀权重（更多）
+Lightning Tier Rating	闪电词缀等阶
+Lightning Scarcer	闪电词缀更稀有
+Chaos Weight (More)	混沌词缀权重（更多）
+Chaos Tier Rating	混沌词缀等阶
+Chaos Scarcer	混沌词缀更稀有
+Physical Weight (More)	物理词缀权重（更多）
+Physical Tier Rating	物理词缀等阶
+Physical Scarcer	物理词缀更稀有
+Life Weight (More)	生命词缀权重（更多）
+Life Tier Rating	生命词缀等阶
+Life Scarcer	生命词缀更稀有
+Mana Weight (More)	魔力词缀权重（更多）
+Mana Tier Rating	魔力词缀等阶
+Mana Scarcer	魔力词缀更稀有
+Defences Weight (More)	防御词缀权重（更多）
+Defences Tier Rating	防御词缀等阶
+Defences Scarcer	防御词缀更稀有
+Speed Weight (More)	速度词缀权重（更多）
+Speed Tier Rating	速度词缀等阶
+Speed Scarcer	速度词缀更稀有
+Critical Weight (More)	暴击词缀权重（更多）
+Critical Tier Rating	暴击词缀等阶
+Critical Scarcer	暴击词缀更稀有
+Caster Weight (More)	施法词缀权重（更多）
+Caster Tier Rating	施法词缀等阶
+Caster Scarcer	施法词缀更稀有
+Attack Weight (More)	攻击词缀权重（更多）
+Attack Tier Rating	攻击词缀等阶
+Attack Scarcer	攻击词缀更稀有
+Gem Weight (More)	宝石词缀权重（更多）
+Gem Tier Rating	宝石词缀等阶
+Gem Scarcer	宝石词缀更稀有
+Attribute Weight (More)	属性词缀权重（更多）
+Attribute Tier Rating	属性词缀等阶
+Attribute Scarcer	属性词缀更稀有
+Resistance Weight (More)	抗性词缀权重（更多）
+Resistance Tier Rating	抗性词缀等阶
+Resistance Scarcer	抗性词缀更稀有
+Elemental Weight (More)	元素词缀权重（更多）
+Elemental Tier Rating	元素词缀等阶
+Elemental Scarcer	元素词缀更稀有
+Minion Weight (More)	召唤生物词缀权重（更多）
+Minion Scarcer	召唤生物词缀更稀有
+Prefix / Suffix & Global	前缀 / 后缀与全域
+Global Modifier Tier Rating	全域词缀等阶
+Prefix Weighting	前缀权重
+Suffix Weighting	后缀权重
++/- Explicit Modifiers	外延词缀数量 +/-
++1 Item Level	物品等级 +1
+Quality Bonus	品质加成
+Exclusive / Haunted Mods	专属 / 纠缠词缀
+Replace With Random Mod	用随机词缀替换
+Rerolls	重掷
+Reroll Explicit Values (Keep Best)	重置外延词缀数值（保留最佳）
+Reroll Base Defences	重置基底防御
+Reroll Implicits	重置基底词缀
+Roll Base Higher Level	重掷更高等级基底
+Sockets & Links	插槽与连接
+Reroll Sockets	重置插槽
+Reroll Links	重置连接
+Minimum Linked Sockets	最低连接插槽
+Special Outcomes	特殊结果
+Additional Copy	额外复制
+Corrupt	腐化
+Shaper / Elder / Conqueror Influence	塑界者 / 裂界者 / 征服者影响
+Perandus	普兰德斯
+Veruso	维鲁索
+Phrecia	费西亚
+Nevalius	涅瓦里乌斯
+Grattus	格拉图斯
+Special Bases & Requirements	特殊基底与需求
+Special Rings (Breach / Bone / Matching)	特殊戒指（裂隙 / 骨环 / 同名）
+Special Armour (Grasping / Ritual / Ward)	特殊护甲（扼杀 / 仪式 / 结界）
+Special Weapons (Minion Wand / Heist)	特殊武器（召唤法杖 / 夺宝奇兵）
+Stygian Vise / Talisman / Sell Price	深渊腰带 / 魔符 / 商人售价
+Attribute Requirements (Str / Dex / Int)	属性需求（力量 / 敏捷 / 智慧）
+Adjacency & Meta	相邻与元效果
+Row / Column Effect	行 / 列效果
+Adjacent Corpse Effect	相邻灵柩效果
+Corpses Not Consumed	灵柩不被消耗

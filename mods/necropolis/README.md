@@ -47,6 +47,17 @@ Waypoint sets the server defaults. The in-game auto-collect and toast duration c
 
 The mod locker is separate from the game’s native locker. Move native coffins into your inventory before depositing them in the mod locker.
 
+## Language
+
+The `language` setting picks the mod's display and reply language:
+
+- `zh-CN` (default) — Simplified Chinese: server chat replies, toasts, reward-tray item names and crafting-modifier wording, the bilingual setting labels above, and every window, tooltip and notification drawn by the LECE client plugin.
+- `en` — the original English wording, unchanged.
+
+The server sends the chosen language with every Morgue state; the LECE client plugin switches its wording and loads the game's own Chinese font (`Art/2DArt/Fonts/hkyt.ttf`) when Chinese is active. LECE stays optional: without the client plugin the chat and command replies still follow the setting, while the 2D UI does not open. Monster variety identifiers shown in a few tooltips remain game ids.
+
+All Chinese wording ships inside the mod itself: the server composition table is embedded in `necropolis.dll`, the client table in `necropolis.Client.dll`, and the Chinese stat-description, affix-name, base-name and item-class memory is compiled into the server assembly. No file from a localization workspace or another mod is read at runtime. See [docs/LOCALIZATION.md](docs/LOCALIZATION.md) for the layers, sources and fallback rules.
+
 ## Installation
 
 > **Server restart required:** Because this mod ships world database migrations in `sql/updates/world/`, **installing, enabling, or disabling `necropolis` requires a server restart** so the database updater runs cleanly at startup.

@@ -80,13 +80,13 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         mod.Lifetime.Own(GameEvents.NpcOptionPicked.Add(id, OnNpcOptionPickedAsync));
         mod.Lifetime.Own(GameEvents.NpcOption.Add(id, OnNpcOptionAsync));
         mod.Lifetime.Own(GameEvents.Command(id, "necro_morgue",
-            "/necro_morgue [claim] — open the Morgue or claim crafted rewards",
+            NecropolisText.T("/necro_morgue [claim] — open the Morgue or claim crafted rewards"),
             async (player, args) =>
             {
                 if (args is [var action] && action.Equals("claim", StringComparison.OrdinalIgnoreCase))
                 {
                     var (claimed, remaining) = await _service.ClaimAllRewardsAsync(player);
-                    await Program.PlayerOf(player).Tell($"Claimed {claimed} reward(s), {remaining} remaining.");
+                    await Program.PlayerOf(player).Tell(NecropolisText.T($"Claimed {claimed} reward(s), {remaining} remaining."));
                     await PushMorgueStateAsync(player);
                 }
                 else await SendMorgueOverviewAsync(player);
@@ -196,7 +196,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
                 try
                 {
                     if (await world.SpawnHideoutStation(HideoutSlot.Small4, NecropolisLockerHideoutType,
-                        "necropolis-locker", "Necropolis Locker") is uint station)
+                        "necropolis-locker", NecropolisText.T("Necropolis Locker")) is uint station)
                         TrackSpawn(player, station);
                 }
                 finally { Program.ViewOf.Value = previous; }
@@ -284,7 +284,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         if (isStash)
         {
             var coffins = _service.GetLockerCoffins(player);
-            await Program.PlayerOf(player).Tell($"[Open Coffin Stash] Locker has {coffins.Count} coffin(s). Connect LECE client UI to manage your Coffin Locker.");
+            await Program.PlayerOf(player).Tell(NecropolisText.T($"[Open Coffin Stash] Locker has {coffins.Count} coffin(s). Connect LECE client UI to manage your Coffin Locker."));
         }
         else
         {
@@ -332,17 +332,20 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         var graves = _service.GetGraves(player);
         var tray = _service.GetRewardTray(player);
 
-        await mp.Tell($"[Necropolis Morgue] Locker: {locker.Count} coffin(s) | Buried: {graves.Count}/64 | Reward Tray: {tray.Count} item(s)");
+        await mp.Tell(NecropolisText.T($"[Necropolis Morgue] Locker: {locker.Count} coffin(s) | Buried: {graves.Count}/64 | Reward Tray: {tray.Count} item(s)"));
         if (graves.Count > 0)
         {
             var (summary, topBases) = _service.ComputePreview(player);
             if (summary is not null)
             {
-                string topBase = topBases.Count > 0 ? $"{topBases[0].BaseType.Name} ({topBases[0].ProbabilityPct:0.#}%)" : "none";
-                await mp.Tell($"  Preview: iLvl {summary.FinalItemLevel}, {summary.TargetCraftItemTypeName}, Top Base: {topBase}");
+                string topBase = topBases.Count > 0
+                    ? $"{NecropolisZh.BaseName(topBases[0].BaseType, topBases[0].BaseType.Name)} ({topBases[0].ProbabilityPct:0.#}%)"
+                    : NecropolisText.T("none");
+                string archName = NecropolisText.On ? NecropolisZh.ArchetypeName(summary.TargetCraftItemTypeName) : summary.TargetCraftItemTypeName;
+                await mp.Tell(NecropolisText.T($"  Preview: iLvl {summary.FinalItemLevel}, {archName}, Top Base: {topBase}"));
             }
         }
-        await mp.Tell("  Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in your Hideout.");
+        await mp.Tell(NecropolisText.T("  Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in your Hideout."));
     }
 
     // -------------------------------------------------------------------------
@@ -365,12 +368,12 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         var locker = _service.GetLockerCoffins(player);
         var tray = _service.GetRewardTray(player);
 
-        await mp.Tell($"=== Necropolis Morgue (14x7, {graves.Count}/64 buried | Locker: {locker.Count} | Tray: {tray.Count}) ===");
-        if (tray.Count > 0) await mp.Tell("Use /necro_morgue claim to collect your crafted rewards.");
+        await mp.Tell(NecropolisText.T($"=== Necropolis Morgue (14x7, {graves.Count}/64 buried | Locker: {locker.Count} | Tray: {tray.Count}) ==="));
+        if (tray.Count > 0) await mp.Tell(NecropolisText.T("Use /necro_morgue claim to collect your crafted rewards."));
         for (int y = 0; y < NecropolisGraveyardGraph.GridHeight; y++)
         {
             var sb = new StringBuilder();
-            sb.Append($"R{y}: ");
+            sb.Append(NecropolisText.T($"R{y}: "));
             for (int x = 0; x < NecropolisGraveyardGraph.GridWidth; x++)
             {
                 if (NecropolisGraveyardGraph.TryGetSlotAt(x, y, out int slotId))
@@ -389,30 +392,31 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         if (summary is not null)
             await SendDetailedPreviewAsync(player, summary, topBases);
         else
-            await mp.Tell("LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Hideout widget.");
+            await mp.Tell(NecropolisText.T("LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Hideout widget."));
     }
 
     static async Task SendDetailedPreviewAsync(Player player, CraftSummary s, IReadOnlyList<BasePreviewEntry> topBases)
     {
         var mp = Program.PlayerOf(player);
         string topText = topBases.Count > 0
-            ? string.Join(", ", topBases.Select(b => $"{b.BaseType.Name} ({b.ProbabilityPct:0.#}%)"))
-            : "none";
+            ? string.Join(", ", topBases.Select(b => $"{NecropolisZh.BaseName(b.BaseType, b.BaseType.Name)} ({b.ProbabilityPct:0.#}%)"))
+            : NecropolisText.T("none");
+        string archName = NecropolisText.On ? NecropolisZh.ArchetypeName(s.TargetCraftItemTypeName) : s.TargetCraftItemTypeName;
 
-        await mp.Tell($"--- Craft Preview ({s.CorpseCount} coffins, Avg Lv.{s.AverageCorpseLevel} -> iLvl {s.FinalItemLevel}, Type: {s.TargetCraftItemTypeName}) ---");
-        await mp.Tell($"  Top-5 Bases: {topText}");
+        await mp.Tell(NecropolisText.T($"--- Craft Preview ({s.CorpseCount} coffins, Avg Lv.{s.AverageCorpseLevel} -> iLvl {s.FinalItemLevel}, Type: {archName}) ---"));
+        await mp.Tell(NecropolisText.T($"  Top-5 Bases: {topText}"));
 
         var tagEffects = s.TagWeightBonusPct
             .Where(kv => Math.Abs(kv.Value) > 0.01)
             .OrderByDescending(kv => Math.Abs(kv.Value))
             .Take(8)
-            .Select(kv => $"{kv.Key}: {(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
+            .Select(kv => $"{(NecropolisText.On ? NecropolisZh.TagNameForShortTag(kv.Key) : kv.Key)}: {(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
         string tagsStr = string.Join(", ", tagEffects);
         if (!string.IsNullOrEmpty(tagsStr))
-            await mp.Tell($"  Tag Weights: {tagsStr}");
+            await mp.Tell(NecropolisText.T($"  Tag Weights: {tagsStr}"));
 
-        await mp.Tell(
+        await mp.Tell(NecropolisText.T(
             $"  TierRating: +{s.GlobalTierRating:0.#} | ExplicitDelta: {s.ExplicitModDelta:+#;-#;0} | Q: +{s.QualityBonus}% | " +
-            $"Frac: {s.FractureChancePct:0.#}% | Split: {s.SplitChancePct:0.#}% | Mirror: {s.MirrorChancePct:0.#}% | Copy: {s.AdditionalCopyChancePct:0.#}%");
+            $"Frac: {s.FractureChancePct:0.#}% | Split: {s.SplitChancePct:0.#}% | Mirror: {s.MirrorChancePct:0.#}% | Copy: {s.AdditionalCopyChancePct:0.#}%"));
     }
 }

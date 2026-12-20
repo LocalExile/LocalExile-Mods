@@ -1,0 +1,104 @@
+# necropolis (server) — English<TAB>Simplified Chinese. {0}/{1?} are placeholders; see NecropolisText.cs.
+ON	开启
+OFF	关闭
+none	无
+Auto	自动
+Item	物品
+Corpse	尸体
+Beast	野兽
+Undead	亡灵
+Demon	恶魔
+Construct	构造体
+Humanoid	人形生物
+Eldritch	邪魔
+(inventory full)	（背包已满）
+({0} corpse(s) preserved)	（保留了 {0} 具灵柩）
+{0} ({1}%)	{0}（{1}%）
+/necro_morgue [claim] — open the Morgue or claim crafted rewards	/necro_morgue [claim] — 打开灵殿或领取已制作的奖励
+Claimed {0} reward(s), {1} remaining.	已领取 {0} 件奖励，剩余 {1} 件。
+Necropolis Locker	亡城灵柩柜
+[Open Coffin Stash] Locker has {0} coffin(s). Connect LECE client UI to manage your Coffin Locker.	[打开灵柩柜] 灵柩柜中有 {0} 具灵柩。请连接 LECE 客户端界面以管理你的灵柩柜。
+[Necropolis Morgue] Locker: {0} coffin(s) | Buried: {1}/64 | Reward Tray: {2} item(s)	[亡城灵殿] 灵柩柜：{0} 具 | 已埋葬：{1}/64 | 奖励托盘：{2} 件
+Preview: iLvl {0}, {1}, Top Base: {2}	预览：物品等级 {0}，{1}，最优基底：{2}
+Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in your Hideout.	打开灵殿与灵柩柜：输入 /necro_morgue，或点击藏身处中的亡城灵柩柜。
+=== Necropolis Morgue (14x7, {0}/64 buried | Locker: {1} | Tray: {2}) ===	=== 亡城灵殿（14x7，已埋葬 {0}/64 | 灵柩柜：{1} | 奖励托盘：{2}）===
+Use /necro_morgue claim to collect your crafted rewards.	使用 /necro_morgue claim 领取已制作的奖励。
+R{0}:	第{0}行：
+LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Hideout widget.	交互式 2D 灵殿制作需要 LECE 客户端界面。请启用 LECE 并使用 /necro_morgue 或藏身处的灵柩图标。
+--- Craft Preview ({0} coffins, Avg Lv.{1} -> iLvl {2}, Type: {3}) ---	--- 制作预览（{0} 具灵柩，平均等级 {1} -> 物品等级 {2}，类型：{3}）---
+Top-5 Bases: {0}	前 5 种可能基底：{0}
+Tag Weights: {0}	标签权重：{0}
+TierRating: +{0} | ExplicitDelta: {1} | Q: +{2}% | Frac: {3}% | Split: {4}% | Mirror: {5}% | Copy: {6}%	词缀等阶：+{0} | 外延词缀变化：{1} | 品质：+{2}% | 破裂：{3}% | 分裂：{4}% | 镜像：{5}% | 复制：{6}%
+Auto-collected {0} Filled Coffin(s) into Necropolis Locker.	已自动收集 {0} 具满载之棺至亡城灵柩柜。
+Invalid crafting item type.	无效的工艺物品类型。
+Deposited {0} Filled Coffin(s) into Locker (total: {1}).	已将 {0} 具满载之棺存入灵柩柜（共 {1} 具）。
+No Filled Coffins found in inventory.	背包中没有满载之棺。
+Invalid coffin selection for withdraw.	取出所选的灵柩无效。
+Invalid coffin id.	无效的灵柩编号。
+Withdrew {0} coffin(s) to inventory{1?}.	已将 {0} 具灵柩取回背包{1}。
+Inventory is full!	背包已满！
+No coffin to withdraw.	没有可取出的灵柩。
+Auto-Collect Coffins (Radius): {0}	自动收集灵柩（范围）：{0}
+Invalid toast duration (expected 0..10s).	无效的提示持续时间（应为 0..10 秒）。
+Invalid auto-delete filter payload.	无效的自动删除过滤器数据。
+Invalid coffin id list.	无效的灵柩编号列表。
+Invalid delete filter rules.	无效的删除过滤规则。
+Deleted {0} coffin(s) from Coffin Locker.	已从灵柩柜删除 {0} 具灵柩。
+Invalid grave slot {0}.	无效的墓穴槽位 {0}。
+Invalid coffin id {0}.	无效的灵柩编号 {0}。
+Returned {0} coffin(s) from Morgue back to Locker.	已将 {0} 具灵柩从灵殿放回灵柩柜。
+Returned coffin from slot #{0} to Locker.	已将 #{0} 号墓穴的灵柩放回灵柩柜。
+Grave slot #{0} is empty.	#{0} 号墓穴是空的。
+Invalid auto-bury count {0}.	无效的自动埋葬数量 {0}。
+Smart Auto-Layout placed {0} coffin(s) into cluster centers.	智能自动布局已将 {0} 具灵柩放入墓群中心。
+No coffins or empty graves available for Smart Auto-Layout.	没有可用于智能自动布局的灵柩或空墓穴。
+Crafted {0} item(s) into Reward Tray!{1?}	已制作 {0} 件物品并放入奖励托盘！{1}
+Craft failed.	制作失败。
+Invalid reward item id.	无效的奖励物品编号。
+Claimed {0} item(s) to inventory ({1} remaining).	已领取 {0} 件物品到背包（剩余 {1} 件）。
+Item claimed into inventory.	物品已领取到背包。
+Unable to claim item.	无法领取物品。
+LECE client UI is not ready. Connect LECE to manage your Coffin Locker.	LECE 客户端界面尚未就绪。请连接 LECE 以管理你的灵柩柜。
+Invalid grave, coffin or account.	墓穴、灵柩或账号无效。
+Grave slot #{0} is already occupied.	#{0} 号墓穴已被占用。
+Morgue session ended.	灵殿会话已结束。
+No matching Filled Coffin in the locker.	灵柩柜中没有匹配的满载之棺。
+Coffin no longer available.	该灵柩已不可用。
+Buried Lv.{0} {1} ({2}) in slot #{3}.	已埋葬 Lv.{0} {1}（{2}）到 #{3} 号墓穴。
+Unable to verify account ownership for Morgue.	无法验证该灵殿的账号归属。
+Cannot execute craft while dead.	死亡状态下无法制作。
+Claim the existing rewards before crafting again.	请先领取现有奖励，再重新制作。
+No coffins are buried in the Morgue.	灵殿中没有埋葬任何灵柩。
+That item is no longer in your Reward Tray.	该物品已不在你的奖励托盘中。
+Inventory is full! Make room and try again.	背包已满！请腾出空间后重试。
+Reward unavailable or inventory full.	奖励不可用或背包已满。
+Coffin changed during collection.	收集时灵柩发生了变化。
+Unreadable coffin in grave {0}.	无法读取 {0} 号墓穴中的灵柩。
+Inconsistent grave transfer.	墓穴转移前后不一致。
+At least one coffin must be buried in the graveyard.	墓地中至少需要埋葬一具灵柩。
+Grave SlotId must be 0..63.	墓穴的 SlotId 必须为 0..63。
+No eligible base items found for archetype '{0}' at iLvl {1}.	物品等级 {1} 时找不到适合“{0}”的基底物品。
+Helmet	头盔
+Body Armour	胸甲
+Gloves	手套
+Boots	鞋子
+Shield	盾牌
+Belt	腰带
+Amulet	项链
+Ring	戒指
+Dagger	匕首
+Rune Dagger	符文匕首
+Bow	弓
+Quiver	箭袋
+One-Handed Mace	单手锤
+Sceptre	短杖
+Two-Handed Mace	双手锤
+One-Handed Axe	单手斧
+Two-Handed Axe	双手斧
+One-Handed Sword	单手剑
+Two-Handed Sword	双手剑
+Staff	长杖
+Warstaff	战杖
+Claw	爪
+Wand	法杖
+Talisman	魔符

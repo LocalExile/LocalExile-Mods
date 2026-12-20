@@ -19,6 +19,8 @@ public sealed class NecropolisMod : IMod, IDisposable
         _context = mod;
         string id = mod.Manifest.Id;
         _settings = NecropolisSettings.Clamp(mod.Settings<NecropolisSettings>());
+        NecropolisText.Log = msg => mod.Log(msg);
+        NecropolisText.Set(_settings.language);
 
         if (!Item.CanSerialize([Item.NecropolisCorpseContentKey]))
             mod.Log("Native NecropolisCorpse support unavailable. Filled Coffin drops will be skipped.");
@@ -42,7 +44,7 @@ public sealed class NecropolisMod : IMod, IDisposable
             {
                 int moved = await _morgueService.CollectCoffinsFromInventoryAsync(player);
                 if (moved > 0)
-                    await Program.PlayerOf(player).Tell($"Auto-collected {moved} Filled Coffin(s) into Necropolis Locker.");
+                    await Program.PlayerOf(player).Tell(NecropolisText.T($"Auto-collected {moved} Filled Coffin(s) into Necropolis Locker."));
             }
         }));
 
