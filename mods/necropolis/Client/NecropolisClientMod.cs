@@ -129,13 +129,15 @@ public sealed class NecropolisClientMod : IClientMod
     const float HudQuickButtonWidth = 166f;
     const float HudQuickButtonHeight = 36f;
     const float HudQuickButtonGap = 8f;
-    // Centre of the buttons as a fraction of the HUD rect: the red target box above the Shop button
-    // in the user's 1.2.1 screenshot (calibrated against the current button's rendered position).
-    const float HudQuickCentreX = 0.8335f;
-    const float HudQuickCentreY = 0.8685f;
+    // Centre of the buttons as a fraction of the HUD rect: the red target box between the life orb
+    // and the clock / pickup bar at the bottom-left of the HUD (calibrated from the user's screenshot).
+    const float HudQuickCentreX = 0.1607f;
+    const float HudQuickCentreY = 0.8541f;
     const string HudQuickTextColour = "rgb( 253, 192, 118 )";
     IUiWindow? _hudOpenWindow;
     IUiWindow? _hudClaimWindow;
+    IUiControl? _hudOpenFrame;
+    IUiControl? _hudClaimFrame;
     IButton? _hudOpenButton;
     IButton? _hudClaimButton;
     ILabel? _hudOpenLabel;
@@ -152,6 +154,9 @@ public sealed class NecropolisClientMod : IClientMod
     bool _hudLayoutClaimVisible;
     float _hudLayoutWidth = -1f;
     float _hudLayoutHeight = -1f;
+    bool _hudTopmostWarned;
+    long _hudOpenClickTicks;
+    long _hudClaimClickTicks;
 
     readonly object _stateLock = new();
     MorgueStateSyncMsg _state = new([], [], null, [], "Auto", ["Auto"]);
@@ -666,7 +671,7 @@ public sealed class NecropolisClientMod : IClientMod
             CloseHudQuickButtons();
         _hudNativeHandle = hud.NativeHandle;
 
-        if (_hudOpenWindow is not { IsOpen: true } || _hudClaimWindow is not { IsOpen: true })
+        if (_hudOpenFrame is null || _hudClaimFrame is null)
         {
             CloseHudQuickButtons();
             _hudNativeHandle = hud.NativeHandle;
@@ -701,9 +706,9 @@ public sealed class NecropolisClientMod : IClientMod
 
         try
         {
-            if (_hudOpenWindow is { Visible: false }) _hudOpenWindow.Visible = true;
-            if (_hudClaimWindow is not null && _hudClaimWindow.Visible != claimVisible)
-                _hudClaimWindow.Visible = claimVisible;
+            if (_hudOpenFrame is not null && !_hudOpenFrame.Visible) _hudOpenFrame.Visible = true;
+            if (_hudClaimFrame is not null && _hudClaimFrame.Visible != claimVisible)
+                _hudClaimFrame.Visible = claimVisible;
         }
         catch (Exception e)
         {
@@ -711,12 +716,53 @@ public sealed class NecropolisClientMod : IClientMod
             CloseHudQuickButtons();
             _hudUiRetryDelay = 2f;
         }
+        EnsureHudQuickButtonsTopmost();
+    }
+
+    // CreateWindowInto appends below existing HUD children and native panels/bars can be added
+    // later. Re-append the two frames as the last children so they stay visible above the HUD.
+    void EnsureHudQuickButtonsTopmost()
+    {
+        if (_hudOpenFrame is null || !_hudOpenFrame.Visible) return;
+        try
+        {
+            IUiControl? openFrame = _hudOpenFrame;
+            IUiControl? claimFrame = _hudClaimFrame is { Visible: true } ? _hudClaimFrame : null;
+            IUiControl? parent = openFrame.Parent;
+            if (parent is null) return;
+            var siblings = parent.GetChildren();
+            int n = siblings.Count;
+            bool onTop = n > 0 && (claimFrame is not null
+                ? (siblings[n - 1].NativeHandle == claimFrame.NativeHandle
+                    && (n < 2 || siblings[n - 2].NativeHandle == openFrame.NativeHandle))
+                : siblings[n - 1].NativeHandle == openFrame.NativeHandle);
+            if (onTop) return;
+            parent.RemoveChild(openFrame);
+            parent.AddChild(openFrame, -1);
+            if (claimFrame is not null)
+            {
+                IUiControl? claimParent = claimFrame.Parent;
+                if (claimParent is not null)
+                {
+                    claimParent.RemoveChild(claimFrame);
+                    claimParent.AddChild(claimFrame, -1);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            if (!_hudTopmostWarned && _ctx is { } ctx)
+            {
+                _hudTopmostWarned = true;
+                ctx.Logger.Warn($"necropolis: HUD quick button topmost reorder failed: {e.Message}");
+            }
+        }
     }
 
     void HideHudQuickButtons()
     {
-        try { if (_hudOpenWindow is { Visible: true } w) w.Visible = false; } catch { }
-        try { if (_hudClaimWindow is { Visible: true } w) w.Visible = false; } catch { }
+        try { if (_hudOpenFrame is { Visible: true } f) f.Visible = false; } catch { }
+        try { if (_hudClaimFrame is { Visible: true } f) f.Visible = false; } catch { }
     }
 
     void CloseHudQuickButtons()
@@ -729,8 +775,10 @@ public sealed class NecropolisClientMod : IClientMod
         {
             try { _hudClaimButton.Clicked -= OnHudClaimClicked; } catch { }
         }
-        try { _hudOpenWindow?.Close(); } catch { }
-        try { _hudClaimWindow?.Close(); } catch { }
+        try { _hudOpenFrame?.Destroy(); } catch { }
+        try { _hudClaimFrame?.Destroy(); } catch { }
+        _hudOpenFrame = null;
+        _hudClaimFrame = null;
         _hudOpenWindow = null;
         _hudClaimWindow = null;
         _hudOpenButton = null;
@@ -767,7 +815,10 @@ public sealed class NecropolisClientMod : IClientMod
             _hudOpenLabel = _hudOpenWindow is { IsOpen: true }
                 ? _hudOpenWindow.Find<ILabel>("necropolis_hud_label")
                 : null;
-            if (_hudOpenWindow is null || _hudOpenWindow.NativeHandle == 0 || !_hudOpenWindow.IsOpen || _hudOpenButton is null || _hudOpenLabel is null)
+            _hudOpenFrame = _hudOpenWindow is { IsOpen: true }
+                ? (_hudOpenWindow.Find<IUiControl>(openRootId) ?? _hudOpenWindow as IUiControl)
+                : null;
+            if (_hudOpenWindow is null || _hudOpenWindow.NativeHandle == 0 || !_hudOpenWindow.IsOpen || _hudOpenButton is null || _hudOpenLabel is null || _hudOpenFrame is null)
             {
                 ctx.Logger.Warn("necropolis: could not create the native HUD open button");
                 CloseHudQuickButtons();
@@ -789,7 +840,10 @@ public sealed class NecropolisClientMod : IClientMod
             _hudClaimLabel = _hudClaimWindow is { IsOpen: true }
                 ? _hudClaimWindow.Find<ILabel>("necropolis_hud_label")
                 : null;
-            if (_hudClaimWindow is null || _hudClaimWindow.NativeHandle == 0 || !_hudClaimWindow.IsOpen || _hudClaimButton is null || _hudClaimLabel is null)
+            _hudClaimFrame = _hudClaimWindow is { IsOpen: true }
+                ? (_hudClaimWindow.Find<IUiControl>(claimRootId) ?? _hudClaimWindow as IUiControl)
+                : null;
+            if (_hudClaimWindow is null || _hudClaimWindow.NativeHandle == 0 || !_hudClaimWindow.IsOpen || _hudClaimButton is null || _hudClaimLabel is null || _hudClaimFrame is null)
             {
                 ctx.Logger.Warn("necropolis: could not create the native HUD claim button");
                 CloseHudQuickButtons();
@@ -844,7 +898,7 @@ public sealed class NecropolisClientMod : IClientMod
 
     void LayoutHudQuickButtons(IUiControl hud, bool claimVisible)
     {
-        if (_hudOpenWindow is null || _hudClaimWindow is null) return;
+        if (_hudOpenFrame is null || _hudClaimFrame is null) return;
         try
         {
             UiRect screen = hud.Rect;
@@ -855,13 +909,14 @@ public sealed class NecropolisClientMod : IClientMod
                 : HudQuickButtonWidth;
             float left = cx - totalW * 0.5f;
             float top = cy - HudQuickButtonHeight * 0.5f;
-            PositionHudQuickButton(_hudOpenWindow, _hudOpenFrameId, left, top);
+            _hudOpenFrame.MoveTo(left, top);
             if (claimVisible)
-                PositionHudQuickButton(_hudClaimWindow, _hudClaimFrameId,
-                    left + HudQuickButtonWidth + HudQuickButtonGap, top);
+                _hudClaimFrame.MoveTo(left + HudQuickButtonWidth + HudQuickButtonGap, top);
             _hudLayoutWidth = screen.Width;
             _hudLayoutHeight = screen.Height;
             _hudLayoutClaimVisible = claimVisible;
+            if (_ctx is { } lctx)
+                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} centre={cx:0},{cy:0} openTL={left:0},{top:0}");
         }
         catch (Exception e)
         {
@@ -870,18 +925,13 @@ public sealed class NecropolisClientMod : IClientMod
         }
     }
 
-    static void PositionHudQuickButton(IUiWindow window, string frameId, float wantedLeft, float wantedTop)
-    {
-        window.SetPosition(0f, 0f);
-        IUiControl? frame = window.Find<IUiControl>(frameId) ?? window as IUiControl;
-        UiRect r = frame?.Rect ?? default;
-        if (r.Width <= 0f || r.Height <= 0f) return;
-        window.SetPosition(wantedLeft - r.X, wantedTop - r.Y);
-    }
-
     void OnHudOpenClicked()
     {
         if (_unloading || _ctx is null) return;
+        long now = Stopwatch.GetTimestamp();
+        if (now - _hudOpenClickTicks < Stopwatch.Frequency / 3) return;
+        _hudOpenClickTicks = now;
+        _ctx.Logger.Info("necropolis: HUD quick button clicked (open)");
         _activeTab = 0;
         _open = true;
         RequestState();
@@ -890,7 +940,47 @@ public sealed class NecropolisClientMod : IClientMod
     void OnHudClaimClicked()
     {
         if (_unloading || _ctx is null) return;
+        long now = Stopwatch.GetTimestamp();
+        if (now - _hudClaimClickTicks < Stopwatch.Frequency / 3) return;
+        _hudClaimClickTicks = now;
+        _ctx.Logger.Info("necropolis: HUD quick button clicked (claim)");
         SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
+    }
+
+    bool HandleHudQuickButtonClick(float x, float y)
+    {
+        try
+        {
+            // Mouse input arrives in overlay screen pixels (3840x2160 here); the native Frame
+            // Rect is in HUD UI units (2560x1600). Convert before hit-testing.
+            OverlayState display = _ctx?.Game.Overlay.GetState() ?? OverlayState.Empty;
+            if (display.DisplayWidth > 0f && display.DisplayHeight > 0f
+                && _hudLayoutWidth > 0f && _hudLayoutHeight > 0f)
+            {
+                x *= _hudLayoutWidth / display.DisplayWidth;
+                y *= _hudLayoutHeight / display.DisplayHeight;
+            }
+            if (_hudClaimFrame is { Visible: true } claimFrame)
+            {
+                UiRect r = claimFrame.Rect;
+                if (x >= r.X && x <= r.X + r.Width && y >= r.Y && y <= r.Y + r.Height)
+                {
+                    OnHudClaimClicked();
+                    return true;
+                }
+            }
+            if (_hudOpenFrame is { Visible: true } openFrame)
+            {
+                UiRect r = openFrame.Rect;
+                if (x >= r.X && x <= r.X + r.Width && y >= r.Y && y <= r.Y + r.Height)
+                {
+                    OnHudOpenClicked();
+                    return true;
+                }
+            }
+        }
+        catch { }
+        return false;
     }
 
     void OnMouseBlockClickThrough(MouseEventArgs e)
@@ -903,11 +993,22 @@ public sealed class NecropolisClientMod : IClientMod
             else if (e.Kind == InputEventKind.Up) _isLmbDown = false;
         }
 
-        if (_unloading || e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
+        if (_unloading || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
 
         if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
             return;
+
+        if (e.Kind == InputEventKind.Down && e.Button == MouseButton.Left)
+        {
+            if (HandleHudQuickButtonClick(e.X, e.Y))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (e.Handled) return;
 
         bool overOurUi = (_open && _morgueRect.Contains(e.X, e.Y))
             || (_showAutoDeleteFilterWindow && _autoDeleteFilterRect.Contains(e.X, e.Y))
