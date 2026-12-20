@@ -157,10 +157,12 @@ public sealed class NecropolisClientMod : IClientMod
     float _hudLayoutWidth = -1f;
     float _hudLayoutHeight = -1f;
     bool _hudTopmostWarned;
+    GamePanel _hudTopmostPanels = (GamePanel)(-1);
     long _hudOpenClickTicks;
     long _hudClaimClickTicks;
     bool _hudPointerWasInside;
     bool _hudHoverResetPending;
+    long _lastHudPointerEventTicks;
 
     readonly object _stateLock = new();
     MorgueStateSyncMsg _state = new([], [], null, [], "Auto", ["Auto"]);
@@ -732,14 +734,27 @@ public sealed class NecropolisClientMod : IClientMod
             CloseHudQuickButtons();
             _hudUiRetryDelay = 2f;
         }
-        EnsureHudQuickButtonsTopmost();
-        // OnMouse does not reliably deliver Move events, so poll the actual cursor like qolhub does.
-        try
+        // GetChildren() lists managed children before native HUD children, so its last item is not the
+        // real topmost control. Re-appending every frame made these native Buttons lose mouse-leave
+        // events while moving between the adjacent QOL buttons. Raise them only when open panels
+        // change or after a rebuild.
+        GamePanel activePanels = ctx.Game.Screens.ActivePanels;
+        if (activePanels != _hudTopmostPanels)
         {
-            var pointer = ctx.Game.Input.MousePosition;
-            UpdateHudPointerHover(pointer.X, pointer.Y);
+            EnsureHudQuickButtonsTopmost();
+            _hudTopmostPanels = activePanels;
         }
-        catch { }
+        // Mouse events are authoritative while they arrive. Poll the cursor only after 200 ms of
+        // silence so a lagging snapshot cannot overwrite a fresh leave event.
+        if (Stopwatch.GetTimestamp() - _lastHudPointerEventTicks >= Stopwatch.Frequency * 200 / 1000)
+        {
+            try
+            {
+                var pointer = ctx.Game.Input.MousePosition;
+                UpdateHudPointerHover(pointer.X, pointer.Y);
+            }
+            catch { }
+        }
     }
 
     // CreateWindowInto appends below existing HUD children and native panels/bars can be added
@@ -753,13 +768,6 @@ public sealed class NecropolisClientMod : IClientMod
             IUiControl? claimFrame = _hudClaimFrame is { Visible: true } ? _hudClaimFrame : null;
             IUiControl? parent = openFrame.Parent;
             if (parent is null) return;
-            var siblings = parent.GetChildren();
-            int n = siblings.Count;
-            bool onTop = n > 0 && (claimFrame is not null
-                ? (siblings[n - 1].NativeHandle == claimFrame.NativeHandle
-                    && (n < 2 || siblings[n - 2].NativeHandle == openFrame.NativeHandle))
-                : siblings[n - 1].NativeHandle == openFrame.NativeHandle);
-            if (onTop) return;
             parent.RemoveChild(openFrame);
             parent.AddChild(openFrame, -1);
             if (claimFrame is not null)
@@ -820,6 +828,7 @@ public sealed class NecropolisClientMod : IClientMod
         _hudLayoutClaimVisible = false;
         _hudLayoutWidth = -1f;
         _hudLayoutHeight = -1f;
+        _hudTopmostPanels = (GamePanel)(-1);
     }
 
     bool CreateHudQuickButtons(IClientContext ctx, IUiControl hud)
@@ -1038,6 +1047,7 @@ public sealed class NecropolisClientMod : IClientMod
         if (_unloading || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
 
+        _lastHudPointerEventTicks = Stopwatch.GetTimestamp();
         UpdateHudPointerHover(e.X, e.Y);
 
         if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
