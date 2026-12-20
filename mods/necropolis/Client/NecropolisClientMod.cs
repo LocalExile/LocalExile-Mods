@@ -773,8 +773,8 @@ public sealed class NecropolisClientMod : IClientMod
         MorgueStateSyncMsg snap;
         lock (_stateLock) snap = _state;
 
-        // Strictly visible in Hideout only (when enabled in Waypoint); completely hidden on maps/acts.
-        if (!snap.IsInHideout || !snap.ShowHideoutWidget)
+        // Quick-access button on the HUD in every in-game area (the show_hideout_widget setting controls it).
+        if (!snap.ShowHideoutWidget)
         {
             _widgetRect = default;
             return;
@@ -827,32 +827,59 @@ public sealed class NecropolisClientMod : IClientMod
 
             ui.EndCanvas();
 
-            if (canvas.IsHovered)
+            bool iconHovered = canvas.IsHovered;
+            bool iconLeftClicked = canvas.LeftClicked;
+            bool iconRightClicked = canvas.RightClicked;
+
+            ui.SameLine(0f, 6f);
+            string quickOpenLabel = NecropolisText.T("Necropolis Morgue");
+            bool openClicked = ui.Button(quickOpenLabel, FitWidth(ui, quickOpenLabel, 92f), FitHeight(ui, 30f));
+            bool openHovered = ui.IsItemHovered();
+            bool claimClicked = false;
+            if (snap.RewardTray.Count > 0)
+            {
+                ui.SameLine(0f, 4f);
+                string quickClaimLabel = $"{NecropolisText.T("Claim All")} ({snap.RewardTray.Count})";
+                claimClicked = ui.Button(quickClaimLabel, FitWidth(ui, quickClaimLabel, 96f), FitHeight(ui, 30f));
+            }
+
+            if (claimClicked)
+            {
+                SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
+            }
+            else if (openClicked || iconLeftClicked)
+            {
+                if (_open)
+                {
+                    _open = false;
+                    ResetDragAndPaintState();
+                }
+                else
+                {
+                    _activeTab = 0;
+                    _open = true;
+                    RequestState();
+                }
+            }
+            else if (iconRightClicked)
+            {
+                _hideoutWidgetDismissed = true;
+            }
+
+            if (iconHovered)
             {
                 ui.BeginTooltip();
                 ui.TextColored(PoeGoldText, NecropolisText.T("Necropolis - Coffin Locker & Morgue"));
                 ui.TextDisabled(NecropolisText.T("Left-Click to Open Morgue Craft"));
                 ui.TextDisabled(NecropolisText.T("Right-Click to Remove icon"));
                 ui.EndTooltip();
-
-                if (canvas.LeftClicked)
-                {
-                    if (_open)
-                    {
-                        _open = false;
-                        ResetDragAndPaintState();
-                    }
-                    else
-                    {
-                        _activeTab = 0;
-                        _open = true;
-                        RequestState();
-                    }
-                }
-                else if (canvas.RightClicked)
-                {
-                    _hideoutWidgetDismissed = true;
-                }
+            }
+            else if (openHovered)
+            {
+                ui.BeginTooltip();
+                ui.TextColored(PoeGoldText, NecropolisText.T("Necropolis - Coffin Locker & Morgue"));
+                ui.TextDisabled(NecropolisText.T("Left-Click to Open Morgue Craft"));
+                ui.EndTooltip();
             }
 
             ui.EndWindow();
@@ -900,7 +927,8 @@ public sealed class NecropolisClientMod : IClientMod
         float dispH = ui.State.DisplayHeight > 100f ? ui.State.DisplayHeight : 720f;
 
         float baseY = dispH - 36f;
-        const float cardH = 52f;
+        float toastLineH = NecropolisText.On ? ui.CalcTextSize("国").Y : 13f;
+        float cardH = NecropolisText.On ? MathF.Max(52f, toastLineH * 2f + 16f) : 52f;
         float fadeOutDuration = duration >= 2.0f ? Math.Clamp(duration * 0.35f, 0.65f, 1.40f) : 0f;
         for (int i = _activeToastsScratch.Count - 1; i >= 0; i--)
         {
@@ -957,9 +985,15 @@ public sealed class NecropolisClientMod : IClientMod
                 float catW = ui.CalcTextSize(catStr).X;
                 float ownedW = ui.CalcTextSize(ownedStr).X;
                 float tagChipW = MathF.Max(38f, ui.CalcTextSize(tagLabel).X + 12f);
+                float tagChipH = MathF.Max(16f, ui.CalcTextSize(tagLabel).Y + 4f);
                 float headerW = 12f + opW + lvlW + catW + ownedW + 16f + tagChipW + 10f;
                 float modW = 32f + ui.CalcTextSize(cleanSummary).X + 14f;
-                float cardW = Math.Clamp(MathF.Max(headerW, modW), 260f, 460f);
+                float maxCardW = MathF.Max(260f, MathF.Min(NecropolisText.On ? 720f : 460f, dispW - 24f));
+                float cardW = Math.Clamp(MathF.Max(headerW, modW), 260f, maxCardW);
+                float row1Y = NecropolisText.On ? 4f : 6f;
+                float dividerY = NecropolisText.On ? 4f + toastLineH + 2f : 24f;
+                float row2Y = NecropolisText.On ? dividerY + 4f : 30f;
+                float tagChipY = NecropolisText.On ? MathF.Max(0f, dividerY - tagChipH) : 4f;
 
                 uint cardBg = ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(44, 15, 20, 238) : OverlayColors.Rgba(20, 18, 25, 238), alphaMul);
                 uint borderCol = ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(185, 58, 72, 230) : PoeBorder, alphaMul);
@@ -973,24 +1007,24 @@ public sealed class NecropolisClientMod : IClientMod
                 float curX = 10f;
                 uint opCol = ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(242, 118, 128) : PoeGoldText, alphaMul);
                 uint ownedCol = ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(205, 145, 150) : OverlayColors.Rgba(175, 170, 160), alphaMul);
-                ui.CanvasText(curX, 6f, opCol, opStr);
+                ui.CanvasText(curX, row1Y, opCol, opStr);
                 curX += opW;
-                ui.CanvasText(curX, 6f, ScaleAlpha(LevelMutedGray, alphaMul), lvlStr);
+                ui.CanvasText(curX, row1Y, ScaleAlpha(LevelMutedGray, alphaMul), lvlStr);
                 curX += lvlW;
-                ui.CanvasText(curX, 6f, ScaleAlpha(CorpseColor(t.Category), alphaMul), catStr);
+                ui.CanvasText(curX, row1Y, ScaleAlpha(CorpseColor(t.Category), alphaMul), catStr);
                 curX += catW;
-                ui.CanvasText(curX, 6f, ownedCol, ownedStr);
+                ui.CanvasText(curX, row1Y, ownedCol, ownedStr);
 
                 float chipX0 = cardW - 8f - tagChipW;
-                DrawTagChipOnActiveCanvas(ui, chipX0, 4f, tagChipW, 16f, ScaleAlpha(chipBg, alphaMul), ScaleAlpha(chipBorder, alphaMul), ScaleAlpha(ChipTextWhite, alphaMul), tagLabel);
+                DrawTagChipOnActiveCanvas(ui, chipX0, tagChipY, tagChipW, tagChipH, ScaleAlpha(chipBg, alphaMul), ScaleAlpha(chipBorder, alphaMul), ScaleAlpha(ChipTextWhite, alphaMul), tagLabel);
 
                 // Subtle divider
-                ui.CanvasLine(8f, 24f, cardW - 8f, 24f, ScaleAlpha(OverlayColors.Rgba(68, 56, 44, 145), alphaMul), 1.0f);
+                ui.CanvasLine(8f, dividerY, cardW - 8f, dividerY, ScaleAlpha(OverlayColors.Rgba(68, 56, 44, 145), alphaMul), 1.0f);
 
                 // Row 2: Vector tag icon + Pastel modifier text
                 uint modCol = ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(242, 138, 146) : pastelTagColor, alphaMul);
-                DrawTagIconOnActiveCanvas(ui, 10f, 29f, kind, ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(235, 90, 102) : pastelTagColor, alphaMul));
-                ui.CanvasText(30f, 30f, modCol, cleanSummary);
+                DrawTagIconOnActiveCanvas(ui, 10f, NecropolisText.On ? row2Y - 1f : 29f, kind, ScaleAlpha(t.IsDeleted ? OverlayColors.Rgba(235, 90, 102) : pastelTagColor, alphaMul));
+                ui.CanvasText(30f, row2Y, modCol, cleanSummary);
 
                 ui.EndCanvas();
                 ui.EndWindow();
@@ -1237,12 +1271,14 @@ public sealed class NecropolisClientMod : IClientMod
         var (innerW, _) = ui.GetContentRegionAvail();
         float gridAvailW = innerW >= 260f ? innerW : MathF.Max(420f, (rawGridW >= 300f ? rawGridW : availW) - 24f);
         float scale = dispW >= 2400f ? 1.15f : (dispW <= 1366f ? 0.92f : 1.0f);
+        float lineH = NecropolisText.On ? ui.CalcTextSize("国").Y : 13f;
         float spacingX = 8f;
         float targetCellW = MathF.Floor(225f * scale);
         int columns = Math.Max(3, (int)MathF.Floor((gridAvailW + spacingX) / (targetCellW + spacingX)));
         float cellW = MathF.Max(140f, MathF.Floor((gridAvailW - spacingX * (columns - 1) - 14f) / columns));
-        float cellH = MathF.Floor(56f * scale);
-        int maxModChars = Math.Max(16, (int)((cellW - 34f) / (6.6f * scale)));
+        float cellH = NecropolisText.On ? MathF.Floor(MathF.Max(56f * scale, lineH * 2f + 26f)) : MathF.Floor(56f * scale);
+        float glyphW = NecropolisText.On ? MathF.Max(8f, ui.CalcTextSize("国").X) : 6.6f * scale;
+        int maxModChars = Math.Max(NecropolisText.On ? 4 : 16, (int)((cellW - 34f) / glyphW));
 
         var stacks = GetCachedFilteredStacks(snap.LockerCoffins, maxModChars);
         if (stacks.Count == 0)
@@ -1258,6 +1294,9 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 var stack = stacks[sIdx];
                 var c = stack.Representative;
+                float gridTagChipH = NecropolisText.On ? MathF.Max(16f, ui.CalcTextSize(stack.GridTagLabel).Y + 4f) : 16f;
+                float gridDividerY = NecropolisText.On ? 6f + lineH + 4f : 24f;
+                float gridRow2Y = NecropolisText.On ? cellH - lineH - 4f : cellH - 22f;
                 bool isMulti = stack.Count > 1;
                 bool isExpanded = isMulti && _expandedStackKeys.Contains(stack.StackId);
 
@@ -1314,12 +1353,12 @@ public sealed class NecropolisClientMod : IClientMod
 
                 float tagChipW = MathF.Max(34f, ui.CalcTextSize(stack.GridTagLabel).X + 10f);
                 float chipX0 = cellW - 6f - tagChipW;
-                DrawTagChipOnActiveCanvas(ui, chipX0, 4f, tagChipW, 16f, stack.GridTagChipBg, stack.GridTagChipBorder, ChipTextWhite, stack.GridTagLabel);
+                DrawTagChipOnActiveCanvas(ui, chipX0, 4f, tagChipW, gridTagChipH, stack.GridTagChipBg, stack.GridTagChipBorder, ChipTextWhite, stack.GridTagLabel);
 
-                ui.CanvasLine(6f, 24f, cellW - 6f, 24f, OverlayColors.Rgba(64, 54, 42, 140), 1.0f);
+                ui.CanvasLine(6f, gridDividerY, cellW - 6f, gridDividerY, OverlayColors.Rgba(64, 54, 42, 140), 1.0f);
 
-                DrawTagIconOnActiveCanvas(ui, 8f, cellH - 22f, stack.TagKind, stack.PastelTagColor);
-                ui.CanvasText(27f, cellH - 22f, allSelected ? PoeGoldText : stack.PastelTagColor, stack.GridTruncatedSummary);
+                DrawTagIconOnActiveCanvas(ui, 8f, NecropolisText.On ? gridRow2Y + MathF.Max(0f, (lineH - 14f) * 0.5f) : gridRow2Y, stack.TagKind, stack.PastelTagColor);
+                ui.CanvasText(27f, gridRow2Y, allSelected ? PoeGoldText : stack.PastelTagColor, stack.GridTruncatedSummary);
 
                 ui.EndCanvas();
 
@@ -1386,10 +1425,10 @@ public sealed class NecropolisClientMod : IClientMod
                         ui.CanvasText(68f, 6f, stack.TypeColor, item.MonsterName);
                         float subChipW = MathF.Max(34f, ui.CalcTextSize(stack.GridTagLabel).X + 10f);
                         float subChipX0 = cellW - 6f - subChipW;
-                        DrawTagChipOnActiveCanvas(ui, subChipX0, 4f, subChipW, 16f, stack.GridTagChipBg, stack.GridTagChipBorder, ChipTextWhite, stack.GridTagLabel);
-                        ui.CanvasLine(6f, 24f, cellW - 6f, 24f, OverlayColors.Rgba(56, 48, 38, 120), 1.0f);
-                        DrawTagIconOnActiveCanvas(ui, 8f, cellH - 22f, stack.TagKind, stack.PastelTagColor);
-                        ui.CanvasText(27f, cellH - 22f, itemSel ? PoeGoldText : stack.PastelTagColor, stack.GridTruncatedSummary);
+                        DrawTagChipOnActiveCanvas(ui, subChipX0, 4f, subChipW, gridTagChipH, stack.GridTagChipBg, stack.GridTagChipBorder, ChipTextWhite, stack.GridTagLabel);
+                        ui.CanvasLine(6f, gridDividerY, cellW - 6f, gridDividerY, OverlayColors.Rgba(56, 48, 38, 120), 1.0f);
+                        DrawTagIconOnActiveCanvas(ui, 8f, NecropolisText.On ? gridRow2Y + MathF.Max(0f, (lineH - 14f) * 0.5f) : gridRow2Y, stack.TagKind, stack.PastelTagColor);
+                        ui.CanvasText(27f, gridRow2Y, itemSel ? PoeGoldText : stack.PastelTagColor, stack.GridTruncatedSummary);
                         ui.EndCanvas();
 
                         if (subCell.IsHovered)
@@ -1530,7 +1569,13 @@ public sealed class NecropolisClientMod : IClientMod
 
         var (_, remH) = ui.GetContentRegionAvail();
         float scrollH = MathF.Max(120f, remH >= 104f ? remH - 4f : fallbackBodyH - 240f);
-        int maxSidebarChars = Math.Max(14, (int)((paneW - 140f) / 6.5f));
+        float sideLineH = NecropolisText.On ? ui.CalcTextSize("国").Y : 13f;
+        float sideRowH = NecropolisText.On ? MathF.Max(20f, sideLineH + 4f) : 20f;
+        float sideSubRowH = NecropolisText.On ? MathF.Max(19f, sideLineH + 4f) : 19f;
+        float sideTextY = NecropolisText.On ? MathF.Max(0f, (sideRowH - sideLineH) * 0.5f) : 3.5f;
+        float sideSubTextY = NecropolisText.On ? MathF.Max(0f, (sideSubRowH - sideLineH) * 0.5f) : 3f;
+        float sideGlyphW = NecropolisText.On ? MathF.Max(8f, ui.CalcTextSize("国").X) : 6.5f;
+        int maxSidebarChars = Math.Max(NecropolisText.On ? 4 : 14, (int)((paneW - 140f) / sideGlyphW));
         var stacks = GetCachedFilteredStacks(snap.LockerCoffins, 32, maxSidebarChars);
         ui.BeginChild("necro_locker_scroll", 0f, scrollH, OverlayChildFlags.None);
         if (stacks.Count == 0)
@@ -1569,8 +1614,8 @@ public sealed class NecropolisClientMod : IClientMod
                 bool isDraggedSingle = !isMulti && _draggingLockerItem?.Id == c.Id;
                 if (isDraggedSingle)
                 {
-                    ui.BeginCanvas($"lk_ph_{c.Id}", availRowW, 20f, OverlayColors.Rgba(16, 15, 20, 170));
-                    ui.CanvasRect(0f, 0f, availRowW, 20f, OverlayColors.Rgba(92, 74, 52, 165), filled: false, thickness: 1f);
+                    ui.BeginCanvas($"lk_ph_{c.Id}", availRowW, sideRowH, OverlayColors.Rgba(16, 15, 20, 170));
+                    ui.CanvasRect(0f, 0f, availRowW, sideRowH, OverlayColors.Rgba(92, 74, 52, 165), filled: false, thickness: 1f);
                     ui.EndCanvas();
                     continue;
                 }
@@ -1580,12 +1625,13 @@ public sealed class NecropolisClientMod : IClientMod
 
                 if (isMulti)
                 {
-                    var arrowCv = ui.BeginCanvas($"sb_exp_{stack.StackId}", 12f, 20f, 0u);
+                    var arrowCv = ui.BeginCanvas($"sb_exp_{stack.StackId}", 12f, sideRowH, 0u);
+                    float arrowDy = (sideRowH - 20f) * 0.5f;
                     uint arrowCol = arrowCv.IsHovered ? PoeGoldText : OverlayColors.Text;
                     if (isExpanded)
-                        ui.CanvasTriangle(2f, 5f, 9f, 10f, 2f, 15f, arrowCol, filled: true);
+                        ui.CanvasTriangle(2f, 5f + arrowDy, 9f, 10f + arrowDy, 2f, 15f + arrowDy, arrowCol, filled: true);
                     else
-                        ui.CanvasTriangle(1.5f, 7f, 10f, 7f, 5.75f, 14f, arrowCol, filled: true);
+                        ui.CanvasTriangle(1.5f, 7f + arrowDy, 10f, 7f + arrowDy, 5.75f, 14f + arrowDy, arrowCol, filled: true);
                     ui.EndCanvas();
                     if (arrowCv.LeftClicked)
                     {
@@ -1596,18 +1642,18 @@ public sealed class NecropolisClientMod : IClientMod
                 }
 
                 float rowW = isMulti ? MathF.Max(80f, availRowW - 13f) : availRowW;
-                var rowCv = ui.BeginCanvas(stack.SidebarCanvasId, rowW, 20f, 0u);
+                var rowCv = ui.BeginCanvas(stack.SidebarCanvasId, rowW, sideRowH, 0u);
                 if (selected)
                 {
-                    ui.CanvasRect(0f, 0f, rowW, 20f, OverlayColors.Rgba(58, 46, 26, 235), filled: true);
-                    ui.CanvasRect(0f, 0f, 2.5f, 20f, PoeGoldText, filled: true);
+                    ui.CanvasRect(0f, 0f, rowW, sideRowH, OverlayColors.Rgba(58, 46, 26, 235), filled: true);
+                    ui.CanvasRect(0f, 0f, 2.5f, sideRowH, PoeGoldText, filled: true);
                 }
                 else if (rowCv.IsHovered)
                 {
-                    ui.CanvasRect(0f, 0f, rowW, 20f, OverlayColors.Rgba(44, 38, 48, 210), filled: true);
+                    ui.CanvasRect(0f, 0f, rowW, sideRowH, OverlayColors.Rgba(44, 38, 48, 210), filled: true);
                 }
 
-                DrawCorpseIconOnActiveCanvas(ui, 1f, 3f, stack.CorpseKind, stack.TypeColor);
+                DrawCorpseIconOnActiveCanvas(ui, 1f, NecropolisText.On ? MathF.Max(0f, (sideRowH - 14f) * 0.5f) : 3f, stack.CorpseKind, stack.TypeColor);
                 float curX = 17f;
                 if (isMulti)
                 {
@@ -1616,17 +1662,17 @@ public sealed class NecropolisClientMod : IClientMod
                         : ((selInStack > 0 && selInStack < displayCount)
                             ? NecropolisText.T($"×{displayCount} ({selInStack}/{displayCount})")
                             : $"×{displayCount}");
-                    ui.CanvasText(curX, 3.5f, PoeGoldText, countTxt);
+                    ui.CanvasText(curX, sideTextY, PoeGoldText, countTxt);
                     curX += ui.CalcTextSize(countTxt).X + 5f;
                 }
 
-                ui.CanvasText(curX, 3.5f, LevelMutedGray, stack.SidebarLevelText);
+                ui.CanvasText(curX, sideTextY, LevelMutedGray, stack.SidebarLevelText);
                 curX += ui.CalcTextSize(stack.SidebarLevelText).X;
-                ui.CanvasText(curX, 3.5f, stack.TypeColor, stack.SidebarTypeText);
+                ui.CanvasText(curX, sideTextY, stack.TypeColor, stack.SidebarTypeText);
                 curX += ui.CalcTextSize(stack.SidebarTypeText).X;
-                ui.CanvasText(curX, 3.5f, LevelMutedGray, " - ");
+                ui.CanvasText(curX, sideTextY, LevelMutedGray, " - ");
                 curX += ui.CalcTextSize(" - ").X;
-                ui.CanvasText(curX, 3.5f, stack.PastelTagColor, stack.SidebarModText);
+                ui.CanvasText(curX, sideTextY, stack.PastelTagColor, stack.SidebarModText);
                 ui.EndCanvas();
 
                 if (rowCv.LeftClicked)
@@ -1683,34 +1729,34 @@ public sealed class NecropolisClientMod : IClientMod
                         var item = stack.Items[k];
                         if (_draggingLockerItem?.Id == item.Id)
                         {
-                            ui.BeginCanvas($"lk_sub_ph_{item.Id}", subRowW, 19f, OverlayColors.Rgba(16, 15, 20, 170));
-                            ui.CanvasRect(0f, 0f, subRowW, 19f, OverlayColors.Rgba(92, 74, 52, 165), filled: false, thickness: 1f);
+                            ui.BeginCanvas($"lk_sub_ph_{item.Id}", subRowW, sideSubRowH, OverlayColors.Rgba(16, 15, 20, 170));
+                            ui.CanvasRect(0f, 0f, subRowW, sideSubRowH, OverlayColors.Rgba(92, 74, 52, 165), filled: false, thickness: 1f);
                             ui.EndCanvas();
                             continue;
                         }
 
                         bool itemSel = _selectedLockerIds.Contains(item.Id) || item.Id == _selectedLockerId;
-                        var subCv = ui.BeginCanvas($"lk_sub_row_{item.Id}", subRowW, 19f, 0u);
+                        var subCv = ui.BeginCanvas($"lk_sub_row_{item.Id}", subRowW, sideSubRowH, 0u);
                         if (itemSel)
                         {
-                            ui.CanvasRect(0f, 0f, subRowW, 19f, OverlayColors.Rgba(52, 42, 24, 230), filled: true);
-                            ui.CanvasRect(0f, 0f, 2f, 19f, PoeGoldText, filled: true);
+                            ui.CanvasRect(0f, 0f, subRowW, sideSubRowH, OverlayColors.Rgba(52, 42, 24, 230), filled: true);
+                            ui.CanvasRect(0f, 0f, 2f, sideSubRowH, PoeGoldText, filled: true);
                         }
                         else if (subCv.IsHovered)
                         {
-                            ui.CanvasRect(0f, 0f, subRowW, 19f, OverlayColors.Rgba(40, 36, 46, 200), filled: true);
+                            ui.CanvasRect(0f, 0f, subRowW, sideSubRowH, OverlayColors.Rgba(40, 36, 46, 200), filled: true);
                         }
 
-                        DrawCorpseIconOnActiveCanvas(ui, 4f, 2.5f, stack.CorpseKind, stack.TypeColor);
+                        DrawCorpseIconOnActiveCanvas(ui, 4f, NecropolisText.On ? MathF.Max(0f, (sideSubRowH - 14f) * 0.5f) : 2.5f, stack.CorpseKind, stack.TypeColor);
                         float subX = 22f;
                         string idTxt = $"#{item.Id} ";
-                        ui.CanvasText(subX, 3f, LevelMutedGray, idTxt);
+                        ui.CanvasText(subX, sideSubTextY, LevelMutedGray, idTxt);
                         subX += ui.CalcTextSize(idTxt).X;
-                        ui.CanvasText(subX, 3f, LevelMutedGray, stack.SidebarLevelText);
+                        ui.CanvasText(subX, sideSubTextY, LevelMutedGray, stack.SidebarLevelText);
                         subX += ui.CalcTextSize(stack.SidebarLevelText).X;
-                        ui.CanvasText(subX, 3f, stack.TypeColor, stack.SidebarTypeText);
+                        ui.CanvasText(subX, sideSubTextY, stack.TypeColor, stack.SidebarTypeText);
                         subX += ui.CalcTextSize(stack.SidebarTypeText).X;
-                        ui.CanvasText(subX, 3f, itemSel ? PoeGoldText : OverlayColors.Muted, $" ({item.MonsterName})");
+                        ui.CanvasText(subX, sideSubTextY, itemSel ? PoeGoldText : OverlayColors.Muted, $" ({item.MonsterName})");
                         ui.EndCanvas();
 
                         if (subCv.LeftClicked)
@@ -1765,7 +1811,7 @@ public sealed class NecropolisClientMod : IClientMod
         string moreText = NecropolisText.T(_moreFiltersExpanded
             ? "Less Tags"
             : (hasMoreActive ? $"More Tags ({_moreFilterTag})" : "More Tags"));
-        float moreW = MathF.Max(78f, ui.CalcTextSize(moreText).X + 22f);
+        float moreW = MathF.Max(78f, ui.CalcTextSize(moreText).X + 30f);
         float chipH = MathF.Max(18f, ui.CalcTextSize(moreText).Y + 4f);
 
         // 2. Row 1: Monster Category (with Monster Type chip colors)
@@ -1887,7 +1933,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.CanvasTriangle(5f, cy - 3f, 11f, cy, 5f, cy + 3f, ChipTextWhite, filled: true);
         else
             ui.CanvasTriangle(4f, cy - 2.5f, 10f, cy - 2.5f, 7f, cy + 3f, ChipTextWhite, filled: true);
-        ui.CanvasText(15f, (chipH - 13f) * 0.5f, ChipTextWhite, moreText);
+        float moreTextH = ui.CalcTextSize(moreText).Y;
+        ui.CanvasText(15f, MathF.Max(0f, (chipH - moreTextH) * 0.5f), ChipTextWhite, moreText);
         ui.EndCanvas();
         if (moreCv.LeftClicked)
             _moreFiltersExpanded = !_moreFiltersExpanded;
@@ -1896,7 +1943,7 @@ public sealed class NecropolisClientMod : IClientMod
     void DrawResetFiltersButton(IOverlayDraw ui, float chipH)
     {
         string label = NecropolisText.T("Reset Filters");
-        float w = ui.CalcTextSize(label).X + 16f;
+        float w = ui.CalcTextSize(label).X + 24f;
         uint bg = OverlayColors.Rgba(44, 46, 54, 255);
         uint hover = OverlayColors.Rgba(64, 67, 78, 255);
         uint border = OverlayColors.Rgba(128, 134, 148, 220);
@@ -1905,7 +1952,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (cv.IsHovered)
             ui.CanvasRect(0f, 0f, w, chipH, hover, filled: true);
         ui.CanvasRect(0f, 0f, w, chipH, border, filled: false, thickness: 1.0f);
-        ui.CanvasText(8f, (chipH - 13f) * 0.5f, ChipTextWhite, label);
+        float resetTextH = ui.CalcTextSize(label).Y;
+        ui.CanvasText(8f, MathF.Max(0f, (chipH - resetTextH) * 0.5f), ChipTextWhite, label);
         ui.EndCanvas();
 
         if (cv.LeftClicked)
@@ -1919,7 +1967,7 @@ public sealed class NecropolisClientMod : IClientMod
     }
 
     static float CalcChipWidth(IOverlayDraw ui, string label, bool active) =>
-        ui.CalcTextSize(label).X + (active ? 24f : 12f);
+        ui.CalcTextSize(label).X + (active ? 28f : 18f);
 
     static bool DrawChipButton(IOverlayDraw ui, string id, string label, uint? chipColor, bool active)
     {
@@ -1951,7 +1999,8 @@ public sealed class NecropolisClientMod : IClientMod
             textX = 16f;
         }
 
-        ui.CanvasText(textX, (h - 13f) * 0.5f, ChipTextWhite, label);
+        float textH = ui.CalcTextSize(label).Y;
+        ui.CanvasText(textX, MathF.Max(0f, (h - textH) * 0.5f), ChipTextWhite, label);
         ui.EndCanvas();
         return cv.LeftClicked;
     }
@@ -1971,7 +2020,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.CanvasRect(x0, y0, x0 + w, y0 + h, border, filled: false, thickness: 1.0f);
         float textW = ui.CalcTextSize(label).X;
         float textX = x0 + MathF.Max(4f, (w - textW) * 0.5f);
-        ui.CanvasText(textX, y0 + 1f, textColor, label);
+        float labelH = ui.CalcTextSize(label).Y;
+        ui.CanvasText(textX, y0 + MathF.Max(0f, (h - labelH) * 0.5f), textColor, label);
     }
 
     static float DrawToggleChipRow(
@@ -2283,7 +2333,10 @@ public sealed class NecropolisClientMod : IClientMod
 
             string shortTxt = occupied ? $"{grave!.CorpseLevel}" : $"{s.SlotId}";
             uint txtCol = occupied ? OverlayColors.Text : OverlayColors.Muted;
-            ui.CanvasText(x0 + 3f, y0 + (boxH - 14f) * 0.5f, txtCol, shortTxt);
+            float shortTxtY = NecropolisText.On
+                ? y0 + MathF.Max(0f, (boxH - ui.CalcTextSize(shortTxt).Y) * 0.5f)
+                : y0 + (boxH - 14f) * 0.5f;
+            ui.CanvasText(x0 + 3f, shortTxtY, txtCol, shortTxt);
 
             if (isHov && !isDragging)
             {
@@ -2941,10 +2994,11 @@ public sealed class NecropolisClientMod : IClientMod
         var (chipBg, _, chipBorder) = ComputeChipColors(tagColor, active: true);
         string tagLabel = NecropolisText.T(tagKind.ToString());
         float tagChipW = MathF.Max(34f, ui.CalcTextSize(tagLabel).X + 12f);
+        float tagChipH = MathF.Max(17f, ui.CalcTextSize(tagLabel).Y + 4f);
 
-        ui.BeginCanvas("drag_tt_chip", tagChipW, 17f, chipBg);
-        ui.CanvasRect(0f, 0f, tagChipW, 17f, chipBorder, filled: false, thickness: 1.0f);
-        ui.CanvasText(6f, 2f, ChipTextWhite, tagLabel);
+        ui.BeginCanvas("drag_tt_chip", tagChipW, tagChipH, chipBg);
+        ui.CanvasRect(0f, 0f, tagChipW, tagChipH, chipBorder, filled: false, thickness: 1.0f);
+        ui.CanvasText(6f, MathF.Max(0f, (tagChipH - ui.CalcTextSize(tagLabel).Y) * 0.5f), ChipTextWhite, tagLabel);
         ui.EndCanvas();
         ui.SameLine(0f, 6f);
 

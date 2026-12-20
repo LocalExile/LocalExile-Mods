@@ -68,8 +68,8 @@
     "show_hideout_widget": {
       "type": "bool",
       "default": true,
-      "label": "Show Hideout Coffin Widget / 显示藏身处灵柩图标",
-      "description": "Show the compact Necropolis coffin icon widget to the left of the Skill Bar in Hideout. / 在藏身处技能栏左侧显示紧凑的亡城灵柩图标。"
+      "label": "Show Morgue HUD Button / 显示灵殿快捷按钮",
+      "description": "Show the Necropolis coffin quick button and the Morgue / Claim buttons to the left of the Skill Bar on the HUD in every area. / 在游戏 HUD 技能栏左侧（所有区域，包括藏身处与地图）显示亡城灵柩快捷按钮和灵殿 / 领取按钮。"
     },
     "enableMonsterDrops": {
       "type": "bool",
