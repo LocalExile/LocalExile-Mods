@@ -129,13 +129,17 @@ public sealed class NecropolisClientMod : IClientMod
     const float HudQuickButtonWidth = 166f;
     const float HudQuickButtonHeight = 36f;
     const float HudQuickButtonGap = 8f;
-    // Centre of the buttons as a fraction of the HUD rect, measured from the in-game HUD screenshot.
-    const float HudQuickCentreX = 0.9215f;
-    const float HudQuickCentreY = 0.689f;
+    // Centre of the buttons as a fraction of the HUD rect: the red target box above the Shop button
+    // in the user's 1.2.1 screenshot (calibrated against the current button's rendered position).
+    const float HudQuickCentreX = 0.8335f;
+    const float HudQuickCentreY = 0.8685f;
+    const string HudQuickTextColour = "rgb( 253, 192, 118 )";
     IUiWindow? _hudOpenWindow;
     IUiWindow? _hudClaimWindow;
     IButton? _hudOpenButton;
     IButton? _hudClaimButton;
+    ILabel? _hudOpenLabel;
+    ILabel? _hudClaimLabel;
     IDisposable? _hudOpenFileReg;
     IDisposable? _hudClaimFileReg;
     nint _hudNativeHandle;
@@ -676,17 +680,17 @@ public sealed class NecropolisClientMod : IClientMod
 
         bool claimVisible = snap.RewardTray.Count > 0;
         string openText = NecropolisText.T("Necropolis Morgue");
-        if (_hudOpenButton is not null && _hudOpenButtonText != openText)
+        if (_hudOpenLabel is not null && _hudOpenButtonText != openText)
         {
-            _hudOpenButton.Text = openText;
+            _hudOpenLabel.Text = openText;
             _hudOpenButtonText = openText;
         }
         if (claimVisible)
         {
             string claimText = $"{NecropolisText.T("Claim All")} ({snap.RewardTray.Count})";
-            if (_hudClaimButton is not null && _hudClaimButtonText != claimText)
+            if (_hudClaimLabel is not null && _hudClaimButtonText != claimText)
             {
-                _hudClaimButton.Text = claimText;
+                _hudClaimLabel.Text = claimText;
                 _hudClaimButtonText = claimText;
             }
         }
@@ -731,6 +735,8 @@ public sealed class NecropolisClientMod : IClientMod
         _hudClaimWindow = null;
         _hudOpenButton = null;
         _hudClaimButton = null;
+        _hudOpenLabel = null;
+        _hudClaimLabel = null;
         try { _hudOpenFileReg?.Dispose(); } catch { }
         try { _hudClaimFileReg?.Dispose(); } catch { }
         _hudOpenFileReg = null;
@@ -758,13 +764,17 @@ public sealed class NecropolisClientMod : IClientMod
             _hudOpenButton = _hudOpenWindow is { IsOpen: true }
                 ? _hudOpenWindow.Find<IButton>("necropolis_hud_button")
                 : null;
-            if (_hudOpenWindow is null || _hudOpenWindow.NativeHandle == 0 || !_hudOpenWindow.IsOpen || _hudOpenButton is null)
+            _hudOpenLabel = _hudOpenWindow is { IsOpen: true }
+                ? _hudOpenWindow.Find<ILabel>("necropolis_hud_label")
+                : null;
+            if (_hudOpenWindow is null || _hudOpenWindow.NativeHandle == 0 || !_hudOpenWindow.IsOpen || _hudOpenButton is null || _hudOpenLabel is null)
             {
                 ctx.Logger.Warn("necropolis: could not create the native HUD open button");
                 CloseHudQuickButtons();
                 return false;
             }
             _hudOpenFrameId = openRootId;
+            _hudOpenLabel.ForegroundColor = HudQuickTextColour;
             _hudOpenButton.Clicked += OnHudOpenClicked;
 
             int claimSeq = ++_hudUiSeq;
@@ -776,13 +786,17 @@ public sealed class NecropolisClientMod : IClientMod
             _hudClaimButton = _hudClaimWindow is { IsOpen: true }
                 ? _hudClaimWindow.Find<IButton>("necropolis_hud_button")
                 : null;
-            if (_hudClaimWindow is null || _hudClaimWindow.NativeHandle == 0 || !_hudClaimWindow.IsOpen || _hudClaimButton is null)
+            _hudClaimLabel = _hudClaimWindow is { IsOpen: true }
+                ? _hudClaimWindow.Find<ILabel>("necropolis_hud_label")
+                : null;
+            if (_hudClaimWindow is null || _hudClaimWindow.NativeHandle == 0 || !_hudClaimWindow.IsOpen || _hudClaimButton is null || _hudClaimLabel is null)
             {
                 ctx.Logger.Warn("necropolis: could not create the native HUD claim button");
                 CloseHudQuickButtons();
                 return false;
             }
             _hudClaimFrameId = claimRootId;
+            _hudClaimLabel.ForegroundColor = HudQuickTextColour;
             _hudClaimButton.Clicked += OnHudClaimClicked;
             _hudNativeHandle = hud.NativeHandle;
             ctx.Logger.Info("necropolis: native HUD quick buttons created");
@@ -813,6 +827,16 @@ public sealed class NecropolisClientMod : IClientMod
                     location = 0, 0;
                     size = {w}, {h};
                     text = "";
+                    begin Label
+                        id = necropolis_hud_label;
+                        location = 0, 0;
+                        size = {w}, {h};
+                        auto_size = false;
+                        text_align = MiddleCentre;
+                        font = Fonts.SmallNormalSC;
+                        foreground_colour = {HudQuickTextColour};
+                        text = "";
+                    end
                 end
             end
             """;
