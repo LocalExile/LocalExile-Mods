@@ -16,8 +16,8 @@ With magnetic Auto-Collect enabled in the settings, Filled Coffins are automatic
 - **Quick Deposit ("Paint" Mode):** Select a coffin stack and hold Left Mouse Button while dragging across empty graveyard plots to rapidly bury one coffin per slot.
 - **Adaptive Coffin Locker & Auto-Delete:** Full-width responsive grid with multi-layer filtering (search, corpse category, base tags, modifier types `All`/`More`/`Tier Rating`/`Scarcer`, and `More Tags` / `Reset Filters`), bulk deletion, and **Auto-Delete Filtered Coffins** with tag/sub-tag rules and minimum `iLvl` threshold.
 - **Magnetic Auto-Collect:** Automatically collects dropped Filled Coffins within a configurable radius directly into your Coffin Locker and displays a customizable HUD toast (`+ Coffin Stored: ...`).
-- **Instant Morgue Access & `Esc` Navigation:** Click the HUD coffin icon or the `Necropolis Morgue` button next to the skill bar, in the Hideout or in any other area, to open Morgue Craft directly; when rewards are waiting, the adjacent `Claim All (N)` HUD button claims them without a command. Press `Esc` at any time to close modal windows cleanly and return focus to the game.
-- **Hideout Integration:** Talk to **Undertaker Arimor** (`Visit Necropolis` / `View Necropolis Corpses`), click the **Necropolis Locker** hideout station, use the HUD quick buttons next to the Skill Bar, or run `/necro_morgue` (`/necro_morgue claim` still exists).
+- **Instant Morgue Access & `Esc` Navigation:** Click the native `Necropolis Morgue` HUD button above the Shop button, in the Hideout or in any other area, to open Morgue Craft directly; when rewards are waiting, the adjacent `Claim All (N)` HUD button claims them without a command. Press `Esc` at any time to close modal windows cleanly and return focus to the game.
+- **Hideout Integration:** Talk to **Undertaker Arimor** (`Visit Necropolis` / `View Necropolis Corpses`), click the **Necropolis Locker** hideout station, use the HUD quick buttons above the Shop button, or run `/necro_morgue` (`/necro_morgue claim` still exists).
 - **Reward Tray:** Persistent crafted item output supporting Fractured, Split, Mirrored, and Additional Copy outcomes.
 - **Account & League Isolation:** All Morgue graveyard layouts, Coffin Locker inventories, Reward Trays, and auto-delete filters are stored per account and league under `data/mods/necropolis/`.
 
@@ -40,7 +40,7 @@ Waypoint sets the server defaults. The in-game auto-collect and toast duration c
 | `auto_collect_radius` | `140` | Radius (in game units) for magnetic auto-collection (`50–300`, step `10`). |
 | `toast_duration_sec` | `3.5` | Duration in seconds of the auto-collect toast notification (`0.0–10.0`, step `0.5`; `0.0` disables). |
 | `adjacency_effect_multiplier` | `1.0` | Multiplier for graveyard adjacency, row, and column bonuses (`0.5–2.0`, step `0.1`). |
-| `show_hideout_widget` | `true` | Show the HUD quick-access buttons to the left of the Skill Bar in every area: the coffin icon, `Necropolis Morgue` and (when rewards wait) `Claim All`. |
+| `show_hideout_widget` | `true` | Show the native HUD quick-access buttons above the Shop button in every area: `Necropolis Morgue` and (when rewards wait) `Claim All`. |
 | `enableMonsterDrops` | `true` | Allow slain monsters to drop Filled Coffins with Necropolis crafting mods. |
 | `coffinDropChancePct` | `3.0` | Base percentage chance for a normal monster to drop a Filled Coffin (`0–100`, step `0.5`). |
 | `debugLogging` | `false` | Log Necropolis catalog loads and coffin drops to the Gateway console. |

@@ -69,7 +69,7 @@
       "type": "bool",
       "default": true,
       "label": "Show Morgue HUD Button / 显示灵殿快捷按钮",
-      "description": "Show the Necropolis coffin quick button and the Morgue / Claim buttons to the left of the Skill Bar on the HUD in every area. / 在游戏 HUD 技能栏左侧（所有区域，包括藏身处与地图）显示亡城灵柩快捷按钮和灵殿 / 领取按钮。"
+      "description": "Show the native Necropolis Morgue HUD button and, when rewards are waiting, the Claim All button above the Shop button in every area. / 在游戏 HUD 的商城按钮上方（所有区域，包括藏身处与地图）显示原生的亡城灵殿快捷按钮；奖励待领取时旁边显示全部领取按钮。"
     },
     "enableMonsterDrops": {
       "type": "bool",

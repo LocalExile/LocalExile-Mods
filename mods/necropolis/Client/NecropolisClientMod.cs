@@ -123,8 +123,31 @@ public sealed class NecropolisClientMod : IClientMod
     IDisposable? _hubTab;
     bool _open;
     int _activeTab; // 0 = Morgue Craft (default), 1 = Coffin Locker
-    bool _hideoutWidgetDismissed;
     bool _moreFiltersExpanded;
+
+    // Native HUD quick buttons (game .ui controls; the old ImGui hideout widget was replaced).
+    const float HudQuickButtonWidth = 166f;
+    const float HudQuickButtonHeight = 36f;
+    const float HudQuickButtonGap = 8f;
+    // Centre of the buttons as a fraction of the HUD rect, measured from the in-game HUD screenshot.
+    const float HudQuickCentreX = 0.9215f;
+    const float HudQuickCentreY = 0.689f;
+    IUiWindow? _hudOpenWindow;
+    IUiWindow? _hudClaimWindow;
+    IButton? _hudOpenButton;
+    IButton? _hudClaimButton;
+    IDisposable? _hudOpenFileReg;
+    IDisposable? _hudClaimFileReg;
+    nint _hudNativeHandle;
+    int _hudUiSeq;
+    float _hudUiRetryDelay;
+    string _hudOpenFrameId = string.Empty;
+    string _hudClaimFrameId = string.Empty;
+    string _hudOpenButtonText = string.Empty;
+    string _hudClaimButtonText = string.Empty;
+    bool _hudLayoutClaimVisible;
+    float _hudLayoutWidth = -1f;
+    float _hudLayoutHeight = -1f;
 
     readonly object _stateLock = new();
     MorgueStateSyncMsg _state = new([], [], null, [], "Auto", ["Auto"]);
@@ -166,7 +189,6 @@ public sealed class NecropolisClientMod : IClientMod
     }
 
     WindowRect _morgueRect;
-    WindowRect _widgetRect;
     WindowRect _autoDeleteFilterRect;
     WindowRect _deleteWindowRect;
 
@@ -389,17 +411,12 @@ public sealed class NecropolisClientMod : IClientMod
         }, NecropolisProtocol.MsgMorgueState));
 
         RegisterHubTab();
+        context.Game.Frame += OnFrame;
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.morgue_window",
             DrawMorgueWindowLocalized,
             priority: 30,
-            drawWhenHidden: true));
-
-        context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
-            "necropolis.hideout_widget",
-            DrawHideoutWidgetLocalized,
-            priority: 25,
             drawWhenHidden: true));
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
@@ -524,7 +541,6 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawHubTabLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawHubTab);
     void DrawMorgueWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawMorgueWindow);
-    void DrawHideoutWidgetLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawHideoutWidget);
     void DrawCoffinToastLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawCoffinToast);
     void DrawAutoDeleteFilterWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawAutoDeleteFilterWindow);
     void DrawDeleteCoffinsWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawDeleteCoffinsWindow);
@@ -532,6 +548,7 @@ public sealed class NecropolisClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
+        CloseHudQuickButtons();
         _hubTab?.Dispose();
         _hubTab = null;
         if (_zhFont.IsValid && _ctx is { } zctx)
@@ -549,7 +566,6 @@ public sealed class NecropolisClientMod : IClientMod
         _showAutoDeleteFilterWindow = false;
         _showDeleteCoffinsWindow = false;
         _morgueRect = default;
-        _widgetRect = default;
         _autoDeleteFilterRect = default;
         _deleteWindowRect = default;
         lock (_toastLock) _coffinToasts.Clear();
@@ -574,6 +590,7 @@ public sealed class NecropolisClientMod : IClientMod
         {
             ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
             ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
+            ctx.Game.Frame -= OnFrame;
             ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
             ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
         }
@@ -612,6 +629,246 @@ public sealed class NecropolisClientMod : IClientMod
             RequestState();
     }
 
+    // Quick-access buttons on the game HUD, using the game's own .ui Button (the same native
+    // button primitive as expandedcurrencies). The old ImGui hideout widget is gone.
+    void OnFrame(float deltaSeconds)
+    {
+        if (_unloading || _ctx is not { } ctx) return;
+        if (_hudUiRetryDelay > 0f) _hudUiRetryDelay -= deltaSeconds;
+
+        if (!ctx.Game.Screens.IsInGame || _open)
+        {
+            HideHudQuickButtons();
+            return;
+        }
+
+        MorgueStateSyncMsg snap;
+        lock (_stateLock) snap = _state;
+        if (!snap.ShowHideoutWidget)
+        {
+            HideHudQuickButtons();
+            return;
+        }
+
+        IUiControl? hud = null;
+        try { hud = ctx.Game.Screens.GetPanelControl(GamePanel.Hud); } catch { }
+        if (hud is null || hud.NativeHandle == 0)
+        {
+            HideHudQuickButtons();
+            return;
+        }
+
+        if (_hudNativeHandle != 0 && _hudNativeHandle != hud.NativeHandle)
+            CloseHudQuickButtons();
+        _hudNativeHandle = hud.NativeHandle;
+
+        if (_hudOpenWindow is not { IsOpen: true } || _hudClaimWindow is not { IsOpen: true })
+        {
+            CloseHudQuickButtons();
+            _hudNativeHandle = hud.NativeHandle;
+            if (_hudUiRetryDelay > 0f) return;
+            if (!CreateHudQuickButtons(ctx, hud))
+            {
+                _hudUiRetryDelay = 2f;
+                return;
+            }
+        }
+
+        bool claimVisible = snap.RewardTray.Count > 0;
+        string openText = NecropolisText.T("Necropolis Morgue");
+        if (_hudOpenButton is not null && _hudOpenButtonText != openText)
+        {
+            _hudOpenButton.Text = openText;
+            _hudOpenButtonText = openText;
+        }
+        if (claimVisible)
+        {
+            string claimText = $"{NecropolisText.T("Claim All")} ({snap.RewardTray.Count})";
+            if (_hudClaimButton is not null && _hudClaimButtonText != claimText)
+            {
+                _hudClaimButton.Text = claimText;
+                _hudClaimButtonText = claimText;
+            }
+        }
+
+        float hudW = hud.Rect.Width, hudH = hud.Rect.Height;
+        if (_hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible)
+            LayoutHudQuickButtons(hud, claimVisible);
+
+        try
+        {
+            if (_hudOpenWindow is { Visible: false }) _hudOpenWindow.Visible = true;
+            if (_hudClaimWindow is not null && _hudClaimWindow.Visible != claimVisible)
+                _hudClaimWindow.Visible = claimVisible;
+        }
+        catch (Exception e)
+        {
+            ctx.Logger.Warn($"necropolis: HUD quick buttons visibility failed: {e.Message}");
+            CloseHudQuickButtons();
+            _hudUiRetryDelay = 2f;
+        }
+    }
+
+    void HideHudQuickButtons()
+    {
+        try { if (_hudOpenWindow is { Visible: true } w) w.Visible = false; } catch { }
+        try { if (_hudClaimWindow is { Visible: true } w) w.Visible = false; } catch { }
+    }
+
+    void CloseHudQuickButtons()
+    {
+        if (_hudOpenButton is not null)
+        {
+            try { _hudOpenButton.Clicked -= OnHudOpenClicked; } catch { }
+        }
+        if (_hudClaimButton is not null)
+        {
+            try { _hudClaimButton.Clicked -= OnHudClaimClicked; } catch { }
+        }
+        try { _hudOpenWindow?.Close(); } catch { }
+        try { _hudClaimWindow?.Close(); } catch { }
+        _hudOpenWindow = null;
+        _hudClaimWindow = null;
+        _hudOpenButton = null;
+        _hudClaimButton = null;
+        try { _hudOpenFileReg?.Dispose(); } catch { }
+        try { _hudClaimFileReg?.Dispose(); } catch { }
+        _hudOpenFileReg = null;
+        _hudClaimFileReg = null;
+        _hudNativeHandle = 0;
+        _hudOpenFrameId = string.Empty;
+        _hudClaimFrameId = string.Empty;
+        _hudOpenButtonText = string.Empty;
+        _hudClaimButtonText = string.Empty;
+        _hudLayoutClaimVisible = false;
+        _hudLayoutWidth = -1f;
+        _hudLayoutHeight = -1f;
+    }
+
+    bool CreateHudQuickButtons(IClientContext ctx, IUiControl hud)
+    {
+        try
+        {
+            int seq = ++_hudUiSeq;
+            string openRootId = $"necropolis_hud_open_{seq}";
+            string openPath = $"Metadata/UI/Mods/Necropolis/QuickOpen_{seq}.ui";
+            _hudOpenFileReg = ctx.Game.Files.RegisterVirtualTextFile(
+                openPath, BuildHudQuickButtonUi(openRootId), priority: 60);
+            _hudOpenWindow = ctx.Game.Ui.CreateWindowInto(hud, openPath, openRootId);
+            _hudOpenButton = _hudOpenWindow is { IsOpen: true }
+                ? _hudOpenWindow.Find<IButton>("necropolis_hud_button")
+                : null;
+            if (_hudOpenWindow is null || _hudOpenWindow.NativeHandle == 0 || !_hudOpenWindow.IsOpen || _hudOpenButton is null)
+            {
+                ctx.Logger.Warn("necropolis: could not create the native HUD open button");
+                CloseHudQuickButtons();
+                return false;
+            }
+            _hudOpenFrameId = openRootId;
+            _hudOpenButton.Clicked += OnHudOpenClicked;
+
+            int claimSeq = ++_hudUiSeq;
+            string claimRootId = $"necropolis_hud_claim_{claimSeq}";
+            string claimPath = $"Metadata/UI/Mods/Necropolis/QuickClaim_{claimSeq}.ui";
+            _hudClaimFileReg = ctx.Game.Files.RegisterVirtualTextFile(
+                claimPath, BuildHudQuickButtonUi(claimRootId), priority: 60);
+            _hudClaimWindow = ctx.Game.Ui.CreateWindowInto(hud, claimPath, claimRootId);
+            _hudClaimButton = _hudClaimWindow is { IsOpen: true }
+                ? _hudClaimWindow.Find<IButton>("necropolis_hud_button")
+                : null;
+            if (_hudClaimWindow is null || _hudClaimWindow.NativeHandle == 0 || !_hudClaimWindow.IsOpen || _hudClaimButton is null)
+            {
+                ctx.Logger.Warn("necropolis: could not create the native HUD claim button");
+                CloseHudQuickButtons();
+                return false;
+            }
+            _hudClaimFrameId = claimRootId;
+            _hudClaimButton.Clicked += OnHudClaimClicked;
+            _hudNativeHandle = hud.NativeHandle;
+            ctx.Logger.Info("necropolis: native HUD quick buttons created");
+            return true;
+        }
+        catch (Exception e)
+        {
+            ctx.Logger.Warn($"necropolis: native HUD quick buttons failed: {e.Message}");
+            CloseHudQuickButtons();
+            return false;
+        }
+    }
+
+    static string BuildHudQuickButtonUi(string rootId)
+    {
+        string w = HudQuickButtonWidth.ToString("0.##", CultureInfo.InvariantCulture);
+        string h = HudQuickButtonHeight.ToString("0.##", CultureInfo.InvariantCulture);
+        return $"""
+            // Necropolis HUD quick button (native game Button, same primitive as expandedcurrencies)
+            <DEFINITIONS>
+            begin Frame
+                id = {rootId};
+                size = {w}, {h};
+                visible = true;
+                mouse_enabled = true;
+                begin Button
+                    id = necropolis_hud_button;
+                    location = 0, 0;
+                    size = {w}, {h};
+                    text = "";
+                end
+            end
+            """;
+    }
+
+    void LayoutHudQuickButtons(IUiControl hud, bool claimVisible)
+    {
+        if (_hudOpenWindow is null || _hudClaimWindow is null) return;
+        try
+        {
+            UiRect screen = hud.Rect;
+            float cx = screen.X + screen.Width * HudQuickCentreX;
+            float cy = screen.Y + screen.Height * HudQuickCentreY;
+            float totalW = claimVisible
+                ? HudQuickButtonWidth * 2f + HudQuickButtonGap
+                : HudQuickButtonWidth;
+            float left = cx - totalW * 0.5f;
+            float top = cy - HudQuickButtonHeight * 0.5f;
+            PositionHudQuickButton(_hudOpenWindow, _hudOpenFrameId, left, top);
+            if (claimVisible)
+                PositionHudQuickButton(_hudClaimWindow, _hudClaimFrameId,
+                    left + HudQuickButtonWidth + HudQuickButtonGap, top);
+            _hudLayoutWidth = screen.Width;
+            _hudLayoutHeight = screen.Height;
+            _hudLayoutClaimVisible = claimVisible;
+        }
+        catch (Exception e)
+        {
+            if (_ctx is { } ctx)
+                ctx.Logger.Warn($"necropolis: HUD quick button layout failed: {e.Message}");
+        }
+    }
+
+    static void PositionHudQuickButton(IUiWindow window, string frameId, float wantedLeft, float wantedTop)
+    {
+        window.SetPosition(0f, 0f);
+        IUiControl? frame = window.Find<IUiControl>(frameId) ?? window as IUiControl;
+        UiRect r = frame?.Rect ?? default;
+        if (r.Width <= 0f || r.Height <= 0f) return;
+        window.SetPosition(wantedLeft - r.X, wantedTop - r.Y);
+    }
+
+    void OnHudOpenClicked()
+    {
+        if (_unloading || _ctx is null) return;
+        _activeTab = 0;
+        _open = true;
+        RequestState();
+    }
+
+    void OnHudClaimClicked()
+    {
+        if (_unloading || _ctx is null) return;
+        SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
+    }
+
     void OnMouseBlockClickThrough(MouseEventArgs e)
     {
         _mouseX = e.X;
@@ -629,7 +886,6 @@ public sealed class NecropolisClientMod : IClientMod
             return;
 
         bool overOurUi = (_open && _morgueRect.Contains(e.X, e.Y))
-            || _widgetRect.Contains(e.X, e.Y)
             || (_showAutoDeleteFilterWindow && _autoDeleteFilterRect.Contains(e.X, e.Y))
             || (_showDeleteCoffinsWindow && _deleteWindowRect.Contains(e.X, e.Y))
             || ((_open || _showAutoDeleteFilterWindow || _showDeleteCoffinsWindow) && _ctx.Game.Overlay.GetState().WantCaptureMouse);
@@ -763,132 +1019,6 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PushStyleVar(OverlayStyleVar.FrameRounding, 2f);
         ui.PushStyleVar(OverlayStyleVar.FrameBorderSize, 1.0f);
         return 26;
-    }
-
-    void DrawHideoutWidget(IOverlayDraw ui)
-    {
-        if (_hideoutWidgetDismissed || _unloading || _open || _ctx is null || !_ctx.Game.Screens.IsInGame)
-            return;
-
-        MorgueStateSyncMsg snap;
-        lock (_stateLock) snap = _state;
-
-        // Quick-access button on the HUD in every in-game area (the show_hideout_widget setting controls it).
-        if (!snap.ShowHideoutWidget)
-        {
-            _widgetRect = default;
-            return;
-        }
-
-        float dispW = ui.State.DisplayWidth > 100f ? ui.State.DisplayWidth : 1280f;
-        float dispH = ui.State.DisplayHeight > 100f ? ui.State.DisplayHeight : 720f;
-
-        // Anchored left of Skill Bar and above XP Bar (bottom-right-center HUD).
-        ui.SetNextWindowPos(dispW * 0.735f, dispH * 0.915f, OverlayCond.Always, pivotX: 1.0f, pivotY: 1.0f);
-        ui.SetNextWindowBgAlpha(0.93f);
-
-        int pushed = PushPoeTheme(ui);
-        try
-        {
-            var flags = OverlayWindowFlags.NoTitleBar
-                | OverlayWindowFlags.AlwaysAutoResize
-                | OverlayWindowFlags.NoMove
-                | OverlayWindowFlags.NoSavedSettings
-                | OverlayWindowFlags.NoFocusOnAppearing
-                | OverlayWindowFlags.NoNavFocus
-                | OverlayWindowFlags.NoNavInputs;
-            ui.BeginWindow("##necropolis_hideout_widget", flags);
-            var wPos = ui.GetWindowPos();
-            var wSize = ui.GetWindowSize();
-            _widgetRect = new WindowRect(wPos.X, wPos.Y, wSize.X, wSize.Y);
-
-            // Compact vector coffin icon button (direct click opens Morgue Craft tab)
-            float btnW = snap.InventoryCoffinCount > 0 ? 66f : 36f;
-            var canvas = ui.BeginCanvas("necro_hw_coffin", btnW, 30f, OverlayColors.Rgba(24, 20, 28, 240));
-            uint borderCol = canvas.IsHovered ? PoeGoldText : PoeBorder;
-            ui.CanvasRect(0f, 0f, btnW, 30f, borderCol, filled: false, thickness: 1.4f);
-
-            uint coffinFill = snap.InventoryCoffinCount > 0
-                ? OverlayColors.Rgba(72, 118, 64, 245)
-                : OverlayColors.Rgba(64, 48, 30, 245);
-            uint coffinStroke = PoeGoldText;
-            ui.CanvasRect(13f, 6f, 23f, 24f, coffinFill, filled: true);
-            ui.CanvasLine(14f, 5f, 22f, 5f, coffinStroke, 1.5f);
-            ui.CanvasLine(22f, 5f, 25f, 11f, coffinStroke, 1.5f);
-            ui.CanvasLine(25f, 11f, 22f, 25f, coffinStroke, 1.5f);
-            ui.CanvasLine(22f, 25f, 14f, 25f, coffinStroke, 1.5f);
-            ui.CanvasLine(14f, 25f, 11f, 11f, coffinStroke, 1.5f);
-            ui.CanvasLine(11f, 11f, 14f, 5f, coffinStroke, 1.5f);
-            ui.CanvasLine(18f, 9f, 18f, 21f, coffinStroke, 1.3f);
-            ui.CanvasLine(14.5f, 13f, 21.5f, 13f, coffinStroke, 1.3f);
-
-            if (snap.InventoryCoffinCount > 0)
-                ui.CanvasText(31f, 8f, OverlayColors.Ok, $"({snap.InventoryCoffinCount})");
-
-            ui.EndCanvas();
-
-            bool iconHovered = canvas.IsHovered;
-            bool iconLeftClicked = canvas.LeftClicked;
-            bool iconRightClicked = canvas.RightClicked;
-
-            ui.SameLine(0f, 6f);
-            string quickOpenLabel = NecropolisText.T("Necropolis Morgue");
-            bool openClicked = ui.Button(quickOpenLabel, FitWidth(ui, quickOpenLabel, 92f), FitHeight(ui, 30f));
-            bool openHovered = ui.IsItemHovered();
-            bool claimClicked = false;
-            if (snap.RewardTray.Count > 0)
-            {
-                ui.SameLine(0f, 4f);
-                string quickClaimLabel = $"{NecropolisText.T("Claim All")} ({snap.RewardTray.Count})";
-                claimClicked = ui.Button(quickClaimLabel, FitWidth(ui, quickClaimLabel, 96f), FitHeight(ui, 30f));
-            }
-
-            if (claimClicked)
-            {
-                SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
-            }
-            else if (openClicked || iconLeftClicked)
-            {
-                if (_open)
-                {
-                    _open = false;
-                    ResetDragAndPaintState();
-                }
-                else
-                {
-                    _activeTab = 0;
-                    _open = true;
-                    RequestState();
-                }
-            }
-            else if (iconRightClicked)
-            {
-                _hideoutWidgetDismissed = true;
-            }
-
-            if (iconHovered)
-            {
-                ui.BeginTooltip();
-                ui.TextColored(PoeGoldText, NecropolisText.T("Necropolis - Coffin Locker & Morgue"));
-                ui.TextDisabled(NecropolisText.T("Left-Click to Open Morgue Craft"));
-                ui.TextDisabled(NecropolisText.T("Right-Click to Remove icon"));
-                ui.EndTooltip();
-            }
-            else if (openHovered)
-            {
-                ui.BeginTooltip();
-                ui.TextColored(PoeGoldText, NecropolisText.T("Necropolis - Coffin Locker & Morgue"));
-                ui.TextDisabled(NecropolisText.T("Left-Click to Open Morgue Craft"));
-                ui.EndTooltip();
-            }
-
-            ui.EndWindow();
-        }
-        finally
-        {
-            ui.PopStyleVar(6);
-            ui.PopStyleColor(pushed);
-        }
     }
 
     void DrawCoffinToast(IOverlayDraw ui)
