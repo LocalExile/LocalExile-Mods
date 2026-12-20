@@ -126,7 +126,9 @@ public sealed class NecropolisClientMod : IClientMod
     bool _moreFiltersExpanded;
 
     // Native HUD quick buttons (game .ui controls; the old ImGui hideout widget was replaced).
-    const float HudQuickButtonWidth = 166f;
+    const float HudQuickButtonWidth = 140f;
+    // 1.2.3 button width; its centre defines the fixed left anchor kept when narrowing the button.
+    const float HudQuickReferenceWidth = 166f;
     const float HudQuickButtonHeight = 36f;
     const float HudQuickButtonGap = 8f;
     // Centre of the buttons as a fraction of the HUD rect: the red target box between the life orb
@@ -904,10 +906,8 @@ public sealed class NecropolisClientMod : IClientMod
             UiRect screen = hud.Rect;
             float cx = screen.X + screen.Width * HudQuickCentreX;
             float cy = screen.Y + screen.Height * HudQuickCentreY;
-            float totalW = claimVisible
-                ? HudQuickButtonWidth * 2f + HudQuickButtonGap
-                : HudQuickButtonWidth;
-            float left = cx - totalW * 0.5f;
+            // Keep the 1.2.3 left edge (328.4) and top edge when making the button narrower.
+            float left = cx - HudQuickReferenceWidth * 0.5f;
             float top = cy - HudQuickButtonHeight * 0.5f;
             _hudOpenFrame.MoveTo(left, top);
             if (claimVisible)
