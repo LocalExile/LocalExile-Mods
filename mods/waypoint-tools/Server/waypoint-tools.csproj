@@ -2,4 +2,8 @@
 
   <!-- Waypoint Tools: the request folder Waypoint's tools write to (README.md). Everything else is in Directory.Build.props. -->
 
+  <ItemGroup>
+    <None Include="$(ModRootDir)waypoint.json" Link="waypoint.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

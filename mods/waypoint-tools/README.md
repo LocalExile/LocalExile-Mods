@@ -7,6 +7,31 @@ how long the item may be.
 It adds no chat command and changes nothing in the game by itself. It does only what Waypoint asks, for a character on
 this server, and says so in that character's chat (`Waypoint: Added Dire Abyss Iron Ring`).
 
+## Import mod translations into Waypoint
+
+Waypoint Tools includes [waypoint.json](waypoint.json) in its source and release zip. This optional
+file is for people building Waypoint. The server does not read it. Installing the mod alone leaves
+the launcher and in-game messages unchanged.
+
+The file supplies Simplified Chinese and Russian for the official mod listings and settings missing
+from [Waypoint 21fb2b3](https://github.com/LocalExile/Waypoint/tree/21fb2b3).
+It covers Unique Collection Tracker, Socket Control, Mirage, Forbidden Crafting and Endless Strand.
+The shared multiplier unit keeps the same `×` symbol in both languages.
+
+From a Waypoint checkout beside LocalExile-Mods, run the
+[translation tools](https://github.com/LocalExile/Waypoint/blob/main/docs/localization.md) and review
+the resource changes before rebuilding the launcher.
+
+```sh
+python tools/add-translations.py ../LocalExile-Mods/mods/waypoint-tools/waypoint.json
+python tools/missing-translations.py
+git diff -- src/Launcher.Core/Resources
+```
+
+For a release zip, use the path to the extracted `waypoint.json` instead. On newer Waypoint revisions,
+check for existing translations before importing. Each key must match the source text exactly,
+including punctuation and any bilingual labels. Keep the original option values and stat IDs.
+
 ## How Waypoint talks to it
 
 Through files in the LocalExile folder (the extracted release, or a checkout); nothing listens on the network.
@@ -39,6 +64,8 @@ read is answered with why. A request left when the mod unloads stays, and the ne
 None.
 
 ## Works with
+
+1.2.3 adds the optional translation file to the 1.2.2 package. The server code and compatible versions are unchanged.
 
 1.0.7: LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (the same code as 1.0.5).
 1.0.6: LocalExile v0.6.1-beta and v0.7.0-beta (the same code as 1.0.5).
