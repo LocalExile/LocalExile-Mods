@@ -58,6 +58,12 @@ other bilingual LocalExile mods do. The font is a game asset resolved by the exi
 path, not copied into the mod. When LECE or the font is unavailable the mod falls back to English text; no
 placeholder glyphs are required. In English mode the font is not loaded or pushed.
 
+The Chinese glyphs are wider and taller than the font the fixed button boxes were sized for. In Chinese mode
+`FitWidth` / `FitHeight` measure the label about to be drawn (`IOverlayDraw.CalcTextSize`, ignoring the `##` id)
+and grow fixed-width buttons, their heights and the base-preview progress bars just enough to keep the text fully
+visible. The sidebar button pair stacks onto two rows when a narrow pane cannot hold both grown labels. English
+mode keeps the original dimensions.
+
 ## Fallbacks
 
 - The English path is unchanged: `NecropolisText.T` returns its input verbatim when the language is `en`.

@@ -701,7 +701,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.Separator();
         ui.Text(NecropolisText.T($"Locker: {snap.LockerCoffins.Count} coffin(s) | Buried: {snap.BuriedGraves.Count}/64 | Reward Tray: {snap.RewardTray.Count} item(s)"));
         ui.Spacing();
-        if (ui.Button(NecropolisText.T(_open ? "Close Morgue Window" : "Open Craft Menu"), 210f, 34f))
+        string hubPrimary = NecropolisText.T(_open ? "Close Morgue Window" : "Open Craft Menu");
+        if (ui.Button(hubPrimary, FitWidth(ui, hubPrimary, 210f), FitHeight(ui, 34f)))
         {
             if (_open)
                 _open = false;
@@ -713,14 +714,16 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }
         ui.SameLine();
-        if (ui.Button(NecropolisText.T("Open Coffin Locker"), 170f, 34f))
+        string hubLocker = NecropolisText.T("Open Coffin Locker");
+        if (ui.Button(hubLocker, FitWidth(ui, hubLocker, 170f), FitHeight(ui, 34f)))
         {
             _activeTab = 1;
             _open = true;
             RequestState();
         }
         ui.SameLine();
-        if (ui.Button(NecropolisText.T("Refresh State"), 120f, 34f))
+        string hubRefresh = NecropolisText.T("Refresh State");
+        if (ui.Button(hubRefresh, FitWidth(ui, hubRefresh, 120f), FitHeight(ui, 34f)))
             RequestState();
     }
 
@@ -1100,7 +1103,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PushStyleColor(OverlayStyleColor.Border, border);
         ui.PushStyleColor(OverlayStyleColor.Text, text);
         ui.PushStyleVar(OverlayStyleVar.FrameBorderSize, active ? 1.8f : 1.0f);
-        bool clicked = ui.Button(label, width, 30f);
+        bool clicked = ui.Button(label, FitWidth(ui, label, width), FitHeight(ui, 30f));
         ui.PopStyleVar();
         ui.PopStyleColor(5);
         return clicked;
@@ -1116,7 +1119,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.Button, PoeCraftBtn);
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeCraftBtnHover);
         }
-        if (ui.Button(NecropolisText.T($"Deposit Coffins from Inv ({snap.InventoryCoffinCount})##tab_deposit"), 240f, 30f))
+        string depositLabel = NecropolisText.T($"Deposit Coffins from Inv ({snap.InventoryCoffinCount})##tab_deposit");
+        if (ui.Button(depositLabel, FitWidth(ui, depositLabel, 240f), FitHeight(ui, 30f)))
             SendAction(new MorgueCollectMsg(), NecropolisProtocol.MsgCollectFromInventory);
         if (hasInv)
             ui.PopStyleColor(2);
@@ -1125,7 +1129,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.SameLine(0f, 10f);
         int selCount = _selectedLockerIds.Count;
         ui.BeginDisabled(selCount == 0);
-        if (ui.Button(NecropolisText.T($"Take Selected to Inv ({selCount})##tab_take_sel"), 210f, 30f))
+        string takeSelLabel = NecropolisText.T($"Take Selected to Inv ({selCount})##tab_take_sel");
+        if (ui.Button(takeSelLabel, FitWidth(ui, takeSelLabel, 210f), FitHeight(ui, 30f)))
         {
             SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory);
             _selectedLockerIds.Clear();
@@ -1133,7 +1138,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.EndDisabled();
 
         ui.SameLine(0f, 10f);
-        if (ui.Button(NecropolisText.T("Clear Sel##tab_clear_sel"), 85f, 30f))
+        string clearSelLabel = NecropolisText.T("Clear Sel##tab_clear_sel");
+        if (ui.Button(clearSelLabel, FitWidth(ui, clearSelLabel, 85f), FitHeight(ui, 30f)))
             _selectedLockerIds.Clear();
 
         ui.SameLine(0f, 18f);
@@ -1202,7 +1208,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(118, 44, 46, 255));
             ui.PushStyleColor(OverlayStyleColor.Border, OverlayColors.Rgba(220, 102, 86, 230));
             ui.PushStyleVar(OverlayStyleVar.FrameBorderSize, 1.2f);
-                bool filterBtnClicked = ui.Button(NecropolisText.T(btnLabel), 215f, 26f);
+            string filterBtnText = NecropolisText.T(btnLabel);
+            bool filterBtnClicked = ui.Button(filterBtnText, FitWidth(ui, filterBtnText, 215f), FitHeight(ui, 26f));
             ui.PopStyleVar();
             ui.PopStyleColor(3);
             if (filterBtnClicked)
@@ -1421,6 +1428,20 @@ public sealed class NecropolisClientMod : IClientMod
     static string DisplayModText(MorgueGraveDto g) =>
         NecropolisText.On && !string.IsNullOrEmpty(g.ModTextZh) ? g.ModTextZh : g.ModText;
 
+    static string LabelWithoutId(string label)
+    {
+        int id = label.IndexOf("##", StringComparison.Ordinal);
+        return id >= 0 ? label[..id] : label;
+    }
+
+    // The fixed button boxes were sized for the English wording. In Chinese the glyphs are wider and
+    // taller, so measure the text that is about to be drawn and grow the box just enough for it.
+    static float FitWidth(IOverlayDraw ui, string label, float minWidth, float padding = 26f) =>
+        NecropolisText.On ? MathF.Max(minWidth, ui.CalcTextSize(LabelWithoutId(label)).X + padding) : minWidth;
+
+    static float FitHeight(IOverlayDraw ui, float minHeight, float padding = 9f) =>
+        NecropolisText.On ? MathF.Max(minHeight, ui.CalcTextSize("国").Y + padding) : minHeight;
+
     void DrawMorgueCraftTab(IOverlayDraw ui, MorgueStateSyncMsg snap, float fallbackW, float fallbackH)
     {
         var (rawW, rawH) = ui.GetContentRegionAvail();
@@ -1473,13 +1494,21 @@ public sealed class NecropolisClientMod : IClientMod
         float paneW = rawPaneW >= 180f ? rawPaneW : MathF.Max(200f, fallbackPaneW - 16f);
         float btnW = MathF.Max(80f, (paneW - 8f) * 0.5f);
 
-        if (ui.Button(NecropolisText.T("Collect Inv##necro_collect"), btnW, 26f))
+        string collectLabel = NecropolisText.T("Collect Inv##necro_collect");
+        float collectW = FitWidth(ui, collectLabel, btnW);
+        float btnH = FitHeight(ui, 26f);
+        if (ui.Button(collectLabel, collectW, btnH))
             SendAction(new MorgueCollectMsg(), NecropolisProtocol.MsgCollectFromInventory);
-        ui.SameLine();
         bool hasSelected = _selectedLockerIds.Count > 0 || _selectedLockerId > 0;
         ui.BeginDisabled(!hasSelected);
         int takeCount = _selectedLockerIds.Count > 0 ? _selectedLockerIds.Count : 1;
-        if (ui.Button(NecropolisText.T($"Take to Inv ({takeCount})##necro_take"), btnW, 26f))
+        string takeLabel = NecropolisText.T($"Take to Inv ({takeCount})##necro_take");
+        float takeW = FitWidth(ui, takeLabel, btnW);
+        // A narrow pane cannot hold both grown Chinese labels side by side: stack the second button.
+        bool stackSidebarButtons = NecropolisText.On && collectW + 8f + takeW > paneW;
+        if (!stackSidebarButtons)
+            ui.SameLine();
+        if (ui.Button(takeLabel, stackSidebarButtons ? paneW : takeW, btnH))
         {
             if (_selectedLockerIds.Count > 0)
             {
@@ -2104,11 +2133,13 @@ public sealed class NecropolisClientMod : IClientMod
         ui.TextColored(PoeGoldText, NecropolisText.T($"Graveyard Map (14x7, {snap.BuriedGraves.Count}/64)"));
         ui.Separator();
 
-        if (ui.Button(NecropolisText.T("Smart Auto-Layout##necro_autobury"), 150f, 25f))
+        string autoLayoutLabel = NecropolisText.T("Smart Auto-Layout##necro_autobury");
+        if (ui.Button(autoLayoutLabel, FitWidth(ui, autoLayoutLabel, 150f), FitHeight(ui, 25f)))
             SendAction(new MorgueAutoBuryMsg(64), NecropolisProtocol.MsgAutoBury);
         ui.SameLine();
         ui.BeginDisabled(snap.BuriedGraves.Count == 0);
-        if (ui.Button(NecropolisText.T("Clear All##necro_clear"), 90f, 25f))
+        string clearAllLabel = NecropolisText.T("Clear All##necro_clear");
+        if (ui.Button(clearAllLabel, FitWidth(ui, clearAllLabel, 90f), FitHeight(ui, 25f)))
             SendAction(new MorgueUnburyMsg(-1), NecropolisProtocol.MsgUnburyCoffin);
         ui.EndDisabled();
         ui.SameLine();
@@ -2360,7 +2391,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.BeginDisabled(!canCraft);
         ui.PushStyleColor(OverlayStyleColor.Button, PoeCraftBtn);
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeCraftBtnHover);
-        if (ui.Button(NecropolisText.T("CRAFT ITEM##necro_craft_btn"), -1f, 34f))
+        if (ui.Button(NecropolisText.T("CRAFT ITEM##necro_craft_btn"), -1f, FitHeight(ui, 34f)))
         {
             string? arch = snap.AvailableArchetypes.ElementAtOrDefault(_selectedArchetypeIndex);
             SendAction(new MorgueCraftMsg(arch), NecropolisProtocol.MsgExecuteCraft);
@@ -2378,7 +2409,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.BeginDisabled(!canEstimate);
         ui.PushStyleColor(OverlayStyleColor.Button, PoeEstimateBtn);
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeEstimateBtnHover);
-        if (ui.Button(NecropolisText.T("Estimate Result##necro_estimate_btn"), -1f, 24f))
+        if (ui.Button(NecropolisText.T("Estimate Result##necro_estimate_btn"), -1f, FitHeight(ui, 24f)))
         {
             _simInFlight = true;
             _simInFlightSinceTicks = Stopwatch.GetTimestamp();
@@ -2418,7 +2449,7 @@ public sealed class NecropolisClientMod : IClientMod
             foreach (var b in p.TopBases)
             {
                 float frac = Math.Clamp((float)(b.ProbabilityPct / 100.0), 0f, 1f);
-                ui.ProgressBar(frac, -1f, 18f, NecropolisText.T($"{b.Name} ({b.ProbabilityPct:0.#}%)"));
+                ui.ProgressBar(frac, -1f, FitHeight(ui, 18f), NecropolisText.T($"{b.Name} ({b.ProbabilityPct:0.#}%)"));
             }
             ui.PopStyleColor();
         }
@@ -3697,7 +3728,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.Separator();
             ui.Text(NecropolisText.T($"Active rules: {_autoDeleteRulesDraft.Count}"));
             ui.SameLine();
-            if (ui.Button(NecropolisText.T("Done##autodel_done"), 90f, 28f))
+            string doneLabel = NecropolisText.T("Done##autodel_done");
+            if (ui.Button(doneLabel, FitWidth(ui, doneLabel, 90f), FitHeight(ui, 28f)))
             {
                 _showAutoDeleteFilterWindow = false;
                 FlushPendingAutoDeleteSync();
@@ -3783,7 +3815,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.BeginDisabled(selCount == 0);
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(122, 32, 38, 245));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(158, 42, 48, 255));
-            if (ui.Button(NecropolisText.T($"Delete Selected ({selCount} coffins)##del_sel_btn"), 230f, 30f))
+            string deleteSelLabel = NecropolisText.T($"Delete Selected ({selCount} coffins)##del_sel_btn");
+            if (ui.Button(deleteSelLabel, FitWidth(ui, deleteSelLabel, 230f), FitHeight(ui, 30f)))
             {
                 SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins);
                 _selectedLockerIds.Clear();
@@ -3824,7 +3857,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.BeginDisabled(matchCount == 0);
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(122, 32, 38, 245));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(158, 42, 48, 255));
-            if (ui.Button(NecropolisText.T($"Delete Matching ({matchCount})##del_match_btn"), 190f, 30f))
+            string deleteMatchLabel = NecropolisText.T($"Delete Matching ({matchCount})##del_match_btn");
+            if (ui.Button(deleteMatchLabel, FitWidth(ui, deleteMatchLabel, 190f), FitHeight(ui, 30f)))
             {
                 SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins);
                 _showDeleteCoffinsWindow = false;
@@ -3832,7 +3866,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PopStyleColor(2);
             ui.EndDisabled();
             ui.SameLine();
-            if (ui.Button(NecropolisText.T("Cancel##del_cancel"), 85f, 30f))
+            string cancelLabel = NecropolisText.T("Cancel##del_cancel");
+            if (ui.Button(cancelLabel, FitWidth(ui, cancelLabel, 85f), FitHeight(ui, 30f)))
                 _showDeleteCoffinsWindow = false;
 
             ui.EndWindow();
@@ -3849,7 +3884,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(104, 28, 34, 245));
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(142, 38, 46, 255));
         ui.PushStyleColor(OverlayStyleColor.ButtonActive, OverlayColors.Rgba(168, 46, 54, 255));
-        if (ui.Button(NecropolisText.T("Delete Coffins##tab_delete_coffins"), width, 28f))
+        string deleteCoffinsLabel = NecropolisText.T("Delete Coffins##tab_delete_coffins");
+        if (ui.Button(deleteCoffinsLabel, FitWidth(ui, deleteCoffinsLabel, width), FitHeight(ui, 28f)))
         {
             if (!_confirmBeforeDelete && _selectedLockerIds.Count > 0)
             {
@@ -3877,7 +3913,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.SetNextItemWidth(260f);
         ui.InputText($"##{prefix}_search", ref searchQuery, hint: NecropolisText.T("Filter tags / sub-tags..."), maxLength: 64);
         ui.SameLine();
-        if (ui.Button(NecropolisText.T($"Clear All ({selectedRules.Count})##{prefix}_clear"), 130f, 26f))
+        string clearRulesLabel = NecropolisText.T($"Clear All ({selectedRules.Count})##{prefix}_clear");
+        if (ui.Button(clearRulesLabel, FitWidth(ui, clearRulesLabel, 130f), FitHeight(ui, 26f)))
         {
             if (selectedRules.Count > 0)
             {
@@ -3914,7 +3951,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.Button, isExpanded ? OverlayColors.Rgba(52, 42, 28, 240) : OverlayColors.Rgba(32, 28, 36, 230));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(70, 56, 36, 245));
             ui.PushStyleColor(OverlayStyleColor.Text, activeInGroup > 0 ? PoeGoldText : OverlayColors.Text);
-            if (ui.Button(header, -1f, 24f))
+            if (ui.Button(header, -1f, FitHeight(ui, 24f)))
             {
                 if (_expandedFilterGroups.Contains(groupKey))
                     _expandedFilterGroups.Remove(groupKey);
