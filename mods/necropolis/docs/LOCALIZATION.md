@@ -72,3 +72,19 @@ mode keeps the original dimensions.
 - Monster variety identifiers (for example `UndeadSkeleton1`) shown in corpse tooltips are game ids and stay as-is.
 - Without the LECE client plugin the chat and command replies still follow the setting; the 2D window is not
   available, exactly as before.
+
+## Packaging and the client half
+
+`mod.json`'s `nativeClient.assembly` is `necropolis.Client.dll`; a release or hand-made archive must ship it.
+The repository's official release staging (`.github/scripts/build-release.ps1`) puts `necropolis.dll`,
+`necropolis.Client.dll`, `mod.json`, `settings.json`, `icon.png` and `sql/` in one flat ZIP root; Waypoint copies
+`necropolis.Client.dll` to `Client/Mods/necropolis/`. A manual archive must either reproduce that layout plus the
+client copy step or keep the two install folders (`Mods/Binaries/necropolis/...` and `Client/Mods/necropolis/...`)
+in a folder-structured package that is extracted over the LocalExile root. A package with only the server DLL is
+incomplete.
+
+Before shipping, compare SHA-256 hashes: the archive's server `necropolis.dll` with
+`Mods/Binaries/necropolis/necropolis.dll`, and the archive's `necropolis.Client.dll` and `mod.json` with
+`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.1.2 both installed
+copies matched the ZIP. A mod without `nativeClient` needs no client half, but the packaging check should record
+that conclusion.
