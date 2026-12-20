@@ -10,7 +10,7 @@ Adds two custom crafting currencies — **Orb of Siphoning** and **Charged Orb o
 4. **Right-click Charged Orb of Siphoning → Left-click** a compatible Magic or Rare item. **`SiphonPicker.ui`** opens in **Imbue** mode displaying the stored modifier above the destination item's explicit modifiers, automatically locking fractured modifiers, overlapping modifier families, and slots that would exceed the item's Prefix/Suffix caps. By default, imbuing requires the stored modifier to be compatible with the destination item's class/domain/tags (configurable via `allowCrossClassImbue`). Pick a compatible modifier and click **Replace Modifier** to imbue the modifier and consume the Charged Orb.
 5. **Shift-repeat:** Holding **Shift** while applying an **Empty Orb of Siphoning** searches for the next eligible Empty Orb stack (same open non-public stash tab, then carried inventory, then other open non-public stash tabs). Shift-repeat is intentionally disabled for **Charged Orbs of Siphoning** because each Charged Orb stores a unique modifier — right-click the specific Charged Orb you intend to apply.
 
-If the native picker cannot open, the current item's numbered modifiers appear in chat. Use `/siphon pick <number>` to **commit** an eligible choice immediately or `/siphon cancel` to abort. Locked rows keep their numbers. Opening another item retries the native picker and replaces the previous selection.
+If the native picker cannot open, the current item's numbered modifiers appear in chat. Use `/siphon pick <number>` to **commit** an eligible choice immediately or `/siphon cancel` to abort. Locked rows keep their numbers. Opening another item replaces the previous selection. After a failed native mount, further offers use chat until the HUD changes or you reconnect. To avoid even the first mount on affected clients, add character names to `chatCharacters` in the mod settings. This applies to both steal and imbue and still requires the client plugin.
 
 ### Crafting restrictions
 
@@ -67,4 +67,6 @@ Editable in Waypoint or `data/mods/siphon-orb.json`:
 
 ## Compatibility
 
-Targets LocalExile **0.8.0-beta** and requires **LECE 1.6.11 or newer in the 1.x series** through Waypoint. The release build compiles against the SDK 1.5.0 package available in the release workflow. The runtime requirement covers the native UI and bridge features used by the picker.
+Targets LocalExile **0.8.0-beta**, **0.9.0-beta** and **0.9.1-beta** and requires **LECE 1.8.0 or newer in the 1.x series** through Waypoint. The release build compiles against the SDK 1.5.0 package available in the release workflow. The runtime requirement covers the native UI, bridge, and pre-area merged-content handshake features used by the mod.
+
+If a charged orb caused a Buffer Underflow on area entry, restart the Gateway once after updating the server mod. A hot reload updates the catalog, but the Gateway can still hold previously loaded stash items with the old component list. The stored modifiers stay in the save.

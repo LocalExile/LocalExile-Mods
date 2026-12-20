@@ -10,18 +10,61 @@ This project is for fun and education only. It is intended for local gameplay wi
 
 # LocalExile-Mods
 Official mods for [LocalExile](https://github.com/LocalExile/LocalExile), the local server for the Path of Exile
-**3.29.3b** client. Every mod here is maintained with the project, and contributors and new contributors are welcome to
-add their own or improve one by pull request.
+**3.29.3c** and **3.29.3d** clients. Every mod here is maintained with the project; pull requests that fix or improve
+existing official mods are welcome.
+
+**Building a new mod?** Host it in **your own public GitHub repository** and list it automatically in
+[Waypoint](https://github.com/LocalExile/Waypoint) through LocalExile's mod discovery
+([LocalExile/Archives](https://github.com/LocalExile/Archives)) — no pull request to this repository is needed.
 
 A mod is a folder with a `mod.json` and either C# scripts (`.cs` files), which the LocalExile Gateway compiles when it
-loads them, or a C# project, whose built `.dll` is published in the mod's releases. Most mods run in every league; one
-that is a league's own content runs only in the leagues that list it, and may bring that league with it.
+loads them, or a C# project, whose built `.dll` is published in the mod's releases (with an optional
+[LocalExile Client Extender (LECE)](https://github.com/LocalExile/LocalExile-ClientExtender) client component). Most mods
+run in every league; one that is a league's own content runs only in the leagues that list it, and may bring that league
+with it.
+
+## Publish your own mod
+
+Keep new mods in your own public GitHub repository so you stay in full control of your code, releases, and updates.
+LocalExile's mod discovery automatically indexes eligible repositories and lists them in Waypoint's **Browse** panel:
+
+1. **Create a fresh public GitHub repository** (not a fork — discovery skips ordinary forks). Start from one of the
+   starter downloads below for a single server mod, or follow the
+   [Archives author guide](https://github.com/LocalExile/Archives/blob/main/catalogue/AUTHORS.md) for a custom single-mod
+   (`mod.json`) or multi-mod collection (`mods.json`) layout. Discovery supports both server mods and dual-side
+   [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) mods (standalone client plugins and `RawAccess` stay
+   outside community discovery).
+2. **Build and test locally** against LocalExile (see the
+   [mod guide](https://github.com/LocalExile/LocalExile/blob/main/Agents/docs/dev/modding.md)).
+3. **Publish a stable GitHub release** tagged `<id>-v<version>` with `<id>-<version>.zip` attached (not a draft or
+   prerelease). GitHub supplies the SHA-256 digest automatically; if needed, attach `<id>-<version>.zip.sha256`.
+4. **Add the GitHub topic `localexile-mod`** under your repository's **About** settings.
+   [LocalExile/Archives](https://github.com/LocalExile/Archives) scans tagged repositories automatically (about once an
+   hour) and lists passing releases in Waypoint under **All mods** and **Community mods**. Remove the topic at any time
+   to opt out.
+
+### Optional starter downloads
+
+Choose a starter for a single server mod, extract it, and open `START-HERE.txt`. Each includes a working example and a
+GitHub workflow that checks your package and drafts releases:
+
+| Starter | Best for |
+| --- | --- |
+| [Download Script Mod](https://github.com/LocalExile/LocalExile-Mods/releases/download/mod-starters/script-mod.zip) | Loose C# scripts compiled by the Gateway |
+| [Download Server Mod](https://github.com/LocalExile/LocalExile-Mods/releases/download/mod-starters/server-mod.zip) | A compiled C# project that ships a DLL |
+
+[Starter getting started](templates/README.md) · [Archives author guide](https://github.com/LocalExile/Archives/blob/main/catalogue/AUTHORS.md) · [SHA-256 checksums](https://github.com/LocalExile/LocalExile-Mods/releases/download/mod-starters/SHA256SUMS.txt)
+
+If your LECE client DLL generates effects at runtime, see
+[how to declare runtime assets](https://github.com/LocalExile/LocalExile-ClientExtender/blob/main/docs/guides/content-and-assets.md#effects-generated-by-a-client-dll)
+in your mod's `nativeClient` block.
 
 ## To install a mod
-Use **Waypoint**, LocalExile's launcher. Its Browse panel lists this repository's mods and installs one with a click:
-from its release, or from its source when it has none. Its Mods panel turns them on and off and edits their settings.
-Mods are not only here: anyone can keep mods in their own repository with the same layout and a `mods.json` index, publish
-their own releases, and add it to Waypoint's Browse panel by its URL. Waypoint also installs a mod folder from your disk.
+Use **[Waypoint](https://github.com/LocalExile/Waypoint)**, LocalExile's launcher. Its **Browse** panel lists both
+official mods from this repository and community mods discovered through
+[LocalExile/Archives](https://github.com/LocalExile/Archives), and installs one with a click. Its **Mods** panel turns
+them on and off and edits their settings. You can also add another repository by URL in Browse or install a mod folder
+from your disk.
 
 By hand, without Waypoint:
 1. Put the mod's folder into the `Mods/Binaries/` folder of your LocalExile (the extracted release, or a checkout), so it
@@ -34,9 +77,9 @@ By hand, without Waypoint:
 Each mod's own `README.md` says what it does, its chat commands, its settings and the LocalExile versions it works with.
 
 ## Releases
-Each mod is released on its own, from the tag `<id>-v<version>` (for example `gm-commands-v1.0.0`), with the asset
-`<id>-<version>.zip`: the folder that goes into `Mods/Binaries/<id>/`. The release notes say which LocalExile versions it
-works with. The maintainers publish the releases of the mods in this repository.
+Each official mod here is released on its own, from the tag `<id>-v<version>` (for example `gm-commands-v1.0.0`), with the
+asset `<id>-<version>.zip`: the folder that goes into `Mods/Binaries/<id>/`. The release notes say which LocalExile
+versions it works with. The maintainers publish the releases of the mods in this repository.
 
 ## Mods
 
@@ -46,6 +89,7 @@ works with. The maintainers publish the releases of the mods in this repository.
 | [afflictionrelics](mods/afflictionrelics/) | Brings back Affliction's That Which Was Taken and Wildwood charms as natural drops (charm sockets come with the Wildwood Primalist). |
 | [autoidentify](mods/autoidentify/) | Magic, rare and unique items drop already identified; pick which rarities in the settings. |
 | [backpack](mods/backpack/) | An optional native 20-slot extra backpack for every character class. |
+| [biggerstacks](mods/biggerstacks/) | Raises per-cell stack limits in the player inventory and normal stash tabs for ordinary stackable item types. |
 | [crucible](mods/crucible/) | Restore the Crucible league with weapon and shield passive trees, league drops, Geodes, Remnants, the Forge of the Titans combining bench and furnaces, and an optional LECE plugin for the native Forge interface (a league's mod) |
 | [currencyaura](mods/currencyaura/) | Auto-loots currency, and optionally divination cards, scarabs and fragments, near you like gold, with an optional delay so you still see the drops land. |
 | [currencyloot](mods/currencyloot/) | Adds configurable bonus rolls for specific currencies on monster kills. |
@@ -71,10 +115,12 @@ works with. The maintainers publish the releases of the mods in this repository.
 | [nessadevelopmenttabs](mods/nessadevelopmenttabs/) | Nessa sells Awakened Gems, Exceptional Gems, Maps, Originator Maps and Unique Maps in the leagues that list this mod (a league's mod) |
 | [overlay](mods/overlay/) | Dear ImGui and ImPlot in-game overlay and shared Mod-Tab Hub powered by LECE 1.5.0+ (DX12 and Vulkan). Includes live Status, Player, Entities, Mod Tabs, Console, Help command forms, World/Travel, Character tools, interactive server walkable Minimap with right-click teleport, Sync drift and Timing charts, Packet counters, Capture Checklist with click-through HUD strip, Log, and Settings. Insert toggles; /overlay prints a chat summary without LECE. |
 | [passiveloadouts](mods/passiveloadouts/) | Keep several named passive skill trees per character and switch between them from tabs on the passive tree (LECE) or with /tree, as the Atlas keeps its trees. |
+| [passivemultiplier](mods/passivemultiplier/) | Separate multipliers for every passive point source: the passive skill tree, ascendancy, the Atlas tree, Wildwood ascendancy and the Genesis Tree. |
 | [petloot](mods/petloot/) | Worn pets collect selected currency with per-character filters and an immediate pause switch. |
 | [phreciaascendancies](mods/phreciaascendancies/) | Legacy of Phrecia's alternate ascendancy classes and the Phrecia league, which also needs the idols mod (a league's mod) |
 | [playerbots](mods/playerbots/) | Server-driven characters that play the campaign, visit the towns and can join a party, so a server feels lived in (a league's mod) |
 | [prestige](mods/prestige/) | Retire your exile with Navali, earn a permanent bonus or gold, and begin another life with your waypoints and Book of Lives (a league's mod) |
+| [sentinel](mods/sentinel/) | Restore the Sentinel league (3.18.0e): Stalker, Pandemonium and Apex Sentinels that drop from monsters, deploy from the league HUD, empower enemies and grant rewards, with the Sentinel Controller, Sentinel Caches, unique Sentinels, Power Cores and Recombinators, the 3.18.0 drop levels and modifier weights, and an optional LECE plugin for the assembly window (a league's mod) |
 | [siphon-orb](mods/siphon-orb/) | Adds Orb of Siphoning and Charged Orb of Siphoning custom currencies with a native Recombinator-style modifier picker UI to steal an explicit modifier from one Magic or Rare item and imbue it onto another. |
 | [skip-campaign](mods/skip-campaign/) | Adds an opt-in Skip Campaign toggle to character creation (with LECE) and /skipcampaign fallback so eligible characters start directly in Karui Shores with campaign quest flags, Pantheon gods, Lilly Roth unlocks, passive and refund books, Kitava penalties, waypoints, refund points, and ascendancy trials applied. |
 | [sockets](mods/sockets/) | Controls socket counts, link groups, and socket colours on dropped equipment, with configurable ranges, modes, and rarity filters. |
@@ -90,6 +136,14 @@ works with. The maintainers publish the releases of the mods in this repository.
 <!-- mods-table:end -->
 
 ## Contributing
-People and AI agents are both welcome. Start with [AGENTS.md](AGENTS.md): how a mod is laid out, the rules, and how to
-open a pull request. How mods work (hooks, settings, reloading) is in LocalExile's
-[mod guide](https://github.com/LocalExile/LocalExile/blob/main/Agents/docs/dev/modding.md).
+People and AI agents are both welcome.
+
+- **New mods:** Publish in your own public GitHub repository and opt into mod discovery with the `localexile-mod` topic
+  (see [Publish your own mod](#publish-your-own-mod) and the
+  [Archives author guide](https://github.com/LocalExile/Archives/blob/main/catalogue/AUTHORS.md)) rather than opening a
+  pull request here.
+- **Fixes and improvements to existing official mods:** Start with [AGENTS.md](AGENTS.md) for the repository layout,
+  rules, and pull request guidelines.
+- **Modding reference:** How mods work (hooks, settings, reloading, and client extensions) is in LocalExile's
+  [mod guide](https://github.com/LocalExile/LocalExile/blob/main/Agents/docs/dev/modding.md) and the
+  [LECE repository](https://github.com/LocalExile/LocalExile-ClientExtender).
