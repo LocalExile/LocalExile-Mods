@@ -1,0 +1,175 @@
+using GameServer.Core.Protocol.Instance;
+using GameServer.Modding;
+using GameServer.Modules.Blight;
+
+namespace LocalExile.Mods.LegacyDrops;
+
+/// <summary>
+/// Opt-in legacy/owner-directed drop policies moved out of the stock world database. Every policy is
+/// registered through GameEvents and released when the mod unloads.
+/// </summary>
+public sealed class LegacyDropsMod : IMod
+{
+    public readonly record struct BossDrop(string BossId, string Unique, double Chance, bool UberAtziriOnly);
+
+    static readonly BossDrop[] BossDrops =
+    [
+        new("Metadata/Monsters/Atziri/Atziri", "Atziri's Mirror", 0.020000, true),
+        new("Metadata/Monsters/Atziri/Atziri2", "Atziri's Mirror", 0.020000, true),
+        new("Metadata/Monsters/LeagueDelve/ProtoVaalCityBoss", "Primordial Might", 0.000605, false),
+        new("Metadata/Monsters/LeagueDelve/ProtoVaalCityBoss", "Primordial Harmony", 0.000605, false),
+        new("Metadata/Monsters/LeagueDelve/ProtoVaalCityBoss", "Primordial Eminence", 0.000605, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunWildBoss/FaridunWildBoss", "Fleshrender", 0.000605, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunWildBoss/FaridunWildBoss", "Skysunder", 0.000605, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "Solerai's Radiance", 0.004200, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "Khatal's Weeping", 0.003150, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "Khatal's Geyser", 0.003150, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "The Bane of Hope", 0.003150, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "The Flame of Hope", 0.003150, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "The Desecrated Chalice", 0.003150, false),
+        new("Metadata/Monsters/FaridunLeague/FaridunSareshBoss/Saresh_", "The Sacred Chalice", 0.003150, false),
+        new("Metadata/Monsters/LeagueIncursion/VaalSaucerBoss", "Ancient Waystones", 0.004200, false),
+        new("Metadata/Monsters/LeagueUltimatum/TrialMaster/TrialMasterBoss", "Blood Sacrifice", 0.004200, false),
+        new("Metadata/Monsters/LeagueUltimatum/TrialMaster/TrialMasterBossStandalone", "Blood Sacrifice", 0.004200, false),
+        new("Metadata/Monsters/LeagueDelve/VaalCityBoss", "Brittle Barrier", 0.004200, false),
+        new("Metadata/Monsters/AtlasInvaders/CleansingMonsters/CleansingBoss", "Combustibles", 0.004200, false),
+        new("Metadata/Monsters/Malachai/MalachaiMapBossSimplified", "Corrupted Energy", 0.004200, false),
+        new("Metadata/Monsters/Necromancer/NecromancerBossFetidPool", "From Dust", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossDualWield", "Hair Trigger", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossMaul", "Hair Trigger", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossOneHandAndShield", "Hair Trigger", 0.004200, false),
+        new("Metadata/Monsters/ReligiousTemplar/AbyssLichBoss3", "Hungry Abyss", 0.004200, false),
+        new("Metadata/Monsters/Brute/BossBrute", "Martial Artistry", 0.004200, false),
+        new("Metadata/Monsters/Maligaro/Maligaro2", "Mutated Growth", 0.004200, false),
+        new("Metadata/Monsters/Atziri/Atziri", "Sacrificial Harvest", 0.004200, false),
+        new("Metadata/Monsters/Atziri/Atziri2", "Sacrificial Harvest", 0.004200, false),
+        new("Metadata/Monsters/Voll/VollBoss", "Spirited Response", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossDualWield", "Unstable Payload", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossMaul", "Unstable Payload", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossOneHandAndShield", "Unstable Payload", 0.004200, false),
+        new("Metadata/Monsters/Atziri/Atziri", "Vaal Sentencing", 0.004200, false),
+        new("Metadata/Monsters/Atziri/Atziri2", "Vaal Sentencing", 0.004200, false),
+        new("Metadata/Monsters/AtlasInvaders/DoomMonsters/DoomBoss_", "Weight of Sin", 0.004200, false),
+        new("Metadata/Monsters/GuardianOfLunaris/GuardianOfLunaris", "Endless Misery", 0.003150, false),
+        new("Metadata/Monsters/TemplarSlaveDriver/TemplarSlaveDriverBossMap", "Bisco's Collar", 0.000605, false),
+        new("Metadata/Monsters/TemplarSlaveDriver/TemplarSlaveDriverBossMap2", "Bisco's Collar", 0.000605, false),
+        new("Metadata/Monsters/TemplarSlaveDriver/TemplarSlaveDriverBossMap3", "Bisco's Collar", 0.000605, false),
+        new("Metadata/Monsters/Axis/AxisGeneral", "Broadstroke", 0.004200, false),
+        new("Metadata/Monsters/Wb/WbFireLeader2", "El'Abin's Visage", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossDualWield", "Spine of the First Claimant", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossMaul", "Spine of the First Claimant", 0.004200, false),
+        new("Metadata/Monsters/Labyrinth/LabyrinthBossOneHandAndShield", "Spine of the First Claimant", 0.004200, false),
+        new("Metadata/Monsters/LeagueKalguur/BanditArcher/BanditArcherBoss", "The Ascetic", 0.004200, false),
+        new("Metadata/Monsters/MossMonster/MapMossMonsterBossOldFields", "The Geomantic Gyre", 0.004200, false),
+        new("Metadata/Monsters/Garukhan/Garukhan", "The Peregrine", 0.004200, false),
+        new("Metadata/Monsters/Vilenta/VilentaMap_", "The Redblade", 0.004200, false),
+        new("Metadata/Monsters/Cannibal/CannibalFemaleBossWitch", "Hotfooted", 0.004200, false),
+        new("Metadata/Monsters/GuardianOfSolaris/GuardianOfSolaris", "Bloodboil", 0.000605, false),
+        new("Metadata/Monsters/BlacksmithGolem/BlacksmithGolem", "Iron Heart", 0.000109, false),
+        new("Metadata/Monsters/LeagueBetrayal/BetrayalCatarina1", "Worldcarver", 0.004200, false),
+        new("Metadata/Monsters/LeagueBetrayal/BetrayalCatarina2", "Worldcarver", 0.004200, false),
+    ];
+
+    readonly record struct ShippingDrop(string Unique, double Chance, int MinLevel, bool QuotaOnly, string[] Ports);
+
+    static readonly ShippingDrop[] ShippingDrops =
+    [
+        new("Honoured Alliance", 0.00315, 20, true, ["NgakanuIsland", "TeOnui", "MotiAro"]),
+        new("Warrior's Tale", 0.000109, 20, true, ["NgakanuIsland", "TeOnui", "MotiAro"]),
+        new("Serle's Masterwork", 0.00315, 53, false, ["Kalguuran"]),
+    ];
+
+    public const string ShippingPool = "settlers_shipping_special_uniques";
+    const string ScrapId = "Metadata/Items/Currency/CurrencyArmourQuality";
+    const string WhetstoneId = "Metadata/Items/Currency/CurrencyWeaponQuality";
+    const double RottingLegionChancePct = 0.42;
+
+    public void Load(IModContext mod)
+    {
+        string id = mod.Manifest.Id;
+        mod.Lifetime.Own(GameEvents.Drops.Add(id, roll =>
+        {
+            OnDrops(roll);
+            ApplyQualityWeights(global::Game.ItemsFor(roll.Player), roll.Weights);
+        }));
+        mod.Lifetime.Own(GameEvents.RewardPool.Add(id, roll => AddShippingRewards(roll, Random.Shared)));
+        mod.Lifetime.Own(GameEvents.ChestDrops.Add(id, OnChestDrops));
+        mod.Log($"Legacy Drops: {BossDrops.Length} boss rules, {ShippingDrops.Length} shipping rules, Rotting Legion Blighted chest rule, quality currency x0.5");
+    }
+
+    public static void ApplyQualityWeights(ItemCatalog catalog, DropWeights weights)
+    {
+        foreach (var (type, factor) in new[] { (ScrapId, 0.5), (WhetstoneId, 0.5) })
+            if (catalog.ById(type) is { Supported: true } item)
+                weights.Items[item.Id] = weights.Item(item.Id) * factor;
+    }
+
+    public static void OnDrops(DropRoll roll)
+    {
+        if (roll.Cancel || roll.Monster.VarietyId is not { Length: > 0 }) return;
+        string area = roll.Player.Layout.Id;
+        if (!BossDrops.Any(r => r.BossId == roll.Monster.VarietyId && (!r.UberAtziriOnly || area == "MapAtziri2"))) return;
+        roll.AddTransform(items => AddBossDrops(roll.Player, roll.Monster, area, items, Random.Shared));
+    }
+
+    public static void AddBossDrops(Player player, MonsterInfo monster, string area, List<ItemDrops.Drop> items, Random rng)
+    {
+        if (monster.VarietyId is not { Length: > 0 } variety) return;
+        var uniques = global::Game.UniquesFor(player);
+        var catalog = global::Game.ItemsFor(player);
+        int level = Math.Clamp(monster.Level, 1, 100);
+        foreach (var rule in BossDrops)
+        {
+            if (rule.BossId != variety || rule.UberAtziriOnly && area != "MapAtziri2") continue;
+            if (rng.NextDouble() >= rule.Chance || uniques.Find(rule.Unique) is not { } definition) continue;
+            byte itemLevel = (byte)Math.Clamp(level + ItemDrops.ItemLevelBonus(MonsterRarity.Unique), 1, 100);
+            if (uniques.Create(definition with { ItemLevel = itemLevel }, rng) is not { } item
+                || catalog.ByHash(item.TypeHash) is not { Supported: true } type) continue;
+            items.Add(new ItemDrops.Drop(item with { Identified = false }, type));
+        }
+    }
+
+    public static void AddShippingRewards(RewardPoolRoll roll, Random rng)
+    {
+        if (roll.PoolId != ShippingPool) return;
+        if (!roll.Details.TryGetValue("port", out string? port)) return;
+        bool quota = roll.Details.TryGetValue("quota", out string? q) && q == "1";
+        var uniques = global::Game.UniquesFor(roll.Player);
+        var catalog = global::Game.ItemsFor(roll.Player);
+        int level = Math.Clamp(Math.Max(75, (int)roll.Player.Pools.Level + 2), 68, 86);
+        foreach (var rule in ShippingDrops)
+        {
+            if (roll.Player.Pools.Level < rule.MinLevel || rule.QuotaOnly && !quota || !rule.Ports.Contains(port, StringComparer.Ordinal))
+                continue;
+            if (rng.NextDouble() >= rule.Chance || uniques.Find(rule.Unique) is not { } definition) continue;
+            if (uniques.Create(definition with { ItemLevel = (byte)level }, rng) is not { } item
+                || catalog.ByHash(item.TypeHash) is not { Supported: true }) continue;
+            roll.Rewards.Add(item with { ItemLevel = (byte)level, Identified = true });
+        }
+    }
+
+    public static bool BlightedChestArea(Player player)
+    {
+        var stats = BlightEncounter.AreaStats(player);
+        return stats.GetValueOrDefault(Stat.IsBlightedMap) > 0 || stats.GetValueOrDefault(Stat.IsUberBlightedMap) > 0;
+    }
+
+    public static Item? RollRottingLegion(Player player, Random rng)
+    {
+        if (!BlightedChestArea(player) || rng.NextDouble() * 100.0 >= RottingLegionChancePct) return null;
+        var uniques = global::Game.UniquesFor(player);
+        if (uniques.Find("Rotting Legion") is not { } definition) return null;
+        int level = Math.Clamp((int)player.Pools.Level, 68, 100);
+        return uniques.Create(definition with { ItemLevel = (byte)level }, rng) is { } item
+            ? item with { ItemLevel = (byte)level, Identified = false }
+            : null;
+    }
+
+    public static void OnChestDrops(Player player, string kind, string chestType, List<ItemDrops.Drop> drops)
+    {
+        if (kind != "chest" || !chestType.StartsWith("Metadata/Chests/Blight", StringComparison.OrdinalIgnoreCase)) return;
+        if (RollRottingLegion(player, Random.Shared) is not { } item) return;
+        if (global::Game.ItemsFor(player).ByHash(item.TypeHash) is { Supported: true } type)
+            drops.Add(new ItemDrops.Drop(item, type));
+    }
+}
