@@ -718,10 +718,6 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }
 
-        float hudW = hud.Rect.Width, hudH = hud.Rect.Height;
-        if (_hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible)
-            LayoutHudQuickButtons(hud, claimVisible);
-
         try
         {
             if (_hudOpenFrame is not null && !_hudOpenFrame.Visible) _hudOpenFrame.Visible = true;
@@ -734,6 +730,14 @@ public sealed class NecropolisClientMod : IClientMod
             CloseHudQuickButtons();
             _hudUiRetryDelay = 2f;
         }
+
+        // Visibility must be applied before MoveTo: a hidden Frame measures at its
+        // default (0, 0) location, and showing it afterwards can leave it there.
+        // The claim button starts hidden in its .ui template so it never appears
+        // as an empty button above the HUD while the Reward Tray is empty.
+        float hudW = hud.Rect.Width, hudH = hud.Rect.Height;
+        if (_hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible)
+            LayoutHudQuickButtons(hud, claimVisible);
         // GetChildren() lists managed children before native HUD children, so its last item is not the
         // real topmost control. Re-appending every frame made these native Buttons lose mouse-leave
         // events while moving between the adjacent QOL buttons. Raise them only when open panels
@@ -839,7 +843,7 @@ public sealed class NecropolisClientMod : IClientMod
             string openRootId = $"necropolis_hud_open_{seq}";
             string openPath = $"Metadata/UI/Mods/Necropolis/QuickOpen_{seq}.ui";
             _hudOpenFileReg = ctx.Game.Files.RegisterVirtualTextFile(
-                openPath, BuildHudQuickButtonUi(openRootId), priority: 60);
+                openPath, BuildHudQuickButtonUi(openRootId, visible: true), priority: 60);
             _hudOpenWindow = ctx.Game.Ui.CreateWindowInto(hud, openPath, openRootId);
             _hudOpenButton = _hudOpenWindow is { IsOpen: true }
                 ? _hudOpenWindow.Find<IButton>("necropolis_hud_button")
@@ -863,7 +867,7 @@ public sealed class NecropolisClientMod : IClientMod
             string claimRootId = $"necropolis_hud_claim_{claimSeq}";
             string claimPath = $"Metadata/UI/Mods/Necropolis/QuickClaim_{claimSeq}.ui";
             _hudClaimFileReg = ctx.Game.Files.RegisterVirtualTextFile(
-                claimPath, BuildHudQuickButtonUi(claimRootId), priority: 60);
+                claimPath, BuildHudQuickButtonUi(claimRootId, visible: false), priority: 60);
             _hudClaimWindow = ctx.Game.Ui.CreateWindowInto(hud, claimPath, claimRootId);
             _hudClaimButton = _hudClaimWindow is { IsOpen: true }
                 ? _hudClaimWindow.Find<IButton>("necropolis_hud_button")
@@ -894,17 +898,18 @@ public sealed class NecropolisClientMod : IClientMod
         }
     }
 
-    static string BuildHudQuickButtonUi(string rootId)
+    static string BuildHudQuickButtonUi(string rootId, bool visible)
     {
         string w = HudQuickButtonWidth.ToString("0.##", CultureInfo.InvariantCulture);
         string h = HudQuickButtonHeight.ToString("0.##", CultureInfo.InvariantCulture);
+        string isVisible = visible ? "true" : "false";
         return $"""
             // Necropolis HUD quick button (native game Button, same primitive as expandedcurrencies)
             <DEFINITIONS>
             begin Frame
                 id = {rootId};
                 size = {w}, {h};
-                visible = true;
+                visible = {isVisible};
                 mouse_enabled = true;
                 begin Button
                     id = necropolis_hud_button;
