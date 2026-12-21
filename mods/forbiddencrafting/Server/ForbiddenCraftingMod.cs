@@ -33,7 +33,7 @@ public sealed class ForbiddenCraftingMod : IMod
     {
         string id = mod.Manifest.Id;
         var choices = mod.Settings<Choices>();
-        FcText.Configure(mod.Folder, choices.Language);
+        FcText.Configure(choices.Language);
         if (choices.EnableEmpowerment && choices.EmpowermentReroll && choices.EmpowermentReselect)
             mod.Log($"Empowerment: reroll modifier and percent at limit {choices.EmpowermentMaxPerItem}");
         foreach (var c in Currencies.All)

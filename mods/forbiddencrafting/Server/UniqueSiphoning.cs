@@ -137,7 +137,7 @@ public static class UniqueSiphoning
         if (!target.Identified) return new([], false, FcText.Tr("the item is unidentified", "物品尚未鉴定"), null);
         if (target.Corrupted || target.Mirrored) return new([], false, FcText.Tr("the item cannot be modified", "物品无法被修改"), null);
         if (Family(type?.Class) is not { } family) return new([], false, FcText.Tr("only equipment can take a unique modifier", "只有装备可以承载传奇词缀"), null);
-        if (!rules.Kinds.Contains(family, StringComparer.OrdinalIgnoreCase)) return new([], false, FcText.Tr($"{EnglishPlural(family)} cannot take unique modifiers (settings)", $"{Plural(family)}不能承载传奇词缀（受设置限制）"), null);
+        if (!rules.Kinds.Contains(family, StringComparer.OrdinalIgnoreCase)) return new([], false, FcText.Tr($"{EnglishPlural(family)} cannot take unique modifiers (settings)", $"{FcText.Family(family)}不能承载传奇词缀（受设置限制）"), null);
         if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, FcText.Tr("the stored modifier is unknown", "封存的词缀无法识别"), null);
         if (Excluded(mod, rules)) return new([], false, FcText.Tr("the stored modifier is turned off (settings)", "封存的词缀已被关闭（受设置限制）"), null);
         var families = FamiliesFor(mod, catalog, uniques);
@@ -164,8 +164,6 @@ public static class UniqueSiphoning
         }
         return new([], false, null, null);
     }
-
-    static string Plural(string family) => FcText.Family(family);
 
     static string EnglishPlural(string family) => family switch
     {

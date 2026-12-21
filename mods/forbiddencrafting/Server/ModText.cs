@@ -293,7 +293,7 @@ public static class ModText
     public static string ItemName(Item item, string baseName, ModCatalog mods, ItemRolls? rolls)
     {
         if (!item.Identified) return FcText.Name(baseName);
-        if (!string.IsNullOrWhiteSpace(item.CustomName)) return FcText.Name(item.CustomName);
+        if (!string.IsNullOrWhiteSpace(item.CustomName)) return item.CustomName;
         if (item.Rarity == ItemRarity.Magic)
         {
             var explicits = item.Mods.Where(m => m.Section == ModSection.Explicit).Select(m => mods.ByHash(m.Hash)).ToList();

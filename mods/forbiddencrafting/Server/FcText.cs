@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace LocalExile.Mods.ForbiddenCrafting;
 
@@ -12,7 +13,10 @@ public static class FcText
     public const string Chinese = "zh-CN";
     public const string LanguageSetting = "language";
 
-    public static bool IsChinese { get; private set; }
+    sealed record DisplayState(bool IsChinese, Dictionary<string, string> Names, Dictionary<string, string> Stats);
+    static DisplayState _state = new(false,
+        new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
+    public static bool IsChinese => Volatile.Read(ref _state).IsChinese;
 
     // The 12 display names keyed by the English names used by Currencies and SiphonIdentity. Registry rows keep the English Name.
     static readonly Dictionary<string, string> CurrencyNames = new(StringComparer.Ordinal)
@@ -31,8 +35,6 @@ public static class FcText
         ["Charged Forbidden Orb of Siphoning"] = "充能的禁忌抽取宝珠",
     };
 
-    static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
-    static readonly Dictionary<string, string> Stats = new(StringComparer.Ordinal);
     static readonly Regex StatToken = new(
         @"(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -45,30 +47,30 @@ public static class FcText
 
     /// <summary>Selects the display language for this load. Both Simplified Chinese display
     /// memories are compiled into this mod; no sidecar file or other mod is consulted.</summary>
-    public static void Configure(string modFolder, string? language)
+    public static void Configure(string? language)
     {
-        IsChinese = string.Equals(language, Chinese, StringComparison.OrdinalIgnoreCase);
-        Names.Clear();
-        Stats.Clear();
-        if (!IsChinese) return;
-        foreach (var pair in FcTextEmbedded.Names()) Names[pair.Key] = pair.Value;
-        foreach (var pair in FcTextEmbedded.Stats()) Stats[pair.Key] = pair.Value;
+        bool chinese = string.Equals(language, Chinese, StringComparison.OrdinalIgnoreCase);
+        var names = chinese ? FcTextEmbedded.Names() : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var stats = chinese ? FcTextEmbedded.Stats() : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Volatile.Write(ref _state, new DisplayState(chinese, names, stats));
     }
 
     /// <summary>Localized item name, or the original name in English mode or when the memory has no entry.</summary>
     public static string Name(string? name)
     {
-        if (!IsChinese || string.IsNullOrWhiteSpace(name)) return name ?? string.Empty;
-        if (Names.TryGetValue(name, out string? translated)) return translated;
+        var state = Volatile.Read(ref _state);
+        if (!state.IsChinese || string.IsNullOrWhiteSpace(name)) return name ?? string.Empty;
+        if (state.Names.TryGetValue(name, out string? translated)) return translated;
         string trimmed = name.Trim();
-        return Names.TryGetValue(trimmed, out translated) ? translated : name;
+        return state.Names.TryGetValue(trimmed, out translated) ? translated : name;
     }
 
     /// <summary>Rewrites a formatted English modifier description with the official Simplified Chinese template.
     /// The method is a no-op in English mode or when no template matches.</summary>
     public static string Stat(string text)
     {
-        if (!IsChinese || Stats.Count == 0 || string.IsNullOrWhiteSpace(text) || text.Contains('#')) return text;
+        var state = Volatile.Read(ref _state);
+        if (!state.IsChinese || state.Stats.Count == 0 || string.IsNullOrWhiteSpace(text) || text.Contains('#')) return text;
         string input = text.Replace("\\n", "\n", StringComparison.Ordinal);
         var tokens = new List<string>();
         string key = StatToken.Replace(input, match =>
@@ -77,7 +79,7 @@ public static class FcText
             tokens.Add(value);
             return "#";
         });
-        if (!Stats.TryGetValue(key, out string? template)) return text;
+        if (!state.Stats.TryGetValue(key, out string? template)) return text;
         return StatSlot.Replace(template, match =>
         {
             if (!int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int index)
