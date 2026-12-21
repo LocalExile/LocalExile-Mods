@@ -13,14 +13,22 @@ namespace Necropolis;
 /// </summary>
 public static class NecropolisText
 {
+    static readonly object Gate = new();
     public const string English = "en";
     public const string Chinese = "zh-CN";
 
-    public static string Code { get; private set; } = English;
+    static string _code = English;
+    static string _chars = "";
+    static Action<string>? _log;
+    public static string Code { get { lock (Gate) return _code; } }
     public static bool On => Code == Chinese;
     /// <summary>Every non-ASCII character the active translation table uses (glyph warm-up on the client).</summary>
-    public static string Chars { get; private set; } = "";
-    public static Action<string>? Log;
+    public static string Chars { get { lock (Gate) return _chars; } }
+    public static Action<string>? Log
+    {
+        get { lock (Gate) return _log; }
+        set { lock (Gate) _log = value; }
+    }
 
     sealed record Pat(Regex Re, string To, string Chunk, int Fixed);
     static Dictionary<string, string> _exact = new(StringComparer.Ordinal);
@@ -33,14 +41,17 @@ public static class NecropolisText
 
     public static void Set(string? code)
     {
-        code = Normalize(code);
-        if (code == Code) return;
-        Code = code;
-        _memo.Clear(); _missed.Clear();
-        _exact = new(StringComparer.Ordinal); _folded = new(StringComparer.Ordinal); _pats = []; Chars = "";
-        if (code == English) { Log?.Invoke("language en"); return; }
-        int lines = Load("necropolis.zh-CN.tsv");
-        Log?.Invoke($"language {code}: {lines} lines, {_pats.Count} patterns, {Chars.Length} glyphs");
+        lock (Gate)
+        {
+            code = Normalize(code);
+            if (code == _code) return;
+            _code = code;
+            _memo.Clear(); _missed.Clear();
+            _exact = new(StringComparer.Ordinal); _folded = new(StringComparer.Ordinal); _pats = []; _chars = "";
+            if (code == English) { _log?.Invoke("language en"); return; }
+            int lines = Load("necropolis.zh-CN.tsv");
+            _log?.Invoke($"language {code}: {lines} lines, {_pats.Count} patterns, {_chars.Length} glyphs");
+        }
     }
 
     static int Load(string file)
@@ -82,14 +93,19 @@ public static class NecropolisText
         }
         // More fixed text first: "Monsters deal {0}% increased damage" before "{0}% increased damage".
         _pats.Sort((a, b) => b.Fixed.CompareTo(a.Fixed));
-        Chars = new string([.. chars]);
+        _chars = new string([.. chars]);
         return n;
     }
 
     public static string T(string? s)
     {
+        lock (Gate) return Translate(s);
+    }
+
+    static string Translate(string? s)
+    {
         if (s is null) return "";
-        if (Code == English || s.Length == 0) return s;
+        if (_code == English || s.Length == 0) return s;
         if (_memo.TryGetValue(s, out var hit)) return hit;
         if (_memo.Count > 40000) _memo.Clear();
         string res;
@@ -99,7 +115,7 @@ public static class NecropolisText
         {
             res = Line(s, 0) ?? s;
             if (NeedsWords(res) && _missed.Add(s) && _missed.Count < 2000)
-                Log?.Invoke($"lang miss{(ReferenceEquals(res, s) ? "" : " (part)")}: {s.Replace("\n", "\\n")}");
+                _log?.Invoke($"lang miss{(ReferenceEquals(res, s) ? "" : " (part)")}: {s.Replace("\n", "\\n")}");
         }
         _memo[s] = res;
         return res;

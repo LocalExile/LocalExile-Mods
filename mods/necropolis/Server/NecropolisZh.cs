@@ -163,7 +163,7 @@ internal static class NecropolisZh
 
     static string Signed(int value) => value >= 0 ? "+" + value.ToString(CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
 
-    static string StatLine(string statId, int value)
+    static string? StatLine(string statId, int value)
     {
         string sv = Signed(value);
         string iv = value.ToString(CultureInfo.InvariantCulture);
@@ -268,7 +268,7 @@ internal static class NecropolisZh
             case "necropolis_add_elder_or_shaper_influence": return "添加塑界者或裂界者影响";
             case "necropolis_add_conqueror_influence": return "添加征服者影响";
         }
-        return null!;
+        return null;
     }
 
     /// <summary>Chinese wording for a Necropolis crafting stat, or null when the stat has no reviewed wording.</summary>
