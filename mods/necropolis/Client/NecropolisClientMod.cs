@@ -132,10 +132,12 @@ public sealed class NecropolisClientMod : IClientMod
     const float HudQuickReferenceWidth = 166f;
     const float HudQuickButtonHeight = 36f;
     const float HudQuickButtonGap = 8f;
-    // Centre of the buttons as a fraction of the HUD rect: the red target box between the life orb
-    // and the clock / pickup bar at the bottom-left of the HUD (calibrated from the user's screenshot).
-    const float HudQuickCentreX = 0.1607f;
+    // The red target box between the life orb and the clock / pickup bar at the bottom-left of the
+    // HUD (calibrated from the user's screenshot). X is fixed in HUD UI units (the HUD is always
+    // 1600 high) so it stays beside the life orb on every aspect ratio; Y scales with the HUD.
+    const float HudQuickLeft = 328.4f;
     const float HudQuickCentreY = 0.8541f;
+    const int HudLayoutAttemptsBeforeRebuild = 120;
     const string HudQuickTextColour = "rgb( 253, 192, 118 )";
     IUiWindow? _hudOpenWindow;
     IUiWindow? _hudClaimWindow;
@@ -159,6 +161,7 @@ public sealed class NecropolisClientMod : IClientMod
     float _hudLayoutHeight = -1f;
     float _hudLayoutX = -1f;
     float _hudLayoutY = -1f;
+    int _hudLayoutAttempts;
     bool _hudTopmostWarned;
     GamePanel _hudTopmostPanels = (GamePanel)(-1);
     long _hudOpenClickTicks;
@@ -709,6 +712,12 @@ public sealed class NecropolisClientMod : IClientMod
         if (_hudNativeHandle != 0 && _hudNativeHandle != hud.NativeHandle)
             CloseHudQuickButtons();
         _hudNativeHandle = hud.NativeHandle;
+        UiRect hudRect = hud.Rect;
+        if (hudRect.Width <= 0f || hudRect.Height <= 0f)
+        {
+            HideHudQuickButtons();
+            return;
+        }
 
         if (_hudOpenFrame is null || _hudClaimFrame is null)
         {
@@ -757,12 +766,25 @@ public sealed class NecropolisClientMod : IClientMod
         // default (0, 0) location, and showing it afterwards can leave it there.
         // The claim button starts hidden in its .ui template so it never appears
         // as an empty button above the HUD while the Reward Tray is empty.
-        float hudW = hud.Rect.Width, hudH = hud.Rect.Height;
-        UiRect hudRect = hud.Rect;
+        float hudW = hudRect.Width, hudH = hudRect.Height;
         bool claimBecameVisible = claimVisible && !_hudLayoutClaimVisible;
         if (_hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible
             || _hudLayoutX != hudRect.X || _hudLayoutY != hudRect.Y)
-            LayoutHudQuickButtons(hud, claimVisible);
+        {
+            if (!LayoutHudQuickButtons(hud, claimVisible))
+            {
+                // Never leave a not-yet-positioned native button visible at (0,0).
+                // The unchanged layout cache makes the next frame retry the placement.
+                HideHudQuickButtons();
+                if (_hudLayoutAttempts >= HudLayoutAttemptsBeforeRebuild)
+                {
+                    ctx.Logger.Warn("necropolis: HUD quick layout did not settle; rebuilding the native buttons");
+                    CloseHudQuickButtons();
+                    _hudUiRetryDelay = 2f;
+                }
+                return;
+            }
+        }
         // GetChildren() lists managed children before native HUD children, so its last item is not the
         // real topmost control. Re-appending every frame made these native Buttons lose mouse-leave
         // events while moving between the adjacent QOL buttons. Raise them only when open panels
@@ -868,6 +890,7 @@ public sealed class NecropolisClientMod : IClientMod
         _hudLayoutHeight = -1f;
         _hudLayoutX = -1f;
         _hudLayoutY = -1f;
+        _hudLayoutAttempts = 0;
         _hudTopmostPanels = (GamePanel)(-1);
     }
 
@@ -967,20 +990,47 @@ public sealed class NecropolisClientMod : IClientMod
             """;
     }
 
-    void LayoutHudQuickButtons(IUiControl hud, bool claimVisible)
+    bool LayoutHudQuickButtons(IUiControl hud, bool claimVisible)
     {
-        if (_hudOpenFrame is null || _hudClaimFrame is null) return;
+        if (_hudOpenFrame is null || _hudClaimFrame is null) return false;
+        int attempt = ++_hudLayoutAttempts;
         try
         {
             UiRect screen = hud.Rect;
-            float cx = screen.X + screen.Width * HudQuickCentreX;
+            float left = screen.X + HudQuickLeft;
+            float cx = left + HudQuickReferenceWidth * 0.5f;
             float cy = screen.Y + screen.Height * HudQuickCentreY;
             // Keep the 1.2.3 left edge (328.4) and top edge when making the button narrower.
-            float left = cx - HudQuickReferenceWidth * 0.5f;
             float top = cy - HudQuickButtonHeight * 0.5f;
-            _hudOpenFrame.MoveTo(left, top);
+            float claimLeft = left + HudQuickButtonWidth + HudQuickButtonGap;
+
+            // A freshly created HUD child can keep reporting its default (0,0) rect until
+            // the game's native layout pass reaches it. Verify the real button rects and
+            // retry next frame instead of trusting MoveTo's result or caching a failed move.
+            _hudOpenFrame.UpdateLayout();
+            bool openOk = _hudOpenFrame.MoveTo(left, top);
+            bool claimOk = true;
             if (claimVisible)
-                _hudClaimFrame.MoveTo(left + HudQuickButtonWidth + HudQuickButtonGap, top);
+            {
+                _hudClaimFrame.UpdateLayout();
+                claimOk = _hudClaimFrame.MoveTo(claimLeft, top);
+            }
+
+            static bool At(UiRect rect, float x, float y) => rect.Width > 0f && rect.Height > 0f
+                && MathF.Abs(rect.X - x) <= 2f && MathF.Abs(rect.Y - y) <= 2f;
+
+            UiRect openRect = _hudOpenButton?.Rect ?? _hudOpenFrame.Rect;
+            UiRect claimRect = _hudClaimButton?.Rect ?? _hudClaimFrame.Rect;
+            bool placed = openOk && At(openRect, left, top)
+                && (!claimVisible || (claimOk && At(claimRect, claimLeft, top)));
+            if (!placed)
+            {
+                if (_ctx is { } dctx && (attempt == 1 || attempt % HudLayoutAttemptsBeforeRebuild == 0))
+                    dctx.Logger.Info($"necropolis: HUD quick layout not ready (attempt={attempt}) hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} target=({left:0},{top:0}) btn={openRect.X:0},{openRect.Y:0} {openRect.Width:0}x{openRect.Height:0} claim={claimRect.X:0},{claimRect.Y:0} {claimRect.Width:0}x{claimRect.Height:0} visible={claimVisible}");
+                return false;
+            }
+
+            _hudLayoutAttempts = 0;
             _hudLayoutWidth = screen.Width;
             _hudLayoutHeight = screen.Height;
             _hudLayoutX = screen.X;
@@ -988,14 +1038,15 @@ public sealed class NecropolisClientMod : IClientMod
             _hudLayoutClaimVisible = claimVisible;
             if (_ctx is { } lctx)
             {
-                UiRect br = _hudOpenButton?.Rect ?? default;
-                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} centre={cx:0},{cy:0} openTL={left:0},{top:0} btn={br.X:0},{br.Y:0} {br.Width:0}x{br.Height:0}");
+                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} centre={cx:0},{cy:0} openTL={left:0},{top:0} btn={openRect.X:0},{openRect.Y:0} {openRect.Width:0}x{openRect.Height:0}");
             }
+            return true;
         }
         catch (Exception e)
         {
-            if (_ctx is { } ctx)
+            if (_ctx is { } ctx && (attempt == 1 || attempt % HudLayoutAttemptsBeforeRebuild == 0))
                 ctx.Logger.Warn($"necropolis: HUD quick button layout failed: {e.Message}");
+            return false;
         }
     }
 
