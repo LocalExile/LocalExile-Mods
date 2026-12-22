@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "settings": {
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of the death recap chat and panel text (English by default)."
+    }
+  }
+}

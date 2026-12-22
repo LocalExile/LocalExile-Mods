@@ -1,4 +1,4 @@
-﻿# Death Recap
+# Death Recap
 
 A Path of Exile 2–style **Death Summary** panel for Path of Exile 1, by **shefskii**.
 
@@ -32,3 +32,7 @@ When you die, Death Recap summarizes monster hits and damage over time from the 
 
 - **LocalExile 0.7.2-beta:** Uses the monster hit, damage-over-time, and active-debuff hooks merged in [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
 - **LECE (optional):** Client SDK `>= 1.2.3 < 2.0.0` on 3.29.3c / 3.29.3d for the native HUD panel; without LECE, `/recap` works in chat.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
