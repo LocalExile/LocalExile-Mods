@@ -921,13 +921,13 @@ public sealed class SiphonClientMod : IClientMod
             if (_activePicker.Mode == SiphonPickerMode.Steal)
             {
                 string chosenShort = TruncateText(selected.StatText, 56);
-                UpdateStatusText($"Remove {chosenShort} from {itemShort}", ColorBoneRgba);
+                UpdateStatusText(SiphonClientLang.T($"Remove {chosenShort} from {itemShort}", $"从{itemShort}移除{chosenShort}"), ColorBoneRgba);
             }
             else
             {
                 string chosenShort = TruncateText(selected.StatText, 36);
                 string storedShort = TruncateText(_activePicker.StoredAffix?.StatText ?? SiphonClientLang.T("stored modifier", "已储存词缀"), 36);
-                UpdateStatusText($"Replace {chosenShort} with {storedShort}", ColorBoneRgba);
+                UpdateStatusText(SiphonClientLang.T($"Replace {chosenShort} with {storedShort}", $"用{storedShort}替换{chosenShort}"), ColorBoneRgba);
             }
         }
         else if (affixes.All(a => !a.Selectable))

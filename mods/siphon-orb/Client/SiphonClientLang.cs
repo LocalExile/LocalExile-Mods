@@ -35,6 +35,14 @@ internal static class SiphonClientLang
         || string.Equals(lang, "zh-SG", StringComparison.OrdinalIgnoreCase)
         || (lang?.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) ?? false);
 
+    static bool Decide(bool zh)
+    {
+        _zh = zh;
+        _decided = true;
+        SiphonProtocol.UseChinese = zh;
+        return zh;
+    }
+
     internal static bool IsZh()
     {
         if (_decided) return _zh;
@@ -44,9 +52,9 @@ internal static class SiphonClientLang
             if (tables is null) return false;
             string lang = tables.ActiveLanguage ?? "";
             if (IsSimplifiedLanguage(lang))
-            { _decided = true; return _zh = true; }
+            return Decide(true);
             if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { _decided = true; return _zh = false; }
+            return Decide(false);
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
             bool any = false, sawCjk = false;
@@ -61,13 +69,12 @@ internal static class SiphonClientLang
                 foreach (char ch in name)
                 {
                     if ((ch >= '\u3040' && ch <= '\u30FF') || (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF'))
-                    { _decided = true; return _zh = false; }
+                    return Decide(false);
                 }
                 foreach (char ch in name) if (ch >= '\u4E00' && ch <= '\u9FFF') { sawCjk = true; break; }
             }
             if (!any) return false;
-            _decided = true;
-            return _zh = sawCjk;
+            return Decide(sawCjk);
         }
         catch { return false; }
     }

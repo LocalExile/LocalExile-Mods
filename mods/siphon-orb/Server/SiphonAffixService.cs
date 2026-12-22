@@ -914,7 +914,7 @@ internal sealed class SiphonAffixService
         ItemCatalog catalog = Game.ItemsFor(player);
         ItemCatalog.BaseType? baseType = catalog.ByHash(SiphonProtocol.EmptyOrbTypeHash);
         if (baseType is null)
-            return (false, $"{SiphonProtocol.EmptyOrbLocalizedName} is not registered in the live item catalog.");
+            return (false, SiphonLang.T($"{SiphonProtocol.EmptyOrbLocalizedName} is not registered in the live item catalog.", $"{SiphonProtocol.EmptyOrbLocalizedName} 未在实时物品目录中注册。"));
 
         ushort clamped = Math.Clamp(count, (ushort)1, SiphonProtocol.EmptyOrbMaxStack);
         Item template = ItemCatalog.Create(baseType) with { Identified = true, StackSize = clamped };
@@ -1007,13 +1007,13 @@ internal sealed class SiphonAffixService
                 if (usedLoc is null)
                     throw new AbortTransactionException(curErr ?? SiphonLang.T("Orb of Siphoning is no longer available.", "汲取石已不可用。"));
                 if (!expectedCurrency.Matches(usedLoc) || usedLoc.Item.TypeHash != SiphonProtocol.EmptyOrbTypeHash)
-                    throw new AbortTransactionException("Orb of Siphoning moved or changed since the picker opened. Right-click the orb again.");
+                    throw new AbortTransactionException(SiphonLang.T("Orb of Siphoning moved or changed since the picker opened. Right-click the orb again.", "选择窗口打开后，汲取石被移动或更改。请重新右键点击汲取石。"));
 
                 ItemLocation? targetLoc = LocateItem(player, inventories, expectedTarget.InventoryId, expectedTarget.ItemId, out string? tgtErr);
                 if (targetLoc is null)
                     throw new AbortTransactionException(tgtErr ?? SiphonLang.T("Target item could not be located.", "找不到目标物品。"));
                 if (!expectedTarget.Matches(targetLoc))
-                    throw new AbortTransactionException("Target item changed or moved since the Siphon Picker opened. Right-click the orb again.");
+                    throw new AbortTransactionException(SiphonLang.T("Target item changed or moved since the Siphon Picker opened. Right-click the orb again.", "选择窗口打开后，目标物品被移动或更改。请重新右键点击汲取石。"));
 
                 if (ValidateUseEligibility(player, inventories, usedLoc, targetLoc, catalog) is { } eligibilityError)
                     throw new AbortTransactionException(eligibilityError);
@@ -1030,11 +1030,11 @@ internal sealed class SiphonAffixService
 
                 ItemCatalog.BaseType? chargedBase = catalog.ByHash(SiphonProtocol.ChargedOrbTypeHash);
                 if (chargedBase is null)
-                    throw new AbortTransactionException($"{SiphonProtocol.ChargedOrbLocalizedName} is not registered in the live item catalog.");
+                    throw new AbortTransactionException(SiphonLang.T($"{SiphonProtocol.ChargedOrbLocalizedName} is not registered in the live item catalog.", $"{SiphonProtocol.ChargedOrbLocalizedName} 未在实时物品目录中注册。"));
 
                 bool orbVacatesMain = usedLoc.Tab is null && usedLoc.Row == PlayerInventories.MainInventory && usedLoc.Item.StackSize <= 1;
                 if (!orbVacatesMain && inventories.FreeCell(PlayerInventories.MainInventory, 1, 1, item => ShapeOf(catalog, item)) is null)
-                    throw new AbortTransactionException($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbLocalizedName}.");
+                    throw new AbortTransactionException(SiphonLang.T($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbLocalizedName}.", $"需要至少 1 个空闲背包格来放置{SiphonProtocol.ChargedOrbLocalizedName}。"));
 
                 if (!TryBuildWithoutExplicitMod(targetLoc.Item, affixIndex, out Item? updatedSource, out ushort stolenHash, out int[] stolenValues)
                     || updatedSource is null)
@@ -1074,7 +1074,7 @@ internal sealed class SiphonAffixService
 
                 (byte X, byte Y)? freeCell = inventories.FreeCell(PlayerInventories.MainInventory, 1, 1, item => ShapeOf(catalog, item));
                 if (freeCell is null)
-                    throw new AbortTransactionException($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbLocalizedName}.");
+                    throw new AbortTransactionException(SiphonLang.T($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbLocalizedName}.", $"需要至少 1 个空闲背包格来放置{SiphonProtocol.ChargedOrbLocalizedName}。"));
 
                 InventoryItem placed = inventories.Add(PlayerInventories.MainInventory, freeCell.Value.X, freeCell.Value.Y, chargedOrb);
 
@@ -1155,13 +1155,13 @@ internal sealed class SiphonAffixService
 
                 StoredAffix? stored = ReadStoredAffix(usedLoc.Item, catalog);
                 if (!expectedCurrency.Matches(usedLoc) || stored is null || stored.ModHash16 == 0)
-                    throw new AbortTransactionException("Charged Orb of Siphoning changed or moved since the picker opened. Right-click the orb again.");
+                    throw new AbortTransactionException(SiphonLang.T("Charged Orb of Siphoning changed or moved since the picker opened. Right-click the orb again.", "选择窗口打开后，充能汲取石被移动或更改。请重新右键点击充能汲取石。"));
 
                 ItemLocation? targetLoc = LocateItem(player, inventories, expectedTarget.InventoryId, expectedTarget.ItemId, out string? tgtErr);
                 if (targetLoc is null)
                     throw new AbortTransactionException(tgtErr ?? SiphonLang.T("Destination item could not be located.", "找不到目标物品。"));
                 if (!expectedTarget.Matches(targetLoc))
-                    throw new AbortTransactionException("Destination item changed or moved since the Siphon Picker opened. Right-click the orb again.");
+                    throw new AbortTransactionException(SiphonLang.T("Destination item changed or moved since the Siphon Picker opened. Right-click the orb again.", "选择窗口打开后，目标物品被移动或更改。请重新右键点击充能汲取石。"));
 
                 if (ValidateUseEligibility(player, inventories, usedLoc, targetLoc, catalog) is { } eligibilityError)
                     throw new AbortTransactionException(eligibilityError);

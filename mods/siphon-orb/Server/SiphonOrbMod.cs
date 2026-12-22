@@ -555,8 +555,10 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         ItemAffixView view = affixService.InspectItem(targetInventoryId, targetItemId, targetLoc.Item, catalog, rolls);
         if (SiphonAffixService.ValidateStealTarget(view) is { } reason)
         {
-            string imbueReason = reason.Replace("siphoned", "replaced", StringComparison.OrdinalIgnoreCase)
-                .Replace("siphoning", "imbuing", StringComparison.OrdinalIgnoreCase);
+            string imbueReason = SiphonLang.Zh
+                ? reason.Replace("汲取", "注入")
+                : reason.Replace("siphoned", "replaced", StringComparison.OrdinalIgnoreCase)
+                    .Replace("siphoning", "imbuing", StringComparison.OrdinalIgnoreCase);
             await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: {imbueReason}", $"充能汲取石：{imbueReason}")).ConfigureAwait(false);
             return;
         }
@@ -749,7 +751,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                 {
                     await TellPlayerAsync(
                         player,
-                        SiphonLang.T("Orb of Siphoning requires the LECE client plugin (siphon-orb). Install and enable it via Waypoint before spawning Orbs of Siphoning.", "汲取石需要 LECE 客户端插件（siphon-orb)。生成汲取石前请先通过 Waypoint 安装并启用它。"))
+                        SiphonLang.T("Orb of Siphoning requires the LECE client plugin (siphon-orb). Install and enable it via Waypoint before spawning Orbs of Siphoning.", "汲取石需要 LECE 客户端插件（siphon-orb）。生成汲取石前请先通过 Waypoint 安装并启用它。"))
                         .ConfigureAwait(false);
                     return;
                 }
