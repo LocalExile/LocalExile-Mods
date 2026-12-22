@@ -81,7 +81,6 @@ public sealed partial class OverlayClientMod : IClientMod
     static bool IsDebugPage(string id) => id is "console" or "help" or "world" or "character" or "minimap";
 
     IClientContext? _ctx;
-    // 中文字体：ImGui 默认字体不含 CJK 字形，覆盖层中文需用游戏自带中文字体渲染。
     OverlayFontHandle _cjkFont;
     bool _unloading;
 
@@ -224,7 +223,6 @@ public sealed partial class OverlayClientMod : IClientMod
 
         LoadClientSettings();
         LoadPacketNotes();
-        // 内置检查清单含 T() 文案：等到语言判定已决（或首帧兜底）后再构造，避免 Load 时被冻结成英文。
         _checklistDir = dir;
         _checklistsLoaded = false;
 
@@ -666,7 +664,6 @@ public sealed partial class OverlayClientMod : IClientMod
 
     // ───────────────────────── Root Draw Frame ─────────────────────────
 
-    // 中文字体作用域：覆盖层绘制期间切到游戏自带中文字体，结束后恢复。
     bool PushCjkFont(IOverlayDraw ui)
     {
         if (!OverlayClientLang.IsZh() || !_cjkFont.IsValid) return false;
