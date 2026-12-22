@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -43,6 +43,8 @@ public sealed class SpectreManagerClientMod : IClientMod
     (int Number, string Name, int Tab, string Variety)? _replacing;
 
     IUiWindow? _window;
+    IDisposable? _toggleKeyReg;
+    bool _toggleKeyZh;
     IHudMenuEntry? _menuEntry; // the row in the HUD's Menu popup, kept by LECE across HUDs
     IUiControl? _frame;
     // The HUD the window was built into: once the game frees it (select -> play), its handles point at freed controls
@@ -123,13 +125,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         // A page waiting on it rebuilds (Render compares); the delay batches previews finishing together.
         _previews.Ready += _ => OnGameThread(() => Render(rebuildDelayMs: 400));
         game.Lifecycle.Frame += OnFrame;
-        context.TrackDisposable(game.Input.Keybinds.Register(
-            SpectreManagerProtocol.ToggleKeybindId,
-            SpectreClientLang.T("Toggle Spectre Manager", "切换幽魂管理器"),
-            KeyChord.FromKey('L', KeyModifiers.Alt),
-            () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
-            allowWhenTextInputFocused: false,
-            suppressGameInput: true));
+        EnsureToggleKeybind();
         // LECE writes the row into hud.ui and routes its click (it closes the popup first, then calls us on the game thread).
         const string art = "Art/2DArt/UIImages/InGame/SpectreManagerMenu";
         _menuEntry = game.Screens.RegisterHudMenuEntry("menu", MenuCaption(), art + "Normal",
@@ -158,6 +154,8 @@ public sealed class SpectreManagerClientMod : IClientMod
 
     public void Unload()
     {
+        _toggleKeyReg?.Dispose();
+        _toggleKeyReg = null;
         SpectreClientLang.Reset();
         _unloading = true;
         if (_context is { } ctx)
@@ -416,10 +414,27 @@ public sealed class SpectreManagerClientMod : IClientMod
         Open(request: false);
     }
 
+    void EnsureToggleKeybind()
+    {
+        if (_context is not { } context) return;
+        bool zh = SpectreClientLang.IsZh();
+        if (_toggleKeyReg is not null && _toggleKeyZh == zh) return;
+        _toggleKeyReg?.Dispose();
+        _toggleKeyZh = zh;
+        _toggleKeyReg = context.Game.Input.Keybinds.Register(
+            SpectreManagerProtocol.ToggleKeybindId,
+            SpectreClientLang.T("Toggle Spectre Manager", "切换幽魂管理器"),
+            KeyChord.FromKey('L', KeyModifiers.Alt),
+            () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
+            allowWhenTextInputFocused: false,
+            suppressGameInput: true);
+    }
+
     /// <summary>Per frame: a due rebuild, and the next frame of every card's idle loop.</summary>
     void OnFrame(float _)
     {
         if (_unloading) return;
+        EnsureToggleKeybind();
         ForgetFreedUi();
         if (!IsOpen) return;
         long now = Environment.TickCount64;
