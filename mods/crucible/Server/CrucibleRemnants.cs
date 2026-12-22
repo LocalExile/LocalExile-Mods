@@ -333,7 +333,7 @@ public static class CrucibleRemnants
         if (consumed.Removed)
             items.Put(row, original);
         else if (items.Change(row, original.Id, current => current with { StackSize = checked((ushort)(current.StackSize + 1)) }) is null)
-            throw new InvalidOperationException(CrucibleLang.T("Crucible: the remaining Remnant stack disappeared during activation", "熔炉：剩余的残迹堆叠在激活期间消失了"));
+            throw new InvalidOperationException("Crucible: the remaining Remnant stack disappeared during activation");
     });
 
     /// <summary><c>/crucible device</c>: opens the classic 6-slot Map Device window (kind 5) without 3.29 Atlas node gating.</summary>
