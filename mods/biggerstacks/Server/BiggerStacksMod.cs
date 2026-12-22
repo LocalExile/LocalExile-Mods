@@ -46,8 +46,8 @@ public sealed class BiggerStacksMod : IMod
             if (target <= type.MaxStack) continue;
             limits[type.Hash] = (ushort)target;
         }
-        GameEvents.ItemStackLimit.Add(mod.Manifest.Id, (itemType, limit) =>
-            limits.TryGetValue(itemType, out ushort raised) ? Math.Max(limit, raised) : limit);
+        mod.Lifetime.Own(GameEvents.ItemStackLimit.Add(mod.Manifest.Id, (itemType, limit) =>
+            limits.TryGetValue(itemType, out ushort raised) ? Math.Max(limit, raised) : limit));
         mod.Log($"stacks: {limits.Count} item type(s) below {belowStack} raised to {maxStack} per cell (ItemStackLimit hook)");
     }
 }
