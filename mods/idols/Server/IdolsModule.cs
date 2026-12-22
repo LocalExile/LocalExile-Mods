@@ -24,7 +24,7 @@ public sealed class IdolsModule : IModule, IDisposable
     {
         LoadData();
         var choices = module.Settings<Choices>();
-        IdolsLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        IdolsLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         string id = module.Manifest.Id;
         module.Lifetime.Own(new CleanupAction(_bridge.Clear));
 
