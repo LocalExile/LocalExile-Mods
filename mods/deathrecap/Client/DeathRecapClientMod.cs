@@ -227,6 +227,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
     public void Unload()
     {
+        DeathRecapClientLang.Reset();
         _unloading = true;
         if (_context is { } ctx)
         {

@@ -51,7 +51,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
     public void Load(IModContext mod)
     {
-        DeathRecapLang.Zh = (mod.Settings<Choices>().Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        DeathRecapLang.Zh = (string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase));
         string id = mod.Manifest.Id;
         _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnHit));
         _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnDamageOverTime));
