@@ -143,7 +143,7 @@ public sealed partial class Mercenaries326Mod
                 {
                     var session = NativeBridgeProtocol.Session(player);
                     lock (session) session.Value.Replacement = replace;
-                    await player.Commands!.Reply(MercenaryLang.T($"Exile duel accepted. Win to exclude {ExileRules.Name(info.AttributeMask)} for {ExileRules.Duration} natural encounters.", $"已接受放逐决斗。获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {ExileRules.Name(info.AttributeMask)}。"));
+                    await player.Commands!.Reply(MercenaryLang.T($"Exile duel accepted. Win to exclude {ExileRules.DisplayName(info.AttributeMask)} for {ExileRules.Duration} natural encounters.", $"已接受放逐决斗。获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {ExileRules.DisplayName(info.AttributeMask)}。"));
                 }
                 else await player.Commands!.Reply(Refusal(result));
             }
@@ -168,7 +168,7 @@ public sealed partial class Mercenaries326Mod
             {
                 var next = ApplyVictory(ActiveExiles(player), outcome.AttributeMask, replace);
                 message = await GameEvents.SetMercenaryExiledAttributes(player, next)
-                    ? MercenaryLang.T($"Exiled {ExileRules.Name(outcome.AttributeMask)} for the next {ExileRules.Duration} natural encounters.", $"已放逐 {ExileRules.Name(outcome.AttributeMask)}，持续接下来 {ExileRules.Duration} 次自然遭遇。")
+                    ? MercenaryLang.T($"Exiled {ExileRules.DisplayName(outcome.AttributeMask)} for the next {ExileRules.Duration} natural encounters.", $"已放逐 {ExileRules.DisplayName(outcome.AttributeMask)}，持续接下来 {ExileRules.Duration} 次自然遭遇。")
                     : MercenaryLang.T("Exile duel won, but the roster could not be saved.", "放逐决斗获胜，但名册保存失败。");
             }
             if (!player.Closed && !player.LeavingArea) await player.Commands!.Reply(message);

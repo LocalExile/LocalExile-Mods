@@ -144,7 +144,7 @@ internal sealed class ExilePanel : IDisposable
     TooltipContent? Tooltip()
     {
         if (_snapshot is not { Offer: { } offer } state || _dialog is not null) return null;
-        string attr = ExileRules.Name(offer.AttributeMask);
+        string attr = ExileRules.DisplayName(offer.AttributeMask);
         var lines = new List<TooltipLine>
         {
             new(offer.IsWarrantCall ? Mercenaries326ClientLang.T($"{offer.DisplayName} (Warrant)", $"{offer.DisplayName}（令状）") : offer.DisplayName),
@@ -187,8 +187,8 @@ internal sealed class ExilePanel : IDisposable
         {
             var hud = game.Screens.GetPanelControl(GamePanel.Hud) ?? throw new InvalidOperationException(Mercenaries326ClientLang.T("HUD unavailable.", "HUD 不可用。"));
             var dialog = _dialog = game.Ui.CreateWindowInto(hud, Path + "ConfirmExile.ui", "mercenaries326.confirm");
-            ApplyStaticDialogText(dialog);
             if (!dialog.IsOpen || dialog.NativeHandle == 0) throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing confirmation frame.", "缺少确认框架。"));
+            ApplyStaticDialogText(dialog);
             dialog.Closed += () => { if (_dialog == dialog) _dialog = null; };
             var confirm = dialog.Require<IButton>("confirm");
             var cancel = dialog.Require<IButton>("cancel");
@@ -199,7 +199,7 @@ internal sealed class ExilePanel : IDisposable
             dialog.Require<ILabel>("name").Text = offer.DisplayName;
             dialog.Require<ILabel>("wager").Text = Mercenaries326ClientLang.T($"Wager {offer.WagerCost:N0} gold. Defeat forfeits the wager.", $"赌注 {offer.WagerCost:N0} 金币。失败将失去赌注。");
             dialog.Require<ILabel>("consequence").Text =
-                Mercenaries326ClientLang.T($"Win to {(refresh ? "renew" : "exile")} {ExileRules.Name(offer.AttributeMask)} for {ExileRules.Duration} natural encounters.", $"获胜后{(refresh ? "刷新" : "放逐")} {ExileRules.Name(offer.AttributeMask)}，持续 {ExileRules.Duration} 次自然遭遇。");
+                Mercenaries326ClientLang.T($"Win to {(refresh ? "renew" : "exile")} {ExileRules.DisplayName(offer.AttributeMask)} for {ExileRules.Duration} natural encounters.", $"获胜后{(refresh ? "刷新" : "放逐")} {ExileRules.DisplayName(offer.AttributeMask)}，持续 {ExileRules.Duration} 次自然遭遇。");
             var prompt = dialog.Require<ILabel>("prompt");
             prompt.Text = full ? Mercenaries326ClientLang.T("Choose an exile to replace on victory", "选择获胜后要替换的放逐项") : Mercenaries326ClientLang.T($"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})", $"生效中的放逐（{state.Exiled.Length}/{ExileRules.Limit}）");
             confirm.Enabled = !full;
@@ -212,13 +212,13 @@ internal sealed class ExilePanel : IDisposable
                 slot.SetSize(254, 56);
                 slot.Enabled = full;
                 slot.Text = i < state.Exiled.Length
-                    ? $"{ExileRules.Name(state.Exiled[i].AttributeMask)} ({state.Exiled[i].RemainingEncounters})" : Mercenaries326ClientLang.T("Empty", "空");
+                    ? $"{ExileRules.DisplayName(state.Exiled[i].AttributeMask)} ({state.Exiled[i].RemainingEncounters})" : Mercenaries326ClientLang.T("Empty", "空");
                 if (!full) continue;
                 var entry = state.Exiled[i];
                 slot.Clicked += () =>
                 {
                     replace = entry.AttributeMask;
-                    prompt.Text = Mercenaries326ClientLang.T($"Victory replaces {ExileRules.Name(entry.AttributeMask)}", $"获胜将替换 {ExileRules.Name(entry.AttributeMask)}");
+                    prompt.Text = Mercenaries326ClientLang.T($"Victory replaces {ExileRules.DisplayName(entry.AttributeMask)}", $"获胜将替换 {ExileRules.DisplayName(entry.AttributeMask)}");
                     foreach (var choice in slots) choice.Enabled = choice != slot;
                     confirm.Enabled = true;
                 };
