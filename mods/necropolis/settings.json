@@ -83,5 +83,16 @@
       "label": "Debug logging",
       "description": "Log Necropolis catalog loads and coffin drops to the Gateway console."
     }
+,
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of Necropolis chat replies, toasts and server UI text (English by default)."
+    }
   }
 }

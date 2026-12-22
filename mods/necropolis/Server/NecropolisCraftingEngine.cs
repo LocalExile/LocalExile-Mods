@@ -150,12 +150,12 @@ public static class NecropolisCraftingEngine
         double adjacencyEffectMultiplier = 1.0)
     {
         if (graves.Count == 0)
-            throw new ArgumentException("At least one coffin must be buried in the graveyard.", nameof(graves));
+            throw new ArgumentException(NecropolisLang.T("At least one coffin must be buried in the graveyard.", "墓地中至少需要埋葬一具灵柩。"), nameof(graves));
 
         foreach (int slotId in graves.Keys)
         {
             if ((uint)slotId >= NecropolisGraveyardGraph.GraveCount)
-                throw new ArgumentOutOfRangeException(nameof(graves), slotId, "Grave SlotId must be 0..63.");
+                throw new ArgumentOutOfRangeException(nameof(graves), slotId, NecropolisLang.T("Grave SlotId must be 0..63.", "墓穴槽位编号必须在 0..63 之间。"));
         }
 
         // 1. Precompute row/column/adjacent effect multipliers per occupied grave.
@@ -556,7 +556,7 @@ public static class NecropolisCraftingEngine
         var summary = ComputeSummary(graves, catalog, overrideArchetype, adjacencyEffectMultiplier);
         var weightedBases = BuildWeightedBasePool(summary, catalog, itemCatalog);
         if (weightedBases.Count == 0)
-            throw new InvalidOperationException($"No eligible base items found for archetype '{summary.TargetCraftItemTypeName}' at iLvl {summary.FinalItemLevel}.");
+            throw new InvalidOperationException(NecropolisLang.T($"No eligible base items found for archetype '{summary.TargetCraftItemTypeName}' at iLvl {summary.FinalItemLevel}.", $"在物品等级 {summary.FinalItemLevel} 下，没有找到适合类型「{summary.TargetCraftItemTypeName}」的可用基底。"));
 
         int totalToMake = 1 + (int)(summary.AdditionalCopyChancePct / 100.0);
         if (rng.NextDouble() * 100.0 < (summary.AdditionalCopyChancePct % 100.0))
@@ -1212,7 +1212,7 @@ public static class NecropolisCraftingEngine
             if (rating <= 0.01) continue;
             tagHints[tag] = tagThresholds.TryGetValue(tag, out var set)
                 ? FormatTagTierCutThreshold(set)
-                : "cuts none";
+                : NecropolisLang.T("cuts none", "不削减任何等阶");
         }
         return (globalHint, tagHints);
     }
@@ -1220,7 +1220,7 @@ public static class NecropolisCraftingEngine
     static string FormatTagTierCutThreshold(HashSet<int> thresholds)
     {
         if (thresholds.Count == 0)
-            return "cuts none";
+            return NecropolisLang.T("cuts none", "不削减任何等阶");
 
         int minT = int.MaxValue;
         int maxT = int.MinValue;
@@ -1229,18 +1229,18 @@ public static class NecropolisCraftingEngine
             if (t < minT) minT = t;
             if (t > maxT) maxT = t;
         }
-        return minT == maxT ? $"cuts up to T{minT}" : $"cuts up to T{minT}-T{maxT}";
+        return minT == maxT ? NecropolisLang.T($"cuts up to T{minT}", $"最多削减到 T{minT}") : NecropolisLang.T($"cuts up to T{minT}-T{maxT}", $"最多削减到 T{minT}-T{maxT}");
     }
 
     static string FormatGlobalTierCutRanges(List<int> thresholds, double globalRating)
     {
         if (thresholds.Count == 0)
-            return "cuts none";
+            return NecropolisLang.T("cuts none", "不削减任何等阶");
 
         thresholds.Sort();
         int medianT = thresholds[thresholds.Count / 2];
         double pct = Math.Clamp(globalRating / (globalRating + 200.0), 0.0, 0.85) * 100.0;
-        return $"cuts up to ~T{medianT} / ~{pct:0}% lowest tiers";
+        return NecropolisLang.T($"cuts up to ~T{medianT} / ~{pct:0}% lowest tiers", $"最多削减到约 T{medianT} / 约 {pct:0}% 的低阶词缀");
     }
 
     static List<(ModCatalog.Mod Mod, double Weight)> ApplyModPoolModifiers(

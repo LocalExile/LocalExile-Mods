@@ -89,7 +89,7 @@ public sealed partial class NecropolisMorgueUI
             {
                 if (!TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
                 {
-                    await PushMorgueStateAsync(player, "Invalid crafting item type.");
+                    await PushMorgueStateAsync(player, NecropolisLang.T("Invalid crafting item type.", "无效的制作物品类型。"));
                     return;
                 }
                 _selectedArchetype[player] = validArch;
@@ -106,7 +106,7 @@ public sealed partial class NecropolisMorgueUI
             {
                 if (!TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
                 {
-                    await PushMorgueStateAsync(player, "Invalid crafting item type.");
+                    await PushMorgueStateAsync(player, NecropolisLang.T("Invalid crafting item type.", "无效的制作物品类型。"));
                     return;
                 }
                 _selectedArchetype[player] = validArch;
@@ -122,8 +122,8 @@ public sealed partial class NecropolisMorgueUI
             var collected = await _service.CollectCoffinsWithDetailsAsync(player);
             int total = _service.GetLockerCoffins(player).Count;
             string toast = collected.Count > 0
-                ? $"Deposited {collected.Count} Filled Coffin(s) into Locker (total: {total})."
-                : "No Filled Coffins found in inventory.";
+                ? NecropolisLang.T($"Deposited {collected.Count} Filled Coffin(s) into Locker (total: {total}).", $"已存入 {collected.Count} 个装满的灵柩到储藏库（共 {total} 个）。")
+                : NecropolisLang.T("No Filled Coffins found in inventory.", "背包中没有找到装满的灵柩。");
             await PushMorgueStateAsync(player, toast);
             await SendCoffinToastsAsync(player, collected);
         }, NecropolisProtocol.MsgCollectFromInventory));
@@ -139,7 +139,7 @@ public sealed partial class NecropolisMorgueUI
             {
                 if (req.LockerId != 0 || !AreLockerIdsValid(ids))
                 {
-                    await PushMorgueStateAsync(player, "Invalid coffin selection for withdraw.");
+                    await PushMorgueStateAsync(player, NecropolisLang.T("Invalid coffin selection for withdraw.", "取出时选择的灵柩无效。"));
                     return;
                 }
                 (moved, full) = await _service.WithdrawMultipleCoffinsToInventoryAsync(player, ids);
@@ -150,13 +150,13 @@ public sealed partial class NecropolisMorgueUI
             }
             else
             {
-                await PushMorgueStateAsync(player, "Invalid coffin id.");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid coffin id.", "灵柩编号无效。"));
                 return;
             }
 
             string toast = moved > 0
-                ? $"Withdrew {moved} coffin(s) to inventory{(full ? " (inventory full)" : "")}."
-                : (full ? "Inventory is full!" : "No coffin to withdraw.");
+                ? NecropolisLang.T($"Withdrew {moved} coffin(s) to inventory{(full ? " (inventory full)" : "")}.", $"已取出 {moved} 个灵柩到背包{(full ? "（背包已满）" : "")}。")
+                : (full ? NecropolisLang.T("Inventory is full!", "背包已满！") : NecropolisLang.T("No coffin to withdraw.", "没有可取出的灵柩。"));
             await PushMorgueStateAsync(player, toast);
         }, NecropolisProtocol.MsgWithdrawToInventory));
 
@@ -166,7 +166,7 @@ public sealed partial class NecropolisMorgueUI
                 return;
 
             _service.SetPreferences(player, autoCollect: req.Enabled);
-            await PushMorgueStateAsync(player, $"Auto-Collect Coffins (Radius): {(req.Enabled ? "ON" : "OFF")}");
+            await PushMorgueStateAsync(player, NecropolisLang.T($"Auto-Collect Coffins (Radius): {(req.Enabled ? "ON" : "OFF")}", $"自动拾取灵柩（半径）：{(req.Enabled ? "开" : "关")}"));
         }, NecropolisProtocol.MsgSetAutoLoot));
 
         mod.Lifetime.Own(bridge.On<MorgueSetToastDurationMsg>(async (player, req) =>
@@ -175,7 +175,7 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (!float.IsFinite(req.DurationSec) || req.DurationSec < 0f || req.DurationSec > 10f)
             {
-                await PushMorgueStateAsync(player, "Invalid toast duration (expected 0..10s).");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid toast duration (expected 0..10s).", "通知显示时长无效（应为 0..10 秒）。"));
                 return;
             }
 
@@ -189,7 +189,7 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (req.MinItemLevel is < 0 or > 100 || !AreFilterRulesValid(req.Rules))
             {
-                await PushMorgueStateAsync(player, "Invalid auto-delete filter payload.");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid auto-delete filter payload.", "自动删除过滤器数据无效。"));
                 return;
             }
 
@@ -208,12 +208,12 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (hasIds && !AreLockerIdsValid(req.LockerIds!))
             {
-                await PushMorgueStateAsync(player, "Invalid coffin id list.");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid coffin id list.", "灵柩编号列表无效。"));
                 return;
             }
             if (hasRules && !AreFilterRulesValid(req.FilterRules))
             {
-                await PushMorgueStateAsync(player, "Invalid delete filter rules.");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid delete filter rules.", "删除过滤规则无效。"));
                 return;
             }
 
@@ -225,7 +225,7 @@ public sealed partial class NecropolisMorgueUI
                 deleted += _service.DeleteCoffinsByFilter(player, req.FilterRules!, d => FormatModText(d, catalog));
 
             if (deleted > 0)
-                await PushMorgueStateAsync(player, $"Deleted {deleted} coffin(s) from Coffin Locker.");
+                await PushMorgueStateAsync(player, NecropolisLang.T($"Deleted {deleted} coffin(s) from Coffin Locker.", $"已从灵柩储藏库删除 {deleted} 个灵柩。"));
         }, NecropolisProtocol.MsgDeleteCoffins));
 
         mod.Lifetime.Own(bridge.On<MorgueBuryMsg>(async (player, req) =>
@@ -234,12 +234,12 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (req.SlotId is < 0 or >= NecropolisGraveyardGraph.GraveCount)
             {
-                await PushMorgueStateAsync(player, $"Invalid grave slot {req.SlotId}.");
+                await PushMorgueStateAsync(player, NecropolisLang.T($"Invalid grave slot {req.SlotId}.", $"墓穴槽位 {req.SlotId} 无效。"));
                 return;
             }
             if (req.LockerId < 0)
             {
-                await PushMorgueStateAsync(player, $"Invalid coffin id {req.LockerId}.");
+                await PushMorgueStateAsync(player, NecropolisLang.T($"Invalid coffin id {req.LockerId}.", $"灵柩编号 {req.LockerId} 无效。"));
                 return;
             }
 
@@ -253,7 +253,7 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (req.SlotId < -1 || req.SlotId >= NecropolisGraveyardGraph.GraveCount)
             {
-                await PushMorgueStateAsync(player, $"Invalid grave slot {req.SlotId}.");
+                await PushMorgueStateAsync(player, NecropolisLang.T($"Invalid grave slot {req.SlotId}.", $"墓穴槽位 {req.SlotId} 无效。"));
                 return;
             }
 
@@ -261,13 +261,13 @@ public sealed partial class NecropolisMorgueUI
             if (req.SlotId == -1)
             {
                 int cleared = _service.ReturnGraves(player);
-                toast = $"Returned {cleared} coffin(s) from Morgue back to Locker.";
+                toast = NecropolisLang.T($"Returned {cleared} coffin(s) from Morgue back to Locker.", $"已将 {cleared} 个灵柩从停尸房退回储藏库。");
             }
             else
             {
                 toast = _service.ReturnGraves(player, req.SlotId) == 1
-                    ? $"Returned coffin from slot #{req.SlotId} to Locker."
-                    : $"Grave slot #{req.SlotId} is empty.";
+                    ? NecropolisLang.T($"Returned coffin from slot #{req.SlotId} to Locker.", $"已将墓穴 #{req.SlotId} 的灵柩退回储藏库。")
+                    : NecropolisLang.T($"Grave slot #{req.SlotId} is empty.", $"墓穴槽位 #{req.SlotId} 是空的。");
             }
             await PushMorgueStateAsync(player, toast);
         }, NecropolisProtocol.MsgUnburyCoffin));
@@ -278,14 +278,14 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (req.MaxCount is <= 0 or > NecropolisGraveyardGraph.GraveCount)
             {
-                await PushMorgueStateAsync(player, $"Invalid auto-bury count {req.MaxCount}.");
+                await PushMorgueStateAsync(player, NecropolisLang.T($"Invalid auto-bury count {req.MaxCount}.", $"自动埋葬数量 {req.MaxCount} 无效。"));
                 return;
             }
 
             int buried = await SmartAutoBuryAsync(player, req.MaxCount);
             await PushMorgueStateAsync(player, buried > 0
-                ? $"Smart Auto-Layout placed {buried} coffin(s) into cluster centers."
-                : "No coffins or empty graves available for Smart Auto-Layout.");
+                ? NecropolisLang.T($"Smart Auto-Layout placed {buried} coffin(s) into cluster centers.", $"智能自动布局已将 {buried} 个灵柩放入聚集中心。")
+                : NecropolisLang.T("No coffins or empty graves available for Smart Auto-Layout.", "没有可用于智能自动布局的灵柩或空墓穴。"));
         }, NecropolisProtocol.MsgAutoBury));
 
         mod.Lifetime.Own(bridge.On<MorgueCraftMsg>(async (player, req) =>
@@ -297,16 +297,16 @@ public sealed partial class NecropolisMorgueUI
             string? rawArch = req.ArchetypeOverride ?? _selectedArchetype.GetValueOrDefault(player);
             if (!TryNormalizeArchetype(rawArch, catalog, out string validArch))
             {
-                await PushMorgueStateAsync(player, "Invalid crafting item type.");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid crafting item type.", "无效的制作物品类型。"));
                 return;
             }
 
             string? arch = NormalizeArchetypeOverride(validArch);
             var outcome = _service.ExecuteMorgueCraft(player, arch);
             string toast = outcome.Success && outcome.Result is not null
-                ? $"Crafted {outcome.Result.Items.Count} item(s) into Reward Tray!" +
-                  (outcome.Result.PreservedSlotIds.Count > 0 ? $" ({outcome.Result.PreservedSlotIds.Count} corpse(s) preserved)" : "")
-                : (outcome.Error ?? "Craft failed.");
+                ? NecropolisLang.T($"Crafted {outcome.Result.Items.Count} item(s) into Reward Tray!", $"已制作 {outcome.Result.Items.Count} 件物品并放入奖励托盘！") +
+                  (outcome.Result.PreservedSlotIds.Count > 0 ? NecropolisLang.T($" ({outcome.Result.PreservedSlotIds.Count} corpse(s) preserved)", $"（保留了 {outcome.Result.PreservedSlotIds.Count} 具尸体）") : "")
+                : (outcome.Error ?? NecropolisLang.T("Craft failed.", "制作失败。"));
             await PushMorgueStateAsync(player, toast);
         }, NecropolisProtocol.MsgExecuteCraft));
 
@@ -316,7 +316,7 @@ public sealed partial class NecropolisMorgueUI
                 return;
             if (req.TrayId < 0)
             {
-                await PushMorgueStateAsync(player, "Invalid reward item id.");
+                await PushMorgueStateAsync(player, NecropolisLang.T("Invalid reward item id.", "奖励物品编号无效。"));
                 return;
             }
 
@@ -324,12 +324,12 @@ public sealed partial class NecropolisMorgueUI
             if (req.TrayId == 0)
             {
                 var (claimed, remaining) = await _service.ClaimAllRewardsAsync(player);
-                toast = $"Claimed {claimed} item(s) to inventory ({remaining} remaining).";
+                toast = NecropolisLang.T($"Claimed {claimed} item(s) to inventory ({remaining} remaining).", $"已领取 {claimed} 件物品到背包（剩余 {remaining} 件）。");
             }
             else
             {
                 var (claimed, err) = await _service.ClaimRewardItemAsync(player, req.TrayId);
-                toast = claimed ? "Item claimed into inventory." : (err ?? "Unable to claim item.");
+                toast = claimed ? NecropolisLang.T("Item claimed into inventory.", "物品已领取到背包。") : (err ?? NecropolisLang.T("Unable to claim item.", "无法领取物品。"));
             }
             await PushMorgueStateAsync(player, toast);
         }, NecropolisProtocol.MsgClaimReward));
@@ -352,7 +352,7 @@ public sealed partial class NecropolisMorgueUI
         }
         else
         {
-            await Program.PlayerOf(player).Tell("LECE client UI is not ready. Connect LECE to manage your Coffin Locker.");
+            await Program.PlayerOf(player).Tell(NecropolisLang.T("LECE client UI is not ready. Connect LECE to manage your Coffin Locker.", "LECE 客户端界面尚未就绪。请连接 LECE 以管理灵柩储藏库。"));
         }
         return true;
     }
@@ -594,31 +594,40 @@ public sealed partial class NecropolisMorgueUI
     {
         string id = data.CraftingModId;
         if (id.Equals("ModCondensing", StringComparison.OrdinalIgnoreCase))
-            return "Modifier Tier Rating";
+            return NecropolisLang.T("Modifier Tier Rating", "词缀等阶修正");
         if (id.StartsWith("More", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
-            return $"{ResolveShortTag(id, rawMod)} More";
+        {
+            string shortTagM = ResolveShortTag(id, rawMod);
+            return NecropolisLang.T($"{shortTagM} More", $"{NecropolisLang.T(shortTagM, NecropolisLang.TagZh(shortTagM))} 更多");
+        }
         if (id.StartsWith("Rarer", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
-            return $"{ResolveShortTag(id, rawMod)} Tier Rating";
+        {
+            string shortTagT = ResolveShortTag(id, rawMod);
+            return NecropolisLang.T($"{shortTagT} Tier Rating", $"{NecropolisLang.T(shortTagT, NecropolisLang.TagZh(shortTagT))} 词缀等阶");
+        }
         if (id.Contains("Condensing", StringComparison.OrdinalIgnoreCase))
-            return $"{ResolveShortTag(id, rawMod)} Scarcer";
+        {
+            string shortTagS = ResolveShortTag(id, rawMod);
+            return NecropolisLang.T($"{shortTagS} Scarcer", $"{NecropolisLang.T(shortTagS, NecropolisLang.TagZh(shortTagS))} 更稀有");
+        }
         if (id.Contains("Mirror", StringComparison.OrdinalIgnoreCase))
-            return "Mirror";
+            return NecropolisLang.T("Mirror", "镜像");
         if (id.Contains("Fracture", StringComparison.OrdinalIgnoreCase))
-            return "Fracture";
+            return NecropolisLang.T("Fracture", "裂解");
         if (id.Contains("Split", StringComparison.OrdinalIgnoreCase))
-            return "Split";
+            return NecropolisLang.T("Split", "分裂");
         if (id.Contains("Quality", StringComparison.OrdinalIgnoreCase))
-            return "Quality";
+            return NecropolisLang.T("Quality", "品质");
         if (id.Contains("AdditionalExplicit", StringComparison.OrdinalIgnoreCase))
-            return "Additional Explicit";
+            return NecropolisLang.T("Additional Explicit", "额外词缀");
         if (id.Contains("AdditionalItem", StringComparison.OrdinalIgnoreCase))
-            return "Additional Copy";
+            return NecropolisLang.T("Additional Copy", "额外复制");
         if (id.Contains("RowEffect", StringComparison.OrdinalIgnoreCase))
-            return "Row Effect";
+            return NecropolisLang.T("Row Effect", "行效果");
         if (id.Contains("ColumnEffect", StringComparison.OrdinalIgnoreCase))
-            return "Column Effect";
+            return NecropolisLang.T("Column Effect", "列效果");
         if (id.Contains("Corrupt", StringComparison.OrdinalIgnoreCase))
-            return "Corrupt";
+            return NecropolisLang.T("Corrupt", "腐化");
 
         string clean = rawMod.Replace('—', '-').Replace('–', '-').Replace("?", "");
         return clean.Length > 40 ? clean[..37] + "..." : clean;
@@ -645,6 +654,7 @@ public sealed partial class NecropolisMorgueUI
                 ModId: entry.Data.CraftingModId,
                 ModText: FormatModText(entry.Data, catalog),
                 MonsterName: FormatMonsterName(entry.Data.MonsterVarietyId),
+                MonsterVarietyId: entry.Data.MonsterVarietyId,
                 IsAdjacencyBuffer: IsAdjacencyBuffer(entry.Data, catalog)));
         }
 
@@ -668,14 +678,15 @@ public sealed partial class NecropolisMorgueUI
                 ModId: data.CraftingModId,
                 ModText: FormatModText(data, catalog),
                 MonsterName: FormatMonsterName(data.MonsterVarietyId),
-                EffectMultiplier: multiplierBySlot.GetValueOrDefault(slotId, 1.0)));
+                EffectMultiplier: multiplierBySlot.GetValueOrDefault(slotId, 1.0),
+                MonsterVarietyId: data.MonsterVarietyId));
         }
 
         MorguePreviewDto? previewDto = null;
         if (summary is not null)
         {
             var topBaseDtos = topBases
-                .Select(b => new MorgueBasePreviewDto(b.BaseType.Name, b.ProbabilityPct))
+                .Select(b => new MorgueBasePreviewDto(b.BaseType.Name, b.ProbabilityPct, b.BaseType.Id))
                 .ToList();
 
             var allTags = new HashSet<string>(summary.TagWeightBonusPct.Keys, StringComparer.OrdinalIgnoreCase);
@@ -709,18 +720,18 @@ public sealed partial class NecropolisMorgueUI
 
             var specialEffects = new List<string>();
             if (summary.ExclusiveModRating > 0)
-                specialEffects.Add($"Haunted / Exclusive Mods (+{summary.ExclusiveModRating:0.#}%)");
+                specialEffects.Add(NecropolisLang.T($"Haunted / Exclusive Mods (+{summary.ExclusiveModRating:0.#}%)", $"灵异 / 专属词缀（+{summary.ExclusiveModRating:0.#}%）"));
             if (summary.ReplaceWithRandomModChancePct > 0)
-                specialEffects.Add($"{summary.ReplaceWithRandomModChancePct:0.#}% Replace Explicit with Random Mod");
+                specialEffects.Add(NecropolisLang.T($"{summary.ReplaceWithRandomModChancePct:0.#}% Replace Explicit with Random Mod", $"{summary.ReplaceWithRandomModChancePct:0.#}% 几率将一条词缀替换为随机词缀"));
             if (summary.AddSellPriceImplicit)
-                specialEffects.Add("Adds High Vendor Sell Price Implicit");
+                specialEffects.Add(NecropolisLang.T("Adds High Vendor Sell Price Implicit", "添加高额商人售价固定词缀"));
             foreach (var (cType, pct) in summary.CorpseNotConsumedChancePct.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
             {
                 if (pct > 0)
-                    specialEffects.Add($"{Math.Min(100.0, pct):0.#}% Chance {cType} Corpses Not Consumed");
+                    specialEffects.Add(NecropolisLang.T($"{Math.Min(100.0, pct):0.#}% Chance {cType} Corpses Not Consumed", $"{Math.Min(100.0, pct):0.#}% 几率 {TypeZh(cType)} 尸体不被消耗"));
             }
             if (summary.SpecialBaseFlags.Count > 0)
-                specialEffects.Add($"Special Base Pool Active ({summary.SpecialBaseFlags.Count})");
+                specialEffects.Add(NecropolisLang.T($"Special Base Pool Active ({summary.SpecialBaseFlags.Count})", $"特殊基底池生效（{summary.SpecialBaseFlags.Count}）"));
 
             previewDto = new MorguePreviewDto(
                 CorpseCount: summary.CorpseCount,
@@ -794,7 +805,8 @@ public sealed partial class NecropolisMorgueUI
                 Mirrored: entry.Item.Mirrored,
                 Corrupted: entry.Item.Corrupted,
                 Mods: mods,
-                ItemClass: itemClass));
+                ItemClass: itemClass,
+                BaseTypeId: bt?.Id ?? ""));
         }
 
         var archetypes = new List<string> { "Auto" };
@@ -944,14 +956,14 @@ public sealed partial class NecropolisMorgueUI
             return "";
         return rawClass switch
         {
-            "Body Armour" or "BodyArmour" => "Body Armour",
-            "One Hand Sword" or "OneHandSword" => "One Hand Sword",
-            "Two Hand Sword" or "TwoHandSword" => "Two Hand Sword",
-            "One Hand Axe" or "OneHandAxe" => "One Hand Axe",
-            "Two Hand Axe" or "TwoHandAxe" => "Two Hand Axe",
-            "One Hand Mace" or "OneHandMace" => "One Hand Mace",
-            "Two Hand Mace" or "TwoHandMace" => "Two Hand Mace",
-            "Thrusting One Hand Sword" or "ThrustingOneHandSword" => "Thrusting Sword",
+            "Body Armour" or "BodyArmour" => NecropolisLang.T("Body Armour", "胸甲"),
+            "One Hand Sword" or "OneHandSword" => NecropolisLang.T("One Hand Sword", "单手剑"),
+            "Two Hand Sword" or "TwoHandSword" => NecropolisLang.T("Two Hand Sword", "双手剑"),
+            "One Hand Axe" or "OneHandAxe" => NecropolisLang.T("One Hand Axe", "单手斧"),
+            "Two Hand Axe" or "TwoHandAxe" => NecropolisLang.T("Two Hand Axe", "双手斧"),
+            "One Hand Mace" or "OneHandMace" => NecropolisLang.T("One Hand Mace", "单手锤"),
+            "Two Hand Mace" or "TwoHandMace" => NecropolisLang.T("Two Hand Mace", "双手锤"),
+            "Thrusting One Hand Sword" or "ThrustingOneHandSword" => NecropolisLang.T("Thrusting Sword", "刺剑"),
             _ => rawClass.Replace('_', ' '),
         };
     }
@@ -967,7 +979,7 @@ public sealed partial class NecropolisMorgueUI
     static string FormatMonsterName(string varietyId)
     {
         if (string.IsNullOrWhiteSpace(varietyId))
-            return "Corpse";
+            return NecropolisLang.T("Corpse", "尸体");
         int idx = varietyId.LastIndexOf('/');
         string tail = idx >= 0 ? varietyId[(idx + 1)..] : varietyId;
         return tail.Replace('_', ' ');
@@ -994,49 +1006,172 @@ public sealed partial class NecropolisMorgueUI
         return string.Join("; ", parts);
     }
 
+    static string TitleTag(string tag) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '));
+
+    static string TypeZh(string type) => type.ToLowerInvariant() switch
+    {
+        "beast" => "野兽", "undead" => "不死", "demon" => "恶魔", "construct" => "构装", "humanoid" => "人形", "eldritch" => "异界", _ => type,
+    };
+
+    static string CraftIsZh(string baseKey) => baseKey switch
+    {
+        "amulet" => "制作结果为护符", "belt" => "制作结果为腰带", "ring" => "制作结果为戒指",
+        "bone_ring" => "制作结果为骸骨戒指", "breach_ring" => "制作结果为裂隙戒指",
+        "cerulean_ring" => "制作结果为蔚蓝戒指（需匹配怪物）", "iolite_ring" => "制作结果为堇青石戒指（需匹配怪物）",
+        "opal_ring" => "制作结果为蛋白石戒指（需匹配怪物）", "steel_ring" => "制作结果为钢戒指（需匹配怪物）",
+        "vermillion_ring" => "制作结果为朱砂戒指（需匹配怪物）",
+        "grasping_mail" => "制作结果为攫取锁甲", "heist_weapon" => "制作结果为劫掠武器",
+        "minion_wand" => "制作结果为召唤法杖", "ritual_armour" => "制作结果为仪式护甲",
+        "sacrificial_garb" => "制作结果为献祭之袍", "ward_armour" => "制作结果为护盾护甲",
+        "stygian_vise" => "制作结果为冥河腰带", "talisman" => "制作结果为护符",
+        _ => "制作结果为" + baseKey.Replace('_', ' '),
+    };
+
     static string HumanizeStat(string statId, int value)
     {
         if (statId.Equals("necropolis_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
-            return $"+{value} to Modifier Tier Rating";
+            return NecropolisLang.T($"+{value} to Modifier Tier Rating", $"+{value} 词缀等阶修正");
 
         if (statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_+%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_rarer_".Length..^"_mod_+%".Length];
-            return $"+{value} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
+            return NecropolisLang.T($"+{value} to {TitleTag(tag)} Modifier Tier Rating", $"+{value} {NecropolisLang.TagZh(tag)}词缀等阶修正");
         }
 
         if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_".Length..^"_mod_condensing_%".Length];
-            return $"{value}% Scarcer {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifiers";
+            return NecropolisLang.T($"{value}% Scarcer {TitleTag(tag)} Modifiers", $"{value}% 更稀有的 {NecropolisLang.TagZh(tag)} 词缀");
+        }
+
+        string lower = statId.ToLowerInvariant();
+        string body = lower.StartsWith("necropolis_", StringComparison.Ordinal) ? lower["necropolis_".Length..] : lower;
+        string sg = value >= 0 ? "+" : "";
+
+        // 标签权重/相邻/不消耗类（中文模式给出完整中文短语；英文保持原通用措辞）。
+        if (body.EndsWith("_mod_weight_+%", StringComparison.Ordinal))
+        {
+            string tag = body[..^"_mod_weight_+%".Length];
+            return NecropolisLang.T($"{sg}{value}% {TitleTag(tag)} Mod Weight", $"{sg}{value}% {NecropolisLang.TagZh(tag)}词缀权重");
+        }
+        if (body == "exclusive_mod_weight_+%")
+            return NecropolisLang.T($"{sg}{value}% Exclusive Mod Weight", $"{sg}{value}% 专属词缀权重");
+        if (body == "influence_mod_weight_+%")
+            return NecropolisLang.T($"{sg}{value}% Influence Mod Weight", $"{sg}{value}% 势力词缀权重");
+        if (body.StartsWith("adjacent_", StringComparison.Ordinal) && body.EndsWith("_corpse_effect_+%", StringComparison.Ordinal))
+        {
+            string type = body["adjacent_".Length..^"_corpse_effect_+%".Length];
+            return NecropolisLang.T($"{sg}{value}% Adjacent {TitleTag(type)} Corpse Effect", $"{sg}{value}% 相邻{TypeZh(type)}尸体效果");
+        }
+        if (body.EndsWith("_corpses_not_consumed_chance_%", StringComparison.Ordinal))
+        {
+            string type = body[..^"_corpses_not_consumed_chance_%".Length];
+            return NecropolisLang.T($"{sg}{value}% {TitleTag(type)} Corpses Not Consumed Chance", $"{sg}{value}% {TypeZh(type)}尸体不被消耗几率");
+        }
+        switch (body)
+        {
+            case "num_explicit_modifiers_+":
+                return NecropolisLang.T($"{sg}{value} Num Explicit Modifiers +", $"{(value >= 0 ? "+" : "")}{value} 显式词缀数量");
+            case "item_level_+":
+                return NecropolisLang.T($"{sg}{value} Item Level +", $"{(value >= 0 ? "+" : "")}{value} 物品等级");
+            case "quality_+":
+                return NecropolisLang.T($"{sg}{value} Quality +", $"{sg}{value}% 品质");
+            case "prefix_weighting_+%":
+                return NecropolisLang.T($"{sg}{value}% Prefix Weighting", $"{sg}{value}% 前缀权重");
+            case "suffix_weighting_+%":
+                return NecropolisLang.T($"{sg}{value}% Suffix Weighting", $"{sg}{value}% 后缀权重");
+            case "row_effect_+%":
+                return NecropolisLang.T($"{sg}{value}% Row Effect", $"{sg}{value}% 行效果");
+            case "column_effect_+%":
+                return NecropolisLang.T($"{sg}{value}% Column Effect", $"{sg}{value}% 列效果");
+            case "additional_item_chance_%":
+                return NecropolisLang.T($"{sg}{value}% Additional Item Chance", $"{sg}{value}% 额外物品几率");
+            case "fracture_chance_%":
+                return NecropolisLang.T($"{sg}{value}% Fracture Chance", $"{sg}{value}% 裂解几率");
+            case "split_crafted_items_chance_%":
+                return NecropolisLang.T($"{sg}{value}% Split Crafted Items Chance", $"{sg}{value}% 分裂制作物品几率");
+            case "mirror_crafted_items_chance_%":
+                return NecropolisLang.T($"{sg}{value}% Mirror Crafted Items Chance", $"{sg}{value}% 镜像制作物品几率");
+            case "corrupted_item_implicit_chance_+%":
+                return NecropolisLang.T($"{sg}{value}% Corrupted Item Implicit Chance", $"{sg}{value}% 腐化物品固定词缀几率");
+            case "corrupt_item":
+                return NecropolisLang.T($"{sg}{value} Corrupt Item", "腐化物品");
+            case "base_has_str_requirement":
+                return NecropolisLang.T($"{sg}{value} Base Has Str Requirement", "基底需要力量");
+            case "base_has_dex_requirement":
+                return NecropolisLang.T($"{sg}{value} Base Has Dex Requirement", "基底需要敏捷");
+            case "base_has_int_requirement":
+                return NecropolisLang.T($"{sg}{value} Base Has Int Requirement", "基底需要智慧");
+            case "base_has_no_str_requirement":
+                return NecropolisLang.T($"{sg}{value} Base Has No Str Requirement", "基底无需力量");
+            case "base_has_no_dex_requirement":
+                return NecropolisLang.T($"{sg}{value} Base Has No Dex Requirement", "基底无需敏捷");
+            case "base_has_no_int_requirement":
+                return NecropolisLang.T($"{sg}{value} Base Has No Int Requirement", "基底无需智慧");
+            case "can_roll_exclusive_mods":
+                return NecropolisLang.T($"{sg}{value} Can Roll Exclusive Mods", "可掷出专属词缀");
+            case "display_requires_matching_monster":
+                return NecropolisLang.T($"{sg}{value} Display Requires Matching Monster", "仅在尸体类型匹配时生效");
+            case "add_conqueror_influence":
+                return NecropolisLang.T($"{sg}{value} Add Conqueror Influence", "添加征服者势力");
+            case "add_elder_or_shaper_influence":
+                return NecropolisLang.T($"{sg}{value} Add Elder Or Shaper Influence", "添加塑界者或裂界者势力");
+            case "add_sell_price_implicit":
+                return NecropolisLang.T($"{sg}{value} Add Sell Price Implicit", "添加高额商人售价固定词缀");
+            case "meteor_shower_on_pack_death":
+                return NecropolisLang.T($"{sg}{value} Meteor Shower On Pack Death", "击杀怪群时降下陨石雨");
+            case "corrupting_tempest_on_pack_death":
+                return NecropolisLang.T($"{sg}{value} Corrupting Tempest On Pack Death", "击杀怪群时出现腐化风暴");
+            case "strongbox_on_pack_death":
+                return NecropolisLang.T($"{sg}{value} Strongbox On Pack Death", "击杀怪群时出现保险箱");
+            case "tormented_spirit_on_pack_death":
+                return NecropolisLang.T($"{sg}{value} Tormented Spirit On Pack Death", "击杀怪群时释放苦难幽魂");
+            case "force_lantern_mod_hash":
+                return NecropolisLang.T($"{sg}{value} Force Lantern Mod", "强制灯笼词缀");
+        }
+        if (body.StartsWith("craft_is_", StringComparison.Ordinal))
+        {
+            string baseKey = body["craft_is_".Length..];
+            return NecropolisLang.T($"{sg}{value} Craft Is {TitleTag(baseKey)}", CraftIsZh(baseKey));
+        }
+        if (body.StartsWith("unique_", StringComparison.Ordinal))
+        {
+            var um = System.Text.RegularExpressions.Regex.Match(body, @"^unique_([a-z]+)_(\d+)$");
+            if (um.Success)
+            {
+                string enName = TitleTag(um.Groups[1].Value);
+                string zhName = um.Groups[1].Value switch { "perandus" => "佩兰杜斯", "veruso" => "维鲁索", "phrecia" => "弗蕾西亚", "nevalius" => "内瓦利乌斯", "grattus" => "格拉图斯", _ => enName };
+                string num = um.Groups[2].Value;
+                return NecropolisLang.T($"{sg}{value} Unique {enName} {num}", $"传奇制作：{zhName} {num}");
+            }
         }
 
         switch (statId)
         {
             case "necropolis_this_and_adjacent_graves_random_when_buried":
-                return "Randomizes the crafting effect of this and adjacent corpses when buried";
+                return NecropolisLang.T("Randomizes the crafting effect of this and adjacent corpses when buried", "埋葬时随机化自身与相邻尸体的制作效果");
             case "necropolis_random_craft_rare_crafts_more_common":
-                return "Replaces a crafted explicit modifier with a random modifier";
+                return NecropolisLang.T("Replaces a crafted explicit modifier with a random modifier", "将一条已制作的词缀替换为随机词缀");
             case "necropolis_minimum_linked_sockets_+_up_to_4":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 4)";
+                return NecropolisLang.T($"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 4)", $"{(value >= 0 ? "+" : "")}{value} 最少已连接插槽（最多 4）");
             case "necropolis_minimum_linked_sockets_+_up_to_5":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 5)";
+                return NecropolisLang.T($"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 5)", $"{(value >= 0 ? "+" : "")}{value} 最少已连接插槽（最多 5）");
             case "necropolis_minimum_linked_sockets_+_up_to_6":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 6)";
+                return NecropolisLang.T($"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 6)", $"{(value >= 0 ? "+" : "")}{value} 最少已连接插槽（最多 6）");
             case "necropolis_reroll_links_x_times":
-                return $"Reroll Links {value} Times";
+                return NecropolisLang.T($"Reroll Links {value} Times", $"重掷连接 {value} 次");
             case "necropolis_reroll_sockets_x_times":
-                return $"Reroll Sockets {value} Times";
+                return NecropolisLang.T($"Reroll Sockets {value} Times", $"重掷插槽 {value} 次");
             case "necropolis_reroll_base_defences_x_times":
-                return $"Reroll Base Defences {value} Times";
+                return NecropolisLang.T($"Reroll Base Defences {value} Times", $"重掷基底防御 {value} 次");
             case "necropolis_reroll_implicits_x_times":
-                return $"Reroll Implicits {value} Times";
+                return NecropolisLang.T($"Reroll Implicits {value} Times", $"重掷固定词缀 {value} 次");
             case "necropolis_roll_base_x_times_for_highest_level":
-                return $"Roll Base {value} Times for Highest Level";
+                return NecropolisLang.T($"Roll Base {value} Times for Highest Level", $"重掷基底 {value} 次以取最高等级");
             case "necropolis_num_lucky_explicit_values_rerolls":
-                return $"Reroll Explicit Values {value} Times (Keep Best)";
+                return NecropolisLang.T($"Reroll Explicit Values {value} Times (Keep Best)", $"重掷词缀数值 {value} 次（保留最佳）");
         }
 
         string clean = statId;

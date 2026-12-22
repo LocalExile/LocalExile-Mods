@@ -84,7 +84,8 @@ public sealed record MorgueLockerItemDto(
     string ModId,
     string ModText,
     string MonsterName,
-    bool IsAdjacencyBuffer);
+    bool IsAdjacencyBuffer,
+    string MonsterVarietyId = "");
 
 public sealed record MorgueGraveDto(
     int SlotId,
@@ -93,11 +94,13 @@ public sealed record MorgueGraveDto(
     string ModId,
     string ModText,
     string MonsterName,
-    double EffectMultiplier);
+    double EffectMultiplier,
+    string MonsterVarietyId = "");
 
 public sealed record MorgueBasePreviewDto(
     string Name,
-    double ProbabilityPct);
+    double ProbabilityPct,
+    string BaseTypeId = "");
 
 public sealed record MorgueTagEffectDto(
     string Tag,
@@ -163,7 +166,8 @@ public sealed record MorgueTrayItemDto(
     bool Mirrored,
     bool Corrupted,
     List<string> Mods,
-    string ItemClass = "");
+    string ItemClass = "",
+    string BaseTypeId = "");
 
 public sealed record MorgueStateSyncMsg(
     List<MorgueLockerItemDto> LockerCoffins,

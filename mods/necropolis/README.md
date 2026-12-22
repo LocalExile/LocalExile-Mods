@@ -44,6 +44,7 @@ Waypoint sets the server defaults. The in-game auto-collect and toast duration c
 | `enableMonsterDrops` | `true` | Allow slain monsters to drop Filled Coffins with Necropolis crafting mods. |
 | `coffinDropChancePct` | `3.0` | Base percentage chance for a normal monster to drop a Filled Coffin (`0–100`, step `0.5`). |
 | `debugLogging` | `false` | Log Necropolis catalog loads and coffin drops to the Gateway console. |
+| `language` | `en` | Language for Necropolis chat replies, toasts, server messages and filter labels: `en` (English) or `zh-Hans` (Simplified Chinese). The client 2D UI follows the client's detected language independently of this server setting. |
 
 The mod locker is separate from the game’s native locker. Move native coffins into your inventory before depositing them in the mod locker.
 
@@ -52,18 +53,18 @@ The mod locker is separate from the game’s native locker. Move native coffins 
 > **Server restart required:** Because this mod ships world database migrations in `sql/updates/world/`, **installing, enabling, or disabling `necropolis` requires a server restart** so the database updater runs cleanly at startup.
 
 ### Via Waypoint
-1. Add the mod repository URL in Waypoint's **Browse** panel (or install `necropolis-1.0.7.zip` from disk).
+1. Add the mod repository URL in Waypoint's **Browse** panel (or install `necropolis-1.0.18.zip` from disk).
 2. Enable **Necropolis Craft & Coffins** on the **Mods** page.
 3. **Restart the server** so the `sql/updates/world/` migrations are applied at startup.
 
 ### Manual Installation
-1. Extract `necropolis-1.0.7.zip` into `Mods/Binaries/necropolis/` in your LocalExile directory (so `mod.json`, `necropolis.dll`, `necropolis.Client.dll`, `settings.json`, `icon.png`, `README.md`, and `sql/` sit inside `Mods/Binaries/necropolis/`).
+1. Extract `necropolis-1.0.18.zip` into `Mods/Binaries/necropolis/` in your LocalExile directory (so `mod.json`, `necropolis.dll`, `necropolis.Client.dll`, `settings.json`, `icon.png`, `README.md`, and `sql/` sit inside `Mods/Binaries/necropolis/`).
 2. **Restart LocalExile (`LocalExile.exe`)** so the Gateway loads the mod and applies `sql/updates/world/` migrations.
 3. For the 2D in-game UI, ensure **LECE (NativeMods)** is enabled in Waypoint (`sdkVersionRange: >=1.6.0 <2.0.0`, client builds `3.29.3c` / `3.29.3d`).
 
 ### Troubleshooting Client UI (Manual Client Setup)
 Waypoint occasionally installs only the server files and skips the client folder. If the 2D Morgue/Locker interface does not open in-game:
-- **From Release / Binaries:** Copy `necropolis.Client.dll` from `LocalExile/Mods/Binaries/necropolis/` (or from `necropolis-1.0.7.zip`) into `LocalExile/Client/Mods/necropolis/` so the final path is `LocalExile/Client/Mods/necropolis/necropolis.Client.dll`.
+- **From Release / Binaries:** Copy `necropolis.Client.dll` from `LocalExile/Mods/Binaries/necropolis/` (or from `necropolis-1.0.18.zip`) into `LocalExile/Client/Mods/necropolis/` so the final path is `LocalExile/Client/Mods/necropolis/necropolis.Client.dll`.
 - **From Source:** Run `dotnet build mods/necropolis/Client/necropolis.Client.csproj -c Release -p:NativeModsRoot=<path-to-LECE> -p:LocalExileRoot=<path-to-LocalExile>` (or copy the compiled `necropolis.Client.dll` into `LocalExile/Client/Mods/necropolis/`).
 
 ## Compatibility

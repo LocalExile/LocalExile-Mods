@@ -26,6 +26,18 @@ public sealed class NecropolisClientMod : IClientMod
     ];
 
     static readonly string[] CorpseFilters = ["All", "Undead", "Beast", "Demon", "Construct", "Humanoid", "Eldritch"];
+    // 英文默认直接显示原始键；中文模式才走词条映射表。
+    static string UiLabel(string key) => !NecropolisClientLang.IsZh() ? key : UiLabelZh(key);
+
+    static string UiLabelZh(string key) => key switch
+    {
+        "All" => "全部", "Undead" => "不死", "Beast" => "野兽", "Demon" => "恶魔", "Construct" => "构装", "Humanoid" => "人形", "Eldritch" => "异界",
+        "Life" => "生命", "Mana" => "魔力", "Speed" => "速度", "Crit" => "暴击", "Fire" => "火焰", "Cold" => "冰霜", "Lightning" => "闪电", "Chaos" => "混沌", "Physical" => "物理", "Defence" => "防御",
+        "More" => "更多", "Tier Rating" => "词缀等阶", "Scarcer" => "更稀有",
+        "Resistance" => "抗性", "Attribute" => "属性", "Gem" => "宝石", "Caster" => "施法", "Attack" => "攻击", "Minion" => "召唤物", "Elemental" => "元素",
+        "Mirror" => "镜像", "Fracture" => "裂解", "Split" => "分裂", "Copy" => "复制", "Unique" => "传奇", "Quality" => "品质", "Explicit" => "词缀", "Adjacent" => "相邻", "Base" => "基底",
+        _ => key,
+    };
     static readonly string[] BaseTagFilters =
     [
         "All", "Life", "Mana", "Speed", "Crit", "Fire", "Cold", "Lightning", "Chaos", "Physical", "Defence"
@@ -116,6 +128,8 @@ public sealed class NecropolisClientMod : IClientMod
     }
 
     IClientContext? _ctx;
+    // 中文字体：ImGui 默认字体不含 CJK 字形，不加载时中文会显示成问号。
+    OverlayFontHandle _cjkFont;
     bool _unloading;
     bool _open;
     int _activeTab; // 0 = Morgue Craft (default), 1 = Coffin Locker
@@ -169,7 +183,8 @@ public sealed class NecropolisClientMod : IClientMod
     bool _showAutoDeleteFilterWindow;
     readonly HashSet<string> _autoDeleteRulesDraft = new(StringComparer.OrdinalIgnoreCase);
     int _autoDeleteMinLevelDraft;
-    string _cachedAutoDeleteMinLevelLabel = "Auto-delete below iLvl: Off (all levels kept)";
+    // 初始为空：在 Load 里 Init 之后按语言赋值（字段初始化器早于 Init 会把语言冻结为英文）。
+    string _cachedAutoDeleteMinLevelLabel = "";
     string _autoDeleteSearch = string.Empty;
     bool _hasPendingAutoDeleteSync;
     long _autoDeleteSyncDueTicks;
@@ -229,7 +244,7 @@ public sealed class NecropolisClientMod : IClientMod
     readonly HashSet<int> _cachedBufferSet = [];
     readonly List<ActiveModLine> _cachedActiveMods = [];
     readonly List<ActiveTagWeightLine> _cachedActiveTagWeights = [];
-    string _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
+    string _cachedGlobalTierHintText = "";
 
     bool _simInFlight;
     long _simInFlightSinceTicks;
@@ -266,7 +281,20 @@ public sealed class NecropolisClientMod : IClientMod
     public void Load(IClientContext context)
     {
         _ctx = context;
+        NecropolisClientLang.Init(context);
         _unloading = false;
+        _cachedAutoDeleteMinLevelLabel = NecropolisClientLang.T("Auto-delete below iLvl: Off (all levels kept)", "自动删除低于物品等级的灵柩：关（保留所有等级）");
+        _cachedGlobalTierHintText = NecropolisClientLang.T("Tier Rating: +0 (all tiers possible)", "词缀等阶：+0（所有等阶均可出现）");
+        // 中文字体：使用游戏自带的中文字体渲染模组面板，避免中文变成问号。
+        try
+        {
+            _cjkFont = context.Game.Overlay.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
+            context.Logger.Info(NecropolisClientLang.T($"[necropolis] CJK font load: {(_cjkFont.IsValid ? "ok" : "failed")}", $"[necropolis] 中文字体加载: {(_cjkFont.IsValid ? "成功" : "失败")}"));
+        }
+        catch (Exception e)
+        {
+            context.Logger.Warn(NecropolisClientLang.T($"[necropolis] CJK font load error: {e.Message}", $"[necropolis] 中文字体加载异常: {e.Message}"));
+        }
 
         context.TrackDisposable(context.Net.OnGameThread<MorgueOpenMsg>(msg =>
         {
@@ -377,7 +405,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (!string.IsNullOrWhiteSpace(msg.StatusToast))
             {
                 _lastStatus = msg.StatusToast;
-                try { context.Game.Toasts.Show("Necropolis", msg.StatusToast, ToastSeverity.Info, TimeSpan.FromSeconds(3.5)); }
+                try { context.Game.Toasts.Show(NecropolisClientLang.T("Necropolis", "魔影墓场"), msg.StatusToast, ToastSeverity.Info, TimeSpan.FromSeconds(3.5)); }
                 catch { }
             }
         }, NecropolisProtocol.MsgMorgueState));
@@ -385,10 +413,10 @@ public sealed class NecropolisClientMod : IClientMod
         context.TrackDisposable(context.Game.Overlay.RegisterTab(
             new OverlayTabDescriptor(
                 Id: "necropolis.morgue_tab",
-                Label: "Necropolis Morgue",
+                Label: NecropolisClientLang.T("Necropolis Morgue", "魔影墓场停尸房"),
                 Group: "MODS",
                 Order: 55,
-                Summary: "Coffin Locker, 64-grave Morgue map, live craft preview, and Reward Tray.",
+                Summary: NecropolisClientLang.T("Coffin Locker, 64-grave Morgue map, live craft preview, and Reward Tray.", "灵柩柜、64 座墓穴的停尸房地图、实时制作预览与奖励托盘。"),
                 OwnerModId: "necropolis"),
             DrawHubTab));
 
@@ -478,7 +506,9 @@ public sealed class NecropolisClientMod : IClientMod
             ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
             ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
             ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
+            if (_cjkFont.IsValid) { try { ctx.Game.Overlay.DestroyFont(_cjkFont); } catch { } }
         }
+        _cjkFont = default;
         _ctx = null;
     }
 
@@ -594,16 +624,66 @@ public sealed class NecropolisClientMod : IClientMod
         catch { }
     }
 
+    // 中文字体作用域：绘制期间临时切到中文字体，结束后恢复，保证所有面板中文正常显示。
+    bool PushCjkFont(IOverlayDraw ui)
+    {
+        if (!NecropolisClientLang.IsZh() || !_cjkFont.IsValid) return false;
+        ui.PushFont(_cjkFont, 13f);
+        return true;
+    }
+
     void DrawHubTab(IOverlayDraw ui)
+    {
+        bool pushed = PushCjkFont(ui);
+        try { DrawHubTabCore(ui); }
+        finally { if (pushed) ui.PopFont(); }
+    }
+
+    void DrawHideoutWidget(IOverlayDraw ui)
+    {
+        bool pushed = PushCjkFont(ui);
+        try { DrawHideoutWidgetCore(ui); }
+        finally { if (pushed) ui.PopFont(); }
+    }
+
+    void DrawCoffinToast(IOverlayDraw ui)
+    {
+        bool pushed = PushCjkFont(ui);
+        try { DrawCoffinToastCore(ui); }
+        finally { if (pushed) ui.PopFont(); }
+    }
+
+    void DrawMorgueWindow(IOverlayDraw ui)
+    {
+        bool pushed = PushCjkFont(ui);
+        try { DrawMorgueWindowCore(ui); }
+        finally { if (pushed) ui.PopFont(); }
+    }
+
+    void DrawAutoDeleteFilterWindow(IOverlayDraw ui)
+    {
+        bool pushed = PushCjkFont(ui);
+        try { DrawAutoDeleteFilterWindowCore(ui); }
+        finally { if (pushed) ui.PopFont(); }
+    }
+
+    void DrawDeleteCoffinsWindow(IOverlayDraw ui)
+    {
+        bool pushed = PushCjkFont(ui);
+        try { DrawDeleteCoffinsWindowCore(ui); }
+        finally { if (pushed) ui.PopFont(); }
+    }
+
+    void DrawHubTabCore(IOverlayDraw ui)
     {
         MorgueStateSyncMsg snap;
         lock (_stateLock) snap = _state;
 
-        ui.TextColored(PoeGoldText, "Necropolis Morgue & Coffin Locker");
+        ui.TextColored(PoeGoldText, NecropolisClientLang.T("Necropolis Morgue & Coffin Locker", "魔影墓场 停尸房与灵柩柜"));
         ui.Separator();
-        ui.Text($"Locker: {snap.LockerCoffins.Count} coffin(s) | Buried: {snap.BuriedGraves.Count}/64 | Reward Tray: {snap.RewardTray.Count} item(s)");
+        ui.Text(NecropolisClientLang.T($"Locker: {snap.LockerCoffins.Count} coffin(s) | Buried: {snap.BuriedGraves.Count}/64 | Reward Tray: {snap.RewardTray.Count} item(s)", $"灵柩柜：{snap.LockerCoffins.Count} 个灵柩 | 已埋葬：{snap.BuriedGraves.Count}/64 | 奖励托盘：{snap.RewardTray.Count} 件物品"));
         ui.Spacing();
-        if (ui.Button(_open ? "Close Morgue Window" : "Open Craft Menu", 210f, 34f))
+        if (ui.Button(_open ? NecropolisClientLang.T("Close Morgue Window", "关闭停尸房窗口") : NecropolisClientLang.T("Open Craft Menu", "打开制作菜单"), 210f, 34f))
         {
             if (_open)
                 _open = false;
@@ -615,14 +695,14 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }
         ui.SameLine();
-        if (ui.Button("Open Coffin Locker", 170f, 34f))
+        if (ui.Button(NecropolisClientLang.T("Open Coffin Locker", "打开灵柩柜"), 170f, 34f))
         {
             _activeTab = 1;
             _open = true;
             RequestState();
         }
         ui.SameLine();
-        if (ui.Button("Refresh State", 120f, 34f))
+        if (ui.Button(NecropolisClientLang.T("Refresh State", "刷新状态"), 120f, 34f))
             RequestState();
     }
 
@@ -664,7 +744,7 @@ public sealed class NecropolisClientMod : IClientMod
         return 26;
     }
 
-    void DrawHideoutWidget(IOverlayDraw ui)
+    void DrawHideoutWidgetCore(IOverlayDraw ui)
     {
         if (_hideoutWidgetDismissed || _unloading || _open || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
@@ -729,9 +809,9 @@ public sealed class NecropolisClientMod : IClientMod
             if (canvas.IsHovered)
             {
                 ui.BeginTooltip();
-                ui.TextColored(PoeGoldText, "Necropolis - Coffin Locker & Morgue");
-                ui.TextDisabled("Left-Click to Open Morgue Craft");
-                ui.TextDisabled("Right-Click to Remove icon");
+                ui.TextColored(PoeGoldText, NecropolisClientLang.T("Necropolis - Coffin Locker & Morgue", "魔影墓场 - 灵柩柜与停尸房"));
+                ui.TextDisabled(NecropolisClientLang.T("Left-Click to Open Morgue Craft", "左键打开停尸房制作"));
+                ui.TextDisabled(NecropolisClientLang.T("Right-Click to Remove icon", "右键移除图标"));
                 ui.EndTooltip();
 
                 if (canvas.LeftClicked)
@@ -763,7 +843,7 @@ public sealed class NecropolisClientMod : IClientMod
         }
     }
 
-    void DrawCoffinToast(IOverlayDraw ui)
+    void DrawCoffinToastCore(IOverlayDraw ui)
     {
         if (_unloading || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
@@ -846,9 +926,9 @@ public sealed class NecropolisClientMod : IClientMod
                 : t.SummaryText;
 
                 string opStr = t.IsDeleted ? "× " : "+ ";
-                string lvlStr = $"Lv.{t.ItemLevel} ";
-                string catStr = t.Category;
-                string ownedStr = $" (Owned: {t.OwnedCount})";
+                string lvlStr = NecropolisClientLang.T($"Lv.{t.ItemLevel} ", $"等级 {t.ItemLevel} ");
+                string catStr = NecropolisClientLang.CorpseTypeName(t.Category);
+                string ownedStr = NecropolisClientLang.T($" (Owned: {t.OwnedCount})", $"（已拥有：{t.OwnedCount}）");
 
                 float opW = ui.CalcTextSize(opStr).X;
                 float lvlW = ui.CalcTextSize(lvlStr).X;
@@ -901,7 +981,7 @@ public sealed class NecropolisClientMod : IClientMod
         }
     }
 
-    void DrawMorgueWindow(IOverlayDraw ui)
+    void DrawMorgueWindowCore(IOverlayDraw ui)
     {
         if (_unloading || !_open || _ctx is null || !_ctx.Game.Screens.IsInGame)
         {
@@ -930,7 +1010,7 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             bool open = _open;
-            if (!ui.BeginWindow("Necropolis - Coffin Locker & Morgue###necropolis_morgue_win", ref open))
+            if (!ui.BeginWindow(NecropolisClientLang.T("Necropolis - Coffin Locker & Morgue###necropolis_morgue_win", "魔影墓场 - 灵柩柜与停尸房###necropolis_morgue_win"), ref open))
             {
                 ui.EndWindow();
                 _open = open;
@@ -948,13 +1028,13 @@ public sealed class NecropolisClientMod : IClientMod
             ui.SetWindowFontScale(fontScale);
 
             // Top status bar
-            ui.TextColored(PoeGoldText, "NECROPOLIS");
+            ui.TextColored(PoeGoldText, NecropolisClientLang.T("NECROPOLIS", "魔影墓场"));
             ui.SameLine();
-            ui.BadgeChip($"Locker: {snap.LockerCoffins.Count}", OverlayColors.ChipBg, OverlayColors.Text);
+            ui.BadgeChip(NecropolisClientLang.T($"Locker: {snap.LockerCoffins.Count}", $"灵柩柜：{snap.LockerCoffins.Count}"), OverlayColors.ChipBg, OverlayColors.Text);
             ui.SameLine();
-            ui.BadgeChip($"Buried: {snap.BuriedGraves.Count}/64", OverlayColors.ChipOkBg, OverlayColors.Ok);
+            ui.BadgeChip(NecropolisClientLang.T($"Buried: {snap.BuriedGraves.Count}/64", $"已埋葬：{snap.BuriedGraves.Count}/64"), OverlayColors.ChipOkBg, OverlayColors.Ok);
             ui.SameLine();
-            ui.BadgeChip($"Tray: {snap.RewardTray.Count}",
+            ui.BadgeChip(NecropolisClientLang.T($"Tray: {snap.RewardTray.Count}", $"托盘：{snap.RewardTray.Count}"),
                 snap.RewardTray.Count > 0 ? OverlayColors.ChipWarnBg : OverlayColors.ChipBg,
                 snap.RewardTray.Count > 0 ? OverlayColors.Warn : OverlayColors.Muted);
             if (!string.IsNullOrWhiteSpace(_lastStatus))
@@ -967,10 +1047,10 @@ public sealed class NecropolisClientMod : IClientMod
             float fallbackH = MathF.Max(420f, initH - 125f);
 
             // Direct PoE-styled Tab Buttons (zero BeginTabBar/BeginTabItem flicker)
-            if (DrawTabButton(ui, "Morgue Craft##poe_tab_craft", active: _activeTab == 0, width: 150f))
+            if (DrawTabButton(ui, NecropolisClientLang.T("Morgue Craft##poe_tab_craft", "停尸房制作##poe_tab_craft"), active: _activeTab == 0, width: 150f))
                 _activeTab = 0;
             ui.SameLine(0f, 6f);
-            if (DrawTabButton(ui, $"Coffin Locker ({snap.LockerCoffins.Count})##poe_tab_locker", active: _activeTab == 1, width: 185f))
+            if (DrawTabButton(ui, NecropolisClientLang.T($"Coffin Locker ({snap.LockerCoffins.Count})##poe_tab_locker", $"灵柩储藏库（{snap.LockerCoffins.Count}）##poe_tab_locker"), active: _activeTab == 1, width: 185f))
                 _activeTab = 1;
             ui.Separator();
 
@@ -1017,7 +1097,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.Button, PoeCraftBtn);
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeCraftBtnHover);
         }
-        if (ui.Button($"Deposit Coffins from Inv ({snap.InventoryCoffinCount})##tab_deposit", 240f, 30f))
+        if (ui.Button(NecropolisClientLang.T($"Deposit Coffins from Inv ({snap.InventoryCoffinCount})##tab_deposit", $"从背包存入灵柩（{snap.InventoryCoffinCount}）##tab_deposit"), 240f, 30f))
             SendAction(new MorgueCollectMsg(), NecropolisProtocol.MsgCollectFromInventory);
         if (hasInv)
             ui.PopStyleColor(2);
@@ -1026,7 +1106,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.SameLine(0f, 10f);
         int selCount = _selectedLockerIds.Count;
         ui.BeginDisabled(selCount == 0);
-        if (ui.Button($"Take Selected to Inv ({selCount})##tab_take_sel", 210f, 30f))
+        if (ui.Button(NecropolisClientLang.T($"Take Selected to Inv ({selCount})##tab_take_sel", $"取出所选到背包（{selCount}）##tab_take_sel"), 210f, 30f))
         {
             SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory);
             _selectedLockerIds.Clear();
@@ -1034,12 +1114,12 @@ public sealed class NecropolisClientMod : IClientMod
         ui.EndDisabled();
 
         ui.SameLine(0f, 10f);
-        if (ui.Button("Clear Sel##tab_clear_sel", 85f, 30f))
+        if (ui.Button(NecropolisClientLang.T("Clear Sel##tab_clear_sel", "清除选择##tab_clear_sel"), 85f, 30f))
             _selectedLockerIds.Clear();
 
         ui.SameLine(0f, 18f);
         bool autoLoot = snap.AutoCollectEnabled;
-        if (ui.Checkbox("Auto-Collect Coffins (Radius)##tab_autoloot", ref autoLoot))
+        if (ui.Checkbox(NecropolisClientLang.T("Auto-Collect Coffins (Radius)##tab_autoloot", "自动收集灵柩（半径）##tab_autoloot"), ref autoLoot))
             SendAction(new MorgueSetAutoLootMsg(autoLoot), NecropolisProtocol.MsgSetAutoLoot);
 
         if (snap.AutoCollectEnabled)
@@ -1047,7 +1127,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.SameLine(0f, 16f);
             ui.SetNextItemWidth(120f);
             float toastDur = snap.ToastDurationSec;
-            if (ui.SliderFloat("Toast (s)##tab_toast_dur", ref toastDur, 0.0f, 10.0f, "%.1f"))
+            if (ui.SliderFloat(NecropolisClientLang.T("Toast (s)##tab_toast_dur", "提示时长（秒）##tab_toast_dur"), ref toastDur, 0.0f, 10.0f, "%.1f"))
             {
                 float snapped = MathF.Round(Math.Clamp(toastDur, 0.0f, 10.0f) * 2f) * 0.5f;
                 if (MathF.Abs(snapped - snap.ToastDurationSec) > 0.01f)
@@ -1083,7 +1163,7 @@ public sealed class NecropolisClientMod : IClientMod
         bool autoDel = snap.AutoDeleteEnabled;
         ui.PushStyleColor(OverlayStyleColor.Text, OverlayColors.Rgba(244, 152, 128));
         ui.PushStyleColor(OverlayStyleColor.CheckMark, OverlayColors.Rgba(235, 86, 92));
-        bool autoDelClicked = ui.Checkbox("Auto-Delete Filtered Coffins##tab_autodel", ref autoDel);
+        bool autoDelClicked = ui.Checkbox(NecropolisClientLang.T("Auto-Delete Filtered Coffins##tab_autodel", "自动删除已过滤灵柩##tab_autodel"), ref autoDel);
         ui.PopStyleColor(2);
         if (autoDelClicked)
         {
@@ -1097,8 +1177,8 @@ public sealed class NecropolisClientMod : IClientMod
             ui.SameLine(0f, 12f);
             int ruleCount = snap.AutoDeleteRules?.Count ?? _autoDeleteRulesDraft.Count;
             string btnLabel = ruleCount > 0
-                ? $"Coffin Auto-Delete Filter ({ruleCount})##tab_autodel_btn"
-                : "Coffin Auto-Delete Filter##tab_autodel_btn";
+                ? NecropolisClientLang.T($"Coffin Auto-Delete Filter ({ruleCount})##tab_autodel_btn", $"灵柩自动删除过滤器（{ruleCount}）##tab_autodel_btn")
+                : NecropolisClientLang.T("Coffin Auto-Delete Filter##tab_autodel_btn", "灵柩自动删除过滤器##tab_autodel_btn");
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(86, 32, 34, 240));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(118, 44, 46, 255));
             ui.PushStyleColor(OverlayStyleColor.Border, OverlayColors.Rgba(220, 102, 86, 230));
@@ -1142,8 +1222,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (stacks.Count == 0)
         {
             ui.TextWrapped(snap.LockerCoffins.Count == 0
-                ? "Locker is empty. Pick up Filled Coffins on maps or deposit from inventory."
-                : "No coffins match the current filters.", OverlayColors.Muted);
+                ? NecropolisClientLang.T("Locker is empty. Pick up Filled Coffins on maps or deposit from inventory.", "储藏库是空的。请在地图上拾取装满的灵柩，或从背包存入。")
+                : NecropolisClientLang.T("No coffins match the current filters.", "没有符合当前筛选条件的灵柩。"), OverlayColors.Muted);
         }
         else
         {
@@ -1222,17 +1302,17 @@ public sealed class NecropolisClientMod : IClientMod
                     ui.BeginTooltip();
                     if (isMulti)
                     {
-                        ui.TextColored(stack.TypeColor, $"×{stack.Count} Stack | Lv.{c.CorpseLevel} {c.CorpseType}");
+                        ui.TextColored(stack.TypeColor, NecropolisClientLang.T($"×{stack.Count} Stack | Lv.{c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)}", $"×{stack.Count} 叠 | 等级 {c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)}"));
                         DrawTagBadgeAndLabel(ui, stack.GridTooltipId, $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
-                        ui.TextDisabled($"Selected: {selInStack}/{stack.Count}. Click arrow to {(isExpanded ? "collapse" : "expand")}, click card to {(allSelected ? "deselect" : "select")} stack.");
+                        ui.TextDisabled(NecropolisClientLang.T($"Selected: {selInStack}/{stack.Count}. Click arrow to {(isExpanded ? "collapse" : "expand")}, click card to {(allSelected ? "deselect" : "select")} stack.", $"已选：{selInStack}/{stack.Count}。点击箭头{(isExpanded ? "收起" : "展开")}，点击卡片{(allSelected ? "取消选择" : "选择")}整叠。"));
                     }
                     else
                     {
-                        ui.TextColored(stack.TypeColor, $"#{c.Id} | Lv.{c.CorpseLevel} {c.CorpseType} ({c.MonsterName})");
+                        ui.TextColored(stack.TypeColor, NecropolisClientLang.T($"#{c.Id} | Lv.{c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)} ({NecropolisClientLang.MonsterName(c.MonsterVarietyId, c.MonsterName)})", $"#{c.Id} | 等级 {c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)}（{NecropolisClientLang.MonsterName(c.MonsterVarietyId, c.MonsterName)}）"));
                         DrawTagBadgeAndLabel(ui, stack.GridTooltipId, $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
                         ui.TextDisabled(allSelected
-                            ? "Selected - Left-Click to deselect."
-                            : "Left-Click to select for withdrawal.");
+                            ? NecropolisClientLang.T("Selected - Left-Click to deselect.", "已选中 - 左键取消选择。")
+                            : NecropolisClientLang.T("Left-Click to select for withdrawal.", "左键点击以选择取出。"));
                     }
                     ui.EndTooltip();
 
@@ -1277,7 +1357,7 @@ public sealed class NecropolisClientMod : IClientMod
                         ui.CanvasRect(0f, 0f, cellW, cellH, subBorder, filled: false, thickness: itemSel ? 2.0f : 1.0f);
                         DrawCorpseIconOnActiveCanvas(ui, 8f, 4.5f, stack.CorpseKind, stack.TypeColor);
                         ui.CanvasText(25f, 6f, LevelMutedGray, $"#{item.Id}");
-                        ui.CanvasText(68f, 6f, stack.TypeColor, item.MonsterName);
+                        ui.CanvasText(68f, 6f, stack.TypeColor, NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName));
                         float subChipW = MathF.Max(34f, ui.CalcTextSize(stack.GridTagLabel).X + 10f);
                         float subChipX0 = cellW - 6f - subChipW;
                         DrawTagChipOnActiveCanvas(ui, subChipX0, 4f, subChipW, 16f, stack.GridTagChipBg, stack.GridTagChipBorder, ChipTextWhite, stack.GridTagLabel);
@@ -1289,9 +1369,9 @@ public sealed class NecropolisClientMod : IClientMod
                         if (subCell.IsHovered)
                         {
                             ui.BeginTooltip();
-                            ui.TextColored(stack.TypeColor, $"#{item.Id} | Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})");
+                            ui.TextColored(stack.TypeColor, NecropolisClientLang.T($"#{item.Id} | Lv.{item.CorpseLevel} {NecropolisClientLang.CorpseTypeName(item.CorpseType)} ({NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)})", $"#{item.Id} | 等级 {item.CorpseLevel} {NecropolisClientLang.CorpseTypeName(item.CorpseType)}（{NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)}）"));
                             DrawTagBadgeAndLabel(ui, $"grid_sub_tt_{item.Id}", $"{item.ModId} {item.ModText}", item.ModText, stack.PastelTagColor);
-                            ui.TextDisabled(itemSel ? "Selected - Left-Click to deselect." : "Left-Click to select.");
+                            ui.TextDisabled(itemSel ? NecropolisClientLang.T("Selected - Left-Click to deselect.", "已选中 - 左键取消选择。") : NecropolisClientLang.T("Left-Click to select.", "左键选择。"));
                             ui.EndTooltip();
 
                             if (subCell.LeftClicked)
@@ -1359,20 +1439,20 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawCraftLockerSidebar(IOverlayDraw ui, MorgueStateSyncMsg snap, float fallbackPaneW, float fallbackBodyH)
     {
-        ui.TextColored(PoeGoldText, $"Coffin Locker ({snap.LockerCoffins.Count})");
+        ui.TextColored(PoeGoldText, NecropolisClientLang.T($"Coffin Locker ({snap.LockerCoffins.Count})", $"灵柩柜（{snap.LockerCoffins.Count}）"));
         ui.Separator();
 
         var (rawPaneW, _) = ui.GetContentRegionAvail();
         float paneW = rawPaneW >= 180f ? rawPaneW : MathF.Max(200f, fallbackPaneW - 16f);
         float btnW = MathF.Max(80f, (paneW - 8f) * 0.5f);
 
-        if (ui.Button("Collect Inv##necro_collect", btnW, 26f))
+        if (ui.Button(NecropolisClientLang.T("Collect Inv##necro_collect", "收取背包##necro_collect"), btnW, 26f))
             SendAction(new MorgueCollectMsg(), NecropolisProtocol.MsgCollectFromInventory);
         ui.SameLine();
         bool hasSelected = _selectedLockerIds.Count > 0 || _selectedLockerId > 0;
         ui.BeginDisabled(!hasSelected);
         int takeCount = _selectedLockerIds.Count > 0 ? _selectedLockerIds.Count : 1;
-        if (ui.Button($"Take to Inv ({takeCount})##necro_take", btnW, 26f))
+        if (ui.Button(NecropolisClientLang.T($"Take to Inv ({takeCount})##necro_take", $"取出到背包（{takeCount}）##necro_take"), btnW, 26f))
         {
             if (_selectedLockerIds.Count > 0)
             {
@@ -1400,8 +1480,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (stacks.Count == 0)
         {
             ui.TextWrapped(snap.LockerCoffins.Count == 0
-                ? "Locker is empty. Collect coffins from inventory."
-                : "No coffins match the current filters.", OverlayColors.Muted);
+                ? NecropolisClientLang.T("Locker is empty. Collect coffins from inventory.", "储藏库是空的。请从背包收取灵柩。")
+                : NecropolisClientLang.T("No coffins match the current filters.", "没有符合当前筛选条件的灵柩。"), OverlayColors.Muted);
         }
         else
         {
@@ -1525,15 +1605,15 @@ public sealed class NecropolisClientMod : IClientMod
                     ui.BeginItemTooltip();
                     if (isMulti)
                     {
-                        ui.TextColored(stack.TypeColor, $"×{stack.Count} Stack | Lv.{c.CorpseLevel} {c.CorpseType} (Selected: {selInStack}/{stack.Count})");
+                        ui.TextColored(stack.TypeColor, NecropolisClientLang.T($"×{stack.Count} Stack | Lv.{c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)} (Selected: {selInStack}/{stack.Count})", $"×{stack.Count} 叠 | 等级 {c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)}（已选 {selInStack}/{stack.Count}）"));
                         DrawTagBadgeAndLabel(ui, $"lk_tt_{c.Id}", $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
-                        ui.TextDisabled("Click to select/deselect entire stack (hold LMB over graves to paint), or drag onto a grave.");
+                        ui.TextDisabled(NecropolisClientLang.T("Click to select/deselect entire stack (hold LMB over graves to paint), or drag onto a grave.", "点击选择/取消整叠（按住左键在墓穴上涂抹），或拖到墓穴上。"));
                     }
                     else
                     {
-                        ui.TextColored(stack.TypeColor, $"#{c.Id} | Lv.{c.CorpseLevel} {c.CorpseType} ({c.MonsterName})");
+                        ui.TextColored(stack.TypeColor, NecropolisClientLang.T($"#{c.Id} | Lv.{c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)} ({NecropolisClientLang.MonsterName(c.MonsterVarietyId, c.MonsterName)})", $"#{c.Id} | 等级 {c.CorpseLevel} {NecropolisClientLang.CorpseTypeName(c.CorpseType)}（{NecropolisClientLang.MonsterName(c.MonsterVarietyId, c.MonsterName)}）"));
                         DrawTagBadgeAndLabel(ui, $"lk_tt_{c.Id}", $"{c.ModId} {c.ModText}", c.ModText, stack.PastelTagColor);
-                        ui.TextDisabled("Click to select, or drag onto an empty grave slot to bury.");
+                        ui.TextDisabled(NecropolisClientLang.T("Click to select, or drag onto an empty grave slot to bury.", "点击选择，或拖到空墓穴上埋葬。"));
                     }
                     ui.EndTooltip();
                 }
@@ -1574,7 +1654,7 @@ public sealed class NecropolisClientMod : IClientMod
                         subX += ui.CalcTextSize(stack.SidebarLevelText).X;
                         ui.CanvasText(subX, 3f, stack.TypeColor, stack.SidebarTypeText);
                         subX += ui.CalcTextSize(stack.SidebarTypeText).X;
-                        ui.CanvasText(subX, 3f, itemSel ? PoeGoldText : OverlayColors.Muted, $" ({item.MonsterName})");
+                        ui.CanvasText(subX, 3f, itemSel ? PoeGoldText : OverlayColors.Muted, $" ({NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)})");
                         ui.EndCanvas();
 
                         if (subCv.LeftClicked)
@@ -1605,7 +1685,7 @@ public sealed class NecropolisClientMod : IClientMod
                         if (_draggingLockerItem is null)
                         {
                             ui.BeginItemTooltip();
-                            ui.TextColored(stack.TypeColor, $"#{item.Id} | Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})");
+                            ui.TextColored(stack.TypeColor, NecropolisClientLang.T($"#{item.Id} | Lv.{item.CorpseLevel} {NecropolisClientLang.CorpseTypeName(item.CorpseType)} ({NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)})", $"#{item.Id} | 等级 {item.CorpseLevel} {NecropolisClientLang.CorpseTypeName(item.CorpseType)}（{NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)}）"));
                             DrawTagBadgeAndLabel(ui, $"lk_sub_tt_{item.Id}", $"{item.ModId} {item.ModText}", item.ModText, stack.PastelTagColor);
                             ui.EndTooltip();
                         }
@@ -1623,12 +1703,12 @@ public sealed class NecropolisClientMod : IClientMod
 
         // 1. Search bar
         ui.SetNextItemWidth(wrapW);
-        ui.InputText("##necro_search", ref _searchQuery, hint: "Search mod or monster...", maxLength: 96);
+        ui.InputText("##necro_search", ref _searchQuery, hint: NecropolisClientLang.T("Search mod or monster...", "搜索词缀或怪物…"), maxLength: 96);
 
         bool hasMoreActive = _moreFilterTag != "All";
         string moreText = _moreFiltersExpanded
-            ? "Less Tags"
-            : (hasMoreActive ? $"More Tags ({_moreFilterTag})" : "More Tags");
+            ? NecropolisClientLang.T("Less Tags", "收起标签")
+            : (hasMoreActive ? NecropolisClientLang.T($"More Tags ({_moreFilterTag})", $"更多标签（{UiLabel(_moreFilterTag)}）") : NecropolisClientLang.T("More Tags", "更多标签"));
         float moreW = MathF.Max(78f, ui.CalcTextSize(moreText).X + 22f);
         float chipH = MathF.Max(18f, ui.CalcTextSize(moreText).Y + 4f);
 
@@ -1676,17 +1756,17 @@ public sealed class NecropolisClientMod : IClientMod
         }
 
         // 4b. Always-visible Sort bar (Default / Stack / Lvl + direction)
-        ui.TextDisabled("Sort:");
+        ui.TextDisabled(NecropolisClientLang.T("Sort:", "排序："));
         ui.SameLine(0f, 6f);
-        DrawSortButton(ui, "Default", LockerSortMode.Default);
+        DrawSortButton(ui, NecropolisClientLang.T("Default", "默认"), LockerSortMode.Default);
         ui.SameLine(0f, 4f);
-        DrawSortButton(ui, "Stack", LockerSortMode.Stack);
+        DrawSortButton(ui, NecropolisClientLang.T("Stack", "堆叠"), LockerSortMode.Stack);
         ui.SameLine(0f, 4f);
-        DrawSortButton(ui, "Lvl", LockerSortMode.Level);
+        DrawSortButton(ui, NecropolisClientLang.T("Lvl", "等级"), LockerSortMode.Level);
         if (_sortMode != LockerSortMode.Default)
         {
             ui.SameLine(0f, 6f);
-            if (ui.SmallButton($"{(_sortDescending ? "Desc" : "Asc")}##necro_sort_dir"))
+            if (ui.SmallButton(NecropolisClientLang.T($"{(_sortDescending ? "Desc" : "Asc")}##necro_sort_dir", $"{(_sortDescending ? "降序" : "升序")}##necro_sort_dir")))
                 _sortDescending = !_sortDescending;
         }
     }
@@ -1759,7 +1839,7 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawResetFiltersButton(IOverlayDraw ui, float chipH)
     {
-        const string label = "Reset Filters";
+        string label = NecropolisClientLang.T("Reset Filters", "重置筛选");
         float w = ui.CalcTextSize(label).X + 16f;
         uint bg = OverlayColors.Rgba(44, 46, 54, 255);
         uint hover = OverlayColors.Rgba(64, 67, 78, 255);
@@ -1851,8 +1931,9 @@ public sealed class NecropolisClientMod : IClientMod
         for (int i = 0; i < labels.Length; i++)
         {
             string label = labels[i];
+            string shown = UiLabel(label);
             bool active = isActive(i);
-            float estW = CalcChipWidth(ui, label, active);
+            float estW = CalcChipWidth(ui, shown, active);
             if (i > 0 && rowX + estW <= wrapW)
                 ui.SameLine(0f, 4f);
             else if (i > 0)
@@ -1860,7 +1941,7 @@ public sealed class NecropolisClientMod : IClientMod
             rowX += estW + 4f;
 
             uint? col = colorResolver?.Invoke(label);
-            if (DrawChipButton(ui, $"{prefix}_{i}", label, col, active))
+            if (DrawChipButton(ui, $"{prefix}_{i}", shown, col, active))
                 onToggle(i, label, active);
         }
         return rowX;
@@ -1992,29 +2073,29 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawGraveyardPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(PoeGoldText, $"Graveyard Map (14x7, {snap.BuriedGraves.Count}/64)");
+        ui.TextColored(PoeGoldText, NecropolisClientLang.T($"Graveyard Map (14x7, {snap.BuriedGraves.Count}/64)", $"墓地地图（14x7，{snap.BuriedGraves.Count}/64）"));
         ui.Separator();
 
-        if (ui.Button("Smart Auto-Layout##necro_autobury", 150f, 25f))
+        if (ui.Button(NecropolisClientLang.T("Smart Auto-Layout##necro_autobury", "智能自动排布##necro_autobury"), 150f, 25f))
             SendAction(new MorgueAutoBuryMsg(64), NecropolisProtocol.MsgAutoBury);
         ui.SameLine();
         ui.BeginDisabled(snap.BuriedGraves.Count == 0);
-        if (ui.Button("Clear All##necro_clear", 90f, 25f))
+        if (ui.Button(NecropolisClientLang.T("Clear All##necro_clear", "全部清除##necro_clear"), 90f, 25f))
             SendAction(new MorgueUnburyMsg(-1), NecropolisProtocol.MsgUnburyCoffin);
         ui.EndDisabled();
         ui.SameLine();
         if (_selectedLockerIds.Count > 1)
         {
-            ui.TextColored(PoeGoldText, $"Selected: {_selectedLockerIds.Count} coffins (hold LMB to paint)");
+            ui.TextColored(PoeGoldText, NecropolisClientLang.T($"Selected: {_selectedLockerIds.Count} coffins (hold LMB to paint)", $"已选：{_selectedLockerIds.Count} 个灵柩（按住左键涂抹）"));
         }
         else if (_selectedLockerId > 0)
         {
             var sel = FindLockerCoffinById(snap.LockerCoffins, _selectedLockerId);
-            ui.TextColored(PoeGoldText, sel is not null ? $"Selected: #{sel.Id} Lv.{sel.CorpseLevel}" : "Selected: Auto");
+            ui.TextColored(PoeGoldText, sel is not null ? NecropolisClientLang.T($"Selected: #{sel.Id} Lv.{sel.CorpseLevel}", $"已选：#{sel.Id} 等级 {sel.CorpseLevel}") : NecropolisClientLang.T("Selected: Auto", "已选：自动"));
         }
         else
         {
-            ui.TextDisabled("LMB: Bury | RMB: Unbury");
+            ui.TextDisabled(NecropolisClientLang.T("LMB: Bury | RMB: Unbury", "左键：埋葬 | 右键：取出"));
         }
 
         var buriedMap = _cachedBuriedMap;
@@ -2206,8 +2287,8 @@ public sealed class NecropolisClientMod : IClientMod
             var node = Slots[_hoveredSlotId];
             if (buriedMap.TryGetValue(_hoveredSlotId, out var g))
             {
-                ui.TextColored(CorpseColor(g.CorpseType), $"Grave #{g.SlotId} ({node.X},{node.Y}) - Lv.{g.CorpseLevel} {g.CorpseType}");
-                ui.TextDisabled($"Monster: {g.MonsterName}");
+                ui.TextColored(CorpseColor(g.CorpseType), NecropolisClientLang.T($"Grave #{g.SlotId} ({node.X},{node.Y}) - Lv.{g.CorpseLevel} {NecropolisClientLang.CorpseTypeName(g.CorpseType)}", $"墓穴 #{g.SlotId}（{node.X},{node.Y}）- 等级 {g.CorpseLevel} {NecropolisClientLang.CorpseTypeName(g.CorpseType)}"));
+                ui.TextDisabled(NecropolisClientLang.T($"Monster: {NecropolisClientLang.MonsterName(g.MonsterVarietyId, g.MonsterName)}", $"怪物：{NecropolisClientLang.MonsterName(g.MonsterVarietyId, g.MonsterName)}"));
                 var (tagKind, _) = ResolveTagStyle($"{g.ModId} {g.ModText}");
                 uint ttPastel = ResolvePastelTagColor(tagKind);
                 DrawTagIcon(ui, $"gr_tt_{g.SlotId}", tagKind, ttPastel);
@@ -2217,14 +2298,14 @@ public sealed class NecropolisClientMod : IClientMod
                 bool isPureMeta = !IsEffectScalableByNeighborBonus(g.ModId) || IsCorpseEffectMetaLine(g.ModText);
                 double shownMult = isPureMeta ? 1.0 : g.EffectMultiplier;
                 uint multCol = shownMult > 1.001 ? OverlayColors.Rgba(90, 245, 115) : OverlayColors.Muted;
-                ui.TextColored(multCol, isPureMeta ? "Neighbor Effect Multiplier: N/A (Meta)" : $"Neighbor Effect Multiplier: x{shownMult:0.00}");
-                ui.TextDisabled("Right-click to unbury back to Locker.");
+                ui.TextColored(multCol, isPureMeta ? NecropolisClientLang.T("Neighbor Effect Multiplier: N/A (Meta)", "相邻效果倍率：不适用（元数据）") : NecropolisClientLang.T($"Neighbor Effect Multiplier: x{shownMult:0.00}", $"相邻效果倍率：x{shownMult:0.00}"));
+                ui.TextDisabled(NecropolisClientLang.T("Right-click to unbury back to Locker.", "右键取消埋葬，放回灵柩柜。"));
             }
             else
             {
-                ui.TextColored(PoeGoldText, $"Empty Grave #{node.SlotId} ({node.X},{node.Y})");
-                ui.TextDisabled($"Adjacent graves: {node.AdjacentSlotIds.Count}");
-                ui.TextDisabled("Left-click to bury selected (or first) coffin.");
+                ui.TextColored(PoeGoldText, NecropolisClientLang.T($"Empty Grave #{node.SlotId} ({node.X},{node.Y})", $"空墓穴 #{node.SlotId}（{node.X},{node.Y}）"));
+                ui.TextDisabled(NecropolisClientLang.T($"Adjacent graves: {node.AdjacentSlotIds.Count}", $"相邻墓穴：{node.AdjacentSlotIds.Count}"));
+                ui.TextDisabled(NecropolisClientLang.T("Left-click to bury selected (or first) coffin.", "左键埋葬所选（或第一个）灵柩。"));
             }
             ui.EndTooltip();
         }
@@ -2232,14 +2313,16 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawPreviewPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(PoeGoldText, "Live Preview & Craft");
+        ui.TextColored(PoeGoldText, NecropolisClientLang.T("Live Preview & Craft", "实时预览与制作"));
         ui.Separator();
 
         if (snap.AvailableArchetypes.Count > 0)
         {
             ui.SetNextItemWidth(-1f);
             int idx = Math.Clamp(_selectedArchetypeIndex, 0, snap.AvailableArchetypes.Count - 1);
-            if (ui.Combo("##necro_arch", ref idx, snap.AvailableArchetypes))
+            // 下拉显示中文类别名（含“自动”）；Combo 选中后仍用原键向服务端请求，避免把显示名当内部值。
+            var archLabels = snap.AvailableArchetypes.Select(static a => NecropolisClientLang.ArchetypeName(a)).ToList();
+            if (ui.Combo("##necro_arch", ref idx, archLabels))
             {
                 _selectedArchetypeIndex = idx;
                 RequestState(snap.AvailableArchetypes[idx]);
@@ -2250,7 +2333,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.BeginDisabled(!canCraft);
         ui.PushStyleColor(OverlayStyleColor.Button, PoeCraftBtn);
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeCraftBtnHover);
-        if (ui.Button("CRAFT ITEM##necro_craft_btn", -1f, 34f))
+        if (ui.Button(NecropolisClientLang.T("CRAFT ITEM##necro_craft_btn", "制作物品##necro_craft_btn"), -1f, 34f))
         {
             string? arch = snap.AvailableArchetypes.ElementAtOrDefault(_selectedArchetypeIndex);
             SendAction(new MorgueCraftMsg(arch), NecropolisProtocol.MsgExecuteCraft);
@@ -2268,7 +2351,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.BeginDisabled(!canEstimate);
         ui.PushStyleColor(OverlayStyleColor.Button, PoeEstimateBtn);
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeEstimateBtnHover);
-        if (ui.Button("Estimate Result##necro_estimate_btn", -1f, 24f))
+        if (ui.Button(NecropolisClientLang.T("Estimate Result##necro_estimate_btn", "估算结果##necro_estimate_btn"), -1f, 24f))
         {
             _simInFlight = true;
             _simInFlightSinceTicks = Stopwatch.GetTimestamp();
@@ -2280,9 +2363,9 @@ public sealed class NecropolisClientMod : IClientMod
         ui.EndDisabled();
 
         if (snap.RewardTray.Count > 0)
-            ui.TextWrapped("Claim items from Reward Tray first!", OverlayColors.Warn);
+            ui.TextWrapped(NecropolisClientLang.T("Claim items from Reward Tray first!", "请先从奖励托盘领取物品！"), OverlayColors.Warn);
         else if (snap.BuriedGraves.Count == 0)
-            ui.TextWrapped("Bury at least 1 coffin to preview & craft.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisClientLang.T("Bury at least 1 coffin to preview & craft.", "至少埋葬 1 个灵柩才能预览与制作。"), OverlayColors.Muted);
 
         ui.Separator();
 
@@ -2292,15 +2375,15 @@ public sealed class NecropolisClientMod : IClientMod
 
         ui.BeginChild("necro_preview_scroll", 0f, 0f, OverlayChildFlags.None);
 
-        ui.TextWrapped($"Target: {p.TargetCraftItemTypeName}", PoeGoldText);
-        ui.TextWrapped($"Final iLvl: {p.FinalItemLevel} (Avg Corpse Lv.{p.AverageCorpseLevel})", OverlayColors.Text);
+        ui.TextWrapped(NecropolisClientLang.T($"Target: {NecropolisClientLang.ArchetypeName(p.TargetCraftItemTypeName)}", $"目标：{NecropolisClientLang.ArchetypeName(p.TargetCraftItemTypeName)}"), PoeGoldText);
+        ui.TextWrapped(NecropolisClientLang.T($"Final iLvl: {p.FinalItemLevel} (Avg Corpse Lv.{p.AverageCorpseLevel})", $"最终物品等级：{p.FinalItemLevel}（平均尸体等级 {p.AverageCorpseLevel}）"), OverlayColors.Text);
 
         ui.TextWrapped(_cachedGlobalTierHintText, p.GlobalTierRating > 0 ? OverlayColors.Ok : OverlayColors.Muted);
 
-        ui.SeparatorText("Top-5 Probable Bases");
+        ui.SeparatorText(NecropolisClientLang.T("Top-5 Probable Bases", "最可能的 5 种基底"));
         if (p.TopBases.Count == 0)
         {
-            ui.TextDisabled("No matching base types.");
+            ui.TextDisabled(NecropolisClientLang.T("No matching base types.", "没有匹配的基底类型。"));
         }
         else
         {
@@ -2308,7 +2391,8 @@ public sealed class NecropolisClientMod : IClientMod
             foreach (var b in p.TopBases)
             {
                 float frac = Math.Clamp((float)(b.ProbabilityPct / 100.0), 0f, 1f);
-                ui.ProgressBar(frac, -1f, 18f, $"{b.Name} ({b.ProbabilityPct:0.#}%)");
+                string baseLabel = NecropolisClientLang.BaseName(b.BaseTypeId, b.Name);
+                ui.ProgressBar(frac, -1f, 18f, $"{baseLabel} ({b.ProbabilityPct:0.#}%)");
             }
             ui.PopStyleColor();
         }
@@ -2316,7 +2400,7 @@ public sealed class NecropolisClientMod : IClientMod
         // Active Craft Modifiers (only non-zero effects)
         if (_cachedActiveMods.Count > 0)
         {
-            ui.SeparatorText("Active Craft Modifiers");
+            ui.SeparatorText(NecropolisClientLang.T("Active Craft Modifiers", "生效中的制作词缀"));
             foreach (var line in _cachedActiveMods)
             {
                 if (line.TagWord is null)
@@ -2354,7 +2438,7 @@ public sealed class NecropolisClientMod : IClientMod
 
         if (_cachedActiveTagWeights.Count > 0)
         {
-            ui.SeparatorText("Tag Multipliers");
+            ui.SeparatorText(NecropolisClientLang.T("Tag Multipliers", "标签倍率"));
             foreach (var item in _cachedActiveTagWeights)
             {
                 DrawTagIcon(ui, $"pv_tag_{item.Tag}", item.Kind, item.TagPastelColor);
@@ -2387,15 +2471,15 @@ public sealed class NecropolisClientMod : IClientMod
 
         _cachedActiveMods.Clear();
         _cachedActiveTagWeights.Clear();
-        _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
+        _cachedGlobalTierHintText = NecropolisClientLang.T("Tier Rating: +0 (all tiers possible)", "词缀等阶：+0（所有等阶均可出现）");
         if (msg.Preview is { } p)
         {
             _cachedGlobalTierHintText = p.GlobalTierRating > 0
-                ? $"Tier Rating: +{p.GlobalTierRating:0.#} ({p.GlobalTierCutHint ?? "removes low-tier mods"})"
-                : "Tier Rating: +0 (all tiers possible)";
+                ? NecropolisClientLang.T($"Tier Rating: +{p.GlobalTierRating:0.#} ({p.GlobalTierCutHint ?? "removes low-tier mods"})", $"词缀等阶：+{p.GlobalTierRating:0.#}（{p.GlobalTierCutHint ?? "移除低阶词缀"}）")
+                : NecropolisClientLang.T("Tier Rating: +0 (all tiers possible)", "词缀等阶：+0（所有等阶均可出现）");
             if (p.GlobalTierRating > 0)
                 _cachedActiveMods.Add(new ActiveModLine(
-                    $"+{p.GlobalTierRating:0.#} Global Tier Rating",
+                    NecropolisClientLang.T($"+{p.GlobalTierRating:0.#} Global Tier Rating", $"+{p.GlobalTierRating:0.#} 全局词缀等阶"),
                     null,
                     string.Empty,
                     string.IsNullOrEmpty(p.GlobalTierCutHint) ? null : $" ({p.GlobalTierCutHint})",
@@ -2406,55 +2490,55 @@ public sealed class NecropolisClientMod : IClientMod
                 uint tagCol = ResolvePastelTagColor(ResolveTagStyle(t.Tag).Kind);
                 _cachedActiveMods.Add(new ActiveModLine(
                     $"+{t.TierRating:0.#} ",
-                    TitleCase(t.Tag),
-                    " Tier Rating",
+                    NecropolisClientLang.T(TitleCase(t.Tag), NecropolisClientLang.TagZh(t.Tag)),
+                    NecropolisClientLang.T(" Tier Rating", " 词缀等阶"),
                     string.IsNullOrEmpty(t.TierCutHint) ? null : $" ({t.TierCutHint})",
                     OverlayColors.Ok,
                     tagCol));
             }
             if (p.ExplicitModDelta != 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.ExplicitModDelta:+#;-#;0} Explicit Modifiers", null, string.Empty, null, p.ExplicitModDelta > 0 ? OverlayColors.Ok : OverlayColors.Warn, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.ExplicitModDelta:+#;-#;0} Explicit Modifiers", $"{p.ExplicitModDelta:+#;-#;0} 词缀数量"), null, string.Empty, null, p.ExplicitModDelta > 0 ? OverlayColors.Ok : OverlayColors.Warn, OverlayColors.Ok));
             if (p.QualityBonus > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"+{p.QualityBonus}% Quality", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"+{p.QualityBonus}% Quality", $"+{p.QualityBonus}% 品质"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.FractureChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.FractureChancePct:0.#}% Chance to Fracture", null, string.Empty, null, PoeGoldText, PoeGoldText));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.FractureChancePct:0.#}% Chance to Fracture", $"{p.FractureChancePct:0.#}% 裂解几率"), null, string.Empty, null, PoeGoldText, PoeGoldText));
             if (p.SplitChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.SplitChancePct:0.#}% Chance to Split", null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.SplitChancePct:0.#}% Chance to Split", $"{p.SplitChancePct:0.#}% 分裂几率"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.MirrorChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.MirrorChancePct:0.#}% Chance to Mirror", null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.MirrorChancePct:0.#}% Chance to Mirror", $"{p.MirrorChancePct:0.#}% 镜像几率"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.AdditionalCopyChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.AdditionalCopyChancePct:0.#}% Additional Copy", null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.AdditionalCopyChancePct:0.#}% Additional Copy", $"{p.AdditionalCopyChancePct:0.#}% 额外复制"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.UniqueCraftChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.UniqueCraftChancePct:0.#}% Unique Chance{(p.UniqueFamily is not null ? $" ({p.UniqueFamily})" : "")}", null, string.Empty, null, PoeGoldText, PoeGoldText));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.UniqueCraftChancePct:0.#}% Unique Chance{(p.UniqueFamily is not null ? $" ({p.UniqueFamily})" : "")}", $"{p.UniqueCraftChancePct:0.#}% 传奇几率{(p.UniqueFamily is not null ? $"（{p.UniqueFamily}）" : "")}"), null, string.Empty, null, PoeGoldText, PoeGoldText));
             if (p.AddShaperOrElderInfluence)
-                _cachedActiveMods.Add(new ActiveModLine("Adds Shaper or Elder Influence", null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T("Adds Shaper or Elder Influence", "添加塑界者或裂界者势力"), null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
             if (p.AddConquerorInfluence)
-                _cachedActiveMods.Add(new ActiveModLine("Adds Conqueror Influence", null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T("Adds Conqueror Influence", "添加征服者势力"), null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
             if (p.CorruptItem)
-                _cachedActiveMods.Add(new ActiveModLine($"Corrupts Item ({p.CorruptedImplicitChancePct:0.#}% Implicit)", null, string.Empty, null, OverlayColors.Bad, OverlayColors.Bad));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Corrupts Item ({p.CorruptedImplicitChancePct:0.#}% Implicit)", $"腐化物品（{p.CorruptedImplicitChancePct:0.#}% 固定词缀）"), null, string.Empty, null, OverlayColors.Bad, OverlayColors.Bad));
             if (Math.Abs(p.PrefixWeightBonusPct) > 0.01)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.PrefixWeightBonusPct:+#;-#;0}% Prefix Weighting", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.PrefixWeightBonusPct:+#;-#;0}% Prefix Weighting", $"{p.PrefixWeightBonusPct:+#;-#;0}% 前缀权重"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (Math.Abs(p.SuffixWeightBonusPct) > 0.01)
-                _cachedActiveMods.Add(new ActiveModLine($"{p.SuffixWeightBonusPct:+#;-#;0}% Suffix Weighting", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.SuffixWeightBonusPct:+#;-#;0}% Suffix Weighting", $"{p.SuffixWeightBonusPct:+#;-#;0}% 后缀权重"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.ExplicitValueRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Explicit Values {p.ExplicitValueRerolls} Times (Keep Best)", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Reroll Explicit Values {p.ExplicitValueRerolls} Times (Keep Best)", $"重掷词缀数值 {p.ExplicitValueRerolls} 次（保留最佳）"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.BaseDefenceRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Base Defences {p.BaseDefenceRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Reroll Base Defences {p.BaseDefenceRerolls} Times", $"重掷基底防御 {p.BaseDefenceRerolls} 次"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.ImplicitRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Implicits {p.ImplicitRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Reroll Implicits {p.ImplicitRerolls} Times", $"重掷固定词缀 {p.ImplicitRerolls} 次"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.SocketRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Sockets {p.SocketRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Reroll Sockets {p.SocketRerolls} Times", $"重掷插槽 {p.SocketRerolls} 次"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.LinkRerolls > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Reroll Links {p.LinkRerolls} Times", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Reroll Links {p.LinkRerolls} Times", $"重掷连接 {p.LinkRerolls} 次"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.MinLinkedSockets > 0)
             {
                 string linkLabel = p.MaxPossibleBaseSockets > 0 && p.MinLinkedSockets >= p.MaxPossibleBaseSockets
-                    ? $"Minimum {p.MinLinkedSockets} Linked Sockets (Base Cap: {p.MaxPossibleBaseSockets})"
-                    : $"Minimum {p.MinLinkedSockets} Linked Sockets";
+                    ? NecropolisClientLang.T($"Minimum {p.MinLinkedSockets} Linked Sockets (Base Cap: {p.MaxPossibleBaseSockets})", $"最少 {p.MinLinkedSockets} 个已连接插槽（基底上限：{p.MaxPossibleBaseSockets}）")
+                    : NecropolisClientLang.T($"Minimum {p.MinLinkedSockets} Linked Sockets", $"最少 {p.MinLinkedSockets} 个已连接插槽");
                 _cachedActiveMods.Add(new ActiveModLine(linkLabel, null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             }
             if (p.RollBaseHigherLevelCount > 0)
-                _cachedActiveMods.Add(new ActiveModLine($"Roll Base {p.RollBaseHigherLevelCount} Times for Highest Level", null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"Roll Base {p.RollBaseHigherLevelCount} Times for Highest Level", $"重掷基底 {p.RollBaseHigherLevelCount} 次以取最高等级"), null, string.Empty, null, OverlayColors.Ok, OverlayColors.Ok));
             if (p.SpecialEffects is { Count: > 0 })
             {
                 foreach (string eff in p.SpecialEffects)
@@ -2470,14 +2554,14 @@ public sealed class NecropolisClientMod : IClientMod
                     : OverlayColors.Ok;
                 var parts = new List<string>();
                 if (Math.Abs(t.WeightBonusPct) > 0.01)
-                    parts.Add(t.WeightBonusPct >= 0 ? $"+{t.WeightBonusPct:0.#}% More" : $"{t.WeightBonusPct:0.#}% Scarcer");
+                    parts.Add(t.WeightBonusPct >= 0 ? NecropolisClientLang.T($"+{t.WeightBonusPct:0.#}% More", $"+{t.WeightBonusPct:0.#}% 更多") : NecropolisClientLang.T($"{t.WeightBonusPct:0.#}% Scarcer", $"{t.WeightBonusPct:0.#}% 更稀有"));
                 if (t.CondensingPct > 0.01)
-                    parts.Add($"{t.CondensingPct:0.#}% Scarcer Modifiers");
+                    parts.Add(NecropolisClientLang.T($"{t.CondensingPct:0.#}% Scarcer Modifiers", $"{t.CondensingPct:0.#}% 更稀有词缀"));
                 var kind = ResolveTagStyle(t.Tag).Kind;
                 _cachedActiveTagWeights.Add(new ActiveTagWeightLine(
                     t.Tag,
                     kind,
-                    TitleCase(t.Tag),
+                    NecropolisClientLang.T(TitleCase(t.Tag), NecropolisClientLang.TagZh(t.Tag)),
                     $": {string.Join(" | ", parts)}",
                     col,
                     ResolvePastelTagColor(kind)));
@@ -2502,18 +2586,18 @@ public sealed class NecropolisClientMod : IClientMod
                 (pv.ExplicitModDelta != 0 || pv.FractureChancePct > 0 || pv.SplitChancePct > 0 ||
                  pv.AdditionalCopyChancePct > 0 || pv.MirrorChancePct > 0))
             {
-                var metaParts = new List<string>(5) { $"Avg mods: ~{sim.AvgExplicitMods:0.0}" };
-                if (pv.FractureChancePct > 0) metaParts.Add($"Fracture: {pv.FractureChancePct:0.#}%");
-                if (pv.SplitChancePct > 0) metaParts.Add($"Split: {pv.SplitChancePct:0.#}%");
-                if (pv.AdditionalCopyChancePct > 0) metaParts.Add($"Additional Item: {pv.AdditionalCopyChancePct:0.#}%");
-                if (pv.MirrorChancePct > 0) metaParts.Add($"Mirror: {pv.MirrorChancePct:0.#}%");
+                var metaParts = new List<string>(5) { NecropolisClientLang.T($"Avg mods: ~{sim.AvgExplicitMods:0.0}", $"平均词缀数：约 {sim.AvgExplicitMods:0.0}") };
+                if (pv.FractureChancePct > 0) metaParts.Add(NecropolisClientLang.T($"Fracture: {pv.FractureChancePct:0.#}%", $"裂解：{pv.FractureChancePct:0.#}%"));
+                if (pv.SplitChancePct > 0) metaParts.Add(NecropolisClientLang.T($"Split: {pv.SplitChancePct:0.#}%", $"分裂：{pv.SplitChancePct:0.#}%"));
+                if (pv.AdditionalCopyChancePct > 0) metaParts.Add(NecropolisClientLang.T($"Additional Item: {pv.AdditionalCopyChancePct:0.#}%", $"额外物品：{pv.AdditionalCopyChancePct:0.#}%"));
+                if (pv.MirrorChancePct > 0) metaParts.Add(NecropolisClientLang.T($"Mirror: {pv.MirrorChancePct:0.#}%", $"镜像：{pv.MirrorChancePct:0.#}%"));
                 _cachedSimMetaSummary = string.Join("  |  ", metaParts);
             }
 
             for (int i = 0; i < sim.TagOdds.Count; i++)
             {
                 var t = sim.TagOdds[i];
-                string tagTitle = TitleCase(t.Tag);
+                string tagTitle = NecropolisClientLang.T(TitleCase(t.Tag), NecropolisClientLang.TagZh(t.Tag));
                 uint tagCol = ResolvePastelTagColor(ResolveTagStyle(t.Tag).Kind);
                 double delta = t.Chance1PlusPct - t.BaselineChance1PlusPct;
                 bool isMoreLikely = delta >= 0.05 || (Math.Abs(delta) < 0.05 && t.Chance1PlusPct >= 20.0);
@@ -2527,14 +2611,14 @@ public sealed class NecropolisClientMod : IClientMod
                 var line = new SimOddsLine(
                     CanvasId: $"sim_row_{i}_{t.Tag}",
                     PctText: pct1,
-                    MidText: " chance for 1+ ",
+                    MidText: NecropolisClientLang.T(" chance for 1+ ", " 出现 1+ 条 "),
                     TagWord: tagTitle,
-                    TailText: " modifier",
+                    TailText: NecropolisClientLang.T(" modifier", " 词缀的几率"),
                     PctColor: pctCol,
                     TagColor: tagCol,
-                    Tooltip1Plus: $"1+ modifier: {pct1} (Base: {basePct1})",
-                    Tooltip2Plus: $"2+ modifiers: {FormatSimPct(t.Chance2PlusPct)}",
-                    Tooltip3Plus: $"3+ modifiers: {FormatSimPct(t.Chance3PlusPct)}");
+                    Tooltip1Plus: NecropolisClientLang.T($"1+ modifier: {pct1} (Base: {basePct1})", $"1+ 条词缀：{pct1}（基础：{basePct1}）"),
+                    Tooltip2Plus: NecropolisClientLang.T($"2+ modifiers: {FormatSimPct(t.Chance2PlusPct)}", $"2+ 条词缀：{FormatSimPct(t.Chance2PlusPct)}"),
+                    Tooltip3Plus: NecropolisClientLang.T($"3+ modifiers: {FormatSimPct(t.Chance3PlusPct)}", $"3+ 条词缀：{FormatSimPct(t.Chance3PlusPct)}"));
 
                 if (isMoreLikely)
                     _cachedSimMoreLikely.Add(line);
@@ -2615,7 +2699,8 @@ public sealed class NecropolisClientMod : IClientMod
             var (tagChipBg, _, tagChipBorder) = ComputeChipColors(tagColor, active: true);
             uint typeCol = CorpseColor(c.CorpseType);
             CorpseKind corpseKind = ResolveCorpseKind(c.CorpseType);
-            string typeText = c.IsAdjacencyBuffer ? $"{c.CorpseType} [BUF]" : c.CorpseType;
+            string typeLabel = NecropolisClientLang.CorpseTypeName(c.CorpseType);
+            string typeText = c.IsAdjacencyBuffer ? $"{typeLabel} {NecropolisClientLang.T("[BUF]", "[缓冲]")}" : typeLabel;
             string stackId = $"{c.CorpseLevel}|{c.CorpseType}|{c.ModId}|{c.ModText}";
             string cleanMod = c.ModText.Replace('—', '-').Replace('–', '-');
             var stack = new CachedCoffinStack
@@ -2629,10 +2714,10 @@ public sealed class NecropolisClientMod : IClientMod
                 PastelTagColor = pastelTagColor,
                 TypeColor = typeCol,
                 SidebarCanvasId = $"sb_row_{stackId}",
-                SidebarLevelText = $"Lv.{c.CorpseLevel} ",
+                SidebarLevelText = NecropolisClientLang.T($"Lv.{c.CorpseLevel} ", $"等级 {c.CorpseLevel} "),
                 SidebarTypeText = typeText,
                 SidebarModText = TruncateCellText(cleanMod, maxSidebarChars),
-                GridHeaderLeft = $"Lv.{c.CorpseLevel}",
+                GridHeaderLeft = NecropolisClientLang.T($"Lv.{c.CorpseLevel}", $"等级 {c.CorpseLevel}"),
                 GridCatText = typeText,
                 GridCellId = $"grid_stk_{stackId}",
                 GridTooltipId = $"grid_tt_{stackId}",
@@ -2796,7 +2881,7 @@ public sealed class NecropolisClientMod : IClientMod
     {
         var (tagKind, tagColor) = ResolveTagStyle($"{item.ModId} {item.ModText}");
         var (chipBg, _, chipBorder) = ComputeChipColors(tagColor, active: true);
-        string tagLabel = tagKind.ToString();
+        string tagLabel = ResolveShortCardTag(item.ModId, item.ModText, tagKind);
         float tagChipW = MathF.Max(34f, ui.CalcTextSize(tagLabel).X + 12f);
 
         ui.BeginCanvas("drag_tt_chip", tagChipW, 17f, chipBg);
@@ -2808,18 +2893,18 @@ public sealed class NecropolisClientMod : IClientMod
         uint typeCol = CorpseColor(item.CorpseType);
         uint pastelTagCol = ResolvePastelTagColor(tagKind);
         uint brightGreen = OverlayColors.Rgba(90, 245, 115);
-        ui.TextColored(typeCol, $"Lv.{item.CorpseLevel} {item.CorpseType} ({item.MonsterName})");
+        ui.TextColored(typeCol, NecropolisClientLang.T($"Lv.{item.CorpseLevel} {NecropolisClientLang.CorpseTypeName(item.CorpseType)} ({NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)})", $"等级 {item.CorpseLevel} {NecropolisClientLang.CorpseTypeName(item.CorpseType)}（{NecropolisClientLang.MonsterName(item.MonsterVarietyId, item.MonsterName)}）"));
 
         if (targetSlotId < 0)
         {
-            ui.TextDisabled("Drag onto an empty Grave #0..63 to bury");
+            ui.TextDisabled(NecropolisClientLang.T("Drag onto an empty Grave #0..63 to bury", "拖到空墓穴 #0..63 上埋葬"));
             ui.TextColored(pastelTagCol, item.ModText);
             return;
         }
 
         if (buriedMap.ContainsKey(targetSlotId))
         {
-            ui.TextColored(OverlayColors.Bad, $"Grave #{targetSlotId} (Occupied)");
+            ui.TextColored(OverlayColors.Bad, NecropolisClientLang.T($"Grave #{targetSlotId} (Occupied)", $"墓穴 #{targetSlotId}（已占用）"));
             ui.TextColored(pastelTagCol, item.ModText);
             return;
         }
@@ -2827,7 +2912,7 @@ public sealed class NecropolisClientMod : IClientMod
         var (mult, bonusPct) = ComputeLiveDropMultiplier(item, targetSlotId, buriedMap, adjacencyEffectMultiplier, sourcesScratch);
         bool isPureMeta = !IsEffectScalableByNeighborBonus(item.ModId) || IsCorpseEffectMetaLine(item.ModText);
         double effectiveMult = isPureMeta ? 1.0 : mult;
-        ui.TextColored(PoeGoldText, $"Target: Grave #{targetSlotId}");
+        ui.TextColored(PoeGoldText, NecropolisClientLang.T($"Target: Grave #{targetSlotId}", $"目标：墓穴 #{targetSlotId}"));
         if (!isPureMeta && bonusPct > 0.01 && effectiveMult > 1.001)
         {
             ui.SameLine(0f, 8f);
@@ -2837,7 +2922,7 @@ public sealed class NecropolisClientMod : IClientMod
         DrawModTextWithGreenBonus(ui, item.ModText, effectiveMult, pastelTagCol);
 
         if (!isPureMeta && sourcesScratch.Count > 0 && effectiveMult > 1.001)
-            ui.TextColored(OverlayColors.Rgba(125, 220, 140), $"Bonuses: {string.Join(", ", sourcesScratch)}");
+            ui.TextColored(OverlayColors.Rgba(125, 220, 140), NecropolisClientLang.T($"Bonuses: {string.Join(", ", sourcesScratch)}", $"加成：{string.Join("、", sourcesScratch)}"));
     }
 
     static (double Multiplier, double BonusPct) ComputeLiveDropMultiplier(
@@ -3000,7 +3085,12 @@ public sealed class NecropolisClientMod : IClientMod
         return (abgr & 0x00FFFFFFu) | ((uint)a << 24);
     }
 
-    static string ResolveShortCardTag(string modId, string modText, TagKind kind)
+    static string ResolveShortCardTag(string modId, string modText, TagKind kind) =>
+        ShortTagDisplay(ResolveShortCardTagEn(modId, modText, kind));
+
+    static string ShortTagDisplay(string en) => NecropolisClientLang.T(en, NecropolisClientLang.TagZh(en));
+
+    static string ResolveShortCardTagEn(string modId, string modText, TagKind kind)
     {
         if (kind != TagKind.Special)
             return kind == TagKind.Resistance ? "Resist" : kind.ToString();
@@ -3074,28 +3164,28 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawEstimatedCraftPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(SimHeaderColor, "ESTIMATED CRAFT RESULT (SIMULATION)");
-        ui.TextWrapped("This is just a simulation of which modifier are likely to roll on craft.", LevelMutedGray);
+        ui.TextColored(SimHeaderColor, NecropolisClientLang.T("ESTIMATED CRAFT RESULT (SIMULATION)", "预估制作结果（模拟）"));
+        ui.TextWrapped(NecropolisClientLang.T("This is just a simulation of which modifier are likely to roll on craft.", "这只是模拟制作时可能出现的词缀。"), LevelMutedGray);
         bool hasResults = !_simInFlight && !_simStale && _cachedSimulation is not null;
         if (hasResults)
-            ui.TextWrapped("You can hover over the values to see all the chances of the tag.", LevelMutedGray);
+            ui.TextWrapped(NecropolisClientLang.T("You can hover over the values to see all the chances of the tag.", "将鼠标悬停在数值上可查看该标签的所有概率。"), LevelMutedGray);
         ui.Separator();
 
         if (_simInFlight)
         {
-            ui.TextColored(OverlayColors.Accent, "Calculating odds...");
+            ui.TextColored(OverlayColors.Accent, NecropolisClientLang.T("Calculating odds...", "正在计算概率…"));
             return;
         }
 
         if (_simStale)
         {
-            ui.TextWrapped("Grid changed - click \"Estimate Result\" to recalculate.", OverlayColors.Warn);
+            ui.TextWrapped(NecropolisClientLang.T("Grid changed - click \"Estimate Result\" to recalculate.", "网格已变化 - 点击「估算结果」重新计算。"), OverlayColors.Warn);
             return;
         }
 
         if (_cachedSimulation is null)
         {
-            ui.TextWrapped("Click \"Estimate Result\" below Craft Item to simulate modifier odds.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisClientLang.T("Click \"Estimate Result\" below Craft Item to simulate modifier odds.", "点击「制作物品」下方的「估算结果」可模拟词缀概率。"), OverlayColors.Muted);
             return;
         }
 
@@ -3108,7 +3198,7 @@ public sealed class NecropolisClientMod : IClientMod
 
         if (_cachedSimMoreLikely.Count == 0 && _cachedSimLessLikely.Count == 0)
         {
-            ui.TextWrapped("No boosted modifier tags on the grid.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisClientLang.T("No boosted modifier tags on the grid.", "网格上没有已增强的词缀标签。"), OverlayColors.Muted);
         }
         else
         {
@@ -3118,7 +3208,7 @@ public sealed class NecropolisClientMod : IClientMod
 
             if (_cachedSimMoreLikely.Count > 0)
             {
-                ui.TextColored(SimMoreLikelyColor, "More Likely");
+                ui.TextColored(SimMoreLikelyColor, NecropolisClientLang.T("More Likely", "更可能出现"));
                 DrawSimOddsSection(ui, _cachedSimMoreLikely, rowW, rowH);
             }
 
@@ -3126,7 +3216,7 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 if (_cachedSimMoreLikely.Count > 0)
                     ui.Separator();
-                ui.TextColored(SimLessLikelyColor, "Less Likely");
+                ui.TextColored(SimLessLikelyColor, NecropolisClientLang.T("Less Likely", "更不可能出现"));
                 DrawSimOddsSection(ui, _cachedSimLessLikely, rowW, rowH);
             }
         }
@@ -3174,17 +3264,17 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawRewardTrayPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
-        ui.TextColored(PoeGoldText, $"Reward Tray ({snap.RewardTray.Count})");
+        ui.TextColored(PoeGoldText, NecropolisClientLang.T($"Reward Tray ({snap.RewardTray.Count})", $"奖励托盘（{snap.RewardTray.Count}）"));
         ui.SameLine();
         ui.BeginDisabled(snap.RewardTray.Count == 0);
-        if (ui.SmallButton("Claim All##necro_claim_all"))
+        if (ui.SmallButton(NecropolisClientLang.T("Claim All##necro_claim_all", "全部领取##necro_claim_all")))
             SendAction(new MorgueClaimMsg(0), NecropolisProtocol.MsgClaimReward);
         ui.EndDisabled();
         ui.Separator();
 
         if (snap.RewardTray.Count == 0)
         {
-            ui.TextWrapped("Crafted items (including Split / Mirrored / Additional Copies) appear here.", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisClientLang.T("Crafted items (including Split / Mirrored / Additional Copies) appear here.", "制作出的物品（包括分裂/镜像/额外复制）会出现在此处。"), OverlayColors.Muted);
             return;
         }
 
@@ -3192,16 +3282,25 @@ public sealed class NecropolisClientMod : IClientMod
         foreach (var item in snap.RewardTray)
         {
             uint rCol = RarityColor(item.Rarity);
+            string baseLabel = NecropolisClientLang.BaseName(item.BaseTypeId, item.BaseName);
             string namePart = item.Name.Equals(item.BaseName, StringComparison.OrdinalIgnoreCase)
-                ? item.BaseName
-                : $"{item.Name} ({item.BaseName})";
-            string classPart = string.IsNullOrWhiteSpace(item.ItemClass) ? item.Rarity : $"{item.Rarity} {item.ItemClass}";
-            string flags = $"{(item.FracturedCount > 0 ? $" [Frac:{item.FracturedCount}]" : "")}{(item.Split ? " [Split]" : "")}{(item.Mirrored ? " [Mirrored]" : "")}{(item.Corrupted ? " [Corrupted]" : "")}";
+                ? baseLabel
+                : $"{item.Name} ({baseLabel})";
+            string rarityLabel = NecropolisClientLang.T(item.Rarity, item.Rarity.ToLowerInvariant() switch
+            {
+                "normal" => "普通", "magic" => "魔法", "rare" => "稀有", "unique" => "传奇", _ => item.Rarity,
+            });
+            string classLabel = NecropolisClientLang.ArchetypeName(item.ItemClass);
+            string classPart = string.IsNullOrWhiteSpace(item.ItemClass) ? rarityLabel : $"{rarityLabel} {classLabel}";
+            string flags = (item.FracturedCount > 0 ? NecropolisClientLang.T($" [Frac:{item.FracturedCount}]", $" [裂解:{item.FracturedCount}]") : "")
+                + (item.Split ? NecropolisClientLang.T(" [Split]", " [分裂]") : "")
+                + (item.Mirrored ? NecropolisClientLang.T(" [Mirrored]", " [镜像]") : "")
+                + (item.Corrupted ? NecropolisClientLang.T(" [Corrupted]", " [腐化]") : "");
 
-            if (ui.SmallButton($"Claim##claim_{item.Id}"))
+            if (ui.SmallButton(NecropolisClientLang.T($"Claim##claim_{item.Id}", $"领取##claim_{item.Id}")))
                 SendAction(new MorgueClaimMsg(item.Id), NecropolisProtocol.MsgClaimReward);
             ui.SameLine();
-            ui.TextWrapped($"{namePart} - {classPart} | iLvl {item.ItemLevel} | Quality {item.Quality}%{flags}", rCol);
+            ui.TextWrapped(NecropolisClientLang.T($"{namePart} - {classPart} | iLvl {item.ItemLevel} | Quality {item.Quality}%{flags}", $"{namePart} - {classPart} | 物品等级 {item.ItemLevel} | 品质 {item.Quality}%{flags}"), rCol);
 
             if (item.Mods.Count > 0)
             {
@@ -3519,7 +3618,7 @@ public sealed class NecropolisClientMod : IClientMod
         return OverlayColors.Text;
     }
 
-    void DrawAutoDeleteFilterWindow(IOverlayDraw ui)
+    void DrawAutoDeleteFilterWindowCore(IOverlayDraw ui)
     {
         if (_hasPendingAutoDeleteSync && (!_showAutoDeleteFilterWindow || Stopwatch.GetTimestamp() >= _autoDeleteSyncDueTicks))
             FlushPendingAutoDeleteSync();
@@ -3540,7 +3639,7 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             bool open = _showAutoDeleteFilterWindow;
-            if (!ui.BeginWindow("Coffin Auto-Delete Filter###necropolis_autodel_win", ref open))
+            if (!ui.BeginWindow(NecropolisClientLang.T("Coffin Auto-Delete Filter###necropolis_autodel_win", "灵柩自动删除过滤器###necropolis_autodel_win"), ref open))
             {
                 ui.EndWindow();
                 _showAutoDeleteFilterWindow = open;
@@ -3554,7 +3653,7 @@ public sealed class NecropolisClientMod : IClientMod
             var size = ui.GetWindowSize();
             _autoDeleteFilterRect = new WindowRect(pos.X, pos.Y, size.X, size.Y);
 
-            ui.TextWrapped("Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast).", OverlayColors.Muted);
+            ui.TextWrapped(NecropolisClientLang.T("Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast).", "所选标签或子标签（以及低于最低物品等级的灵柩）会在拾取/自动收集时自动销毁（并显示深红色 × 提示）。"), OverlayColors.Muted);
             ui.Separator();
 
             // Minimum iLvl threshold (above all tag chips)
@@ -3582,9 +3681,9 @@ public sealed class NecropolisClientMod : IClientMod
                 ScheduleAutoDeleteSync(0.15);
 
             ui.Separator();
-            ui.Text($"Active rules: {_autoDeleteRulesDraft.Count}");
+            ui.Text(NecropolisClientLang.T($"Active rules: {_autoDeleteRulesDraft.Count}", $"生效规则：{_autoDeleteRulesDraft.Count}"));
             ui.SameLine();
-            if (ui.Button("Done##autodel_done", 90f, 28f))
+            if (ui.Button(NecropolisClientLang.T("Done##autodel_done", "完成##autodel_done"), 90f, 28f))
             {
                 _showAutoDeleteFilterWindow = false;
                 FlushPendingAutoDeleteSync();
@@ -3606,8 +3705,8 @@ public sealed class NecropolisClientMod : IClientMod
             return;
         _autoDeleteMinLevelDraft = clamped;
         _cachedAutoDeleteMinLevelLabel = clamped > 1
-            ? $"Auto-delete below iLvl: {clamped} (keeps Lv.{clamped}+)"
-            : "Auto-delete below iLvl: Off (all levels kept)";
+            ? NecropolisClientLang.T($"Auto-delete below iLvl: {clamped} (keeps Lv.{clamped}+)", $"自动删除低于物品等级的灵柩：{clamped}（保留 {clamped}+ 级）")
+            : NecropolisClientLang.T("Auto-delete below iLvl: Off (all levels kept)", "自动删除低于物品等级的灵柩：关（保留所有等级）");
     }
 
     void ScheduleAutoDeleteSync(double delaySec = 0.28)
@@ -3627,7 +3726,7 @@ public sealed class NecropolisClientMod : IClientMod
         SendAction(new MorgueSetAutoDeleteFilterMsg(enabled, [.. _autoDeleteRulesDraft], _autoDeleteMinLevelDraft), NecropolisProtocol.MsgSetAutoDeleteFilter);
     }
 
-    void DrawDeleteCoffinsWindow(IOverlayDraw ui)
+    void DrawDeleteCoffinsWindowCore(IOverlayDraw ui)
     {
         if (_unloading || !_showDeleteCoffinsWindow || _ctx is null || !_ctx.Game.Screens.IsInGame)
         {
@@ -3648,7 +3747,7 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             bool open = _showDeleteCoffinsWindow;
-            if (!ui.BeginWindow("Delete Coffins from Locker###necropolis_delete_win", ref open))
+            if (!ui.BeginWindow(NecropolisClientLang.T("Delete Coffins from Locker###necropolis_delete_win", "从灵柩柜删除灵柩###necropolis_delete_win"), ref open))
             {
                 ui.EndWindow();
                 _showDeleteCoffinsWindow = open;
@@ -3660,9 +3759,9 @@ public sealed class NecropolisClientMod : IClientMod
             var size = ui.GetWindowSize();
             _deleteWindowRect = new WindowRect(pos.X, pos.Y, size.X, size.Y);
 
-            ui.TextColored(OverlayColors.Rgba(242, 118, 128), "Permanent Deletion from Coffin Locker");
+            ui.TextColored(OverlayColors.Rgba(242, 118, 128), NecropolisClientLang.T("Permanent Deletion from Coffin Locker", "从灵柩柜永久删除"));
             ui.SameLine();
-            ui.Checkbox("Confirm before deleting##del_confirm", ref _confirmBeforeDelete);
+            ui.Checkbox(NecropolisClientLang.T("Confirm before deleting##del_confirm", "删除前确认##del_confirm"), ref _confirmBeforeDelete);
             ui.Separator();
 
             // Mode 1: Delete Selected
@@ -3670,7 +3769,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.BeginDisabled(selCount == 0);
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(122, 32, 38, 245));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(158, 42, 48, 255));
-            if (ui.Button($"Delete Selected ({selCount} coffins)##del_sel_btn", 230f, 30f))
+            if (ui.Button(NecropolisClientLang.T($"Delete Selected ({selCount} coffins)##del_sel_btn", $"删除所选（{selCount} 个灵柩）##del_sel_btn"), 230f, 30f))
             {
                 SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins);
                 _selectedLockerIds.Clear();
@@ -3680,11 +3779,11 @@ public sealed class NecropolisClientMod : IClientMod
             ui.EndDisabled();
 
             ui.SameLine();
-            ui.TextDisabled(selCount == 0 ? "Select coffins in Locker first, or use Tags below." : "Deletes only checked/selected coffins.");
+            ui.TextDisabled(selCount == 0 ? NecropolisClientLang.T("Select coffins in Locker first, or use Tags below.", "请先在灵柩柜中选择灵柩，或使用下方标签。") : NecropolisClientLang.T("Deletes only checked/selected coffins.", "仅删除已勾选/所选的灵柩。"));
             ui.Separator();
 
             // Mode 2: Delete by Tags / Sub-tags
-            ui.TextColored(PoeGoldText, "Delete by Tags / Sub-tags");
+            ui.TextColored(PoeGoldText, NecropolisClientLang.T("Delete by Tags / Sub-tags", "按标签/子标签删除"));
             if (DrawTagSubTagSelector(ui, "deltag", _deleteFilterRules, ref _deleteSearch, out _))
                 _deleteMatchCountDirty = true;
 
@@ -3706,12 +3805,12 @@ public sealed class NecropolisClientMod : IClientMod
 
             ui.Separator();
             ui.TextColored(matchCount > 0 ? OverlayColors.Warn : OverlayColors.Muted,
-                $"Matches {matchCount} coffin(s) in locker");
+                NecropolisClientLang.T($"Matches {matchCount} coffin(s) in locker", $"匹配储藏库中的 {matchCount} 个灵柩"));
             ui.SameLine();
             ui.BeginDisabled(matchCount == 0);
             ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(122, 32, 38, 245));
             ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(158, 42, 48, 255));
-            if (ui.Button($"Delete Matching ({matchCount})##del_match_btn", 190f, 30f))
+            if (ui.Button(NecropolisClientLang.T($"Delete Matching ({matchCount})##del_match_btn", $"删除匹配项（{matchCount}）##del_match_btn"), 190f, 30f))
             {
                 SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins);
                 _showDeleteCoffinsWindow = false;
@@ -3719,7 +3818,7 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PopStyleColor(2);
             ui.EndDisabled();
             ui.SameLine();
-            if (ui.Button("Cancel##del_cancel", 85f, 30f))
+            if (ui.Button(NecropolisClientLang.T("Cancel##del_cancel", "取消##del_cancel"), 85f, 30f))
                 _showDeleteCoffinsWindow = false;
 
             ui.EndWindow();
@@ -3736,7 +3835,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PushStyleColor(OverlayStyleColor.Button, OverlayColors.Rgba(104, 28, 34, 245));
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, OverlayColors.Rgba(142, 38, 46, 255));
         ui.PushStyleColor(OverlayStyleColor.ButtonActive, OverlayColors.Rgba(168, 46, 54, 255));
-        if (ui.Button("Delete Coffins##tab_delete_coffins", width, 28f))
+        if (ui.Button(NecropolisClientLang.T("Delete Coffins##tab_delete_coffins", "删除灵柩##tab_delete_coffins"), width, 28f))
         {
             if (!_confirmBeforeDelete && _selectedLockerIds.Count > 0)
             {
@@ -3762,9 +3861,9 @@ public sealed class NecropolisClientMod : IClientMod
         cleared = false;
 
         ui.SetNextItemWidth(260f);
-        ui.InputText($"##{prefix}_search", ref searchQuery, hint: "Filter tags / sub-tags...", maxLength: 64);
+        ui.InputText($"##{prefix}_search", ref searchQuery, hint: NecropolisClientLang.T("Filter tags / sub-tags...", "筛选标签/子标签…"), maxLength: 64);
         ui.SameLine();
-        if (ui.Button($"Clear All ({selectedRules.Count})##{prefix}_clear", 130f, 26f))
+        if (ui.Button(NecropolisClientLang.T($"Clear All ({selectedRules.Count})##{prefix}_clear", $"全部清除（{selectedRules.Count}）##{prefix}_clear"), 130f, 26f))
         {
             if (selectedRules.Count > 0)
             {
@@ -3814,7 +3913,7 @@ public sealed class NecropolisClientMod : IClientMod
                 if (group.WholeTagKey is not null)
                 {
                     bool whole = selectedRules.Contains(group.WholeTagKey);
-                    if (ui.Checkbox($"All {group.GroupName} (Weight + Tier + Scarcer)##{prefix}_{group.WholeTagKey}", ref whole))
+                    if (ui.Checkbox(NecropolisClientLang.T($"All {group.GroupName} (Weight + Tier + Scarcer)##{prefix}_{group.WholeTagKey}", $"全部 {group.GroupName}（权重 + 阶级 + 稀有）##{prefix}_{group.WholeTagKey}"), ref whole))
                     {
                         if (whole) selectedRules.Add(group.WholeTagKey);
                         else selectedRules.Remove(group.WholeTagKey);

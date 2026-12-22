@@ -533,7 +533,7 @@ public sealed class NecropolisMorgueService
                 {
                     if (inv.Remove(row, itemId) is not { } removed) continue;
                     if (removed.Item != item)
-                        throw new InvalidOperationException("Coffin changed during collection.");
+                        throw new InvalidOperationException(NecropolisLang.T("Coffin changed during collection.", "灵柩在收集过程中发生了变化。"));
                     removedIds.Add(itemId);
                     if (shouldAutoDelete?.Invoke(data) == true)
                         deletedOut?.Add(data);
@@ -649,7 +649,7 @@ public sealed class NecropolisMorgueService
             if (item is not null && NecropolisCoffin.TryRead(item, out var data) && data is not null)
                 result[slotId] = (data, item);
             else
-                throw new InvalidDataException($"Unreadable coffin in grave {slotId}.");
+                throw new InvalidDataException(NecropolisLang.T($"Unreadable coffin in grave {slotId}.", $"墓穴 {slotId} 中有无法读取的灵柩。"));
         }
         return result;
     }
@@ -659,15 +659,15 @@ public sealed class NecropolisMorgueService
     {
         if ((uint)slotId >= NecropolisGraveyardGraph.GraveCount || lockerId is <= 0 ||
             !TryResolveOwner(player, out var owner))
-            return (false, "Invalid grave, coffin or account.");
+            return (false, NecropolisLang.T("Invalid grave, coffin or account.", "无效的墓穴、灵柩或账号。"));
 
         if (lockerId is null && GetLockerCoffins(player).Count == 0)
         {
             if (GetGraves(player).ContainsKey(slotId))
-                return (false, $"Grave slot #{slotId} is already occupied.");
+                return (false, NecropolisLang.T($"Grave slot #{slotId} is already occupied.", $"墓穴 #{slotId} 已被占用。"));
             await CollectCoffinsWithDetailsAsync(player, firstOnly: true);
             if (!TryResolveOwner(player, out var current) || current != owner)
-                return (false, "Morgue session ended.");
+                return (false, NecropolisLang.T("Morgue session ended.", "停尸房会话已结束。"));
         }
 
         lock (GetDbLock(owner))
@@ -684,7 +684,7 @@ public sealed class NecropolisMorgueService
             using var reader = cmd.ExecuteReader();
             if (!reader.Read() || DeserializeItem(reader.GetString(1)) is not { } item ||
                 !NecropolisCoffin.TryRead(item, out var data) || data is null)
-                return (false, "No matching Filled Coffin in the locker.");
+                return (false, NecropolisLang.T("No matching Filled Coffin in the locker.", "灵柩柜中没有匹配的满灵柩。"));
 
             long id = reader.GetInt64(0);
             reader.Close();
@@ -697,12 +697,12 @@ public sealed class NecropolisMorgueService
                 ON CONFLICT(slot_id) DO NOTHING
                 """;
             if (cmd.ExecuteNonQuery() != 1)
-                return (false, $"Grave slot #{slotId} is already occupied.");
+                return (false, NecropolisLang.T($"Grave slot #{slotId} is already occupied.", $"墓穴 #{slotId} 已被占用。"));
             cmd.CommandText = "DELETE FROM necropolis_coffin_locker WHERE id = $id";
             if (cmd.ExecuteNonQuery() != 1)
-                return (false, "Coffin no longer available.");
+                return (false, NecropolisLang.T("Coffin no longer available.", "灵柩已不可用。"));
             tx.Commit();
-            return (true, $"Buried Lv.{data.CorpseLevel} {data.CorpseType} ({data.CraftingModId}) in slot #{slotId}.");
+            return (true, NecropolisLang.T($"Buried Lv.{data.CorpseLevel} {data.CorpseType} ({data.CraftingModId}) in slot #{slotId}.", $"已在 #{slotId} 号墓穴埋葬等级 {data.CorpseLevel} 的 {data.CorpseType}（{data.CraftingModId}）。"));
         }
     }
 
@@ -730,7 +730,7 @@ public sealed class NecropolisMorgueService
             int returned = cmd.ExecuteNonQuery();
             cmd.CommandText = "DELETE FROM necropolis_morgue_slots WHERE $slot IS NULL OR slot_id = $slot";
             if (cmd.ExecuteNonQuery() != returned)
-                throw new InvalidOperationException("Inconsistent grave transfer.");
+                throw new InvalidOperationException(NecropolisLang.T("Inconsistent grave transfer.", "墓穴转移不一致。"));
             tx.Commit();
             return returned;
         }
@@ -788,10 +788,10 @@ public sealed class NecropolisMorgueService
     public MorgueCraftOutcome ExecuteMorgueCraft(Player player, string? overrideArchetype = null)
     {
         if (!TryResolveOwner(player, out var owner))
-            return new MorgueCraftOutcome(false, "Unable to verify account ownership for Morgue.", null, []);
+            return new MorgueCraftOutcome(false, NecropolisLang.T("Unable to verify account ownership for Morgue.", "无法验证停尸房的账号归属。"), null, []);
 
         if (player.PlayerLife <= 0)
-            return new MorgueCraftOutcome(false, "Cannot execute craft while dead.", null, []);
+            return new MorgueCraftOutcome(false, NecropolisLang.T("Cannot execute craft while dead.", "死亡时无法执行制作。"), null, []);
 
         var catalog = NecropolisCatalog.Current;
         var itemsCatalog = global::Game.ItemsFor(player);
@@ -806,11 +806,11 @@ public sealed class NecropolisMorgueService
             check.Transaction = tx;
             check.CommandText = "SELECT 1 FROM necropolis_reward_tray LIMIT 1";
             if (check.ExecuteScalar() is not null)
-                return new(false, "Claim the existing rewards before crafting again.", null, []);
+                return new(false, NecropolisLang.T("Claim the existing rewards before crafting again.", "请先领取现有奖励，再进行制作。"), null, []);
 
             var graves = ReadGraves(conn, tx);
             if (graves.Count == 0)
-                return new(false, "No coffins are buried in the Morgue.", null, []);
+                return new(false, NecropolisLang.T("No coffins are buried in the Morgue.", "停尸房中没有埋葬任何灵柩。"), null, []);
 
             var dataMap = graves.ToDictionary(kv => kv.Key, kv => kv.Value.Data);
             var craftResult = NecropolisCraftingEngine.ExecuteCraft(
@@ -864,14 +864,14 @@ public sealed class NecropolisMorgueService
     public async Task<(bool Claimed, string? Error)> ClaimRewardItemAsync(Player player, long trayId)
     {
         if (trayId <= 0)
-            return (false, "Invalid reward item id.");
+            return (false, NecropolisLang.T("Invalid reward item id.", "无效的奖励物品 id。"));
 
         if (!TryResolveOwner(player, out var owner))
-            return (false, "Unable to verify account ownership for Morgue.");
+            return (false, NecropolisLang.T("Unable to verify account ownership for Morgue.", "无法验证停尸房的账号归属。"));
 
         RewardTrayEntry? target = GetRewardTray(player).FirstOrDefault(e => e.Id == trayId);
         if (target is null)
-            return (false, "That item is no longer in your Reward Tray.");
+            return (false, NecropolisLang.T("That item is no longer in your Reward Tray.", "该物品已不在你的奖励托盘中。"));
 
         var inv = global::Game.ItemsOf(player);
         var modPlayer = Program.PlayerOf(player);
@@ -879,10 +879,10 @@ public sealed class NecropolisMorgueService
 
         byte? destRow = TryFindFitInventoryRow(inv, expanded, target.Item);
         if (destRow is not byte row)
-            return (false, "Inventory is full! Make room and try again.");
+            return (false, NecropolisLang.T("Inventory is full! Make room and try again.", "背包已满！请腾出空间后重试。"));
 
         if (TransferToInventory(player, owner, inv, row, target.Item, trayId, reward: true) is not { } placed)
-            return (false, "Reward unavailable or inventory full.");
+            return (false, NecropolisLang.T("Reward unavailable or inventory full.", "奖励不可用或背包已满。"));
 
         await modPlayer.Send(
             InstanceItems.InventoryChange(PlayerInventories.InventoryId(row), inv.NextRevision(row), placed.RemovedIds, placed.AddedItems),

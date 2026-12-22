@@ -14,7 +14,8 @@ public sealed record NecropolisSettings(
     bool show_hideout_widget = true,
     bool enableMonsterDrops = true,
     double coffinDropChancePct = 3.0,
-    bool debugLogging = false)
+    bool debugLogging = false,
+    string language = "en")
 {
     public static NecropolisSettings Clamp(NecropolisSettings s) => s with
     {

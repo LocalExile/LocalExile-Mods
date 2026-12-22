@@ -80,13 +80,13 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         mod.Lifetime.Own(GameEvents.NpcOptionPicked.Add(id, OnNpcOptionPickedAsync));
         mod.Lifetime.Own(GameEvents.NpcOption.Add(id, OnNpcOptionAsync));
         mod.Lifetime.Own(GameEvents.Command(id, "necro_morgue",
-            "/necro_morgue [claim] — open the Morgue or claim crafted rewards",
+            NecropolisLang.T("/necro_morgue [claim] — open the Morgue or claim crafted rewards", "/necro_morgue [claim] — 打开停尸房或领取制作好的奖励"),
             async (player, args) =>
             {
                 if (args is [var action] && action.Equals("claim", StringComparison.OrdinalIgnoreCase))
                 {
                     var (claimed, remaining) = await _service.ClaimAllRewardsAsync(player);
-                    await Program.PlayerOf(player).Tell($"Claimed {claimed} reward(s), {remaining} remaining.");
+                    await Program.PlayerOf(player).Tell(NecropolisLang.T($"Claimed {claimed} reward(s), {remaining} remaining.", $"已领取 {claimed} 件奖励，剩余 {remaining} 件。"));
                     await PushMorgueStateAsync(player);
                 }
                 else await SendMorgueOverviewAsync(player);
@@ -117,9 +117,9 @@ public sealed partial class NecropolisMorgueUI : IDisposable
                 lock (player.Npcs) player.Npcs.Remove(id);
                 player.HideoutEditor.Unregister(id);
                 player.RemoveBlocker(id);
-                await global::Game.SendWorldRemoval(player, id, "Necropolis hideout cleanup");
+                await global::Game.SendWorldRemoval(player, id, NecropolisLang.T("Necropolis hideout cleanup", "魔影墓场藏身处清理"));
             }
-            catch (Exception e) { _mod?.Log($"Hideout cleanup failed: {e.Message}"); }
+            catch (Exception e) { _mod?.Log(NecropolisLang.T($"Hideout cleanup failed: {e.Message}", $"藏身处清理失败：{e.Message}")); }
             finally { Program.ViewOf.Value = previous; }
         }
     }
@@ -196,7 +196,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
                 try
                 {
                     if (await world.SpawnHideoutStation(HideoutSlot.Small4, NecropolisLockerHideoutType,
-                        "necropolis-locker", "Necropolis Locker") is uint station)
+                        "necropolis-locker", NecropolisLang.T("Necropolis Locker", "魔影墓场灵柩柜")) is uint station)
                         TrackSpawn(player, station);
                 }
                 finally { Program.ViewOf.Value = previous; }
@@ -284,7 +284,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         if (isStash)
         {
             var coffins = _service.GetLockerCoffins(player);
-            await Program.PlayerOf(player).Tell($"[Open Coffin Stash] Locker has {coffins.Count} coffin(s). Connect LECE client UI to manage your Coffin Locker.");
+            await Program.PlayerOf(player).Tell(NecropolisLang.T($"[Open Coffin Stash] Locker has {coffins.Count} coffin(s). Connect LECE client UI to manage your Coffin Locker.", $"[打开灵柩储藏库] 储藏库有 {coffins.Count} 个灵柩。请连接 LECE 客户端界面以管理灵柩储藏库。"));
         }
         else
         {
@@ -332,17 +332,17 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         var graves = _service.GetGraves(player);
         var tray = _service.GetRewardTray(player);
 
-        await mp.Tell($"[Necropolis Morgue] Locker: {locker.Count} coffin(s) | Buried: {graves.Count}/64 | Reward Tray: {tray.Count} item(s)");
+        await mp.Tell(NecropolisLang.T($"[Necropolis Morgue] Locker: {locker.Count} coffin(s) | Buried: {graves.Count}/64 | Reward Tray: {tray.Count} item(s)", $"[魔影墓场] 储藏库：{locker.Count} 个灵柩 | 已埋葬：{graves.Count}/64 | 奖励托盘：{tray.Count} 件物品"));
         if (graves.Count > 0)
         {
             var (summary, topBases) = _service.ComputePreview(player);
             if (summary is not null)
             {
                 string topBase = topBases.Count > 0 ? $"{topBases[0].BaseType.Name} ({topBases[0].ProbabilityPct:0.#}%)" : "none";
-                await mp.Tell($"  Preview: iLvl {summary.FinalItemLevel}, {summary.TargetCraftItemTypeName}, Top Base: {topBase}");
+                await mp.Tell(NecropolisLang.T($"  Preview: iLvl {summary.FinalItemLevel}, {summary.TargetCraftItemTypeName}, Top Base: {topBase}", $"  预览：物品等级 {summary.FinalItemLevel}，{summary.TargetCraftItemTypeName}，最佳基底：{topBase}"));
             }
         }
-        await mp.Tell("  Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in your Hideout.");
+        await mp.Tell(NecropolisLang.T("  Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in your Hideout.", "  打开停尸房与灵柩柜：/necro_morgue，或点击藏身处里的魔影墓场灵柩柜。"));
     }
 
     // -------------------------------------------------------------------------
@@ -365,8 +365,8 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         var locker = _service.GetLockerCoffins(player);
         var tray = _service.GetRewardTray(player);
 
-        await mp.Tell($"=== Necropolis Morgue (14x7, {graves.Count}/64 buried | Locker: {locker.Count} | Tray: {tray.Count}) ===");
-        if (tray.Count > 0) await mp.Tell("Use /necro_morgue claim to collect your crafted rewards.");
+        await mp.Tell(NecropolisLang.T($"=== Necropolis Morgue (14x7, {graves.Count}/64 buried | Locker: {locker.Count} | Tray: {tray.Count}) ===", $"=== 魔影墓场停尸房（14x7，已埋 {graves.Count}/64 | 灵柩柜：{locker.Count} | 托盘：{tray.Count}）==="));
+        if (tray.Count > 0) await mp.Tell(NecropolisLang.T("Use /necro_morgue claim to collect your crafted rewards.", "使用 /necro_morgue claim 领取制作奖励。"));
         for (int y = 0; y < NecropolisGraveyardGraph.GridHeight; y++)
         {
             var sb = new StringBuilder();
@@ -389,7 +389,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         if (summary is not null)
             await SendDetailedPreviewAsync(player, summary, topBases);
         else
-            await mp.Tell("LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Hideout widget.");
+            await mp.Tell(NecropolisLang.T("LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Hideout widget.", "交互式 2D 停尸房制作需要 LECE 客户端界面。请启用 LECE，然后使用 /necro_morgue 或藏身处部件。"));
     }
 
     static async Task SendDetailedPreviewAsync(Player player, CraftSummary s, IReadOnlyList<BasePreviewEntry> topBases)
@@ -399,7 +399,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             ? string.Join(", ", topBases.Select(b => $"{b.BaseType.Name} ({b.ProbabilityPct:0.#}%)"))
             : "none";
 
-        await mp.Tell($"--- Craft Preview ({s.CorpseCount} coffins, Avg Lv.{s.AverageCorpseLevel} -> iLvl {s.FinalItemLevel}, Type: {s.TargetCraftItemTypeName}) ---");
+        await mp.Tell(NecropolisLang.T($"--- Craft Preview ({s.CorpseCount} coffins, Avg Lv.{s.AverageCorpseLevel} -> iLvl {s.FinalItemLevel}, Type: {s.TargetCraftItemTypeName}) ---", $"--- 制作预览（{s.CorpseCount} 个灵柩，平均等级 {s.AverageCorpseLevel} -> 物品等级 {s.FinalItemLevel}，类型：{s.TargetCraftItemTypeName}）---"));
         await mp.Tell($"  Top-5 Bases: {topText}");
 
         var tagEffects = s.TagWeightBonusPct
@@ -409,10 +409,10 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             .Select(kv => $"{kv.Key}: {(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
         string tagsStr = string.Join(", ", tagEffects);
         if (!string.IsNullOrEmpty(tagsStr))
-            await mp.Tell($"  Tag Weights: {tagsStr}");
+            await mp.Tell(NecropolisLang.T($"  Tag Weights: {tagsStr}", $"  标签权重：{tagsStr}"));
 
         await mp.Tell(
-            $"  TierRating: +{s.GlobalTierRating:0.#} | ExplicitDelta: {s.ExplicitModDelta:+#;-#;0} | Q: +{s.QualityBonus}% | " +
-            $"Frac: {s.FractureChancePct:0.#}% | Split: {s.SplitChancePct:0.#}% | Mirror: {s.MirrorChancePct:0.#}% | Copy: {s.AdditionalCopyChancePct:0.#}%");
+            NecropolisLang.T($"  TierRating: +{s.GlobalTierRating:0.#} | ExplicitDelta: {s.ExplicitModDelta:+#;-#;0} | Q: +{s.QualityBonus}% | ", $"  词缀等阶：+{s.GlobalTierRating:0.#} | 词缀数量：{s.ExplicitModDelta:+#;-#;0} | 品质：+{s.QualityBonus}% | ") +
+            NecropolisLang.T($"Frac: {s.FractureChancePct:0.#}% | Split: {s.SplitChancePct:0.#}% | Mirror: {s.MirrorChancePct:0.#}% | Copy: {s.AdditionalCopyChancePct:0.#}%", $"裂解：{s.FractureChancePct:0.#}% | 分裂：{s.SplitChancePct:0.#}% | 镜像：{s.MirrorChancePct:0.#}% | 复制：{s.AdditionalCopyChancePct:0.#}%"));
     }
 }
