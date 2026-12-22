@@ -4,7 +4,7 @@ Forces newly rolled explicit modifiers on Magic and Rare items to select the hig
 
 ## Compatibility
 
-- **LocalExile:** `0.7.3-beta`
+- **LocalExile:** `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta`, `0.9.1-beta`
 - **Dependency:** Game (for league-specific item, tier and unique data)
 - **Leagues:** All (`"leagues": "all"`)
 - **Hot Reload:** Supported (`/mod_reload toptieronly`, `/mod_disable toptieronly`)

@@ -33,12 +33,12 @@ public sealed class TopTierOnlyMod : IMod
     readonly object _settingsLock = new();
     volatile SettingsModel _settings = null!;
     volatile bool _zh;
-    static string T(string en, string zh) => _zh ? zh : en;
+    string T(string en, string zh) => _zh ? zh : en;
 
     public void Load(IModContext mod)
     {
         _settings = mod.Settings<SettingsModel>();
-        _zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        _zh = IsSimplifiedChinese(_settings.Language);
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
@@ -57,12 +57,12 @@ public sealed class TopTierOnlyMod : IMod
         });
         GameEvents.MessagesHandled.Add(id, AfterMessages);
 
-        GameEvents.Command(id, "tto", T("/tto - Show Top Tier Only settings", "/tto - 显示「仅顶级」设置"),
+        GameEvents.Command(id, "tto", _zh ? "/tto - 显示[仅顶级]设置" : "/tto - Show Top Tier Only settings",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string name, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, name, T($"/{name} - Toggle {labelEn}", $"/{name} - 切换{labelZh}"), (conn, args) =>
+            GameEvents.Command(id, name, _zh ? $"/{name} - 切换{labelZh}" : $"/{name} - Toggle {labelEn}", (conn, args) =>
             {
                 if (args.Length != 0) return conn.Commands!.Reply(T($"Usage: /{name}", $"用法：/{name}"));
                 if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
@@ -76,7 +76,9 @@ public sealed class TopTierOnlyMod : IMod
                     mod.SaveSettings(updated);
                     _settings = updated;
                 }
-                return conn.Commands!.Reply(T($"[Top Tier Only] {labelEn} {State(next)}.", $"[仅顶级] {labelZh} {State(next)}。"));
+                return conn.Commands!.Reply(_zh
+                    ? $"[仅顶级] {labelZh} {State(next)}。"
+                    : $"[Top Tier Only] {labelEn} {State(next)}.");
             });
         }
 
@@ -102,9 +104,18 @@ public sealed class TopTierOnlyMod : IMod
             (s, value) => s with { Exclude = s.Exclude with { ExcludeMaps = value } });
     }
 
-    static string State(bool value) => _zh ? (value ? "开" : "关") : (value ? "ON" : "OFF");
+    static bool IsSimplifiedChinese(string? language)
+    {
+        string lang = (language ?? string.Empty).Trim();
+        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
+    }
 
-    static string RenderStatus(SettingsModel s) => _zh ? string.Join('\n',
+    string State(bool value) => _zh ? (value ? "开" : "关") : (value ? "ON" : "OFF");
+
+    string RenderStatus(SettingsModel s) => _zh ? string.Join('\n',
         "仅顶级",
         $"启用状态 {State(s.ModBase.Enabled)} (/tto_toggle)",
         $"通货品阶 {State(s.ModBase.CraftItems)} (/tto_items)",
