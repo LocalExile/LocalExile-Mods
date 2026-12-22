@@ -472,6 +472,7 @@ public sealed class NecropolisClientMod : IClientMod
 
     public void Unload()
     {
+        NecropolisClientLang.Reset();
         _unloading = true;
         _open = false;
         _suppressEscapeUntilTicks = 0;
