@@ -35,7 +35,7 @@ public sealed class CrucibleModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
-        CrucibleLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        CrucibleLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         string id = module.Manifest.Id;
         module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##})");
 
