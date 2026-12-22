@@ -334,7 +334,7 @@ internal sealed class SiphonAffixService
 
         if (inventoryId >= AccountStash.TradeFirstInventoryId)
         {
-            refusalReason = "Merchant stash items cannot be modified with Orb of Siphoning.";
+            refusalReason = SiphonLang.T("Merchant stash items cannot be modified with Orb of Siphoning.", "商人的仓库物品无法使用汲取石修改。");
             return null;
         }
 
@@ -342,20 +342,20 @@ internal sealed class SiphonAffixService
         {
             if (player.Character.Ssf || player.TradeStashOpen || player.StashOpen || !player.GuildStashOpen || !GameEvents.CanManageGuildStash(player) || !Game.StashItemsUsable(player))
             {
-                refusalReason = "Guild stash is closed or you do not have permission to use guild stash items.";
+                refusalReason = SiphonLang.T("Guild stash is closed or you do not have permission to use guild stash items.", "公会仓库未打开，或你没有使用公会仓库物品的权限。");
                 return null;
             }
 
             AccountStash guild = Game.GuildStashOf(player);
             if (guild.TabOf(inventoryId) is not int guildTab || guildTab < 0 || guildTab >= guild.Count)
             {
-                refusalReason = "Guild stash tab could not be found.";
+                refusalReason = SiphonLang.T("Guild stash tab could not be found.", "找不到公会仓库页。");
                 return null;
             }
 
             if (!guild.IsShownTab(guildTab) || guild.TabType(guildTab) is (StashRules.Trade or StashRules.Folder))
             {
-                refusalReason = "Items in hidden, folder, or trade stash tabs cannot be used.";
+                refusalReason = SiphonLang.T("Items in hidden, folder, or trade stash tabs cannot be used.", "隐藏、文件夹或交易仓库页中的物品无法使用。");
                 return null;
             }
 
@@ -370,20 +370,20 @@ internal sealed class SiphonAffixService
         {
             if (!player.StashOpen || player.TradeStashOpen || player.GuildStashOpen || !Game.StashItemsUsable(player))
             {
-                refusalReason = "Personal stash must be open to use items inside it.";
+                refusalReason = SiphonLang.T("Personal stash must be open to use items inside it.", "必须打开个人仓库才能使用其中的物品。");
                 return null;
             }
 
             AccountStash personal = Game.PersonalStashOf(player);
             if (personal.TabOf(inventoryId) is not int tab || tab < 0 || tab >= personal.Count)
             {
-                refusalReason = "Stash tab could not be found.";
+                refusalReason = SiphonLang.T("Stash tab could not be found.", "找不到仓库页。");
                 return null;
             }
 
             if (!personal.IsShownTab(tab) || personal.TabType(tab) is (StashRules.Trade or StashRules.Folder))
             {
-                refusalReason = "Items in hidden, folder, or trade stash tabs cannot be used.";
+                refusalReason = SiphonLang.T("Items in hidden, folder, or trade stash tabs cannot be used.", "隐藏、文件夹或交易仓库页中的物品无法使用。");
                 return null;
             }
 
@@ -399,13 +399,13 @@ internal sealed class SiphonAffixService
 
         if (row is not (PlayerInventories.MainInventory or PlayerInventories.ExpandedInventory))
         {
-            refusalReason = "Move the item to your backpack or an open stash tab first.";
+            refusalReason = SiphonLang.T("Move the item to your backpack or an open stash tab first.", "请先把物品移到背包或已打开的仓库页。");
             return null;
         }
 
         if (row == PlayerInventories.ExpandedInventory && !Game.ExpandedInventoryGranted(player))
         {
-            refusalReason = "Expanded inventory is not available.";
+            refusalReason = SiphonLang.T("Expanded inventory is not available.", "扩展背包不可用。");
             return null;
         }
 
@@ -428,20 +428,20 @@ internal sealed class SiphonAffixService
         ItemCatalog catalog)
     {
         if (player.Closed || player.LeavingArea)
-            return "Connection is closing or leaving the area.";
+            return SiphonLang.T("Connection is closing or leaving the area.", "连接正在关闭或正在离开区域。");
         if (player.PlayerLife == 0)
-            return "Cannot use Orb of Siphoning while dead.";
+            return SiphonLang.T("Cannot use Orb of Siphoning while dead.", "死亡状态下无法使用汲取石。");
         if (player.Trade is not null)
-            return "Close the active player trade window before using Orb of Siphoning.";
+            return SiphonLang.T("Close the active player trade window before using Orb of Siphoning.", "使用汲取石前请先关闭进行中的玩家交易窗口。");
         if (player.Sale is not null)
-            return "Close the vendor sell window before using Orb of Siphoning.";
+            return SiphonLang.T("Close the vendor sell window before using Orb of Siphoning.", "使用汲取石前请先关闭商人出售窗口。");
 
         if (currencyLoc.Stash is not null
             && ReferenceEquals(currencyLoc.Stash, targetLoc.Stash)
             && currencyLoc.Tab == targetLoc.Tab
             && currencyLoc.ItemId == targetLoc.ItemId)
         {
-            return "Currency item and target item cannot be the same item.";
+            return SiphonLang.T("Currency item and target item cannot be the same item.", "通货物品与目标物品不能是同一件物品。");
         }
 
         if (currencyLoc.Stash is null
@@ -449,52 +449,52 @@ internal sealed class SiphonAffixService
             && currencyLoc.Row == targetLoc.Row
             && currencyLoc.ItemId == targetLoc.ItemId)
         {
-            return "Currency item and target item cannot be the same item.";
+            return SiphonLang.T("Currency item and target item cannot be the same item.", "通货物品与目标物品不能是同一件物品。");
         }
 
         // Public stash tab restriction on currency (matching LocalExile Items.UseItemOn).
         if (currencyLoc.Tab is int curTab && currencyLoc.Stash is { } curStash && curStash.IsPublic(curTab))
-            return "Cannot consume an Orb of Siphoning from a public stash tab.";
+            return SiphonLang.T("Cannot consume an Orb of Siphoning from a public stash tab.", "无法消耗公共仓库页中的汲取石。");
 
         // Offered / reserved items in active trade or vendor sale.
         if (currencyLoc.Tab is null && inventories.IsOffered(currencyLoc.ItemId))
-            return "Currency orb is currently offered in a trade or sale.";
+            return SiphonLang.T("Currency orb is currently offered in a trade or sale.", "该通货正在交易或出售中。");
         if (targetLoc.Tab is null && inventories.IsOffered(targetLoc.ItemId))
-            return "Target item is currently offered in a trade or sale.";
+            return SiphonLang.T("Target item is currently offered in a trade or sale.", "目标物品正在交易或出售中。");
 
         // Stolen items.
         if (currencyLoc.Item.Stolen)
-            return "Stolen currency cannot be used.";
+            return SiphonLang.T("Stolen currency cannot be used.", "被窃取的通货无法使用。");
         if (targetLoc.Item.Stolen)
-            return "Stolen items cannot be modified.";
+            return SiphonLang.T("Stolen items cannot be modified.", "被窃取的物品无法修改。");
 
         // Held/sealed crafting slots.
         if (currencyLoc.Tab is null && GameEvents.HoldsItems(player, currencyLoc.Row))
-            return "Currency cannot be consumed from a locked crafting slot.";
+            return SiphonLang.T("Currency cannot be consumed from a locked crafting slot.", "无法消耗已锁定制作槽中的通货。");
         if (targetLoc.Tab is null && GameEvents.HoldsItems(player, targetLoc.Row))
-            return "Items in a locked crafting slot cannot be modified.";
+            return SiphonLang.T("Items in a locked crafting slot cannot be modified.", "已锁定制作槽中的物品无法修改。");
 
         if (currencyLoc.Item.StackSize == 0 || currencyLoc.Item.MercenaryLocked || targetLoc.Item.MercenaryLocked
             || currencyLoc.Item.Reservation is not null || targetLoc.Item.Reservation is not null)
-            return "Reserved or locked items cannot be used.";
+            return SiphonLang.T("Reserved or locked items cannot be used.", "已预留或锁定的物品无法使用。");
         if (targetLoc.Item.TypeHash is SiphonProtocol.EmptyOrbTypeHash or SiphonProtocol.ChargedOrbTypeHash)
-            return "A Siphon Orb cannot be the target.";
+            return SiphonLang.T("A Siphon Orb cannot be the target.", "汲取石不能作为目标。");
 
         // Item state protections: Vestigial, Mirrored, Corrupted (including corruption-locking mods), Unmodifiable.
         if (targetLoc.Item.Vestigial)
-            return "Vestigial items cannot be modified.";
+            return SiphonLang.T("Vestigial items cannot be modified.", "残遗物品无法修改。");
         if (targetLoc.Item.Mirrored)
-            return "Target item is mirrored and cannot be modified.";
+            return SiphonLang.T("Target item is mirrored and cannot be modified.", "目标物品是镜像物品，无法修改。");
         if (targetLoc.Item.Corrupted || ItemModStats.IsLockedByCorruption(targetLoc.Item, catalog.Mods))
-            return "Target item is corrupted and cannot be modified.";
+            return SiphonLang.T("Target item is corrupted and cannot be modified.", "目标物品已腐化，无法修改。");
         if (!targetLoc.Item.Identified)
-            return "Target item must be identified before modifying its modifiers.";
+            return SiphonLang.T("Target item must be identified before modifying its modifiers.", "修改词缀前必须先鉴定目标物品。");
 
         ItemCatalog.BaseType? baseType = catalog.ByHash(targetLoc.Item.TypeHash);
         if (baseType is null || !baseType.Supported || !targetLoc.Item.Components.Contains("Mods") || !baseType.Components.Contains("Mods"))
-            return "Target item cannot hold explicit modifiers.";
+            return SiphonLang.T("Target item cannot hold explicit modifiers.", "目标物品无法承载词缀。");
         if (baseType.Unmodifiable)
-            return "Target item base type is unmodifiable.";
+            return SiphonLang.T("Target item base type is unmodifiable.", "目标物品的基底类型不可修改。");
 
         if (GameEvents.FirstCurrencyRefusal(player, targetLoc.Item, currencyLoc.Item.TypeHash) is { } modRefusal)
             return modRefusal;
@@ -546,8 +546,8 @@ internal sealed class SiphonAffixService
                 Tier: tier,
                 RolledValues: values,
                 ModHash16: mod.Hash,
-                LockedReason: item.FracturedIndexes().Contains(rawIdx) ? "Fractured modifier cannot be changed."
-                    : protections.Protected(rawIdx) ? "A crafted modifier protects this slot."
+                LockedReason: item.FracturedIndexes().Contains(rawIdx) ? SiphonLang.T("Fractured modifier cannot be changed.", "裂解词缀无法更改。")
+                    : protections.Protected(rawIdx) ? SiphonLang.T("A crafted modifier protects this slot.", "一条制作词缀保护着这个槽位。")
                     : InvalidAffix(catalog.Mods.ByHash(mod.Hash), values),
                 IsCrafted: isCrafted));
             explicitIdx++;
@@ -576,16 +576,16 @@ internal sealed class SiphonAffixService
     private static string? InvalidAffix(ModCatalog.Mod? mod, IReadOnlyList<int> values)
     {
         if (mod is null || mod.Hash == 0 || mod.GenerationType is not (ItemRolls.Prefix or ItemRolls.Suffix))
-            return "Unknown or unsupported explicit modifier.";
+            return SiphonLang.T("Unknown or unsupported explicit modifier.", "未知或不支持该词缀。");
         if (mod.Domain == 26)
-            return "Unveil this modifier first.";
+            return SiphonLang.T("Unveil this modifier first.", "请先揭晓这条词缀。");
         if (values.Count != mod.Stats.Count)
-            return "Modifier stat count does not match the catalog.";
+            return SiphonLang.T("Modifier stat count does not match the catalog.", "词缀的属性数量与目录不符。");
         for (int i = 0; i < values.Count; i++)
         {
             var (min, max) = mod.RangeAt(i);
             if (mod.Stats[i].Id == 0 || mod.Stats[i].Id > Program.Stats.Names.Count || values[i] < min || values[i] > max)
-                return "Invalid stat or roll outside the modifier's tier.";
+                return SiphonLang.T("Invalid stat or roll outside the modifier's tier.", "属性无效，或数值超出该词缀等阶范围。");
         }
         return null;
     }
@@ -628,23 +628,23 @@ internal sealed class SiphonAffixService
     public static string? ValidateStealTarget(ItemAffixView view)
     {
         if (view.IsVestigial)
-            return "Target item is vestigial and cannot be modified.";
+            return SiphonLang.T("Target item is vestigial and cannot be modified.", "目标物品是残遗物品，无法修改。");
         if (view.IsCorrupted)
-            return "Target item is corrupted and cannot be modified.";
+            return SiphonLang.T("Target item is corrupted and cannot be modified.", "目标物品已腐化，无法修改。");
         if (view.IsMirrored)
-            return "Target item is mirrored and cannot be modified.";
+            return SiphonLang.T("Target item is mirrored and cannot be modified.", "目标物品是镜像物品，无法修改。");
         if (view.IsUnmodifiable || !view.HasModsComponent)
-            return "Target item cannot be modified.";
+            return SiphonLang.T("Target item cannot be modified.", "目标物品无法修改。");
         if (!view.IsIdentified)
-            return "Target item must be identified before siphoning modifiers.";
+            return SiphonLang.T("Target item must be identified before siphoning modifiers.", "汲取词缀前必须先鉴定目标物品。");
         if (view.Rarity is not (ItemRarity.Magic or ItemRarity.Rare))
-            return "Only Magic or Rare items can be siphoned.";
+            return SiphonLang.T("Only Magic or Rare items can be siphoned.", "只有魔法或稀有物品可以被汲取。");
         if (view.Affixes.Count > SiphonProtocol.MaxAffixes)
-            return "Too many explicit modifiers.";
+            return SiphonLang.T("Too many explicit modifiers.", "词缀数量过多。");
         if (view.Affixes.Count == 0)
-            return "Target item has no explicit modifiers to siphon.";
+            return SiphonLang.T("Target item has no explicit modifiers to siphon.", "目标物品没有可汲取的词缀。");
         if (view.Affixes.Any(a => !a.IsPrefix && !a.IsSuffix))
-            return "Item has an unknown or unsupported explicit modifier.";
+            return SiphonLang.T("Item has an unknown or unsupported explicit modifier.", "物品带有未知或不支持的词缀。");
         if (view.Affixes.All(a => a.LockedReason is not null))
             return view.Affixes[0].LockedReason;
         return null;
@@ -664,21 +664,21 @@ internal sealed class SiphonAffixService
     {
         ModCatalog.Mod? mod = catalog.Mods.ByHash(stored.ModHash16);
         if (mod is null)
-            return "Stored modifier is unknown to the live item catalog.";
+            return SiphonLang.T("Stored modifier is unknown to the live item catalog.", "已存词缀不在当前物品目录中。");
 
         if (InvalidAffix(mod, stored.RolledValues) is { } invalid)
             return invalid;
         if (targetItem.ItemLevel < mod.Level || targetItem.ItemLevel > mod.MaxLevel)
-            return $"Stored modifier requires item level {mod.Level}–{mod.MaxLevel}.";
+            return SiphonLang.T($"Stored modifier requires item level {mod.Level}–{mod.MaxLevel}.", $"已存词缀需要物品等级 {mod.Level}–{mod.MaxLevel}。");
         if (!new MetacraftRules(targetItem, catalog.Mods).Allows(mod))
-            return "A crafted modifier prevents this modifier from rolling.";
+            return SiphonLang.T("A crafted modifier prevents this modifier from rolling.", "一条制作词缀阻止了该词缀出现。");
 
         if (allowCrossClassImbue)
             return null;
 
         ItemCatalog.BaseType? targetBase = catalog.ByHash(targetItem.TypeHash);
         if (targetBase is null)
-            return "Destination item base type is unknown.";
+            return SiphonLang.T("Destination item base type is unknown.", "目标物品的基底类型未知。");
 
         // 1. Crafted mods (Domain 9): check BenchCrafting class allowlist.
         if (mod.Domain == 9)
@@ -793,21 +793,21 @@ internal sealed class SiphonAffixService
         string? itemCompatibilityError = null)
     {
         if (targetView.IsVestigial)
-            return (false, "Target item is vestigial.");
+            return (false, SiphonLang.T("Target item is vestigial.", "目标物品是残遗物品。"));
         if (targetView.IsCorrupted)
-            return (false, "Target item is corrupted.");
+            return (false, SiphonLang.T("Target item is corrupted.", "目标物品已腐化。"));
         if (targetView.IsMirrored)
-            return (false, "Target item is mirrored.");
+            return (false, SiphonLang.T("Target item is mirrored.", "目标物品是镜像物品。"));
         if (targetView.IsUnmodifiable || !targetView.HasModsComponent)
-            return (false, "Target item cannot be modified.");
+            return (false, SiphonLang.T("Target item cannot be modified.", "目标物品无法修改。"));
         if (!targetView.IsIdentified)
-            return (false, "Target item must be identified.");
+            return (false, SiphonLang.T("Target item must be identified.", "目标物品必须先鉴定。"));
         if (targetView.Rarity is not (ItemRarity.Magic or ItemRarity.Rare))
-            return (false, "Only Magic or Rare items can be imbued.");
+            return (false, SiphonLang.T("Only Magic or Rare items can be imbued.", "只有魔法或稀有物品可以被灌注。"));
         if (!string.IsNullOrWhiteSpace(itemCompatibilityError))
             return (false, itemCompatibilityError);
         if (replaceIndex < 0 || replaceIndex >= targetView.Affixes.Count)
-            return (false, "Selected modifier index is out of range.");
+            return (false, SiphonLang.T("Selected modifier index is out of range.", "所选词缀序号超出范围。"));
 
         AffixSnapshot targetAffix = targetView.Affixes[replaceIndex];
         if (targetAffix.LockedReason is { } locked)
@@ -816,9 +816,9 @@ internal sealed class SiphonAffixService
         if (!allowCrossSlotReplacement)
         {
             if (stored.IsPrefix && !targetAffix.IsPrefix)
-                return (false, "Cross-slot replacement is disabled: a Prefix can only replace a Prefix.");
+                return (false, SiphonLang.T("Cross-slot replacement is disabled: a Prefix can only replace a Prefix.", "已禁用跨槽位替换：前缀只能替换前缀。"));
             if (stored.IsSuffix && !targetAffix.IsSuffix)
-                return (false, "Cross-slot replacement is disabled: a Suffix can only replace a Suffix.");
+                return (false, SiphonLang.T("Cross-slot replacement is disabled: a Suffix can only replace a Suffix.", "已禁用跨槽位替换：后缀只能替换后缀。"));
         }
 
         int prefixesAfter = 0;
@@ -834,13 +834,13 @@ internal sealed class SiphonAffixService
 
             if (HasFamilyConflict(stored, remaining))
             {
-                return (false, "Item already has another modifier in the same modifier family.");
+                return (false, SiphonLang.T("Item already has another modifier in the same modifier family.", "物品已有一条同族的词缀。"));
             }
 
             if (remaining.ModHash16 == stored.ModHash16
                 || string.Equals(remaining.ModId, stored.ModId, StringComparison.OrdinalIgnoreCase))
             {
-                return (false, $"Item already has modifier '{stored.ModId}'.");
+                return (false, SiphonLang.T($"Item already has modifier '{stored.ModId}'.", $"物品已有词缀「{stored.ModId}」。"));
             }
         }
 
@@ -864,24 +864,24 @@ internal sealed class SiphonAffixService
         bool found = replacement is null
             ? TryBuildWithoutExplicitMod(item, index, out result, out _, out _)
             : TryBuildWithReplacedExplicitMod(item, index, replacement, out result);
-        return found && result is not null ? ValidateResult(result, catalog, rolls, replacement) : "Invalid modifier slot.";
+        return found && result is not null ? ValidateResult(result, catalog, rolls, replacement) : SiphonLang.T("Invalid modifier slot.", "词缀槽位无效。");
     }
 
     private static string? ValidateResult(Item item, ItemCatalog catalog, ItemRolls? rolls, ItemMod? replacement = null)
     {
         if (catalog.ByHash(item.TypeHash) is not { } type)
-            return "Unknown base item.";
+            return SiphonLang.T("Unknown base item.", "未知的基底物品。");
         int prefixes = 0, suffixes = 0, crafted = 0, limit = 1;
         var retained = new List<ModCatalog.Mod>();
         foreach (var affix in item.Mods)
         {
             if (catalog.Mods.ByHash(affix.Hash) is not { } row || row.Stats.Count != affix.Values.Count)
-                return "Unknown modifier or incorrect number of stats.";
+                return SiphonLang.T("Unknown modifier or incorrect number of stats.", "未知词缀，或属性数量不正确。");
             if (affix.Section == ModSection.Explicit)
             {
                 if (row.GenerationType == ItemRolls.Prefix) prefixes++;
                 else if (row.GenerationType == ItemRolls.Suffix) suffixes++;
-                else return "Unsupported explicit modifier.";
+                else return SiphonLang.T("Unsupported explicit modifier.", "不支持该词缀。");
                 if (row.Domain == 9) crafted++;
                 if (!ReferenceEquals(affix, replacement)) retained.Add(row);
             }
@@ -894,22 +894,22 @@ internal sealed class SiphonAffixService
             }
         }
         if (crafted > limit)
-            return "Too many crafted modifiers would remain.";
+            return SiphonLang.T("Too many crafted modifiers would remain.", "会留下过多制作词缀。");
         var (maxP, maxS) = GetAffixCaps(item, rolls, type.Class);
         if (prefixes > maxP || suffixes > maxS)
-            return "The resulting item exceeds its prefix or suffix limit.";
+            return SiphonLang.T("The resulting item exceeds its prefix or suffix limit.", "结果物品超出了前缀或后缀上限。");
         if (replacement is not null && catalog.Mods.ByHash(replacement.Hash) is { } incoming
             && !incoming.CanGenerateWith(type.Tags, retained))
-            return "Another modifier blocks this modifier from rolling.";
+            return SiphonLang.T("Another modifier blocks this modifier from rolling.", "另一条词缀阻止了该词缀出现。");
         return null;
     }
 
     public async Task<(bool Success, string Message)> GrantEmptyOrbsAsync(Player player, ushort count)
     {
         if (player.Closed || player.LeavingArea)
-            return (false, "Connection is closing.");
+            return (false, SiphonLang.T("Connection is closing.", "连接正在关闭。"));
         if (player.Trade is not null || player.Sale is not null)
-            return (false, "Close any active trade or vendor window before running /siphon give.");
+            return (false, SiphonLang.T("Close any active trade or vendor window before running /siphon give.", "运行 /siphon give 前请先关闭进行中的交易或商人窗口。"));
 
         ItemCatalog catalog = Game.ItemsFor(player);
         ItemCatalog.BaseType? baseType = catalog.ByHash(SiphonProtocol.EmptyOrbTypeHash);
@@ -975,7 +975,7 @@ internal sealed class SiphonAffixService
             [(null, null, PlayerInventories.MainInventory, removedIds, addedItems)],
             $"siphon-orb grant {granted}x").ConfigureAwait(false);
 
-        return (true, $"Granted {granted}x {SiphonProtocol.EmptyOrbDisplayName} to your inventory.");
+        return (true, SiphonLang.T($"Granted {granted}x {SiphonProtocol.EmptyOrbDisplayName} to your inventory.", $"已给予 {granted} 个{SiphonProtocol.EmptyOrbDisplayName}到你的背包。"));
     }
 
     public async Task<StealCommitResult> CommitStealAsync(
@@ -1005,13 +1005,13 @@ internal sealed class SiphonAffixService
                 PlayerInventories inventories = Game.ItemsOf(player);
                 ItemLocation? usedLoc = LocateItem(player, inventories, expectedCurrency.InventoryId, expectedCurrency.ItemId, out string? curErr);
                 if (usedLoc is null)
-                    throw new AbortTransactionException(curErr ?? "Orb of Siphoning is no longer available.");
+                    throw new AbortTransactionException(curErr ?? SiphonLang.T("Orb of Siphoning is no longer available.", "汲取石已不可用。"));
                 if (!expectedCurrency.Matches(usedLoc) || usedLoc.Item.TypeHash != SiphonProtocol.EmptyOrbTypeHash)
                     throw new AbortTransactionException("Orb of Siphoning moved or changed since the picker opened. Right-click the orb again.");
 
                 ItemLocation? targetLoc = LocateItem(player, inventories, expectedTarget.InventoryId, expectedTarget.ItemId, out string? tgtErr);
                 if (targetLoc is null)
-                    throw new AbortTransactionException(tgtErr ?? "Target item could not be located.");
+                    throw new AbortTransactionException(tgtErr ?? SiphonLang.T("Target item could not be located.", "找不到目标物品。"));
                 if (!expectedTarget.Matches(targetLoc))
                     throw new AbortTransactionException("Target item changed or moved since the Siphon Picker opened. Right-click the orb again.");
 
@@ -1022,7 +1022,7 @@ internal sealed class SiphonAffixService
                 if (ValidateStealTarget(view) is { } targetError)
                     throw new AbortTransactionException(targetError);
                 if (affixIndex < 0 || affixIndex >= view.Affixes.Count)
-                    throw new AbortTransactionException($"Selected modifier index {affixIndex} is out of range.");
+                    throw new AbortTransactionException(SiphonLang.T($"Selected modifier index {affixIndex} is out of range.", $"所选词缀序号 {affixIndex} 超出范围。"));
 
                 AffixSnapshot chosen = view.Affixes[affixIndex];
                 if (chosen.LockedReason is { } locked)
@@ -1039,7 +1039,7 @@ internal sealed class SiphonAffixService
                 if (!TryBuildWithoutExplicitMod(targetLoc.Item, affixIndex, out Item? updatedSource, out ushort stolenHash, out int[] stolenValues)
                     || updatedSource is null)
                 {
-                    throw new AbortTransactionException("Could not locate selected explicit modifier on source item.");
+                    throw new AbortTransactionException(SiphonLang.T("Could not locate selected explicit modifier on source item.", "在源物品上找不到所选词缀。"));
                 }
 
                 if (ValidateResult(updatedSource, catalog, rolls) is { } invalid)
@@ -1066,11 +1066,11 @@ internal sealed class SiphonAffixService
                 // and evicting stale in-memory copies of both PlayerInventories and AccountStash.
                 (bool consumed, InventoryItem? left) = ConsumeOneAtLocation(inventories, usedLoc, expectedLiveCurrencyItem);
                 if (!consumed)
-                    throw new AbortTransactionException("Orb of Siphoning changed concurrently before consumption.");
+                    throw new AbortTransactionException(SiphonLang.T("Orb of Siphoning changed concurrently before consumption.", "汲取石在消耗前被同时更改。"));
 
                 InventoryItem? updatedTargetInv = ChangeItemAtLocation(inventories, targetLoc, expectedLiveTargetItem, updatedSource);
                 if (updatedTargetInv is null)
-                    throw new AbortTransactionException("Target item changed concurrently before siphon completed.");
+                    throw new AbortTransactionException(SiphonLang.T("Target item changed concurrently before siphon completed.", "目标物品在汲取完成前被同时更改。"));
 
                 (byte X, byte Y)? freeCell = inventories.FreeCell(PlayerInventories.MainInventory, 1, 1, item => ShapeOf(catalog, item));
                 if (freeCell is null)
@@ -1104,7 +1104,7 @@ internal sealed class SiphonAffixService
         }
 
         if (committedInventories is null || committedUsedLoc is null || committedTargetLoc is null || changedTarget is null || addedCharged is null || stolenAffix is null)
-            return new StealCommitResult(false, "Failed to commit siphon transaction.");
+            return new StealCommitResult(false, SiphonLang.T("Failed to commit siphon transaction.", "提交汲取事务失败。"));
 
         if (targetWasForeseeing)
             player.ForesightRequest = null;
@@ -1151,7 +1151,7 @@ internal sealed class SiphonAffixService
                 PlayerInventories inventories = Game.ItemsOf(player);
                 ItemLocation? usedLoc = LocateItem(player, inventories, expectedCurrency.InventoryId, expectedCurrency.ItemId, out string? curErr);
                 if (usedLoc is null)
-                    throw new AbortTransactionException(curErr ?? "Charged Orb of Siphoning is no longer available.");
+                    throw new AbortTransactionException(curErr ?? SiphonLang.T("Charged Orb of Siphoning is no longer available.", "充能汲取石已不可用。"));
 
                 StoredAffix? stored = ReadStoredAffix(usedLoc.Item, catalog);
                 if (!expectedCurrency.Matches(usedLoc) || stored is null || stored.ModHash16 == 0)
@@ -1159,7 +1159,7 @@ internal sealed class SiphonAffixService
 
                 ItemLocation? targetLoc = LocateItem(player, inventories, expectedTarget.InventoryId, expectedTarget.ItemId, out string? tgtErr);
                 if (targetLoc is null)
-                    throw new AbortTransactionException(tgtErr ?? "Destination item could not be located.");
+                    throw new AbortTransactionException(tgtErr ?? SiphonLang.T("Destination item could not be located.", "找不到目标物品。"));
                 if (!expectedTarget.Matches(targetLoc))
                     throw new AbortTransactionException("Destination item changed or moved since the Siphon Picker opened. Right-click the orb again.");
 
@@ -1184,7 +1184,7 @@ internal sealed class SiphonAffixService
                     settings.AllowCrossSlotReplacement,
                     compatibilityError);
                 if (!allowed)
-                    throw new AbortTransactionException(reason ?? "Selected modifier cannot be replaced.");
+                    throw new AbortTransactionException(reason ?? SiphonLang.T("Selected modifier cannot be replaced.", "所选词缀无法被替换。"));
 
                 AffixSnapshot targetSnapshot = view.Affixes[replaceIndex];
                 int[] appliedValues = settings.PreserveExactRolledValues
@@ -1195,7 +1195,7 @@ internal sealed class SiphonAffixService
                 if (!TryBuildWithReplacedExplicitMod(targetLoc.Item, replaceIndex, replacementMod, out Item? updatedTarget)
                     || updatedTarget is null)
                 {
-                    throw new AbortTransactionException("Could not locate target explicit modifier.");
+                    throw new AbortTransactionException(SiphonLang.T("Could not locate target explicit modifier.", "找不到目标词缀。"));
                 }
 
                 if (ValidateResult(updatedTarget, catalog, rolls, replacementMod) is { } invalid)
@@ -1207,11 +1207,11 @@ internal sealed class SiphonAffixService
 
                 (bool consumed, InventoryItem? left) = ConsumeOneAtLocation(inventories, usedLoc, expectedLiveCurrencyItem);
                 if (!consumed)
-                    throw new AbortTransactionException("Charged Orb of Siphoning changed concurrently before consumption.");
+                    throw new AbortTransactionException(SiphonLang.T("Charged Orb of Siphoning changed concurrently before consumption.", "充能汲取石在消耗前被同时更改。"));
 
                 InventoryItem? updatedTargetInv = ChangeItemAtLocation(inventories, targetLoc, expectedLiveTargetItem, updatedTarget);
                 if (updatedTargetInv is null)
-                    throw new AbortTransactionException("Destination item changed concurrently before imbue completed.");
+                    throw new AbortTransactionException(SiphonLang.T("Destination item changed concurrently before imbue completed.", "目标物品在灌注完成前被同时更改。"));
 
                 committedInventories = inventories;
                 committedUsedLoc = usedLoc;
@@ -1230,7 +1230,7 @@ internal sealed class SiphonAffixService
         }
 
         if (committedInventories is null || committedUsedLoc is null || committedTargetLoc is null || changedTarget is null || replacedSnapshot is null || appliedAffix is null)
-            return new ImbueCommitResult(false, "Failed to commit imbue transaction.");
+            return new ImbueCommitResult(false, SiphonLang.T("Failed to commit imbue transaction.", "提交灌注事务失败。"));
 
         if (targetWasForeseeing)
             player.ForesightRequest = null;
@@ -1289,9 +1289,9 @@ internal sealed class SiphonAffixService
     public async Task<PurgeCommitResult> PurgeSiphonOrbsAsync(Player player, PurgeScanSummary expectedScan)
     {
         if (player.Closed || player.LeavingArea)
-            return new PurgeCommitResult(false, "Connection is closing.");
+            return new PurgeCommitResult(false, SiphonLang.T("Connection is closing.", "连接正在关闭。"));
         if (player.Trade is not null || player.Sale is not null)
-            return new PurgeCommitResult(false, "Close any active trade or vendor sell window before running /siphon purge confirm.");
+            return new PurgeCommitResult(false, SiphonLang.T("Close any active trade or vendor sell window before running /siphon purge confirm.", "运行 /siphon purge confirm 前请先关闭进行中的交易或商人出售窗口。"));
 
         PlayerInventories? committedInventories = null;
         var rowRemovals = new List<(byte Row, List<uint> Removed)>();
@@ -1308,30 +1308,30 @@ internal sealed class SiphonAffixService
                 if (live.Count != expectedScan.PinnedOrbs.Count || live.Zip(expectedScan.PinnedOrbs).Any(pair =>
                     !ReferenceEquals(pair.First.Stash, pair.Second.Stash) || pair.First.Tab != pair.Second.Tab
                     || pair.First.Row != pair.Second.Row || !ReferenceEquals(pair.First.Placement, pair.Second.Placement)))
-                    throw new AbortTransactionException("Orbs or stash access changed. Run '/siphon purge' again to review.");
+                    throw new AbortTransactionException(SiphonLang.T("Orbs or stash access changed. Run '/siphon purge' again to review.", "汲取石或仓库权限已变化。请重新运行 /siphon purge 复核。"));
 
                 PlayerInventories inventories = Game.ItemsOf(player);
                 foreach (var group in live.GroupBy(o => (o.Stash, o.Tab, o.Row)))
                 {
                     var (stash, tab, row) = group.Key;
                     if (group.Any(o => o.Placement.Item.Reservation is not null || o.Placement.Item.Stolen))
-                        throw new AbortTransactionException("Cannot purge a reserved or stolen Siphon Orb.");
+                        throw new AbortTransactionException(SiphonLang.T("Cannot purge a reserved or stolen Siphon Orb.", "无法清除已预留或被窃取的汲取石。"));
 
                     var ids = group.Select(o => o.Placement.Id).ToList();
                     if (stash is null)
                     {
                         if (GameEvents.HoldsItems(player, row) || ids.Any(inventories.IsOffered))
-                            throw new AbortTransactionException("Cannot purge a held or offered Siphon Orb.");
+                            throw new AbortTransactionException(SiphonLang.T("Cannot purge a held or offered Siphon Orb.", "无法清除正被持有或报价的汲取石。"));
                         var taken = inventories.RemoveMany([.. ids.Select(id => (row, id))]);
                         if (taken.Count != ids.Count || taken.Zip(group).Any(pair => !ReferenceEquals(pair.First.Item, pair.Second.Placement)))
-                            throw new AbortTransactionException("Inventory changed during purge. Please scan again.");
+                            throw new AbortTransactionException(SiphonLang.T("Inventory changed during purge. Please scan again.", "清除期间背包发生变化，请重新扫描。"));
                         rowRemovals.Add((row, ids));
                     }
                     else
                     {
                         foreach (var orb in group)
                             if (!ReferenceEquals(stash.Take(tab, orb.Placement.Id), orb.Placement))
-                                throw new AbortTransactionException("Stash changed during purge. Please scan again.");
+                                throw new AbortTransactionException(SiphonLang.T("Stash changed during purge. Please scan again.", "清除期间仓库发生变化，请重新扫描。"));
                         stashRemovals.Add((stash, tab, ids));
                     }
                 }
@@ -1344,7 +1344,7 @@ internal sealed class SiphonAffixService
         }
 
         if (committedInventories is null)
-            return new PurgeCommitResult(false, "Purge transaction did not commit.");
+            return new PurgeCommitResult(false, SiphonLang.T("Purge transaction did not commit.", "清除事务未提交。"));
 
         bool refreshEquipment = false;
         foreach ((byte row, List<uint> removed) in rowRemovals)
@@ -1468,25 +1468,25 @@ internal sealed class SiphonAffixService
         // A nested transaction joins its caller. Catching an abort here would then
         // allow the outer transaction to commit a partially completed craft.
         if (!Saves.IsOpen || Saves.Db.InAtomic)
-            throw new AbortTransactionException("The save store is unavailable or busy. Please retry.");
+            throw new AbortTransactionException(SiphonLang.T("The save store is unavailable or busy. Please retry.", "存档存储不可用或正忙，请重试。"));
 
         try
         {
             Saves.Atomically(() =>
             {
                 if (player.Closed || player.LeavingArea || player.Trade is not null || player.Sale is not null)
-                    throw new AbortTransactionException("Connection or trade state changed. Please retry.");
+                    throw new AbortTransactionException(SiphonLang.T("Connection or trade state changed. Please retry.", "连接或交易状态已变化，请重试。"));
                 if (_stopping.IsCancellationRequested)
-                    throw new AbortTransactionException("Orb of Siphoning is unloading.");
+                    throw new AbortTransactionException(SiphonLang.T("Orb of Siphoning is unloading.", "汲取石正在卸载。"));
                 action();
                 if (_stopping.IsCancellationRequested || player.Closed || player.LeavingArea)
-                    throw new AbortTransactionException("The session ended before the transaction completed.");
+                    throw new AbortTransactionException(SiphonLang.T("The session ended before the transaction completed.", "会话在事务完成前已结束。"));
             });
         }
         catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException)
         {
             Console.WriteLine($"[siphon-orb] Save failed: {ex.Message}");
-            throw new AbortTransactionException("Could not save the transaction. Reopen the picker or retry the command.");
+            throw new AbortTransactionException(SiphonLang.T("Could not save the transaction. Reopen the picker or retry the command.", "无法保存本次事务。请重新打开选择器或重试命令。"));
         }
     }
 
@@ -1507,7 +1507,7 @@ internal sealed class SiphonAffixService
             InventoryItem? shrunk = stash.Change(tab, loc.ItemId, current =>
                 ReferenceEquals(current, expectedLiveItem) && current.StackSize > 1
                     ? current with { StackSize = (ushort)(current.StackSize - 1) }
-                    : throw new AbortTransactionException("Orb stack in stash changed concurrently."));
+                    : throw new AbortTransactionException(SiphonLang.T("Orb stack in stash changed concurrently.", "仓库中的汲取石堆叠被同时更改。")));
             return (shrunk is not null, shrunk);
         }
 
@@ -1530,13 +1530,13 @@ internal sealed class SiphonAffixService
             return stash.Change(tab, loc.ItemId, current =>
                 ReferenceEquals(current, expectedLiveItem)
                     ? updated
-                    : throw new AbortTransactionException("Target item in stash changed concurrently."));
+                    : throw new AbortTransactionException(SiphonLang.T("Target item in stash changed concurrently.", "仓库中的目标物品被同时更改。")));
         }
 
         return inventories.Change(loc.Row, loc.ItemId, current =>
             ReferenceEquals(current, expectedLiveItem)
                 ? updated
-                : throw new AbortTransactionException("Target item in inventory changed concurrently."));
+                : throw new AbortTransactionException(SiphonLang.T("Target item in inventory changed concurrently.", "背包中的目标物品被同时更改。")));
     }
 
     private static async Task SendInventoryDiffsAsync(

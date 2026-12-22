@@ -43,6 +43,8 @@ internal sealed record SiphonSettings
     public int MaxAreaLevel { get; init; } = DefaultMaxAreaLevel;
     public IReadOnlyList<string> Sources { get; init; } = DefaultSources;
     public IReadOnlyList<string> MonsterRarity { get; init; } = DefaultMonsterRarity;
+    /// <summary>显示语言（"en" 默认；"zh*" 显示中文）。</summary>
+    public string Language { get; init; } = "en";
 
     public SiphonSettings Normalized()
     {

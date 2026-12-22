@@ -118,6 +118,16 @@
       "when": {
         "enableNaturalDrops": true
       }
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of [Orb of Siphoning] chat replies and picker toasts (English by default)."
     }
   }
 }

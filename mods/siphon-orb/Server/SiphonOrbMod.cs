@@ -62,6 +62,8 @@ public sealed class SiphonOrbMod : IMod, IDisposable
 
         string owner = mod.Manifest.Id;
         _settings = SiphonSettings.Load(mod);
+        SiphonLang.Zh = (_settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        SiphonProtocol.UseChinese = SiphonLang.Zh;
         _stopping = CancellationTokenSource.CreateLinkedTokenSource(mod.Lifetime.Stopping);
         _affixService = new SiphonAffixService(TryLoadStatDescriptions(mod.Log), _stopping.Token);
         _bridge = new NativeBridgeProtocol(HandleBridgeSelectAffixAsync, HandleBridgeCancelPickerAsync);
@@ -121,7 +123,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         _handles.Add(GameEvents.Command(
             owner,
             "siphon",
-            "/siphon [give [1..20] | pick <1..N> | cancel | purge [confirm] | help] (Orb of Siphoning)",
+            SiphonLang.T("/siphon [give [1..20] | pick <1..N> | cancel | purge [confirm] | help] (Orb of Siphoning)", "/siphon [give [1..20] | pick <1..N> | cancel | purge [confirm] | help]（汲取石）"),
             HandleCommandAsync));
 
         mod.Log(
@@ -345,7 +347,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             pending.SessionToken,
             success: false,
             pending.Mode,
-            "Orb of Siphoning closed because the orb or target item moved or changed.",
+            SiphonLang.T("Orb of Siphoning closed because the orb or target item moved or changed.", "汲取石已关闭：汲取石或目标物品已移动或发生变化。"),
             closePicker: true).ConfigureAwait(false);
     }
 
@@ -394,7 +396,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             // holding another stored modifier.
             await TellPlayerAsync(
                 player,
-                "Charged Orb of Siphoning: Shift-repeat is disabled because each Charged Orb stores a unique modifier. Right-click the specific Charged Orb you want to use.")
+                SiphonLang.T("Charged Orb of Siphoning: Shift-repeat is disabled because each Charged Orb stores a unique modifier. Right-click the specific Charged Orb you want to use.", "充能汲取石：已禁用 Shift 连用，因为每个充能汲取石储存的词缀都是唯一的。请右键点击你要使用的那个充能汲取石。"))
                 .ConfigureAwait(false);
             return true;
         }
@@ -429,13 +431,13 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             player, inventories, currencyInventoryId, currencyItemId, out string? curRefusal);
         if (currencyLoc is null)
         {
-            await TellPlayerAsync(player, $"Orb of Siphoning: {curRefusal ?? "Orb could not be found."}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Orb of Siphoning: {curRefusal ?? "Orb could not be found."}", $"汲取石：{curRefusal ?? "找不到汲取石。"}")).ConfigureAwait(false);
             return;
         }
 
         if (currencyLoc.Item.TypeHash != SiphonProtocol.EmptyOrbTypeHash || currencyLoc.Item.StackSize < 1)
         {
-            await TellPlayerAsync(player, "Orb of Siphoning: Selected item is no longer an Empty Orb of Siphoning.").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T("Orb of Siphoning: Selected item is no longer an Empty Orb of Siphoning.", "汲取石：选中的物品已不再是空的汲取石。")).ConfigureAwait(false);
             return;
         }
 
@@ -443,13 +445,13 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             player, inventories, targetInventoryId, targetItemId, out string? targetRefusal);
         if (targetLoc is null)
         {
-            await TellPlayerAsync(player, $"Orb of Siphoning: {targetRefusal ?? "Target item could not be found."}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Orb of Siphoning: {targetRefusal ?? "Target item could not be found."}", $"汲取石：{targetRefusal ?? "找不到目标物品。"}")).ConfigureAwait(false);
             return;
         }
 
         if (SiphonAffixService.ValidateUseEligibility(player, inventories, currencyLoc, targetLoc, catalog) is { } eligibilityError)
         {
-            await TellPlayerAsync(player, $"Orb of Siphoning: {eligibilityError}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Orb of Siphoning: {eligibilityError}", $"汲取石：{eligibilityError}")).ConfigureAwait(false);
             return;
         }
 
@@ -462,7 +464,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
 
         if (SiphonAffixService.ValidateStealTarget(view) is { } reason)
         {
-            await TellPlayerAsync(player, $"Orb of Siphoning: {reason}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Orb of Siphoning: {reason}", $"汲取石：{reason}")).ConfigureAwait(false);
             return;
         }
 
@@ -484,7 +486,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         }).ToList();
         if (options.All(o => !o.Selectable))
         {
-            await TellPlayerAsync(player, $"Orb of Siphoning: {options[0].DisabledReason}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Orb of Siphoning: {options[0].DisabledReason}", $"汲取石：{options[0].DisabledReason}")).ConfigureAwait(false);
             return;
         }
 
@@ -519,20 +521,20 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             player, inventories, currencyInventoryId, currencyItemId, out string? curRefusal);
         if (currencyLoc is null)
         {
-            await TellPlayerAsync(player, $"Charged Orb of Siphoning: {curRefusal ?? "Orb could not be found."}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: {curRefusal ?? "Orb could not be found."}", $"充能汲取石：{curRefusal ?? "找不到汲取石。"}")).ConfigureAwait(false);
             return;
         }
 
         if (currencyLoc.Item.TypeHash != SiphonProtocol.ChargedOrbTypeHash || currencyLoc.Item.StackSize < 1)
         {
-            await TellPlayerAsync(player, "Charged Orb of Siphoning: Selected item is no longer a Charged Orb of Siphoning.").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T("Charged Orb of Siphoning: Selected item is no longer a Charged Orb of Siphoning.", "充能汲取石：选中的物品已不再是充能汲取石。")).ConfigureAwait(false);
             return;
         }
 
         StoredAffix? stored = affixService.ReadStoredAffix(currencyLoc.Item, catalog);
         if (stored is null || stored.ModHash16 == 0)
         {
-            await TellPlayerAsync(player, "Charged Orb of Siphoning: This orb has no stored modifier.").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T("Charged Orb of Siphoning: This orb has no stored modifier.", "充能汲取石：这颗汲取石没有储存任何词缀。")).ConfigureAwait(false);
             return;
         }
 
@@ -540,13 +542,13 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             player, inventories, targetInventoryId, targetItemId, out string? targetRefusal);
         if (targetLoc is null)
         {
-            await TellPlayerAsync(player, $"Charged Orb of Siphoning: {targetRefusal ?? "Destination item could not be found."}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: {targetRefusal ?? "Destination item could not be found."}", $"充能汲取石：{targetRefusal ?? "找不到目标物品。"}")).ConfigureAwait(false);
             return;
         }
 
         if (SiphonAffixService.ValidateUseEligibility(player, inventories, currencyLoc, targetLoc, catalog) is { } eligibilityError)
         {
-            await TellPlayerAsync(player, $"Charged Orb of Siphoning: {eligibilityError}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: {eligibilityError}", $"充能汲取石：{eligibilityError}")).ConfigureAwait(false);
             return;
         }
 
@@ -555,7 +557,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         {
             string imbueReason = reason.Replace("siphoned", "replaced", StringComparison.OrdinalIgnoreCase)
                 .Replace("siphoning", "imbuing", StringComparison.OrdinalIgnoreCase);
-            await TellPlayerAsync(player, $"Charged Orb of Siphoning: {imbueReason}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: {imbueReason}", $"充能汲取石：{imbueReason}")).ConfigureAwait(false);
             return;
         }
 
@@ -567,7 +569,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                 rolls,
                 _settings.AllowCrossClassImbue) is { } compatError)
         {
-            await TellPlayerAsync(player, $"Charged Orb of Siphoning: {compatError}").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: {compatError}", $"充能汲取石：{compatError}")).ConfigureAwait(false);
             return;
         }
 
@@ -603,8 +605,8 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         if (options.All(o => !o.Selectable))
         {
             string why = options.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o.DisabledReason))?.DisabledReason
-                ?? "No compatible modifier slot on target item.";
-            await TellPlayerAsync(player, $"Charged Orb of Siphoning: Cannot imbue onto {view.ItemName} - {why}").ConfigureAwait(false);
+                ?? SiphonLang.T("No compatible modifier slot on target item.", "目标物品上没有可兼容的词缀槽位。");
+            await TellPlayerAsync(player, SiphonLang.T($"Charged Orb of Siphoning: Cannot imbue onto {view.ItemName} - {why}", $"充能汲取石：无法灌注到 {view.ItemName} - {why}")).ConfigureAwait(false);
             return;
         }
 
@@ -645,7 +647,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         PendingSession? pending = slot.Current;
         if (pending is null || !string.Equals(pending.SessionToken, sessionToken, StringComparison.Ordinal))
         {
-            const string staleMsg = "Siphon session expired or invalid. Right-click the orb again.";
+            string staleMsg = SiphonLang.T("Siphon session expired or invalid. Right-click the orb again.", "汲取会话已过期或无效。请重新右键点击汲取石。");
             await NotifyResultAsync(player, sessionToken, success: false, SiphonPickerMode.Steal, staleMsg, closePicker: true)
                 .ConfigureAwait(false);
             return;
@@ -654,7 +656,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         SiphonAffixOption? chosenOption = pending.Options.FirstOrDefault(o => o.Index == affixIndex);
         if (chosenOption is null || !chosenOption.Selectable)
         {
-            string err = chosenOption?.DisabledReason ?? $"Invalid modifier selection ({affixIndex}).";
+            string err = chosenOption?.DisabledReason ?? SiphonLang.T($"Invalid modifier selection ({affixIndex}).", $"无效的词缀选择（{affixIndex}）。");
             await NotifyResultAsync(player, sessionToken, success: false, pending.Mode, err, closePicker: false)
                 .ConfigureAwait(false);
             return;
@@ -676,11 +678,11 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             if (!commit.Success || commit.StolenAffix is null)
             {
                 await NotifyResultAsync(player, sessionToken, success: false, SiphonPickerMode.Steal,
-                    commit.Error ?? "Failed to siphon modifier.", closePicker: true).ConfigureAwait(false);
+                    commit.Error ?? SiphonLang.T("Failed to siphon modifier.", "汲取词缀失败。"), closePicker: true).ConfigureAwait(false);
                 return;
             }
 
-            string okMsg = $"Siphoned [{commit.StolenAffix.SlotTag}] {commit.StolenAffix.DisplayText} into a Charged Orb of Siphoning!";
+            string okMsg = SiphonLang.T($"Siphoned [{commit.StolenAffix.SlotTag}] {commit.StolenAffix.DisplayText} into a Charged Orb of Siphoning!", $"已将 [{commit.StolenAffix.SlotTag}] {commit.StolenAffix.DisplayText} 汲取进一颗充能汲取石！");
             await NotifyResultAsync(
                 player,
                 sessionToken,
@@ -703,12 +705,12 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             if (!commit.Success || commit.AppliedAffix is null)
             {
                 await NotifyResultAsync(player, sessionToken, success: false, SiphonPickerMode.Imbue,
-                    commit.Error ?? "Failed to imbue modifier.", closePicker: true).ConfigureAwait(false);
+                    commit.Error ?? SiphonLang.T("Failed to imbue modifier.", "灌注词缀失败。"), closePicker: true).ConfigureAwait(false);
                 return;
             }
 
-            string replacedText = commit.ReplacedAffix?.StatText ?? "previous modifier";
-            string okMsg = $"Imbued [{commit.AppliedAffix.SlotTag}] {commit.AppliedAffix.DisplayText} (replaced {replacedText})!";
+            string replacedText = commit.ReplacedAffix?.StatText ?? SiphonLang.T("previous modifier", "原有词缀");
+            string okMsg = SiphonLang.T($"Imbued [{commit.AppliedAffix.SlotTag}] {commit.AppliedAffix.DisplayText} (replaced {replacedText})!", $"已灌注 [{commit.AppliedAffix.SlotTag}] {commit.AppliedAffix.DisplayText}（替换了 {replacedText}）！");
             await NotifyResultAsync(
                 player,
                 sessionToken,
@@ -731,7 +733,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             return;
         SiphonPickerMode mode = existing.Mode;
 
-        const string msg = "Orb of Siphoning cancelled. No orbs were consumed.";
+        string msg = SiphonLang.T("Orb of Siphoning cancelled. No orbs were consumed.", "已取消汲取石操作，未消耗任何汲取石。");
         await NotifyResultAsync(player, sessionToken, success: false, mode, msg, closePicker: true).ConfigureAwait(false);
     }
 
@@ -747,7 +749,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                 {
                     await TellPlayerAsync(
                         player,
-                        "Orb of Siphoning requires the LECE client plugin (siphon-orb). Install and enable it via Waypoint before spawning Orbs of Siphoning.")
+                        SiphonLang.T("Orb of Siphoning requires the LECE client plugin (siphon-orb). Install and enable it via Waypoint before spawning Orbs of Siphoning.", "汲取石需要 LECE 客户端插件（siphon-orb)。生成汲取石前请先通过 Waypoint 安装并启用它。"))
                         .ConfigureAwait(false);
                     return;
                 }
@@ -757,7 +759,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                     (!ushort.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out count)
                         || count is 0 or > SiphonProtocol.EmptyOrbMaxStack)))
                 {
-                    await TellPlayerAsync(player, "Usage: /siphon give [1..20]").ConfigureAwait(false);
+                    await TellPlayerAsync(player, SiphonLang.T("Usage: /siphon give [1..20]", "用法：/siphon give [1..20]")).ConfigureAwait(false);
                     return;
                 }
 
@@ -772,14 +774,14 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                 PendingSession? active = GetPending(player);
                 if (active is null)
                 {
-                    await TellPlayerAsync(player, "No active Orb of Siphoning selection. Right-click an Orb of Siphoning and left-click a Magic or Rare item first.")
+                    await TellPlayerAsync(player, SiphonLang.T("No active Orb of Siphoning selection. Right-click an Orb of Siphoning and left-click a Magic or Rare item first.", "当前没有进行中的汲取石选择。请先右键点击汲取石，再左键点击一件魔法或稀有物品。"))
                         .ConfigureAwait(false);
                     return;
                 }
 
                 if (args.Length != 2 || !int.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int oneBased) || oneBased < 1)
                 {
-                    await TellPlayerAsync(player, $"Usage: /siphon pick <1..{active.Options.Count}> (or /siphon cancel)")
+                    await TellPlayerAsync(player, SiphonLang.T($"Usage: /siphon pick <1..{active.Options.Count}> (or /siphon cancel)", $"用法：/siphon pick <1..{active.Options.Count}>（或 /siphon cancel）"))
                         .ConfigureAwait(false);
                     return;
                 }
@@ -801,8 +803,8 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                 await TellPlayerAsync(
                     player,
                     hadPurge
-                        ? "Orb of Siphoning purge cancelled. No items were removed."
-                        : "No active Orb of Siphoning selection to cancel.")
+                        ? SiphonLang.T("Orb of Siphoning purge cancelled. No items were removed.", "已取消汲取石清除，未移除任何物品。")
+                        : SiphonLang.T("No active Orb of Siphoning selection to cancel.", "当前没有可取消的汲取石选择。"))
                     .ConfigureAwait(false);
                 return;
             }
@@ -821,7 +823,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                         TakePendingPurge(player);
                         await TellPlayerAsync(
                             player,
-                            "Orb of Siphoning purge scan: 0 Empty and 0 Charged Orbs found on this character or in accessible stashes. Check any other characters on your account before disabling siphon-orb.")
+                            SiphonLang.T("Orb of Siphoning purge scan: 0 Empty and 0 Charged Orbs found on this character or in accessible stashes. Check any other characters on your account before disabling siphon-orb.", "汲取石清除扫描：在此角色及可访问的仓库中未发现空的或充能的汲取石。禁用 siphon-orb 前请检查你账号下的其他角色。"))
                             .ConfigureAwait(false);
                         return;
                     }
@@ -831,14 +833,14 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                         scan));
 
                     var where = new List<string>(4);
-                    if (scan.InventoryCount > 0) where.Add($"Inventory: {scan.InventoryCount}");
-                    if (scan.PersonalStashCount > 0) where.Add($"Personal Stash: {scan.PersonalStashCount}");
-                    if (scan.GuildStashCount > 0) where.Add($"Guild Stash: {scan.GuildStashCount}");
-                    if (scan.TradeStashCount > 0) where.Add($"Merchant Stash: {scan.TradeStashCount}");
+                    if (scan.InventoryCount > 0) where.Add(SiphonLang.T($"Inventory: {scan.InventoryCount}", $"背包：{scan.InventoryCount}"));
+                    if (scan.PersonalStashCount > 0) where.Add(SiphonLang.T($"Personal Stash: {scan.PersonalStashCount}", $"个人仓库：{scan.PersonalStashCount}"));
+                    if (scan.GuildStashCount > 0) where.Add(SiphonLang.T($"Guild Stash: {scan.GuildStashCount}", $"公会仓库：{scan.GuildStashCount}"));
+                    if (scan.TradeStashCount > 0) where.Add(SiphonLang.T($"Merchant Stash: {scan.TradeStashCount}", $"商人仓库：{scan.TradeStashCount}"));
 
                     await TellPlayerAsync(
                         player,
-                        $"Orb of Siphoning purge scan found {scan.EmptyCount} Empty and {scan.ChargedCount} Charged Orb(s) ({string.Join(", ", where)}). Run '/siphon purge confirm' within 30 seconds to permanently delete them before disabling siphon-orb, or '/siphon cancel' to abort.")
+                        SiphonLang.T($"Orb of Siphoning purge scan found {scan.EmptyCount} Empty and {scan.ChargedCount} Charged Orb(s) ({string.Join(", ", where)}). Run '/siphon purge confirm' within 30 seconds to permanently delete them before disabling siphon-orb, or '/siphon cancel' to abort.", $"汲取石清除扫描发现 {scan.EmptyCount} 颗空的、{scan.ChargedCount} 颗充能的汲取石（{string.Join("、", where)}）。请在 30 秒内运行 /siphon purge confirm 以在禁用 siphon-orb 前永久删除它们，或运行 /siphon cancel 中止。"))
                         .ConfigureAwait(false);
                     return;
                 }
@@ -848,7 +850,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                 {
                     await TellPlayerAsync(
                         player,
-                        "No active purge confirmation (or it expired). Run '/siphon purge' first to review what will be removed, then '/siphon purge confirm'.")
+                        SiphonLang.T("No active purge confirmation (or it expired). Run '/siphon purge' first to review what will be removed, then '/siphon purge confirm'.", "没有进行中的清除确认（或已过期）。请先运行 /siphon purge 查看将被移除的物品，再运行 /siphon purge confirm。"))
                         .ConfigureAwait(false);
                     return;
                 }
@@ -860,7 +862,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
                         openSession.SessionToken,
                         success: false,
                         openSession.Mode,
-                        "Siphon Picker closed for purge.",
+                        SiphonLang.T("Siphon Picker closed for purge.", "已关闭汲取选择器以执行清除。"),
                         closePicker: true).ConfigureAwait(false);
                 }
 
@@ -873,7 +875,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             {
                 await TellPlayerAsync(
                     player,
-                    $"Orb of Siphoning: /siphon give [1..20] (default {_settings.DefaultGrantCount}) | Right-click Empty Orb -> Magic/Rare item to steal a mod | Right-click Charged Orb -> Magic/Rare item to replace a mod | /siphon purge [confirm] removes all Siphon Orbs before uninstalling the mod | /siphon cancel aborts an open prompt.")
+                    SiphonLang.T($"Orb of Siphoning: /siphon give [1..20] (default {_settings.DefaultGrantCount}) | Right-click Empty Orb -> Magic/Rare item to steal a mod | Right-click Charged Orb -> Magic/Rare item to replace a mod | /siphon purge [confirm] removes all Siphon Orbs before uninstalling the mod | /siphon cancel aborts an open prompt.", $"汲取石：/siphon give [1..20]（默认 {_settings.DefaultGrantCount}） | 右键空的汲取石 -> 魔法/稀有物品 以窃取一条词缀 | 右键充能汲取石 -> 魔法/稀有物品 以替换一条词缀 | /siphon purge [confirm] 在卸载模组前移除所有汲取石 | /siphon cancel 中止当前提示。"))
                     .ConfigureAwait(false);
                 return;
             }
@@ -886,8 +888,8 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             && _bridge is { } bridge && bridge.IsPluginReady(player))
         {
             string prompt = pending.Mode == SiphonPickerMode.Steal
-                ? "Select an explicit modifier below to siphon into a Charged Orb of Siphoning."
-                : "Select a compatible explicit modifier below to replace with the stored modifier.";
+                ? SiphonLang.T("Select an explicit modifier below to siphon into a Charged Orb of Siphoning.", "请在下方选择一条词缀，将其汲取进充能汲取石。")
+                : SiphonLang.T("Select a compatible explicit modifier below to replace with the stored modifier.", "请在下方选择一条可兼容的词缀，用已存词缀替换它。");
 
             var openMsg = new OpenSiphonPicker(
                 SessionToken: pending.SessionToken,
@@ -916,8 +918,8 @@ public sealed class SiphonOrbMod : IMod, IDisposable
             return;
 
         string header = pending.Mode == SiphonPickerMode.Steal
-            ? $"[Orb of Siphoning] Select a modifier to steal from {pending.TargetName}:"
-            : $"[Charged Orb of Siphoning] Stored: [{pending.StoredAffix?.SlotTag}] {pending.StoredAffix?.DisplayText}. Replace on {pending.TargetName}:";
+            ? SiphonLang.T($"[Orb of Siphoning] Select a modifier to steal from {pending.TargetName}:", $"[汲取石] 请选择要从 {pending.TargetName} 上窃取的词缀：")
+            : SiphonLang.T($"[Charged Orb of Siphoning] Stored: [{pending.StoredAffix?.SlotTag}] {pending.StoredAffix?.DisplayText}. Replace on {pending.TargetName}:", $"[充能汲取石] 已存：[{pending.StoredAffix?.SlotTag}] {pending.StoredAffix?.DisplayText}。请在 {pending.TargetName} 上选择要替换的词缀：");
         await TellPlayerAsync(player, header).ConfigureAwait(false);
         foreach (SiphonAffixOption opt in pending.Options)
         {
@@ -927,7 +929,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         }
 
         if (ReferenceEquals(GetPending(player), pending))
-            await TellPlayerAsync(player, "Type '/siphon pick <number>' or '/siphon cancel'.").ConfigureAwait(false);
+            await TellPlayerAsync(player, SiphonLang.T("Type '/siphon pick <number>' or '/siphon cancel'.", "请输入 /siphon pick <编号> 或 /siphon cancel。")).ConfigureAwait(false);
     }
 
     private async Task NotifyResultAsync(

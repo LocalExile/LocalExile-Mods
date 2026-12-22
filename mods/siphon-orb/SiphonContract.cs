@@ -24,8 +24,13 @@ public static class SiphonProtocol
     public const string EmptyOrbIconPath = "Art/2DItems/Currency/Mods/siphon-orb/SiphonOrbEmpty.dds";
     public const string EmptyOrbIconHeaderPath = "Art/2DItems/Currency/Mods/siphon-orb/SiphonOrbEmpty.dds.header";
     public const string EmptyOrbDisplayName = "Orb of Siphoning";
-    public const string EmptyOrbDirections = "Right click this item then left click a magic or rare item to siphon one of its modifiers.";
-    public const string EmptyOrbDescription = "Extracts a chosen explicit modifier from a magic or rare item into a Charged Orb of Siphoning";
+    /// <summary>双语开关：false 显示英文（默认），true 显示中文；由所在半边按语言设置写入。</summary>
+    public static bool UseChinese { get; set; }
+
+    private static string L(string en, string zh) => UseChinese ? zh : en;
+
+    public static string EmptyOrbDirections => L("Right click this item then left click a magic or rare item to siphon one of its modifiers.", "右键点击此物品，再左键点击一件魔法或稀有物品，吸取其一条词缀。");
+    public static string EmptyOrbDescription => L("Extracts a chosen explicit modifier from a magic or rare item into a Charged Orb of Siphoning", "从魔法或稀有物品中提取选定的显式词缀，存入一枚充能吸取宝珠");
 
     public const string ChargedOrbBaseId = "Metadata/Items/Currency/Mods/siphon-orb/SiphonOrbCharged";
     public const string ChargedOrbItPath = "Metadata/Items/Currency/Mods/siphon-orb/SiphonOrbCharged.it";
@@ -33,8 +38,8 @@ public static class SiphonProtocol
     public const string ChargedOrbIconPath = "Art/2DItems/Currency/Mods/siphon-orb/SiphonOrbCharged.dds";
     public const string ChargedOrbIconHeaderPath = "Art/2DItems/Currency/Mods/siphon-orb/SiphonOrbCharged.dds.header";
     public const string ChargedOrbDisplayName = "Charged Orb of Siphoning";
-    public const string ChargedOrbDirections = "Right click this item then left click a magic or rare item to replace one of its modifiers with the stored modifier.";
-    public const string ChargedOrbDescription = "Contains a siphoned modifier. Replaces a chosen modifier on a magic or rare item";
+    public static string ChargedOrbDirections => L("Right click this item then left click a magic or rare item to replace one of its modifiers with the stored modifier.", "右键点击此物品，再左键点击一件魔法或稀有物品，用已储存的词缀替换其一条词缀。");
+    public static string ChargedOrbDescription => L("Contains a siphoned modifier. Replaces a chosen modifier on a magic or rare item", "含有一条已吸取的词缀。可替换魔法或稀有物品上的一条选定词缀");
 
     // Symbolic .datpatch.json keys resolved dynamically from IContentRegistry.RowMap at runtime.
     public const string EmptyOrbPatchKey = "siphon_orb_empty";
