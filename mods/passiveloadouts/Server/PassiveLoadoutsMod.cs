@@ -35,6 +35,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
         "Game.SkillBar.Mask52.Set2",
     ];
 
+    sealed record LoadoutChoices(string Language = "en");
     IModContext? _mod;
     readonly ClientBridge _bridge = new();
     readonly ConditionalWeakTable<Player, SemaphoreSlim> _gates = new();
@@ -42,8 +43,10 @@ public sealed partial class PassiveLoadoutsMod : IMod
     public void Load(IModContext mod)
     {
         _mod = mod;
+        try { LoadoutLang.Zh = (mod.Settings<LoadoutChoices>().Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase); }
+        catch { LoadoutLang.Zh = false; }
         GameEvents.Command(mod.Manifest.Id, "tree",
-            "/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)",
+            LoadoutLang.T("/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)", "/tree [list | <n|name> | rename [<n|name>] <name>]（3 套天赋与装备配置）"),
             (player, args) => Run(player, args));
         GameEvents.Packet(InstanceRulesets.ActionId).Add(mod.Manifest.Id, async (player, message) =>
         {
@@ -85,7 +88,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
             or InvalidOperationException or AscendancyRuleException)
         {
             Log($"Loadout error for {player.Character.Id}: {e}");
-            await Reply(player, "Loadout operation failed. Check the Gateway log before retrying.");
+            await Reply(player, LoadoutLang.T("Loadout operation failed. Check the Gateway log before retrying.", "配置操作失败。重试前请查看 Gateway 日志。"));
         }
         finally { gate.Release(); }
     }
@@ -119,7 +122,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
             foreach (var i in inv.Items(row).OrderBy(x => x.X).ThenBy(x => x.Y))
                 gear.Add(new SavedGear(row, i.X, i.Y, JsonSerializer.Serialize(CharacterSaves.ToSaved(i.Item, mods), CharacterSaves.Opts)));
         }
-        var save = CharacterSaves.Load(CharacterName(player)) ?? throw new InvalidDataException("Missing character save.");
+        var save = CharacterSaves.Load(CharacterName(player)) ?? throw new InvalidDataException(LoadoutLang.T("Missing character save.", "缺少角色存档。"));
         if (save.ModuleData is { } md)
             foreach (string key in SkillBarMetaKeys)
                 if (md.TryGetValue(key, out string? val) && val is not null) skillBarMeta[key] = val;
@@ -149,7 +152,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
         string asc = Asc(player.Character.MainAscendancy);
         if (store.Trees.Count == 0)
             for (int i = 1; i <= FixedTrees; i++)
-                store.Trees.Add(new Loadout { Name = $"Tree {i}", Ascendancy = asc });
+                store.Trees.Add(new Loadout { Name = LoadoutLang.T($"Tree {i}", $"天赋 {i}"), Ascendancy = asc });
         return store;
     }
 
@@ -157,17 +160,17 @@ public sealed partial class PassiveLoadoutsMod : IMod
     {
         byte baseClass = (byte)SkillsFor(player).ClassFor(player.Character.ClassRow).IntegerId;
         var choices = Ascendancies.Choices(baseClass);
-        var lines = new List<string> { "Passive trees (/tree <n|name> to switch):" };
+        var lines = new List<string> { LoadoutLang.T("Passive trees (/tree <n|name> to switch):", "天赋树（/tree <n|name> 切换）：") };
         for (int i = 0; i < store.Trees.Count; i++)
         {
             var tree = i == store.Active ? Snapshot(player, store.Trees[i].Name) : store.Trees[i];
             string ascName = !string.IsNullOrEmpty(tree.Ascendancy)
                 && choices.FirstOrDefault(d => $"{d.Identity.Family}/{d.Identity.Id}" == tree.Ascendancy) is { } def
                 ? $" ({def.Name})" : "";
-            string ascendancy = tree.AscendancyNodes.Count + tree.DescendancyNodes.Count is int a and > 0 ? $", {a} ascendancy" : "";
-            string jewels = tree.Jewels.Count > 0 ? $", {tree.Jewels.Count} jewel{(tree.Jewels.Count == 1 ? "" : "s")}" : "";
-            string gear = tree.Gear.Count > 0 ? $", {tree.Gear.Count} gear" : "";
-            lines.Add($"{i + 1}. {tree.Name}{ascName} - {tree.Passives.Count + tree.ClusterPassives.Count} passives{ascendancy}{jewels}{gear}{(i == store.Active ? " (active)" : "")}");
+            string ascendancy = tree.AscendancyNodes.Count + tree.DescendancyNodes.Count is int a and > 0 ? LoadoutLang.T($", {a} ascendancy", $"，{a} 点升华") : "";
+            string jewels = tree.Jewels.Count > 0 ? LoadoutLang.T($", {tree.Jewels.Count} jewel{(tree.Jewels.Count == 1 ? "" : "s")}", $"，{tree.Jewels.Count} 颗珠宝") : "";
+            string gear = tree.Gear.Count > 0 ? LoadoutLang.T($", {tree.Gear.Count} gear", $"，{tree.Gear.Count} 件装备") : "";
+            lines.Add(LoadoutLang.T($"{i + 1}. {tree.Name}{ascName} - {tree.Passives.Count + tree.ClusterPassives.Count} passives{ascendancy}{jewels}{gear}{(i == store.Active ? " (active)" : "")}", $"{i + 1}. {tree.Name}{ascName} - {tree.Passives.Count + tree.ClusterPassives.Count} 点天赋{ascendancy}{jewels}{gear}{(i == store.Active ? "（当前）" : "")}"));
         }
         return string.Join('\n', lines);
     }
@@ -182,12 +185,12 @@ public sealed partial class PassiveLoadoutsMod : IMod
 
     string Rename(Player player, LoadoutStore store, string[] args)
     {
-        if (args.Length == 0) return "Usage: /tree rename [<n|name>] <new name>";
+        if (args.Length == 0) return LoadoutLang.T("Usage: /tree rename [<n|name>] <new name>", "用法：/tree rename [<n|name>] <新名称>");
         int index = store.Active;
         string name = string.Join(' ', args).Trim();
         if (args.Length > 1 && int.TryParse(args[0], out _))
         {
-            if (Find(store, args[0]) is not int picked) return "Choose tree 1, 2 or 3.";
+            if (Find(store, args[0]) is not int picked) return LoadoutLang.T("Choose tree 1, 2 or 3.", "请选择天赋 1、2 或 3。");
             index = picked;
             name = string.Join(' ', args[1..]).Trim();
         }
@@ -202,24 +205,24 @@ public sealed partial class PassiveLoadoutsMod : IMod
                 }
         }
         if (!PassiveLoadoutsProtocol.ValidName(name))
-            return "Use up to 32 letters, digits, spaces, hyphens or underscores, including a letter. List and rename are reserved.";
+            return LoadoutLang.T("Use up to 32 letters, digits, spaces, hyphens or underscores, including a letter. List and rename are reserved.", "最多 32 个字符，可用字母、数字、空格、连字符或下划线，且至少包含一个字母。list 和 rename 为保留名。");
         if (store.Trees.Where((_, i) => i != index).Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            return "That name is already in use.";
+            return LoadoutLang.T("That name is already in use.", "该名称已被使用。");
         string old = store.Trees[index].Name;
-        if (old == name) return "That tree already has this name.";
+        if (old == name) return LoadoutLang.T("That tree already has this name.", "该天赋树已经叫这个名字。");
         store.Trees[index].Name = name;
         LoadoutFiles.For(player).Commit(player, store);
-        return $"Tree {index + 1} \"{old}\" is now \"{name}\".";
+        return LoadoutLang.T($"Tree {index + 1} \"{old}\" is now \"{name}\".", $"天赋 {index + 1} \"{old}\" 已更名为 \"{name}\"。");
     }
 
     async Task<string> Switch(Player player, LoadoutStore store, string which)
     {
-        if (Find(store, which) is not int index) return $"No tree \"{which}\". /tree lists them.";
-        if (index == store.Active) return $"\"{store.Trees[index].Name}\" is the active tree already.";
+        if (Find(store, which) is not int index) return LoadoutLang.T($"No tree \"{which}\". /tree lists them.", $"没有名为 \"{which}\" 的天赋树。/tree 可列出全部。");
+        if (index == store.Active) return LoadoutLang.T($"\"{store.Trees[index].Name}\" is the active tree already.", $"\"{store.Trees[index].Name}\" 已是当前天赋树。");
         var target = store.Trees[index];
-        if (player.PlayerLife == 0 || HardcoreProgressBlocked(player)) return "Cannot switch while dead.";
+        if (player.PlayerLife == 0 || HardcoreProgressBlocked(player)) return LoadoutLang.T("Cannot switch while dead.", "死亡时无法切换。");
         if (player.Trade is not null || ItemsOf(player).Items(PlayerInventories.Cursor).Count != 0 || ItemsOf(player).Offered().Count != 0)
-            return "Empty the cursor and finish trading before switching.";
+            return LoadoutLang.T("Empty the cursor and finish trading before switching.", "切换前请先清空鼠标上的物品并结束交易。");
         string? error;
         try { error = await Apply(player, store, index); }
         catch (Exception e) when (store.Active != index && e is (AscendancyRuleException or PassiveProgressConflictException))
@@ -229,8 +232,8 @@ public sealed partial class PassiveLoadoutsMod : IMod
         Log($"{CharacterName(player)}: switch to tree {index + 1} \"{target.Name}\": " +
             (error ?? $"{player.Character.Passives.Count} passives, {player.Character.MainAscendancy.Allocated.Count} ascendancy, " +
                 $"life {player.Pools.Life}, mana {player.Pools.Mana}"));
-        if (error is not null) return $"Cannot switch to \"{target.Name}\": {error}";
-        return $"Switched to tree {index + 1} \"{target.Name}\" ({player.Character.Passives.Count} passives).";
+        if (error is not null) return LoadoutLang.T($"Cannot switch to \"{target.Name}\": {error}", $"无法切换到 \"{target.Name}\"：{error}");
+        return LoadoutLang.T($"Switched to tree {index + 1} \"{target.Name}\" ({player.Character.Passives.Count} passives).", $"已切换到天赋 {index + 1} \"{target.Name}\"（{player.Character.Passives.Count} 点天赋）。");
     }
 
     static bool LockedItem(Item item) => item.Stolen || item.Reservation is not null || item.MercenaryLocked
@@ -246,12 +249,12 @@ public sealed partial class PassiveLoadoutsMod : IMod
         var catalog = ItemsFor(player);
         long mutations = items.Mutations;
         var expected = player.Character.SavedPassiveProgress;
-        if (expected is null) return "the character is still loading.";
+        if (expected is null) return LoadoutLang.T("the character is still loading.", "角色仍在载入中。");
         Item Restore(string json)
         {
             var saved = JsonSerializer.Deserialize<CharacterSaves.SavedItem>(json, CharacterSaves.Opts)
-                ?? throw new InvalidDataException("Missing saved item.");
-            if (catalog.ByHash(saved.Type) is null) throw new InvalidDataException("Unknown saved item.");
+                ?? throw new InvalidDataException(LoadoutLang.T("Missing saved item.", "缺少已保存的物品。"));
+            if (catalog.ByHash(saved.Type) is null) throw new InvalidDataException(LoadoutLang.T("Unknown saved item.", "未知的已保存物品。"));
             return CharacterSaves.FromSaved(saved, catalog);
         }
 
@@ -265,7 +268,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
             if (!GearRows.Contains(saved.Row) || !item.Identified || LockedItem(item)
                 || preview.PlaceIncoming(saved.Row, saved.X, saved.Y, item, ShapeOf, out _, allowDisplace: false)
                     is not { } placement || placement.Row != saved.Row || placement.Placed.X != saved.X || placement.Placed.Y != saved.Y)
-                return "invalid saved equipment placement.";
+                return LoadoutLang.T("invalid saved equipment placement.", "已保存的装备位置无效。");
             if (!targetGearByRow.TryGetValue(saved.Row, out var list)) targetGearByRow[saved.Row] = list = [];
             list.Add((saved.X, saved.Y, item));
         }
@@ -278,7 +281,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
         List<(byte Row, IReadOnlyList<uint> Removed, IReadOnlyList<InventoryItem> Added)> gearChanges = [];
         List<ushort> next;
         // Charge gain and flask use can run on other tasks. Keep their row revisions ordered through the send.
-        if (!player.FlaskBarGate.Wait(0)) return "the flask bar is busy. Try again.";
+        if (!player.FlaskBarGate.Wait(0)) return LoadoutLang.T("the flask bar is busy. Try again.", "药剂栏正忙，请重试。");
         try
         {
             // AscendancyPolicies.Enter can acquire a thread-affine lock. End its scope before the first await.
@@ -288,13 +291,13 @@ public sealed partial class PassiveLoadoutsMod : IMod
                 // A slot created before the first Lab must not turn an ascended character back into a first-time choice.
                 AscendancyIdentity? targetSelection = ascendancy.Selection;
                 if (target.Ascendancy.Length == 0 && target.AscendancyNodes.Count != 0)
-                    return "ascendancy nodes have no saved class.";
+                    return LoadoutLang.T("ascendancy nodes have no saved class.", "升华节点没有已保存的职业。");
                 if (!string.IsNullOrEmpty(target.Ascendancy))
                 {
                     targetAscDef = Ascendancies.Choices(baseClass)
                         .FirstOrDefault(d => $"{d.Identity.Family}/{d.Identity.Id}" == target.Ascendancy);
                     if (targetAscDef is null)
-                        return $"ascendancy \"{target.Ascendancy}\" is not available for this class.";
+                        return LoadoutLang.T($"ascendancy \"{target.Ascendancy}\" is not available for this class.", $"升华 \"{target.Ascendancy}\" 对该职业不可用。");
                     targetSelection = targetAscDef.Identity;
                 }
                 if (targetSelection is not null) AscendancyClientCompatibility.RequirePlayable(player, targetSelection);
@@ -305,16 +308,16 @@ public sealed partial class PassiveLoadoutsMod : IMod
                 next = [.. target.Passives];
                 foreach (ushort n in next)
                     if (tree.Find(n) is not { IsAscendancy: false })
-                        return $"passive {n} is not an ordinary node of this character's tree.";
+                        return LoadoutLang.T($"passive {n} is not an ordinary node of this character's tree.", $"天赋 {n} 不是该角色天赋树上的普通节点。");
 
                 var effects = new Dictionary<ushort, ushort>(target.Masteries);
                 foreach (var (node, effect) in effects)
                     if (!next.Contains(node) || tree.Find(node) is not { IsMastery: true }
                         || !tree.EffectsFor(node).Any(e => e.Hash == effect))
-                        return "invalid mastery effect.";
+                        return LoadoutLang.T("invalid mastery effect.", "专精效果无效。");
                 if (effects.Values.Distinct().Count() != effects.Count
                     || next.Any(n => tree.Find(n) is { IsMastery: true } && !effects.ContainsKey(n)))
-                    return "duplicate or missing mastery effect.";
+                    return LoadoutLang.T("duplicate or missing mastery effect.", "专精效果重复或缺失。");
 
                 var ascendancyNext = ascendancy with { Selection = targetSelection, Nodes = [.. target.AscendancyNodes] };
                 Game.AscendancyRules.Validate(baseClass, ascendancyNext);
@@ -323,7 +326,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
                 var descendancyNext = target.DescendancyNodes.ToHashSet();
                 if (descendancyNext.Count > 0)
                 {
-                    if (target.DescendancyRow != row) return "the second ascendancy choice changed.";
+                    if (target.DescendancyRow != row) return LoadoutLang.T("the second ascendancy choice changed.", "第二升华选择已改变。");
                     Descendancies.Validate(row, descendancyNext, Game.AscendancyRules.SpentPoints(baseClass, ascendancyNext),
                         ascendancyNext.EarnedPoints, DescendancyCatalog.BonusPoints(row));
                 }
@@ -334,7 +337,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
                 int budget = PassiveState(player).Points + tree.PointsGranted(next)
                     + Game.AscendancyRules.OrdinaryPointsGranted(baseClass, ascendancyNext);
                 if (next.Count + targetCluster.Count > budget)
-                    return $"it needs {next.Count + targetCluster.Count} passive points and the character has {budget}.";
+                    return LoadoutLang.T($"it needs {next.Count + targetCluster.Count} passive points and the character has {budget}.", $"它需要 {next.Count + targetCluster.Count} 点天赋点，而角色只有 {budget} 点。");
                 if (ValidateSockets(tree, ordinary, targetCluster, targetJewels, catalog, player.Pools.Level) is { } refusal)
                     return refusal;
 
@@ -343,20 +346,20 @@ public sealed partial class PassiveLoadoutsMod : IMod
                 var charms = currentRow.Where(i => !IsTreeJewel(tree, i.X)).Select(i => (i.X, i.Y, i.Item)).ToList();
                 if (charms.Any(c => tree.CharmNodeForSlot(c.X) is not ushort node
                     || (!ordinary.Contains(node) && !descendancyNext.Contains(node))))
-                    return "remove charms whose sockets are missing from the target tree first.";
+                    return LoadoutLang.T("remove charms whose sockets are missing from the target tree first.", "请先取下目标天赋树中缺少插槽的咒语。");
                 jewelsChanged = currentRow.Count > charms.Count || targetJewels.Count > 0;
                 var nextEntries = charms.Concat(targetJewels.Select(j => (j.Slot, (byte)0, j.Item))).ToList();
                 if (GearRows.SelectMany(gr => items.Items(gr)).Any(i => !i.Item.Identified || LockedItem(i.Item))
                     || currentRow.Any(i => LockedItem(i.Item)))
-                    return "remove unidentified, reserved, stolen, locked or transformed items before switching.";
+                    return LoadoutLang.T("remove unidentified, reserved, stolen, locked or transformed items before switching.", "切换前请先取下未鉴定、预留、被盗、锁定或已转化的物品。");
                 foreach (var jewel in currentRow)
                     if (PassiveJewelRefusal(player, jewel.X, jewel.Y, jewel.Item) is { } why) return why;
                 var leaving = Snapshot(player, store.Trees[store.Active].Name);
                 if (leaving.Passives.Any(n => tree.Find(n) is { IsMastery: true } && !leaving.Masteries.ContainsKey(n)))
-                    return "choose a mastery effect or refund the incomplete mastery first.";
+                    return LoadoutLang.T("choose a mastery effect or refund the incomplete mastery first.", "请先选择专精效果，或退还尚未完成的专精。");
                 if (ValidateSockets(tree, player.Character.Passives.ToHashSet(), player.Character.ClusterPassives,
                     currentRow.Where(i => IsTreeJewel(tree, i.X)).Select(i => (i.X, i.Item)).ToList(), catalog, player.Pools.Level) is not null)
-                    return "remove unsupported cluster allocations or jewels before leaving this tree.";
+                    return LoadoutLang.T("remove unsupported cluster allocations or jewels before leaving this tree.", "离开此天赋树前，请先移除不支持的星团加点或珠宝。");
                 // Publish only after commit. A conflict must leave the outgoing slot selected in the UI.
                 var pending = new LoadoutStore { Active = index, Trees = [.. store.Trees], Reference = store.Reference };
                 pending.Trees[store.Active] = leaving;

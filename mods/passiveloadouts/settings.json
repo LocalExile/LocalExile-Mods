@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "settings": {
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of /tree chat replies (English by default)."
+    }
+  }
+}

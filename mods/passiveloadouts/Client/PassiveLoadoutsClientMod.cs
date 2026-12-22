@@ -38,6 +38,44 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     long _renameSeq;
     bool _unloading;
 
+    bool _zhChecked, _zh;
+
+    // 游戏语言：优先 ActiveLanguage；社区汉化覆盖英文表时 ActiveLanguage 仍是 English，回退扫货币名 CJK（排除假名/谚文）。
+    bool IsZh()
+    {
+        if (_zhChecked) return _zh;
+        _zhChecked = true;
+        try
+        {
+            var tables = _context?.Game.DatTables;
+            if (tables is null) return _zh = false;
+            string lang = tables.ActiveLanguage ?? "";
+            if (lang.Contains("Chinese", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                return _zh = true;
+            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
+                return _zh = false;
+            var baseTypes = tables.GetTable("BaseItemTypes");
+            if (baseTypes is null) return _zh = false;
+            bool sawCjk = false;
+            foreach (IDatRow row in baseTypes.Rows)
+            {
+                string? id = row.GetString("Id");
+                if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
+                    || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                string? name = row.GetString("Name");
+                if (name is null) continue;
+                foreach (char ch in name)
+                {
+                    if ((ch >= '\u3040' && ch <= '\u30FF') || (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF'))
+                        return _zh = false;
+                }
+                foreach (char ch in name) if (ch >= '\u4E00' && ch <= '\u9FFF') { sawCjk = true; break; }
+            }
+            return _zh = sawCjk;
+        }
+        catch { return _zh = false; }
+    }
+
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -196,7 +234,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
             _tabs.Add(boxSlot);
 
             float saveCenter = left + RenameBoxWidth + Spacing + saveW / 2f;
-            var saveSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.save", "Save",
+            var saveSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.save", IsZh() ? "保存" : "Save",
                 () => SubmitRename(ren, _renameBox?.Text),
                 new SlotAttachmentOptions(Order: 101, Width: saveW, Height: 34f, Spacing: Spacing));
             saveSlot.Mounted += c => c.SetPosition(saveCenter, RowY);
@@ -204,7 +242,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
             _tabs.Add(saveSlot);
 
             float cancelCenter = left + RenameBoxWidth + Spacing + saveW + Spacing + cancelW / 2f;
-            var cancelSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.cancel", "Cancel",
+            var cancelSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.cancel", IsZh() ? "取消" : "Cancel",
                 () =>
                 {
                     _renaming = null;

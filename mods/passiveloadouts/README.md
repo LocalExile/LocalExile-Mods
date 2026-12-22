@@ -54,3 +54,7 @@ removing the mod if you need those items without it.
 ## Compatibility
 
 Targets LocalExile `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`. The server uses APIs added after `0.7.3-beta`.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
