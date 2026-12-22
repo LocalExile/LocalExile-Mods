@@ -17,7 +17,6 @@ public sealed partial class StashQolClientMod
     private string? pending;
     private bool pasting;
 
-    // 两份对话框 .ui 恢复上游英文默认；中文客户端在窗口挂载后按 id 覆写静态标签文字（动态文字随后由 ConfigureRegex/ConfigurePlan/Status 覆盖）。
     private static void ApplyStaticDialogText(IUiWindow w, bool regex)
     {
         void Set(string id, string en, string zh)
