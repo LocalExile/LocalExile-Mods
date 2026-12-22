@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using LocalExile.Client.Sdk;
@@ -38,6 +38,15 @@ public sealed partial class OverlayClientMod : IClientMod
         }
     }
 
+    static string GroupLabel(string group) => group switch
+    {
+        "PLAY" => OverlayClientLang.T("PLAY", "游戏"),
+        "DEBUG" => OverlayClientLang.T("DEBUG", "调试"),
+        "RESEARCH" => OverlayClientLang.T("RESEARCH", "研究"),
+        "FOOTER" => OverlayClientLang.T("FOOTER", "底栏"),
+        _ => group,
+    };
+
     static PageDef[]? _builtinPages;
     static bool _builtinPagesZh;
     static PageDef[] BuiltinPages
@@ -56,20 +65,20 @@ public sealed partial class OverlayClientMod : IClientMod
 
     static PageDef[] BuildBuiltinPages() =>
     [
-        new("status", OverlayClientLang.T("Status", "状态"), OverlayClientLang.T("PLAY", "游戏"), Summary: OverlayClientLang.T("Backend, handshake, sync health, FPS, loaded mods", "后端、握手、同步健康、FPS、已加载模组")),
-        new("player", OverlayClientLang.T("Player", "玩家"), OverlayClientLang.T("PLAY", "游戏"), Summary: OverlayClientLang.T("Overview, live stats with 3s change highlights, quest flags", "概览、实时属性（3 秒变化高亮）、任务旗标")),
-        new("entities", OverlayClientLang.T("Entities", "实体"), OverlayClientLang.T("PLAY", "游戏"), Summary: OverlayClientLang.T("Filterable live area entity table", "可筛选的区域实时实体表")),
-        new("console", OverlayClientLang.T("Console", "控制台"), OverlayClientLang.T("DEBUG", "调试"), IsDebug: true, Summary: OverlayClientLang.T("Server slash commands with history and Tab completion", "服务器斜杠命令（含历史与 Tab 补全）")),
-        new("help", OverlayClientLang.T("Help", "帮助"), OverlayClientLang.T("DEBUG", "调试"), IsDebug: true, Summary: OverlayClientLang.T("Searchable command catalog with auto-generated forms", "可搜索的命令目录，自动生成表单")),
-        new("world", OverlayClientLang.T("World / Travel", "世界 / 传送"), OverlayClientLang.T("DEBUG", "调试"), IsDebug: true, Summary: OverlayClientLang.T("Live instances, quick travel, waypoints, quest flags, Save now", "实时实例、快速传送、传送点、任务旗标、立即保存")),
-        new("character", OverlayClientLang.T("Character", "角色"), OverlayClientLang.T("DEBUG", "调试"), IsDebug: true, Summary: OverlayClientLang.T("Level, gold, passive refund points, stat refresh", "等级、金币、天赋洗点、属性刷新")),
-        new("minimap", OverlayClientLang.T("Minimap", "小地图"), OverlayClientLang.T("DEBUG", "调试"), IsDebug: true, Summary: OverlayClientLang.T("Authoritative walkable grid with pan, zoom, right-click TP", "权威可行走网格：平移、缩放、右键传送")),
-        new("sync", OverlayClientLang.T("Sync", "同步"), OverlayClientLang.T("RESEARCH", "研究"), Summary: OverlayClientLang.T("Client vs server position drift chart", "客户端与服务器位置漂移图表")),
-        new("timing", OverlayClientLang.T("Timing", "时序"), OverlayClientLang.T("RESEARCH", "研究"), Summary: OverlayClientLang.T("Frame ms, server tick ms, and packet rate chart", "帧耗时、服务器 tick 与数据包速率图表")),
-        new("packets", OverlayClientLang.T("Packets", "数据包"), OverlayClientLang.T("RESEARCH", "研究"), Summary: OverlayClientLang.T("S->C opcode counters and persistent notes", "S->C opcode 计数与持久备注")),
-        new("checklist", OverlayClientLang.T("Capture checklist", "采集检查清单"), OverlayClientLang.T("RESEARCH", "研究"), Summary: OverlayClientLang.T("Step tracker, pass-through hotkeys, click-through HUD strip", "步骤跟踪、穿透热键、点击穿透 HUD 条")),
-        new("log", OverlayClientLang.T("Log", "日志"), OverlayClientLang.T("FOOTER", "底栏"), Summary: OverlayClientLang.T("Unified native and managed host log ring", "统一的原生与托管宿主日志环")),
-        new("settings", OverlayClientLang.T("Settings", "设置"), OverlayClientLang.T("FOOTER", "底栏"), Summary: OverlayClientLang.T("UI scale, opaque background, hotkeys, and paths", "界面缩放、不透明背景、热键与路径")),
+        new("status", OverlayClientLang.T("Status", "状态"), "PLAY", Summary: OverlayClientLang.T("Backend, handshake, sync health, FPS, loaded mods", "后端、握手、同步健康、FPS、已加载模组")),
+        new("player", OverlayClientLang.T("Player", "玩家"), "PLAY", Summary: OverlayClientLang.T("Overview, live stats with 3s change highlights, quest flags", "概览、实时属性（3 秒变化高亮）、任务旗标")),
+        new("entities", OverlayClientLang.T("Entities", "实体"), "PLAY", Summary: OverlayClientLang.T("Filterable live area entity table", "可筛选的区域实时实体表")),
+        new("console", OverlayClientLang.T("Console", "控制台"), "DEBUG", IsDebug: true, Summary: OverlayClientLang.T("Server slash commands with history and Tab completion", "服务器斜杠命令（含历史与 Tab 补全）")),
+        new("help", OverlayClientLang.T("Help", "帮助"), "DEBUG", IsDebug: true, Summary: OverlayClientLang.T("Searchable command catalog with auto-generated forms", "可搜索的命令目录，自动生成表单")),
+        new("world", OverlayClientLang.T("World / Travel", "世界 / 传送"), "DEBUG", IsDebug: true, Summary: OverlayClientLang.T("Live instances, quick travel, waypoints, quest flags, Save now", "实时实例、快速传送、传送点、任务旗标、立即保存")),
+        new("character", OverlayClientLang.T("Character", "角色"), "DEBUG", IsDebug: true, Summary: OverlayClientLang.T("Level, gold, passive refund points, stat refresh", "等级、金币、天赋洗点、属性刷新")),
+        new("minimap", OverlayClientLang.T("Minimap", "小地图"), "DEBUG", IsDebug: true, Summary: OverlayClientLang.T("Authoritative walkable grid with pan, zoom, right-click TP", "权威可行走网格：平移、缩放、右键传送")),
+        new("sync", OverlayClientLang.T("Sync", "同步"), "RESEARCH", Summary: OverlayClientLang.T("Client vs server position drift chart", "客户端与服务器位置漂移图表")),
+        new("timing", OverlayClientLang.T("Timing", "时序"), "RESEARCH", Summary: OverlayClientLang.T("Frame ms, server tick ms, and packet rate chart", "帧耗时、服务器 tick 与数据包速率图表")),
+        new("packets", OverlayClientLang.T("Packets", "数据包"), "RESEARCH", Summary: OverlayClientLang.T("S->C opcode counters and persistent notes", "S->C opcode 计数与持久备注")),
+        new("checklist", OverlayClientLang.T("Capture checklist", "采集检查清单"), "RESEARCH", Summary: OverlayClientLang.T("Step tracker, pass-through hotkeys, click-through HUD strip", "步骤跟踪、穿透热键、点击穿透 HUD 条")),
+        new("log", OverlayClientLang.T("Log", "日志"), "FOOTER", Summary: OverlayClientLang.T("Unified native and managed host log ring", "统一的原生与托管宿主日志环")),
+        new("settings", OverlayClientLang.T("Settings", "设置"), "FOOTER", Summary: OverlayClientLang.T("UI scale, opaque background, hotkeys, and paths", "界面缩放、不透明背景、热键与路径")),
     ];
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -605,14 +614,14 @@ public sealed partial class OverlayClientMod : IClientMod
     {
         var ids = new List<string>(BuiltinPages.Length + 8);
         foreach (PageDef p in BuiltinPages)
-            if (p.Group == OverlayClientLang.T("PLAY", "游戏")) ids.Add(p.Id);
+            if (p.Group == "PLAY") ids.Add(p.Id);
         if (_ctx is { } ctx)
         {
             foreach (OverlayRegisteredTab t in ctx.Game.Overlay.RegisteredTabs)
                 ids.Add("mod:" + t.Descriptor.Id);
         }
         foreach (PageDef p in BuiltinPages)
-            if (p.Group == OverlayClientLang.T("DEBUG", "调试") || p.Group == OverlayClientLang.T("RESEARCH", "研究") || p.Group == OverlayClientLang.T("FOOTER", "底栏")) ids.Add(p.Id);
+            if (p.Group is "DEBUG" or "RESEARCH" or "FOOTER") ids.Add(p.Id);
         return ids;
     }
 
@@ -908,15 +917,15 @@ public sealed partial class OverlayClientMod : IClientMod
             }
         }
 
-        DrawNavGroup(ui, OverlayClientLang.T("DEBUG", "调试"), defaultOpen: true, filter, filtering);
-        DrawNavGroup(ui, OverlayClientLang.T("RESEARCH", "研究"), defaultOpen: false, filter, filtering);
+        DrawNavGroup(ui, "DEBUG", defaultOpen: true, filter, filtering);
+        DrawNavGroup(ui, "RESEARCH", defaultOpen: false, filter, filtering);
 
         ui.EndChild();
         ui.Separator();
 
         foreach (PageDef p in BuiltinPages)
         {
-            if (p.Group != OverlayClientLang.T("FOOTER", "底栏")) continue;
+            if (p.Group != "FOOTER") continue;
             if (ui.Selectable($"{p.Label}##foot_{p.Id}", _activePage == p.Id))
                 _activePage = p.Id;
         }
@@ -937,7 +946,7 @@ public sealed partial class OverlayClientMod : IClientMod
         if (!any) return;
 
         var flags = defaultOpen ? OverlayTreeNodeFlags.DefaultOpen : OverlayTreeNodeFlags.None;
-        ui.BeginCollapsingHeader($"{group}##grp_{group}", flags, filtering ? true : null);
+        ui.BeginCollapsingHeader($"{GroupLabel(group)}##grp_{group}", flags, filtering ? true : null);
         foreach (PageDef p in BuiltinPages)
         {
             if (p.Group != group) continue;
@@ -1870,7 +1879,7 @@ public sealed partial class OverlayClientMod : IClientMod
         {
             if (q.Length > 0 && !p.Label.Contains(q, StringComparison.OrdinalIgnoreCase) && !p.Id.Contains(q, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (ui.Selectable($"[{p.Group}] {p.Label} - {p.Summary}##pal_p_{p.Id}"))
+            if (ui.Selectable($"[{GroupLabel(p.Group)}] {p.Label} - {p.Summary}##pal_p_{p.Id}"))
             {
                 _activePage = p.Id;
                 _showPalette = false;
