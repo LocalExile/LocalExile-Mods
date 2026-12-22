@@ -21,7 +21,7 @@ public sealed class SentinelModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
-        SentinelLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        SentinelLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         string id = module.Manifest.Id;
         SentinelItems.DropRate = choices.DropRate;
         SentinelController.UnlockAllSlots = choices.UnlockAllSlots;
