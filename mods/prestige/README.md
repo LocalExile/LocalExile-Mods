@@ -4,7 +4,7 @@ Prestige Rebirth is an opt-in softcore league. Retire an exile with Navali in Ka
 
 Prestige 0.1.2 supports LocalExile 0.7.1-beta. To install a local package, close the game, stop the servers in Waypoint and extract the zip. Open **Waypoint → Mods → ⋮ → Install from folder…** and select the folder containing `mod.json`, `prestige.dll` and `prestige.Client.dll`. Waypoint installs both parts. Start the game through Waypoint.
 
-With LECE 1.3 enabled on game build 3.29.3d, press **C** (keyboard and mouse) to see **Prestige Rank** between the area name and Life. A broad gold highlight moves slowly across the caption, inspired by the Aureate foil on reliquary items. The number stays steady. The line appears only in prestige-enabled leagues. It shows **Prestige Rank 0** before your first retirement and reads your completed retirements from the Book of Lives when you enter an area. Players using the standard client can type `/prestige` to see their rank in chat.
+With LECE 1.6.0 or later enabled on game build 3.29.3d, press **C** (keyboard and mouse) to see **Prestige Rank** between the area name and Life. A broad gold highlight moves slowly across the caption, inspired by the Aureate foil on reliquary items. The number stays steady. The line appears only in prestige-enabled leagues. It shows **Prestige Rank 0** before your first retirement and reads your completed retirements from the Book of Lives when you enter an area. Players using the standard client can type `/prestige` to see their rank in chat.
 
 ## Play
 

@@ -21,16 +21,20 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
     static byte[,]? _foilPhases;
     static string[]? _prefixes;
     static bool _captionDataReady, _captionDataZh;
+    static readonly object CaptionGate = new();
 
     static void EnsureCaptionData()
     {
-        bool zh = PrestigeClientLang.IsZh();
-        if (_captionDataReady && _captionDataZh == zh) return;
-        string caption = Caption;
-        _foilPhases = BuildPhases(caption.Length);
-        _prefixes = Enumerable.Range(0, caption.Length + 1).Select(length => caption[..length]).ToArray();
-        _captionDataZh = zh;
-        _captionDataReady = true;
+        lock (CaptionGate)
+        {
+            bool zh = PrestigeClientLang.IsZh();
+            if (_captionDataReady && _captionDataZh == zh) return;
+            string caption = Caption;
+            _foilPhases = BuildPhases(caption.Length);
+            _prefixes = Enumerable.Range(0, caption.Length + 1).Select(length => caption[..length]).ToArray();
+            _captionDataZh = zh;
+            _captionDataReady = true;
+        }
     }
 
     static byte[,] FoilPhases { get { EnsureCaptionData(); return _foilPhases!; } }
@@ -183,6 +187,7 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
         IUiControl? host;
         IUiWindow? row;
         ILabel? value;
+        ILabel? _captionLabel;
         ILabel[]? layers;
         bool triedFoil;
         bool triedBase;
@@ -231,6 +236,7 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
                 row = candidate;
                 candidate = null;
                 value = number;
+                _captionLabel = caption;
                 layers = highlights;
                 previous?.Dispose();
             }
@@ -261,6 +267,18 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
             if (row is null || value is null) return;
             if (rank.HasValue) value.Text = rank.Value.ToString(CultureInfo.InvariantCulture);
             row.Visible = rank.HasValue;
+            if (_captionLabel is not null)
+            {
+                string wantedCaption = Caption;
+                if (!string.Equals(_captionLabel.Text, wantedCaption, StringComparison.Ordinal))
+                {
+                    _captionLabel.Text = wantedCaption;
+                    Array.Clear(displayed);
+                    phase = SweepFrames;
+                    elapsed = 0;
+                    untilSample = 0;
+                }
+            }
             animate = rank.HasValue && shimmer && layers is not null;
             clearWhenVisible = rank.HasValue && !animate && phase != SweepFrames;
             if (clearWhenVisible && row.Visible) SetPhase(SweepFrames);
@@ -276,6 +294,7 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
             row = null;
             host = null;
             value = null;
+            _captionLabel = null;
             layers = null;
             animate = false;
             clearWhenVisible = false;
