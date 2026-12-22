@@ -57,4 +57,4 @@ version 1.0.2 works with 0.6.0-beta to 0.7.1-beta.
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. This is a server-only mod: other language tags and the client interface stay in English.
