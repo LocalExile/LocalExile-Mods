@@ -32,13 +32,13 @@ public sealed class TopTierOnlyMod : IMod
     readonly ConditionalWeakTable<Player, InventoryItem> _bench = new();
     readonly object _settingsLock = new();
     volatile SettingsModel _settings = null!;
-    static bool _zh;
+    volatile bool _zh;
     static string T(string en, string zh) => _zh ? zh : en;
 
     public void Load(IModContext mod)
     {
         _settings = mod.Settings<SettingsModel>();
-        _zh = (_settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        _zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
