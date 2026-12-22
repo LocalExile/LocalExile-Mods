@@ -68,6 +68,7 @@ public sealed class SentinelClientMod : IClientMod
 
     public void Unload()
     {
+        SentinelClientLang.Reset();
         _unloading = true;
         if (_context is not null)
         {
