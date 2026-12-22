@@ -61,6 +61,22 @@
       "default": false,
       "label": "Require Filter-Visible Stacks",
       "description": "Require filter-visible IDs from the Loot Tools client for every merge, including automatic merges and chat commands."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of [Loot Tools] chat replies (English by default)."
     }
   }
 }

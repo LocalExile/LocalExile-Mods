@@ -6,7 +6,7 @@ namespace LocalExile.Mods.LootTools;
 
 public sealed class LootToolsMod : IMod, IDisposable
 {
-    const string Usage = "/loottools magnet|pickup|merge [radius], automerge [on|off], status, help";
+    static readonly string Usage = LootToolsLang.T("/loottools magnet|pickup|merge [radius], automerge [on|off], status, help", "/loottools magnet|pickup|merge [半径], automerge [on|off], status, help（拾取工具：磁吸/拾取/合并/自动合并/状态/帮助）");
 
     // Timers and filter passes belong to one connection. Preferences belong to the character.
     sealed class AreaSession
@@ -25,7 +25,9 @@ public sealed class LootToolsMod : IMod, IDisposable
 
     public void Load(IModContext mod)
     {
-        _service = new(mod.Settings<LootToolsSettings>());
+        var settings = mod.Settings<LootToolsSettings>();
+        LootToolsLang.Zh = (settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        _service = new(settings);
         string id = mod.Manifest.Id;
         _subscriptions.Add(Client.OnRuleset(id, Client.DefaultRulesetId,
             (client, bytes) => _bridge.Receive(client, bytes, HandleRequest)));
@@ -146,7 +148,7 @@ public sealed class LootToolsMod : IMod, IDisposable
     {
         var prefs = _service.Preferences(player);
         var settings = _service.Settings;
-        Task Reply(string text) => Client.For(player).SendChat($"[Loot Tools] {text}");
+        Task Reply(string text) => Client.For(player).SendChat(LootToolsLang.T($"[Loot Tools] {text}", $"[拾取工具] {text}"));
         int Radius(int fallback) => args.Length > 1 && int.TryParse(args[1], NumberStyles.Integer,
             CultureInfo.InvariantCulture, out int radius) ? radius : fallback;
 
@@ -174,19 +176,19 @@ public sealed class LootToolsMod : IMod, IDisposable
                 };
                 if (enabled is null)
                 {
-                    await Reply("Usage: /loottools automerge [on|off]");
+                    await Reply(LootToolsLang.T("Usage: /loottools automerge [on|off]", "用法：/loottools automerge [on|off]"));
                     break;
                 }
                 await Apply(player, prefs with { AutoMergeEnabled = enabled.Value });
                 await Reply(enabled.Value && prefs.ScopeMergeToFilter && !_bridge.IsPluginReady(player)
-                    ? "Auto-merge is waiting for the LECE Loot Tools filter."
-                    : $"Auto-merge {(enabled.Value ? "enabled" : "disabled")} ({prefs.MergeRadius} cells).");
+                    ? LootToolsLang.T("Auto-merge is waiting for the LECE Loot Tools filter.", "自动合并正在等待 LECE 的拾取工具过滤器。")
+                    : LootToolsLang.T($"Auto-merge {(enabled.Value ? "enabled" : "disabled")} ({prefs.MergeRadius} cells).", $"自动合并已{(enabled.Value ? "启用" : "停用")}（{prefs.MergeRadius} 格）。"));
                 break;
             case "status":
-                await Reply($"Magnet {prefs.MagnetRadius}, pickup {prefs.PickupRadius}, merge {prefs.MergeRadius} cells. " +
-                    $"Batch {settings.MaxBatchSize}, auto-merge {(prefs.AutoMergeEnabled ? "on" : "off")} " +
-                    $"({settings.AutoMergeIntervalSeconds:0.##}s), filter only {(prefs.ScopeMergeToFilter ? "on" : "off")}. " +
-                    (_bridge.IsPluginReady(player) ? "LECE connected." : "Chat only."));
+                await Reply(LootToolsLang.T($"Magnet {prefs.MagnetRadius}, pickup {prefs.PickupRadius}, merge {prefs.MergeRadius} cells. ", $"磁吸 {prefs.MagnetRadius}，拾取 {prefs.PickupRadius}，合并 {prefs.MergeRadius} 格。") +
+                    LootToolsLang.T($"Batch {settings.MaxBatchSize}, auto-merge {(prefs.AutoMergeEnabled ? "on" : "off")} ", $"批量 {settings.MaxBatchSize}，自动合并 {(prefs.AutoMergeEnabled ? "开" : "关")} ") +
+                    LootToolsLang.T($"({settings.AutoMergeIntervalSeconds:0.##}s), filter only {(prefs.ScopeMergeToFilter ? "on" : "off")}. ", $"（每 {settings.AutoMergeIntervalSeconds:0.##} 秒），仅合并过滤结果 {(prefs.ScopeMergeToFilter ? "开" : "关")}。") +
+                    (_bridge.IsPluginReady(player) ? LootToolsLang.T("LECE connected.", "LECE 已连接。") : LootToolsLang.T("Chat only.", "仅聊天模式。")));
                 break;
             default:
                 await Reply(Usage);
