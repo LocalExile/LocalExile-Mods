@@ -58,6 +58,10 @@ public sealed class ZoomMod : IMod
     Choices _choices = new(1.6, 0.2);
     bool _zh;
     string T(string en, string zh) => _zh ? zh : en;
+    static bool IsSimplifiedChinese(string? language) =>
+        string.Equals(language, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(language, "zh-CN", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(language, "zh-SG", StringComparison.OrdinalIgnoreCase);
     IModContext _mod = null!;
     int _refused;
 
@@ -65,7 +69,7 @@ public sealed class ZoomMod : IMod
     {
         _mod = mod;
         _choices = mod.Settings<Choices>();
-        _zh = (_choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        _zh = IsSimplifiedChinese(_choices.Language);
         string id = mod.Manifest.Id;
         // A tick only runs once the area is ready on the client, and catches every way the level can differ from what the
         // client has: a new area, a /zoom, a changed setting, the mod switched on.

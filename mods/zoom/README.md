@@ -37,4 +37,4 @@ Works with: 1.0.5 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Other language tags keep English; selecting Traditional Chinese does not silently switch this server-only mod to Simplified Chinese.
