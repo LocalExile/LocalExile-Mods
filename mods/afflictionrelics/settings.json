@@ -51,6 +51,14 @@
       "type": "bool", "default": true,
       "label": "Leave out modifiers that do nothing",
       "description": "Nine charm modifiers have no effect on this server yet (six stats: Banner, Maim vs Blinded, Berserker rage and others). On: charms, That Which Was Taken and currency never roll them; items that already have one keep it. Off: the full original pool."
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /afflictionrelics and /wildwood chat replies (English by default)."
     }
   }
 }

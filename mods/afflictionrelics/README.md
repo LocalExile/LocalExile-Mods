@@ -52,3 +52,7 @@ per roll before quantity scaling. A roll can give zero or multiple charms. Item 
 
 `icon.png`, the mod's image in Waypoint, was generated with ChatGPT for this mod by its author, who claims no rights to it:
 anyone may use it.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
