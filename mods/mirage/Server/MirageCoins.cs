@@ -4,7 +4,7 @@ using GameServer.Modding;
 namespace LocalExile.Mods.Mirage;
 
 /// <summary>
-/// The Djinn coins of 3.28's Mirage league, which the 3.29 client still has (BaseItemTypes 5293-5297, CurrencyItems
+/// The Djinn coins of 3.28's Mirage league, which the 3.29 client still has (BaseItemTypes 5294-5298, CurrencyItems
 /// 1913-1917): where they drop and what they do.
 /// <list type="bullet">
 /// <item>Coins of Power, Knowledge and Skill (poewiki Imbued gem: "Corrupts a level 20 Skill Gem, Imbuing it with a
@@ -33,7 +33,7 @@ static class MirageCoins
 
     // ClientStrings rows + 1: the client's item errors.
     const ushort ItemNotSkillGem = 1221, NotActiveSkillGem = 7079, GemNotLevel20 = 5209, GemAlreadyImbued = 8304;
-    const ushort TargetNotUnique = 2427, WrongUnique = 2428, Unusable = 1203;
+    const ushort TargetNotUnique = 2427, WrongUnique = 2428, TargetVestigial = 4561, Unusable = 1203;
 
     /// <summary>The supports a coin never gives (poewiki Imbued gem: the hybrid ones), and Cast when Damage Taken.</summary>
     static readonly HashSet<string> Excluded = new(StringComparer.OrdinalIgnoreCase)
@@ -47,16 +47,17 @@ static class MirageCoins
 
     /// <summary>A Mirage's kill: an anomaly's monster may drop the coin of each chosen wish's djinn, any monster a Coin of
     /// Restoration, a Beyond demon or boss a Coin of Desecration.</summary>
-    /// <param name="chosen">The mirage's chosen wishes (FaridunWishes rows).</param>
+    /// <param name="hasWishes">Whether the mirage has at least one active chosen wish.</param>
+    /// <param name="djinns">Distinct non-zero djinn ids of the mirage's chosen wishes.</param>
     /// <param name="anomalous">The monster came from one of the Mirage's anomalies.</param>
-    public static void Drops(DropRoll roll, int[] chosen, bool anomalous)
+    public static void Drops(DropRoll roll, bool hasWishes, int[] djinns, bool anomalous)
     {
-        if (chosen.Length == 0) return;
+        if (roll.Cancel || !hasWishes) return;
         var settings = MirageMod.Settings;
         var rng = Random.Shared;
         if (anomalous && settings.coin_chance > 0)
-            foreach (int djinn in chosen.Select(r => MirageData.ByRow(r)?.Djinn ?? 0).Distinct())
-                if (CoinOf(djinn) is { } coin && rng.Next(Per) < settings.coin_chance) Add(roll, coin);
+            for (int i = 0; i < djinns.Length; i++)
+                if (CoinOf(djinns[i]) is { } coin && rng.Next(Per) < settings.coin_chance) Add(roll, coin);
         if (settings.restoration_chance > 0 && rng.Next(Per) < settings.restoration_chance) Add(roll, Restoration);
         if (settings.desecration_chance > 0 && BeyondCatalog.IsBeyondVariety(roll.Monster.VarietyId)
             && rng.Next(Per) < (long)settings.desecration_chance * (BeyondCatalog.ByBossVariety(roll.Monster.VarietyId) is null ? 1 : BeyondBossTimes))
@@ -123,6 +124,11 @@ static class MirageCoins
             Refuse(context, $"{coin}: the gem is already imbued", GemAlreadyImbued);
             return;
         }
+        if (target.Vestigial)
+        {
+            Refuse(context, $"{coin} cannot change a Vestigial item", TargetVestigial);
+            return;
+        }
         if (target.Corrupted)
         {
             Refuse(context, $"{coin} cannot change a corrupted gem", InstanceItems.ItemErrorTargetCorrupted);
@@ -168,7 +174,8 @@ static class MirageCoins
 
     /// <summary>A Coin of Restoration turns an Afarud unique into its Restored Maraketh pair; a Coin of Desecration turns
     /// a Restored Maraketh unique into its Afarud pair, corrupted, with a corrupted implicit added. New rolls; the
-    /// sockets, links, quality, item level, enchantments and a Foulborn's mutations carry over.</summary>
+    /// sockets, links, quality, item level, enchantments, influences, split state, content data, note and a Foulborn's
+    /// mutations carry over.</summary>
     static void Convert(CurrencyUseContext context, bool desecrate)
     {
         string coin = desecrate ? "Coin of Desecration" : "Coin of Restoration";
@@ -186,6 +193,11 @@ static class MirageCoins
         if (pair < 0)
         {
             Refuse(context, $"{coin} needs {(desecrate ? "a Restored Maraketh" : "an Afarud")} unique", WrongUnique);
+            return;
+        }
+        if (target.Vestigial)
+        {
+            Refuse(context, $"{coin} cannot change a Vestigial item", TargetVestigial);
             return;
         }
         if (target.Corrupted)
@@ -222,11 +234,13 @@ static class MirageCoins
         {
             ItemLevel = target.ItemLevel, Quality = target.Quality, AlternateQualityType = target.AlternateQualityType,
             Identified = target.Identified, SkinTransferSource = target.SkinTransferSource, Sockets = target.Sockets, Links = target.Links,
+            Influences = target.Influences | created.Influences, Split = target.Split || created.Split,
+            ContentData = MergeContentData(target.ContentData, created.ContentData), Note = target.Note,
             Mods = [.. target.Mods.Where(m => m.Section == ModSection.Enchant), .. created.Mods.Where(m => m.Section != ModSection.Enchant)],
         };
-        if (desecrate && !created.Corrupted)
+        if (desecrate)
         {
-            if (RollsFor(player).RollCorruptedImplicit(newBase, target.ItemLevel, context.Random, null, result) is not { } implicitMod)
+            if (RollCorruptedImplicit(player, newBase, result, context.Random) is not { } implicitMod)
             {
                 Refuse(context, $"{coin}: no corrupted implicit for {other}", Unusable);
                 return;
@@ -239,5 +253,59 @@ static class MirageCoins
         context.Result = result;
         if (!context.Preview)
             MirageMod.Log($"Mirage: {CharacterName(player)} turns {name} into {other} ({coin})");
+    }
+
+    static IReadOnlyDictionary<string, string>? MergeContentData(
+        IReadOnlyDictionary<string, string>? targetData,
+        IReadOnlyDictionary<string, string>? createdData)
+    {
+        if (createdData is null || createdData.Count == 0) return targetData;
+        if (targetData is null || targetData.Count == 0) return createdData;
+        var merged = new Dictionary<string, string>(targetData, StringComparer.Ordinal);
+        foreach (var (key, value) in createdData) merged[key] = value;
+        return merged;
+    }
+
+    static ItemMod? RollCorruptedImplicit(Player player, ItemCatalog.BaseType baseType, Item result, Random random)
+    {
+        var items = ItemsFor(player);
+        var rolls = RollsFor(player);
+        var existing = new List<ModCatalog.Mod>();
+        foreach (var m in result.Mods)
+            if (m.Section == ModSection.Implicit && items.Mods.ByHash(m.Hash) is { } row) existing.Add(row);
+        if (existing.Count == 0)
+            return rolls.RollCorruptedImplicit(baseType, result.ItemLevel, random, null, result);
+        var pool = rolls.CorruptedImplicitPool(baseType, result.ItemLevel, null, result);
+        long total = 0;
+        var eligible = new List<(ModCatalog.Mod Mod, int Weight)>(pool.Count);
+        foreach (var entry in pool)
+        {
+            bool conflicts = false;
+            foreach (var cur in existing)
+                if (cur.Hash == entry.Mod.Hash || SharesFamily(cur.Families, entry.Mod.Families))
+                {
+                    conflicts = true;
+                    break;
+                }
+            if (conflicts) continue;
+            eligible.Add(entry);
+            total += entry.Weight;
+        }
+        if (total <= 0) return null;
+        long pick = random.NextInt64(total);
+        foreach (var (mod, weight) in eligible)
+        {
+            if (pick < weight) return mod.Roll(ModSection.Implicit, random);
+            pick -= weight;
+        }
+        return null;
+    }
+
+    static bool SharesFamily(IReadOnlyList<int> a, IReadOnlyList<int> b)
+    {
+        for (int i = 0; i < a.Count; i++)
+            for (int j = 0; j < b.Count; j++)
+                if (a[i] == b[j]) return true;
+        return false;
     }
 }

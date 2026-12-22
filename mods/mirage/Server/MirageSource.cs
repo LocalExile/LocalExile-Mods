@@ -58,9 +58,18 @@ static class MirageSource
     public const string KeyComplete = "mirage.complete";
     const string KeyTold = "mirage.told";         // "1" once the Initiator said "The Astral Chain is broken."
 
+    /// <summary>The chosen FaridunWishes rows and their distinct non-zero djinn ids, cached on the source instance so
+    /// per-kill drops avoid locking <c>ContentState</c>, splitting strings or allocating LINQ iterators.</summary>
+    public sealed record WishSelection(int[] Rows, int[] Djinns)
+    {
+        public static readonly WishSelection Empty = new([], []);
+    }
+
     sealed class State
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
+        public readonly object WishLock = new();
+        public volatile WishSelection? Wishes;
         public bool Built;
         public SharedObject? Initiator;
         public SharedObject? Portal;
@@ -87,9 +96,27 @@ static class MirageSource
     /// <summary>The chain of this map's mirage is broken (a mirage made again is made broken).</summary>
     public static bool Completed(InstanceState instance) => Get(instance, KeyComplete) == "1";
 
-    /// <summary>The wishes chosen so far, in order.</summary>
+    static WishSelection BuildSelection(int[] rows)
+    {
+        if (rows.Length == 0) return WishSelection.Empty;
+        var djinns = new List<int>(3);
+        foreach (int row in rows)
+            if (MirageData.ByRow(row) is { Djinn: > 0 and var djinn } && !djinns.Contains(djinn))
+                djinns.Add(djinn);
+        return new(rows, djinns.Count == 0 ? [] : [.. djinns]);
+    }
+
+    /// <summary>The FaridunWishes rows chosen at this captive, in order, together with their distinct djinn ids.</summary>
+    public static WishSelection SelectionOf(InstanceState instance)
+    {
+        var state = States.GetValue(instance, _ => new State());
+        if (state.Wishes is { } cached) return cached;
+        lock (state.WishLock)
+            return state.Wishes ??= BuildSelection(Rows(instance, KeyWish));
+    }
+
     /// <summary>The FaridunWishes rows chosen at this captive, in order.</summary>
-    public static int[] Chosen(InstanceState instance) => Rows(instance, KeyWish);
+    public static int[] Chosen(InstanceState instance) => SelectionOf(instance).Rows;
 
     /// <summary>How many wishes the captive grants (one before the setting existed).</summary>
     static int Rounds(InstanceState instance) => Math.Max(1, GetInt(instance, KeyRounds));
@@ -711,11 +738,16 @@ static class MirageSource
             // repeated packet, or a window a party member's pick has replaced, picks nothing.
             if (!state.Windows.Remove(CharacterName(player), out var shown)) return true;
             var rows = shown.Rows;
-            if (Granted(instance) || shown.Round != Chosen(instance).Length + 1 || index >= rows.Length
-                || MirageData.ByRow(rows[index]) is not { } picked) return true;
-            wish = picked;
-            chosen = [.. Chosen(instance), wish.Row];
-            instance.ContentState[KeyWish] = string.Join(',', chosen);
+            lock (state.WishLock)
+            {
+                var current = SelectionOf(instance).Rows;
+                if (current.Length >= Rounds(instance) || shown.Round != current.Length + 1 || index >= rows.Length
+                    || MirageData.ByRow(rows[index]) is not { } picked) return true;
+                wish = picked;
+                chosen = [.. current, wish.Row];
+                instance.ContentState[KeyWish] = string.Join(',', chosen);
+                state.Wishes = BuildSelection(chosen);
+            }
             if (chosen.Length < Rounds(instance))
             {
                 // Another wish: a new window without the wishes chosen, new cards first.

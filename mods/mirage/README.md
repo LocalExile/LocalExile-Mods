@@ -46,9 +46,9 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
   or Prismatic Burst). Any monster of a Mirage can drop a Coin of Restoration, which turns an Afarud unique into its
   Restored Maraketh form; a Beyond demon there can drop a Coin of Desecration, which turns a Restored Maraketh unique
   into its Afarud form, corrupted, with a corrupted implicit added. Both keep the item's sockets, links, quality, item
-  level, enchantments and Foulborn modifiers, and roll the rest anew. The game published no drop rates: the settings'
-  defaults are estimates. LocalExile applies the imbued support: to the gem, and in a LocalExile that has it, also
-  to the other skills linked to it, as in 3.28.
+  level, enchantments, influences, split state, content data and Foulborn modifiers, and roll the rest anew; corrupted
+  and Vestigial targets are refused. The game published no drop rates: the settings' defaults are estimates. LocalExile
+  applies the imbued support to the gem and to the other skills linked to it, as in 3.28.
 - **The Mirage's league encounters.** The Mirage carries 3.30's Faridun area stats. With the LocalExile change that
   acts on them (LocalExile#2440), LocalExile applies them: two packs of Afarud guard each strongbox ("Guarded by 2
   packs of Afarud Monsters" on a magic or rare one), a strongbox may be an Opalescent Strongbox (jewels), a shrine may
@@ -170,7 +170,6 @@ them.
 
 ## Works with
 
-LocalExile 0.9.0-beta (the instance copy and hold hand-overs) with the LocalExile change that acts on the Faridun area
-stats (LocalExile#2440) for the Mirage's league encounters listed above; without it those play as in an ordinary map.
-Path of Exile 3.29.3c and 3.29.3d. No client mod is needed: the 3.29 client already has Faridun's objects, monsters,
-chests and wish window.
+LocalExile 0.10.0-beta (needs `GemSources.ImbuedSupports` and linked imbued-support resolution from LocalExile#2546,
+in addition to the instance copy/hold hand-overs and Faridun area stats). Path of Exile 3.29.3c and 3.29.3d. No client
+mod is needed: the 3.29 client already has Faridun's objects, monsters, chests and wish window.

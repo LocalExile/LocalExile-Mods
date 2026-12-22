@@ -84,6 +84,8 @@ static class MirageWishes
         public readonly SemaphoreSlim Gate = new(1, 1);
         public readonly HashSet<uint> Anomalous = Ids(instance, KeyAnomalous);   // Zarokh's monsters (a Kelari sigil's gold)
         public readonly HashSet<uint> Reborn = Ids(instance, KeyReborn);         // risen once already (Wish for Rebirth)
+        public volatile MirageSource.WishSelection? Wishes;                      // cached chosen wishes + distinct djinn ids
+        public volatile int AnomalyGold = int.MinValue;                          // cached Kelari/map anomaly gold +%
         public SharedObject? Fountain;
         public bool Bosses;   // the chain's bosses are being made
     }
@@ -464,10 +466,25 @@ static class MirageWishes
         bool anomalous;
         lock (state.Anomalous) anomalous = roll.Monster.ObjectId != 0 && state.Anomalous.Contains(roll.Monster.ObjectId);
         MirageAfarud.Drops(roll, mirage: true, astral: anomalous);
-        int[] chosen = MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : [];
-        MirageCoins.Drops(roll, chosen, anomalous);
-        if (anomalous && MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats), chosen).AnomalyGoldIncreased is var gold and not 0)
-            roll.Gold *= Math.Max(0, 1 + gold / 100.0);
+        var wishes = state.Wishes;
+        if (wishes is null)
+        {
+            wishes = MirageSource.SourceOf(player.InstanceNumber) is { } source
+                ? MirageSource.SelectionOf(source)
+                : MirageSource.WishSelection.Empty;
+            state.Wishes = wishes;
+        }
+        MirageCoins.Drops(roll, wishes.Rows.Length > 0, wishes.Djinns, anomalous);
+        if (anomalous)
+        {
+            int gold = state.AnomalyGold;
+            if (gold == int.MinValue)
+            {
+                gold = MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats), wishes.Rows).AnomalyGoldIncreased;
+                state.AnomalyGold = gold;
+            }
+            if (gold != 0) roll.Gold *= Math.Max(0, 1 + gold / 100.0);
+        }
         volatileId ??= Monsters.Find(Volatile)?.Id;
         ridanId ??= Monsters.Find(Ridan)?.Id;
         // A touched volatile's pile is placed by MirageVolatiles; one killed by a skill drops its gold here.
