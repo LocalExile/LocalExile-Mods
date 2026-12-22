@@ -48,3 +48,7 @@ This mod opens **no** sockets. When launching the client with `LECE_CTL_PORT=<po
 - `/action/packets` requests fresh counters and returns the latest cached snapshot with `receivedUtc` and `ageMs`. Poll again for the asynchronous reply. Before the first snapshot, `available` is false and `ageMs` is null.
 - `/action/drift` samples only after both positions stay still for 200 ms. Check `stationary` before interpreting the last sample. The history and peak reset on area changes or when posting `{"reset":true}`.
 - The hidden checklist HUD defaults to off. Enable it in Settings or on the Checklist page.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

@@ -86,6 +86,8 @@ public sealed partial class OverlayClientMod
 
     readonly List<ChecklistDoc> _checklists = [];
     string[] _checklistNames = [];
+    string? _checklistDir;
+    bool _checklistsLoaded;
     int _selectedChecklistIdx;
     ChecklistDoc? _activeChecklist;
     int _activeStepIdx;
@@ -247,15 +249,15 @@ public sealed partial class OverlayClientMod
         }
 
         bool prevFollow = _mapFollowPlayer;
-        ui.Checkbox("Follow player", ref _mapFollowPlayer);
+        ui.Checkbox(OverlayClientLang.T("Follow player", "跟随玩家"), ref _mapFollowPlayer);
         if (prevFollow && !_mapFollowPlayer)
             SeedPanFromFocus();
         ui.SameLine();
-        ui.Checkbox("23-cell tile grid", ref _mapShowGrid);
+        ui.Checkbox(OverlayClientLang.T("23-cell tile grid", "23 格图块网格"), ref _mapShowGrid);
         ui.SameLine();
         ui.SetNextItemWidth(130f * ui.Scale);
         float prevZoom = _mapZoom;
-        ui.SliderFloat("Zoom", ref _mapZoom, 0.4f, 8.0f, "%.1fx");
+        ui.SliderFloat(OverlayClientLang.T("Zoom", "缩放"), ref _mapZoom, 0.4f, 8.0f, "%.1fx");
         if (MathF.Abs(_mapZoom - prevZoom) > 0.0001f && prevZoom > 0.0001f)
         {
             float ratio = _mapZoom / prevZoom;
@@ -263,9 +265,9 @@ public sealed partial class OverlayClientMod
             _mapPanY *= ratio;
         }
         ui.SameLine();
-        if (ui.SmallButton("Reload Grid")) RequestMinimap();
+        if (ui.SmallButton(OverlayClientLang.T("Reload Grid", "重新加载网格"))) RequestMinimap();
         ui.SameLine();
-        if (ui.SmallButton("Center"))
+        if (ui.SmallButton(OverlayClientLang.T("Center", "居中")))
         {
             _mapPanX = 0f;
             _mapPanY = 0f;
@@ -274,8 +276,8 @@ public sealed partial class OverlayClientMod
 
         bool canTp = _hello is { AllowMinimapTeleport: true };
         string meta = _minimapGridW > 0
-            ? $"{_minimapAreaId} ({_minimapGridW}x{_minimapGridH}, {(_minimapServerGenerated ? "server-gen" : "layout")}) - drag to pan, wheel to zoom{(canTp ? ", right-click to teleport" : "")}"
-            : "No walkable grid loaded for current area.";
+            ? OverlayClientLang.T($"{_minimapAreaId} ({_minimapGridW}x{_minimapGridH}, {(_minimapServerGenerated ? "server-gen" : "layout")}) - drag to pan, wheel to zoom{(canTp ? ", right-click to teleport" : "")}", $"{_minimapAreaId} ({_minimapGridW}x{_minimapGridH}, {(_minimapServerGenerated ? "服务器生成" : "布局")}) - 拖动平移，滚轮缩放{(canTp ? "，右键传送" : "")}")
+            : OverlayClientLang.T("No walkable grid loaded for current area.", "当前区域未加载可行走网格。");
         ui.TextDisabled(meta);
 
         OverlayCanvasInput canvas = ui.BeginCanvas("lece_minimap_canvas", -1f, -1f, OverlayColors.CanvasBg);
@@ -371,7 +373,7 @@ public sealed partial class OverlayClientMod
                 int hoverGy = _minimapGridH - 1 - (int)MathF.Floor((canvas.MouseY - y0) / _mapZoom);
                 if (hoverGx >= 0 && hoverGx < _minimapGridW && hoverGy >= 0 && hoverGy < _minimapGridH)
                 {
-                    ui.CanvasText(8f, 8f, OverlayColors.Text, $"Cursor: ({hoverGx}, {hoverGy})");
+                    ui.CanvasText(8f, 8f, OverlayColors.Text, OverlayClientLang.T($"Cursor: ({hoverGx}, {hoverGy})", $"光标：({hoverGx}, {hoverGy})"));
                     if (canvas.RightClicked && canTp)
                     {
                         _tpX = hoverGx;
@@ -383,7 +385,7 @@ public sealed partial class OverlayClientMod
         }
         else
         {
-            ui.CanvasText(16f, 16f, OverlayColors.Muted, "Waiting for server area layout...");
+            ui.CanvasText(16f, 16f, OverlayColors.Muted, OverlayClientLang.T("Waiting for server area layout...", "正在等待服务器区域布局…"));
         }
         ui.EndCanvas();
     }
@@ -428,43 +430,43 @@ public sealed partial class OverlayClientMod
     void DrawSyncPage(IOverlayDraw ui, IClientContext ctx)
     {
         WorldEntitySnapshot? local = ctx.Game.World.GetLocalPlayer();
-        ui.SeparatorText("Client vs Server Position Drift");
-        ui.Text($"Last stationary drift: {_lastDriftCells:0.00} cells   |   Peak drift: {_maxDriftCells:0.00} cells   |   Threshold: 1.50 cells");
+        ui.SeparatorText(OverlayClientLang.T("Client vs Server Position Drift", "客户端与服务器位置漂移"));
+        ui.Text(OverlayClientLang.T($"Last stationary drift: {_lastDriftCells:0.00} cells   |   Peak drift: {_maxDriftCells:0.00} cells   |   Threshold: 1.50 cells", $"最近静止漂移：{_lastDriftCells:0.00} 格   |   峰值漂移：{_maxDriftCells:0.00} 格   |   阈值：1.50 格"));
         ui.SameLine();
-        if (ui.SmallButton("Reset Peak"))
+        if (ui.SmallButton(OverlayClientLang.T("Reset Peak", "重置峰值")))
             ResetDrift();
-        if (!_stationary) ui.TextDisabled("Waiting for both positions to settle.");
+        if (!_stationary) ui.TextDisabled(OverlayClientLang.T("Waiting for both positions to settle.", "等待客户端与服务器位置稳定。"));
         if (local is not null && _lastSync is { } s)
-            ui.TextDisabled($"Client ({local.GridX}, {local.GridY})   vs   Server ({s.GridX}, {s.GridY})   |   Delta ({local.GridX - s.GridX:+#;-#;0}, {local.GridY - s.GridY:+#;-#;0})");
+            ui.TextDisabled(OverlayClientLang.T($"Client ({local.GridX}, {local.GridY})   vs   Server ({s.GridX}, {s.GridY})   |   Delta ({local.GridX - s.GridX:+#;-#;0}, {local.GridY - s.GridY:+#;-#;0})", $"客户端 ({local.GridX}, {local.GridY})   对比   服务器 ({s.GridX}, {s.GridY})   |   差值 ({local.GridX - s.GridX:+#;-#;0}, {local.GridY - s.GridY:+#;-#;0})"));
 
         int n = CopyRing(_driftRing, _driftHead, _driftCount, _plotScratch);
-        ui.BeginPlot("Position Drift (cells)##drift_plot", -1f, 220f * ui.Scale, xLabel: "Stationary samples", yLabel: "Cells", autoFit: true);
+        ui.BeginPlot(OverlayClientLang.T("Position Drift (cells)##drift_plot", "位置漂移（格）##drift_plot"), -1f, 220f * ui.Scale, xLabel: OverlayClientLang.T("Stationary samples", "静止采样"), yLabel: OverlayClientLang.T("Cells", "格"), autoFit: true);
         if (n > 0)
-            ui.PlotLine("Drift", _plotScratch.AsSpan(0, n), OverlayColors.Accent, shaded: true);
-        ui.PlotHorizontalLine("1.5 cell warn", 1.5, OverlayColors.Warn);
+            ui.PlotLine(OverlayClientLang.T("Drift", "漂移"), _plotScratch.AsSpan(0, n), OverlayColors.Accent, shaded: true);
+        ui.PlotHorizontalLine(OverlayClientLang.T("1.5 cell warn", "1.5 格警戒"), 1.5, OverlayColors.Warn);
         ui.EndPlot();
     }
 
     void DrawTimingPage(IOverlayDraw ui, OverlayState st)
     {
-        ui.SeparatorText("Frame Time & Server Tick");
-        ui.Text($"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   Server tick interval: {_lastSync?.TickMs ?? 0f:0.00} ms   |   S->C rate: {_lastSync?.OutgoingPacketsPerSec ?? 0f:0.0} pkt/s");
+        ui.SeparatorText(OverlayClientLang.T("Frame Time & Server Tick", "帧耗时与服务器 Tick"));
+        ui.Text(OverlayClientLang.T($"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   Server tick interval: {_lastSync?.TickMs ?? 0f:0.00} ms   |   S->C rate: {_lastSync?.OutgoingPacketsPerSec ?? 0f:0.0} pkt/s", $"客户端：{st.Fps:0.0} FPS（{st.FrameMs:0.00} ms）   |   服务器 tick 间隔：{_lastSync?.TickMs ?? 0f:0.00} ms   |   S->C 速率：{_lastSync?.OutgoingPacketsPerSec ?? 0f:0.0} 包/秒"));
 
         int nf = CopyRing(_frameMsRing, _frameMsHead, _frameMsCount, _plotScratch);
-        ui.BeginPlot("Client Frame Time (ms)##frame_plot", -1f, 175f * ui.Scale, xLabel: "Samples (5 Hz)", yLabel: "ms", autoFit: true);
+        ui.BeginPlot(OverlayClientLang.T("Client Frame Time (ms)##frame_plot", "客户端帧耗时 (ms)##frame_plot"), -1f, 175f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样 (5 Hz)"), yLabel: "ms", autoFit: true);
         if (nf > 0)
-            ui.PlotLine("Frame ms", _plotScratch.AsSpan(0, nf), OverlayColors.Ok, shaded: true);
-        ui.PlotHorizontalLine("60 FPS (16.67 ms)", 16.67, OverlayColors.Warn);
+            ui.PlotLine(OverlayClientLang.T("Frame ms", "帧耗时 ms"), _plotScratch.AsSpan(0, nf), OverlayColors.Ok, shaded: true);
+        ui.PlotHorizontalLine("60 FPS（16.67 ms）", 16.67, OverlayColors.Warn);
         ui.EndPlot();
 
         int nt = CopyRing(_tickMsRing, _tickMsHead, _tickMsCount, _plotScratch);
-        ui.BeginPlot("Server AreaTick Interval (ms)##tick_plot", -1f, 150f * ui.Scale, xLabel: "Samples (5 Hz)", yLabel: "ms", autoFit: true);
+        ui.BeginPlot(OverlayClientLang.T("Server AreaTick Interval (ms)##tick_plot", "服务器 AreaTick 间隔 (ms)##tick_plot"), -1f, 150f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样 (5 Hz)"), yLabel: "ms", autoFit: true);
         if (nt > 0)
-            ui.PlotLine("Tick ms", _plotScratch.AsSpan(0, nt), OverlayColors.Accent);
+            ui.PlotLine(OverlayClientLang.T("Tick ms", "Tick 耗时 ms"), _plotScratch.AsSpan(0, nt), OverlayColors.Accent);
         ui.EndPlot();
 
         int np = CopyRing(_pktRateRing, _pktRateHead, _pktRateCount, _plotScratch);
-        ui.BeginPlot("Outgoing S->C Packet Rate (pkt/s)##pkt_plot", -1f, 140f * ui.Scale, xLabel: "Samples (5 Hz)", yLabel: "pkt/s", autoFit: true);
+        ui.BeginPlot(OverlayClientLang.T("Outgoing S->C Packet Rate (pkt/s)##pkt_plot", "发送 S->C 数据包速率 (pkt/s)##pkt_plot"), -1f, 140f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样 (5 Hz)"), yLabel: "pkt/s", autoFit: true);
         if (np > 0)
             ui.PlotLine("pkt/s", _plotScratch.AsSpan(0, np), OverlayColors.Gold);
         ui.EndPlot();
@@ -504,19 +506,19 @@ public sealed partial class OverlayClientMod
     {
         if (_focusPageFilterNext) ui.SetKeyboardFocusHere();
         ui.SetNextItemWidth(160f * ui.Scale);
-        ui.InputText("##pkt_filter", ref _packetFilter, hint: "Filter hex/note...", maxLength: 64);
+        ui.InputText("##pkt_filter", ref _packetFilter, hint: OverlayClientLang.T("Filter hex/note...", "筛选十六进制/备注…"), maxLength: 64);
         ui.SameLine();
         ui.SetNextItemWidth(170f * ui.Scale);
-        ui.InputText("##pkt_hide", ref _packetHideCsv, hint: "Hide opcodes (0x02c9,...)", maxLength: 128);
+        ui.InputText("##pkt_hide", ref _packetHideCsv, hint: OverlayClientLang.T("Hide opcodes (0x02c9,...)", "隐藏的 opcode（0x02c9,...）"), maxLength: 128);
         ui.SameLine();
-        if (ui.SmallButton("Refresh")) RequestPackets(reset: false);
+        if (ui.SmallButton(OverlayClientLang.T("Refresh", "刷新"))) RequestPackets(reset: false);
         ui.SameLine();
-        if (ui.SmallButton("Reset Counters")) RequestPackets(reset: true);
+        if (ui.SmallButton(OverlayClientLang.T("Reset Counters", "重置计数器"))) RequestPackets(reset: true);
 
         if (_packetSnap is { } ps)
-            ui.TextDisabled($"Total S->C: {ps.TotalOutgoing:N0}   |   Rate: {ps.PacketsPerSec:0.0} pkt/s   |   Distinct shown: {ps.Outgoing.Count}");
+            ui.TextDisabled(OverlayClientLang.T($"Total S->C: {ps.TotalOutgoing:N0}   |   Rate: {ps.PacketsPerSec:0.0} pkt/s   |   Distinct shown: {ps.Outgoing.Count}", $"S->C 总计：{ps.TotalOutgoing:N0}   |   速率：{ps.PacketsPerSec:0.0} 包/秒   |   显示的去重数量：{ps.Outgoing.Count}"));
         else
-            ui.TextDisabled("Waiting for server packet counter snapshot...");
+            ui.TextDisabled(OverlayClientLang.T("Waiting for server packet counter snapshot...", "正在等待服务器数据包计数器快照…"));
 
         if (!string.Equals(_packetHideCsvCached, _packetHideCsv, StringComparison.Ordinal))
         {
@@ -530,8 +532,8 @@ public sealed partial class OverlayClientMod
         ui.BeginTable("pkt_tbl", 4, OverlayTableFlags.DataTable, 0f, -noteBarH);
         ui.TableSetupScrollFreeze(0, 1);
         ui.TableSetupColumn("Opcode", OverlayTableColumnFlags.WidthFixed, 88f * ui.Scale);
-        ui.TableSetupColumn("Count", OverlayTableColumnFlags.WidthFixed, 100f * ui.Scale);
-        ui.TableSetupColumn("Note", OverlayTableColumnFlags.WidthStretch, 1f);
+        ui.TableSetupColumn(OverlayClientLang.T("Count", "次数"), OverlayTableColumnFlags.WidthFixed, 100f * ui.Scale);
+        ui.TableSetupColumn(OverlayClientLang.T("Note", "备注"), OverlayTableColumnFlags.WidthStretch, 1f);
         ui.TableSetupColumn("##ed", OverlayTableColumnFlags.WidthFixed, 54f * ui.Scale);
         ui.TableHeadersRow();
 
@@ -551,7 +553,7 @@ public sealed partial class OverlayClientMod
                 ui.TableNextColumn(); ui.Text(row.Count.ToString("N0", Inv));
                 ui.TableNextColumn(); ui.Text(note);
                 ui.TableNextColumn();
-                if (ui.SmallButton("Note"))
+                if (ui.SmallButton(OverlayClientLang.T("Note", "备注")))
                 {
                     _editingOpcode = row.Opcode;
                     _editingNote = note;
@@ -565,15 +567,15 @@ public sealed partial class OverlayClientMod
         ui.Text($"0x{_editingOpcode:x4}:");
         ui.SameLine();
         ui.SetNextItemWidth(-(76f * ui.Scale));
-        var nr = ui.InputText("##pkt_note_in", ref _editingNote, hint: "Select a row's Note button to annotate opcode...", maxLength: 160, flags: OverlayInputTextFlags.EnterReturnsTrue, forceSetBuffer: _editingNoteForce.Take(ui.State.RenderedFrames));
+        var nr = ui.InputText("##pkt_note_in", ref _editingNote, hint: OverlayClientLang.T("Select a row's Note button to annotate opcode...", "点击某行的「备注」按钮为 opcode 添加注释…"), maxLength: 160, flags: OverlayInputTextFlags.EnterReturnsTrue, forceSetBuffer: _editingNoteForce.Take(ui.State.RenderedFrames));
         ui.SameLine();
-        if ((ui.Button("Save", 68f * ui.Scale, 0f) || nr.Submitted) && _editingOpcode != 0)
+        if ((ui.Button(OverlayClientLang.T("Save", "保存"), 68f * ui.Scale, 0f) || nr.Submitted) && _editingOpcode != 0)
         {
             string cleaned = _editingNote.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
             if (cleaned.Length == 0) _packetNotes.Remove(_editingOpcode);
             else _packetNotes[_editingOpcode] = cleaned;
             SavePacketNotes();
-            AddToast($"Saved note for 0x{_editingOpcode:x4}", OverlayColors.Ok);
+            AddToast(OverlayClientLang.T($"Saved note for 0x{_editingOpcode:x4}", $"已保存 0x{_editingOpcode:x4} 的备注"), OverlayColors.Ok);
         }
     }
 
@@ -635,14 +637,14 @@ public sealed partial class OverlayClientMod
     void LoadChecklists(string modDir)
     {
         _checklists.Clear();
-        _checklists.Add(new ChecklistDoc("Built-in Smoke Checklist",
+        _checklists.Add(new ChecklistDoc(OverlayClientLang.T("Built-in Smoke Checklist", "内置冒烟检查清单"),
         [
-            new("login", "Verify login & town spawn", "Check Status chips: DX12/VULKAN, BRIDGE OK, SYNC OK."),
-            new("walk", "Walk around & check drift", "Stop moving, then check stationary drift on Sync stays under 1.50 cells."),
-            new("minimap", "Inspect walkable minimap", "Pan, zoom, and right-click teleport to a walkable cell."),
-            new("console", "Run slash command", "Test /overlay or /commands in Console with Tab completion."),
-            new("transition", "Change areas", "Enter an adjacent area and confirm minimap reloads."),
-            new("snapshot", "Capture snapshot (Home)", "Confirm screen.png, state.txt, and log.txt are written."),
+            new("login", OverlayClientLang.T("Verify login & town spawn", "验证登录与城镇出生"), OverlayClientLang.T("Check Status chips: DX12/VULKAN, BRIDGE OK, SYNC OK.", "检查状态徽章：DX12/VULKAN、桥接正常、同步正常。")),
+            new("walk", OverlayClientLang.T("Walk around & check drift", "走动并检查漂移"), OverlayClientLang.T("Stop moving, then check stationary drift on Sync stays under 1.50 cells.", "停下后检查「同步」页的静止漂移保持在 1.50 格以内。")),
+            new("minimap", OverlayClientLang.T("Inspect walkable minimap", "查看可行走小地图"), OverlayClientLang.T("Pan, zoom, and right-click teleport to a walkable cell.", "平移、缩放，并右键传送到可行走的格子。")),
+            new("console", OverlayClientLang.T("Run slash command", "执行斜杠命令"), OverlayClientLang.T("Test /overlay or /commands in Console with Tab completion.", "在控制台测试 /overlay 或 /commands，以及 Tab 补全。")),
+            new("transition", OverlayClientLang.T("Change areas", "切换区域"), OverlayClientLang.T("Enter an adjacent area and confirm minimap reloads.", "进入相邻区域并确认小地图重新加载。")),
+            new("snapshot", OverlayClientLang.T("Capture snapshot (Home)", "捕获快照 (Home)"), OverlayClientLang.T("Confirm screen.png, state.txt, and log.txt are written.", "确认已写入 screen.png、state.txt 和 log.txt。")),
         ]));
 
         string folder = Path.Combine(modDir, "checklists");
@@ -695,14 +697,14 @@ public sealed partial class OverlayClientMod
             _activeStepIdx = (_activeStepIdx - 1 + _activeChecklist.Steps.Count) % _activeChecklist.Steps.Count;
             _stepNoteInput = _activeChecklist.Steps[_activeStepIdx].Note;
             _stepNoteForce.Arm();
-            AddToast($"Step {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}: {_activeChecklist.Steps[_activeStepIdx].Title}", OverlayColors.Accent);
+            AddToast(OverlayClientLang.T($"Step {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}: {_activeChecklist.Steps[_activeStepIdx].Title}", $"步骤 {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}：{_activeChecklist.Steps[_activeStepIdx].Title}"), OverlayColors.Accent);
         }
         else if (vk == _hkNextStep)
         {
             _activeStepIdx = (_activeStepIdx + 1) % _activeChecklist.Steps.Count;
             _stepNoteInput = _activeChecklist.Steps[_activeStepIdx].Note;
             _stepNoteForce.Arm();
-            AddToast($"Step {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}: {_activeChecklist.Steps[_activeStepIdx].Title}", OverlayColors.Accent);
+            AddToast(OverlayClientLang.T($"Step {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}: {_activeChecklist.Steps[_activeStepIdx].Title}", $"步骤 {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}：{_activeChecklist.Steps[_activeStepIdx].Title}"), OverlayColors.Accent);
         }
         else if (vk == _hkMarkPass)
         {
@@ -720,7 +722,7 @@ public sealed partial class OverlayClientMod
         if (vk == 0x1B) // VK_ESCAPE cancels capture
         {
             _capturingHotkeySlot = 0;
-            AddToast("Hotkey capture canceled", OverlayColors.Muted);
+            AddToast(OverlayClientLang.T("Hotkey capture canceled", "已取消快捷键捕获"), OverlayColors.Muted);
             return;
         }
         bool isBareMod = vk is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or >= 0xA0 and <= 0xA5;
@@ -736,7 +738,7 @@ public sealed partial class OverlayClientMod
         }
         _capturingHotkeySlot = 0;
         SaveClientSettings();
-        AddToast($"Bound hotkey to {VkLabel(vk)}", OverlayColors.Ok);
+        AddToast(OverlayClientLang.T($"Bound hotkey to {VkLabel(vk)}", $"已绑定热键到 {VkLabel(vk)}"), OverlayColors.Ok);
     }
 
     void MarkCurrentStep(string status)
@@ -786,7 +788,7 @@ public sealed partial class OverlayClientMod
     void DrawChecklistPage(IOverlayDraw ui)
     {
         ui.SetNextItemWidth(260f * ui.Scale);
-        if (ui.Combo("Checklist", ref _selectedChecklistIdx, _checklistNames))
+        if (ui.Combo(OverlayClientLang.T("Checklist", "检查清单"), ref _selectedChecklistIdx, _checklistNames))
         {
             _activeChecklist = _checklists[_selectedChecklistIdx];
             _activeStepIdx = 0;
@@ -797,52 +799,52 @@ public sealed partial class OverlayClientMod
         if (ui.SmallButton("Reload checklists/*.json") && _ctx is not null)
             LoadChecklists(_ctx.ModDirectory);
         ui.SameLine();
-        if (ui.Checkbox("HUD strip when hidden", ref _showHudStripWhenHidden))
+        if (ui.Checkbox(OverlayClientLang.T("HUD strip when hidden", "隐藏时显示 HUD 条"), ref _showHudStripWhenHidden))
             SaveClientSettings();
 
         // Pass-through hotkey bindings
-        ui.TextDisabled("Pass-through hotkeys (work while overlay is hidden):");
-        DrawHotkeyButton(ui, "Prev", 1, _hkPrevStep); ui.SameLine();
-        DrawHotkeyButton(ui, "Next", 2, _hkNextStep); ui.SameLine();
-        DrawHotkeyButton(ui, "Pass", 3, _hkMarkPass); ui.SameLine();
-        DrawHotkeyButton(ui, "Fail", 4, _hkMarkFail);
+        ui.TextDisabled(OverlayClientLang.T("Pass-through hotkeys (work while overlay is hidden):", "穿透热键（覆盖层隐藏时仍有效）："));
+        DrawHotkeyButton(ui, OverlayClientLang.T("Prev", "上一步"), 1, _hkPrevStep); ui.SameLine();
+        DrawHotkeyButton(ui, OverlayClientLang.T("Next", "下一步"), 2, _hkNextStep); ui.SameLine();
+        DrawHotkeyButton(ui, OverlayClientLang.T("Pass", "通过"), 3, _hkMarkPass); ui.SameLine();
+        DrawHotkeyButton(ui, OverlayClientLang.T("Fail", "失败"), 4, _hkMarkFail);
         if (_capturingHotkeySlot != 0)
         {
             ui.SameLine();
-            ui.TextColored(OverlayColors.Warn, "Press any key (Esc cancels)...");
+            ui.TextColored(OverlayColors.Warn, OverlayClientLang.T("Press any key (Esc cancels)...", "请按任意键（Esc 取消）…"));
         }
 
         ui.Separator();
         if (_activeChecklist is null || _activeChecklist.Steps.Count == 0)
         {
-            ui.TextDisabled("No checklist steps.");
+            ui.TextDisabled(OverlayClientLang.T("No checklist steps.", "没有检查步骤。"));
             return;
         }
 
         _activeStepIdx = Math.Clamp(_activeStepIdx, 0, _activeChecklist.Steps.Count - 1);
         ChecklistStep cur = _activeChecklist.Steps[_activeStepIdx];
         int done = _activeChecklist.Steps.Count(static s => s.Status != "pending");
-        ui.ProgressBar((float)done / _activeChecklist.Steps.Count, -1f, 0f, $"{done} / {_activeChecklist.Steps.Count} completed");
+        ui.ProgressBar((float)done / _activeChecklist.Steps.Count, -1f, 0f, OverlayClientLang.T($"{done} / {_activeChecklist.Steps.Count} completed", $"{done} / {_activeChecklist.Steps.Count} 已完成"));
 
-        ui.SeparatorText($"Active Step {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}: {cur.Title}");
+        ui.SeparatorText(OverlayClientLang.T($"Active Step {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}: {cur.Title}", $"当前步骤 {_activeStepIdx + 1}/{_activeChecklist.Steps.Count}：{cur.Title}"));
         if (!string.IsNullOrEmpty(cur.Hint)) ui.TextWrapped(cur.Hint, OverlayColors.Muted);
         ui.SetNextItemWidth(-1f);
-        ui.InputText("##step_note", ref _stepNoteInput, hint: "Optional marker note...", maxLength: 200, forceSetBuffer: _stepNoteForce.Take(ui.State.RenderedFrames));
+        ui.InputText("##step_note", ref _stepNoteInput, hint: OverlayClientLang.T("Optional marker note...", "可选的标记备注…"), maxLength: 200, forceSetBuffer: _stepNoteForce.Take(ui.State.RenderedFrames));
 
-        if (ui.Button($"Pass ({VkLabel(_hkMarkPass)})")) MarkCurrentStep("pass");
+        if (ui.Button(OverlayClientLang.T($"Pass ({VkLabel(_hkMarkPass)})", $"通过 ({VkLabel(_hkMarkPass)})"))) MarkCurrentStep("pass");
         ui.SameLine();
-        if (ui.Button($"Fail ({VkLabel(_hkMarkFail)})")) MarkCurrentStep("fail");
+        if (ui.Button(OverlayClientLang.T($"Fail ({VkLabel(_hkMarkFail)})", $"失败 ({VkLabel(_hkMarkFail)})"))) MarkCurrentStep("fail");
         ui.SameLine();
-        if (ui.Button("Skip")) MarkCurrentStep("skip");
+        if (ui.Button(OverlayClientLang.T("Skip", "跳过"))) MarkCurrentStep("skip");
         ui.SameLine();
-        if (ui.Button($"Prev ({VkLabel(_hkPrevStep)})"))
+        if (ui.Button(OverlayClientLang.T($"Prev ({VkLabel(_hkPrevStep)})", $"上一步 ({VkLabel(_hkPrevStep)})")))
         {
             _activeStepIdx = (_activeStepIdx - 1 + _activeChecklist.Steps.Count) % _activeChecklist.Steps.Count;
             _stepNoteInput = _activeChecklist.Steps[_activeStepIdx].Note;
             _stepNoteForce.Arm();
         }
         ui.SameLine();
-        if (ui.Button($"Next ({VkLabel(_hkNextStep)})"))
+        if (ui.Button(OverlayClientLang.T($"Next ({VkLabel(_hkNextStep)})", $"下一步 ({VkLabel(_hkNextStep)})")))
         {
             _activeStepIdx = (_activeStepIdx + 1) % _activeChecklist.Steps.Count;
             _stepNoteInput = _activeChecklist.Steps[_activeStepIdx].Note;
@@ -854,7 +856,7 @@ public sealed partial class OverlayClientMod
         for (int i = 0; i < _activeChecklist.Steps.Count; i++)
         {
             ChecklistStep s = _activeChecklist.Steps[i];
-            string tag = s.Status switch { "pass" => "[PASS]", "fail" => "[FAIL]", "skip" => "[SKIP]", _ => "[    ]" };
+            string tag = s.Status switch { "pass" => OverlayClientLang.T("[PASS]", "[通过]"), "fail" => OverlayClientLang.T("[FAIL]", "[失败]"), "skip" => OverlayClientLang.T("[SKIP]", "[跳过]"), _ => "[    ]" };
             if (ui.Selectable($"{i + 1}. {tag} {s.Title}{(s.Note.Length > 0 ? $" - {s.Note}" : "")}##cs_{i}", i == _activeStepIdx))
             {
                 _activeStepIdx = i;
@@ -888,7 +890,7 @@ public sealed partial class OverlayClientMod
             _hudCachedFail = _hkMarkFail;
             _hudCachedPrev = _hkPrevStep;
             _hudCachedNext = _hkNextStep;
-            _hudHintLine = $"{VkLabel(_hkMarkPass)}=Pass  {VkLabel(_hkMarkFail)}=Fail  {VkLabel(_hkPrevStep)}/{VkLabel(_hkNextStep)}=Step  Ins=Overlay";
+            _hudHintLine = OverlayClientLang.T($"{VkLabel(_hkMarkPass)}=Pass  {VkLabel(_hkMarkFail)}=Fail  {VkLabel(_hkPrevStep)}/{VkLabel(_hkNextStep)}=Step  Ins=Overlay", $"{VkLabel(_hkMarkPass)}=通过  {VkLabel(_hkMarkFail)}=失败  {VkLabel(_hkPrevStep)}/{VkLabel(_hkNextStep)}=步骤  Ins=覆盖层");
         }
         float scale = Math.Max(0.5f, ui.Scale);
         float w = st.DisplayWidth > 0 ? st.DisplayWidth : 1600f;

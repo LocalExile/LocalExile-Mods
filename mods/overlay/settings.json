@@ -53,6 +53,17 @@
       "label": "Allowed accounts (optional CSV)",
       "description": "Comma-separated account names allowed to use privileged overlay controls and cross-player snapshots (overlay UI filter only; does not restrict server chat). Leave blank to allow every account on a solo local server.",
       "applies": "now"
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of /overlay chat replies and server notices (English by default).",
+      "applies": "restart"
     }
   }
 }
