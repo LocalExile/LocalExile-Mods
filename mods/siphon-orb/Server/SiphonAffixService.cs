@@ -848,9 +848,9 @@ internal sealed class SiphonAffixService
         if (stored.IsSuffix) suffixesAfter++;
 
         if (prefixesAfter > targetView.MaxPrefixes)
-            return (false, $"Cannot replace a Suffix with a Prefix when Prefixes are already full ({targetView.MaxPrefixes}/{targetView.MaxPrefixes}).");
+            return (false, SiphonLang.T($"Cannot replace a Suffix with a Prefix when Prefixes are already full ({targetView.MaxPrefixes}/{targetView.MaxPrefixes}).", $"前缀已满（{targetView.MaxPrefixes}/{targetView.MaxPrefixes}）时，不能用后缀替换前缀。"));
         if (suffixesAfter > targetView.MaxSuffixes)
-            return (false, $"Cannot replace a Prefix with a Suffix when Suffixes are already full ({targetView.MaxSuffixes}/{targetView.MaxSuffixes}).");
+            return (false, SiphonLang.T($"Cannot replace a Prefix with a Suffix when Suffixes are already full ({targetView.MaxSuffixes}/{targetView.MaxSuffixes}).", $"后缀已满（{targetView.MaxSuffixes}/{targetView.MaxSuffixes}）时，不能用前缀替换后缀。"));
 
         return (true, null);
     }
