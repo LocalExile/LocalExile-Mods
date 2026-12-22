@@ -1,4 +1,4 @@
-using LocalExile.Client.Sdk;
+﻿using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
 namespace LocalExile.Mods.SkipCampaign.Client;
@@ -34,6 +34,8 @@ internal static class SkipCampaignClientLang
         || string.Equals(lang, "zh-CN", StringComparison.OrdinalIgnoreCase)
         || string.Equals(lang, "zh-SG", StringComparison.OrdinalIgnoreCase)
         || (lang?.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) ?? false);
+
+    internal static bool Decided => _decided;
 
     internal static bool IsZh()
     {

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -130,16 +130,7 @@ public sealed class SkipCampaignClientMod : IClientMod
                 priority: 50));
         }
 
-        _leagueModeReg = game.Screens.RegisterLeagueCardMode(
-            new LeagueModeCheckboxOptions(
-                Id: SkipCampaignProtocol.OptionKey,
-                Caption: SkipCampaignClientLang.T(SkipCampaignProtocol.CheckboxCaption, "跳过剧情"),
-                DefaultChecked: false,
-                Order: 10,
-                Tooltip: FormatStaticTooltipSummary(),
-                NaturalWidth: 230f),
-            OnLeagueCardModeChanged);
-        context.TrackDisposable(_leagueModeReg);
+        EnsureLeagueModeRegistration();
 
         _barAttachment = game.Screens.RegisterSlot(
             ScreenSlot.CreateCharacterBar,
@@ -344,12 +335,28 @@ public sealed class SkipCampaignClientMod : IClientMod
         }
     }
 
+    private void EnsureLeagueModeRegistration()
+    {
+        if (_leagueModeReg is not null || _unloading || _context is not { } ctx || !SkipCampaignClientLang.Decided) return;
+        _leagueModeReg = ctx.Game.Screens.RegisterLeagueCardMode(
+            new LeagueModeCheckboxOptions(
+                Id: SkipCampaignProtocol.OptionKey,
+                Caption: SkipCampaignClientLang.T(SkipCampaignProtocol.CheckboxCaption, "跳过剧情"),
+                DefaultChecked: false,
+                Order: 10,
+                Tooltip: FormatStaticTooltipSummary(),
+                NaturalWidth: 230f),
+            OnLeagueCardModeChanged);
+    }
+
     private void OnFrame(float dt)
     {
         if (_unloading || _context is null)
         {
             return;
         }
+
+        EnsureLeagueModeRegistration();
 
         if (_context.Game.Screens.CurrentPreGameScreen != PreGameScreen.CreateCharacter)
         {
