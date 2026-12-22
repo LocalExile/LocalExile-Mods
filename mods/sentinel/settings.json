@@ -33,6 +33,22 @@
       "format": "multiplier",
       "label": "Reward Chance",
       "description": "Scales the chance of each Sentinel reward modifier (currency, uniques, maps, and others) to drop an extra reward from an empowered enemy."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of Sentinel Assembly chat replies (English by default)."
     }
   }
 }

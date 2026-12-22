@@ -16,7 +16,8 @@ internal static partial class SentinelModText
 
     internal static void Clear() => (sentinel, other) = (null, null);
 
-    static StatDescriptions Sentinel => sentinel ??= StatDescriptions.Parse(SentinelStatTexts318.Text.Split('\n').Select(l => l.TrimEnd('\r')));
+    // 英文默认用 3.18.0 官方英文原文；服务端 language=zh 时用本模组自译的中文对照表（结构与英文表逐行一致）。
+    static StatDescriptions Sentinel => sentinel ??= StatDescriptions.Parse((SentinelLang.Zh ? SentinelStatTexts318Zh.Text : SentinelStatTexts318.Text).Split('\n').Select(l => l.TrimEnd('\r')));
 
     static StatDescriptions Other => other ??= StatDescriptions.Load();
 

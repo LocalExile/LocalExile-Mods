@@ -17,6 +17,10 @@ internal static class SentinelUniques
     /// <summary>Ours: GGG did not publish how often a Sentinel reward is a unique one.</summary>
     internal const double RewardChance = 0.03;
 
+    // 传奇风味文本：英文默认取 17 个 3.18.0 传奇哨兵的官方原文，中文模式显示本模组自译。
+    // 注：FlavourText 目前只是 UniqueCatalog.Definition 的元数据，核心暂无读取点；见文档说明。
+    static string Flavor(string en, string zh) => SentinelLang.T(en, zh);
+
     /// <summary>A Cosmic Apex Sentinel's reward: one of these, rolled when it drops.</summary>
     static readonly string[] TagDrops =
     [
@@ -52,52 +56,52 @@ internal static class SentinelUniques
     internal static readonly Entry[] All =
     [
         Unique("Escalation", "Metadata/Items/Sentinel/SentinelA4", 38, "UniqueSentinel7_",
-            "A life without risk is no life at all.",
+            Flavor("A life without risk is no life at all.", "毫无风险的人生，根本算不上人生。"),
             "SentinelDroneAdditionalTagsUnique2", "SentinelDroneEmpowermentPerMonsterTaggedUnique1",
             "SentinelDroneRewardChancePerMonsterTaggedUnique1"),
         Unique("The Hollow-Eyed Skull", "Metadata/Items/Sentinel/SentinelA5", 58, "UniqueSentinel1",
-            "Destruction incarnate leaves a bitter aftertaste\nas one soul is imbued with remnants of another,\nand the earth is salted by rivers of blood.",
+            Flavor("Destruction incarnate leaves a bitter aftertaste\nas one soul is imbued with remnants of another,\nand the earth is salted by rivers of blood.", "毁灭的化身总会留下苦涩的余韵，\n当一个灵魂被注入另一个灵魂的残迹，\n大地便被条条血河浸染。"),
             "SentinelDroneAdditionalTagsUnique3", "SentinelDroneGrantModsToKillerUnique1"),
         Unique("The Megalomaniac", "Metadata/Items/Sentinel/SentinelA2", 5, "UniqueSentinel4",
-            "In the wake of tyranny,\nThe battlefields have been left barren.",
+            Flavor("In the wake of tyranny,\nThe battlefields have been left barren.", "暴政过后，\n战场只余一片荒芜。"),
             "SentinelDroneIncreasedDurationUnique1", "SentinelDroneAdditionalTagsUnique1", "SentinelDroneNoDropsUnique1",
             "SentinelDroneCannotAddRewardsUnique1", "SentinelDroneExperienceIncreaseUnique1"),
         Unique("The Infested", "Metadata/Items/Sentinel/SentinelA6", 67, "UniqueSentinel11",
-            "Mechanisms gone awry, circuitry in flux.\nThis experiment became something truly perverse.",
+            Flavor("Mechanisms gone awry, circuitry in flux.\nThis experiment became something truly perverse.", "机械失控，回路紊乱。\n这项实验最终化作了真正扭曲的造物。"),
             "SentinelDroneSpawnWormsUnique1"),
         Unique("The Benefactor", "Metadata/Items/Sentinel/SentinelA3", 59, "UniqueSentinel9",
-            "Otherworldly incantations echo across the battlefield,\nAnd the warrior readies his blade.",
+            Flavor("Otherworldly incantations echo across the battlefield,\nAnd the warrior readies his blade.", "异界的咒语在战场上空回荡，\n战士握紧了手中的利刃。"),
             "SentinelDroneCannotTagEnemiesUnique1") is var benefactor
             ? benefactor with { Definition = benefactor.Definition with { RollGroups = [new(5, Auras)] } }
             : benefactor,
         Unique("The Arbiter", "Metadata/Items/Sentinel/SentinelB3", 54, "UniqueSentinel8",
-            "On judgement day, only those who are worthy will survive.",
+            Flavor("On judgement day, only those who are worthy will survive.", "审判之日，唯有配得上活下去的人才能幸存。"),
             "SentinelDroneEmpowermentUnique1", "SentinelDroneLocalChargeUnique1", "SentinelDroneIncreasedTagsUnique1",
             "SentinelDroneRewardChanceUnique1"),
         Unique("The Basilisk", "Metadata/Items/Sentinel/SentinelB4", 80, "UniqueSentinel2",
-            "Alone among the powers of artifice, there is one against\nwhich the horrors of Wraeclast have never adapted.",
+            Flavor("Alone among the powers of artifice, there is one against\nwhich the horrors of Wraeclast have never adapted.", "在一切机巧造物之中，唯有这一种力量，\n是瓦尔克拉斯的种种恐怖从未能适应过的。"),
             "SentinelDronePetrifyTaggedMonstersUnique1"),
         Unique("The Torturer", "Metadata/Items/Sentinel/SentinelB5", 68, "UniqueSentinel12",
-            "Torture something enough, and you just might force a reaction.",
+            Flavor("Torture something enough, and you just might force a reaction.", "只要折磨得够久，总能逼出一点反应。"),
             "SentinelDroneLocalChargeUnique2", "SentinelDroneUpgradeToRareChanceUnique1"),
         Unique("The Ancient Angler", "Metadata/Items/Sentinel/SentinelC4", 58, "UniqueSentinel6",
-            "Under clouds of black beset by crimson lightning, we sailed stormy seas of poison and disease. Only one light shone in that darkness; only one Flame to keep hope alive.",
+            Flavor("Under clouds of black beset by crimson lightning, we sailed stormy seas of poison and disease. Only one light shone in that darkness; only one Flame to keep hope alive.", "在赤红闪电撕裂的乌云之下，我们航行于充满毒与病的风暴之海。那片黑暗中唯有一道光亮，唯有一簇火焰，让希望得以延续。"),
             "SentinelDroneCleanseFishUnique1", "SentinelDronePurifyWaterUnique1"),
         Boss("The Angel of Vengeance", 1, "UniqueSentinel3_",
-            "She stands grim, wreathed in flame, awaiting the crusader's call."),
+            Flavor("She stands grim, wreathed in flame, awaiting the crusader's call.", "她神色冷峻，周身缠绕烈焰，静候着十字军的召唤。")),
         Boss("The Narcissist", 2, "UniqueSentinel3b",
-            "Knowing the human body to harbour infinite potential,\nshe endowed her subjects with the most potent forces at her disposal,\nstriving invariably for improvement."),
+            Flavor("Knowing the human body to harbour infinite potential,\nshe endowed her subjects with the most potent forces at her disposal,\nstriving invariably for improvement.", "深知人体蕴藏无限潜能，\n她将手中最强的力量赋予自己的子民，\n一心只求更臻完善。")),
         Boss("The Epiphany", 3, "UniqueSentinel3c",
-            "Some artists wait a lifetime for inspiration. He waited for five."),
+            Flavor("Some artists wait a lifetime for inspiration. He waited for five.", "有些艺术家为灵感苦等一生。而他，等了五次。")),
         Boss("The Depraved", 4, "UniqueSentinel3d",
-            "Even after she harvested their tongues, they were still able to scream."),
+            Flavor("Even after she harvested their tongues, they were still able to scream.", "即使她割下了他们的舌头，他们依然能够发出惨叫。")),
         Boss("The Twisted Trinity", 5, "UniqueSentinel3e",
-            "This grotesque conglomerate is truly an abomination to behold.\nYou feel a strange sense of déjà vu when you gaze upon its hideous visage..."),
+            Flavor("This grotesque conglomerate is truly an abomination to behold.\nYou feel a strange sense of déjà vu when you gaze upon its hideous visage...", "这畸形的聚合体，看上去实在令人作呕。\n当你凝视它那丑陋的面容时，竟会生出一种莫名的既视感……")),
         Boss("The Raging Inferno", 6, "UniqueSentinel3f",
-            "A fiery horror from a distant plane of existence,\nit feasts upon the charred corpses subsumed by lava pits.\nDon't fall in..."),
-        Boss("The Unbridled Tempest", 7, "UniqueSentinel3g", "Lightning always strikes twice."),
+            Flavor("A fiery horror from a distant plane of existence,\nit feasts upon the charred corpses subsumed by lava pits.\nDon't fall in...", "来自遥远位面的烈火恐魔，\n以熔岩坑中吞噬的焦尸为食。\n千万别掉下去……")),
+        Boss("The Unbridled Tempest", 7, "UniqueSentinel3g", Flavor("Lightning always strikes twice.", "闪电总会劈下两次。")),
         Boss("Insomnia", 8, "UniqueSentinel3h_",
-            "He feeds on the nightmares of the Atlas' denizens.\nIf you fall asleep in the Atlas, he'll be waiting..."),
+            Flavor("He feeds on the nightmares of the Atlas' denizens.\nIf you fall asleep in the Atlas, he'll be waiting...", "他以异界图鉴居民们的噩梦为食。\n若你在异界图鉴中睡去，他会在那里等着你……")),
     ];
 
     /// <summary>Adds the uniques to the catalogue until the mod unloads, out of the general drop pool.</summary>

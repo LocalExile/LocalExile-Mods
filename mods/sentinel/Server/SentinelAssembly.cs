@@ -120,17 +120,17 @@ internal static class SentinelAssembly
                 if (args.Length > 0 && args[0].Equals("cancel", StringComparison.OrdinalIgnoreCase))
                 {
                     if (Sessions.TryGetValue(player, out var open)) await Cancel(player, open.Token);
-                    else await Tell(player, "Sentinel Assembly: nothing to cancel.");
+                    else await Tell(player, SentinelLang.T("Sentinel Assembly: nothing to cancel.", "哨兵合成：没有可取消的操作。"));
                     return;
                 }
                 if (args.Length < 2 || !int.TryParse(args[0], out int a) || !int.TryParse(args[1], out int b))
                 {
-                    await Tell(player, "Sentinel Assembly: right-click a Power Core or a Recombinator, then /assemble <a> <b> with two numbers from its list.");
+                    await Tell(player, SentinelLang.T("Sentinel Assembly: right-click a Power Core or a Recombinator, then /assemble <a> <b> with two numbers from its list.", "哨兵合成：右键点击一颗能量核心或重组装置，然后输入 /assemble <a> <b>，参数为列表中的两个编号。"));
                     return;
                 }
                 if (!Sessions.TryGetValue(player, out var session))
                 {
-                    await Tell(player, "Sentinel Assembly: right-click a Power Core or a Recombinator first.");
+                    await Tell(player, SentinelLang.T("Sentinel Assembly: right-click a Power Core or a Recombinator first.", "哨兵合成：请先右键点击一颗能量核心或重组装置。"));
                     return;
                 }
                 await Assemble(player, session.Token, a, b);
@@ -162,7 +162,7 @@ internal static class SentinelAssembly
         if (Sessions.TryGetValue(player, out var open) && open.CoreId == core.Id && Environment.TickCount64 - open.Opened < 1500) return true;
         if (row != PlayerInventories.MainInventory)
         {
-            await Refuse(player, core, row, $"{type.Name}: use it from your inventory.");
+            await Refuse(player, core, row, SentinelLang.T($"{type.Name}: use it from your inventory.", $"{type.Name}：请从背包中使用它。"));
             return true;
         }
 
@@ -185,13 +185,13 @@ internal static class SentinelAssembly
             bool sent = await SentinelBridge.Send(player, nameof(SentinelAssemblyOpen), w =>
             {
                 w.WriteString("sessionToken", session.Token);
-                // 3.18's own window over a Power Core was "Sentinel Assembly"; a Recombinator's keeps its name.
-                w.WriteString("title", ForSentinels(kind) ? "Sentinel Assembly" : type.Name);
+                // 3.18's own window over a Power Core was SentinelLang.T("Sentinel Assembly", "哨兵合成"); a Recombinator's keeps its name.
+                w.WriteString("title", ForSentinels(kind) ? SentinelLang.T("Sentinel Assembly", "哨兵合成") : type.Name);
                 w.WriteString("description", description);
                 // The item's own directions ("Right click this item...") are done once the window is open.
                 w.WriteString("prompt", ForSentinels(kind)
-                    ? $"Choose two Sentinels of the same kind to combine with the {type.Name}."
-                    : $"Choose two items of the same kind to combine with the {type.Name}.");
+                    ? SentinelLang.T($"Choose two Sentinels of the same kind to combine with the {type.Name}.", $"请选择两枚同类型的哨兵，与 {type.Name} 合成。")
+                    : SentinelLang.T($"Choose two items of the same kind to combine with the {type.Name}.", $"请选择两件同类型的物品，与 {type.Name} 合成。"));
                 w.WriteStartArray("candidates");
                 foreach (var c in candidates)
                 {
@@ -224,15 +224,15 @@ internal static class SentinelAssembly
         foreach (var c in candidates)
             await Tell(player, $"  {c.Index}. {NameOf(player, c.Item)} ({catalog.ByHash(c.Item.TypeHash)?.Name}, {Detail(catalog, c.Item)})"
                 + (SentinelModText.Lines(c.Item, catalog.Mods) is { Count: > 0 } lines ? ": " + string.Join("; ", lines) : ""));
-        await Tell(player, "Type /assemble <a> <b> with two numbers of the same kind, or /assemble cancel.");
+        await Tell(player, SentinelLang.T("Type /assemble <a> <b> with two numbers of the same kind, or /assemble cancel.", "输入 /assemble <a> <b>，参数为两个同类型的编号，或输入 /assemble cancel 取消。"));
     }
 
     static string Needs(Kind kind) => kind switch
     {
-        Kind.Armour => "needs two identified, non-unique armour items of the same class in your inventory.",
-        Kind.Weapon => "needs two identified, non-unique weapons (or quivers) of the same class in your inventory.",
-        Kind.Jewellery => "needs two identified, non-unique jewellery items of the same class in your inventory.",
-        _ => "needs two identified, non-unique Sentinels of the same type in your inventory.",
+        Kind.Armour => SentinelLang.T("needs two identified, non-unique armour items of the same class in your inventory.", "需要背包中有两件已鉴定、非传奇、同类别的护甲物品。"),
+        Kind.Weapon => SentinelLang.T("needs two identified, non-unique weapons (or quivers) of the same class in your inventory.", "需要背包中有两件已鉴定、非传奇、同类别的武器（或箭袋）。"),
+        Kind.Jewellery => SentinelLang.T("needs two identified, non-unique jewellery items of the same class in your inventory.", "需要背包中有两件已鉴定、非传奇、同类别的珠宝首饰。"),
+        _ => SentinelLang.T("needs two identified, non-unique Sentinels of the same type in your inventory.", "需要背包中有两枚已鉴定、非传奇、同类型的哨兵。"),
     };
 
     static async Task Refuse(Player player, InventoryItem core, byte row, string text)
@@ -253,10 +253,10 @@ internal static class SentinelAssembly
 
     static string Detail(ItemCatalog catalog, Item item)
     {
-        string level = string.Create(CultureInfo.InvariantCulture, $"Item Level {item.ItemLevel}");
+        string level = SentinelLang.T($"Item Level {item.ItemLevel}", $"物品等级 {item.ItemLevel}");
         if (SentinelItems.DroneOf(catalog, item) is not { } drone) return level;
         int max = SentinelItems.MaxCharges(item, catalog.Mods, drone);
-        return string.Create(CultureInfo.InvariantCulture, $"{level}, Charges {SentinelItems.ChargesLeft(item, catalog.Mods, drone)}/{max}");
+        return SentinelLang.T($"{level}, Charges {SentinelItems.ChargesLeft(item, catalog.Mods, drone)}/{max}", $"{level}，充能 {SentinelItems.ChargesLeft(item, catalog.Mods, drone)}/{max}");
     }
 
     /// <summary>The name the client shows: magic affix names around the base, a rare item's two name words.</summary>
@@ -305,7 +305,7 @@ internal static class SentinelAssembly
     {
         var catalog = ItemsFor(player);
         var item = slot.Item;
-        if (catalog.ByHash(item.TypeHash) is not { } type) return "unknown item";
+        if (catalog.ByHash(item.TypeHash) is not { } type) return SentinelLang.T("unknown item", "未知物品");
         bool fits = kind switch
         {
             Kind.Armour => ArmourClasses.Contains(type.Class),
@@ -313,7 +313,7 @@ internal static class SentinelAssembly
             Kind.Jewellery => JewelleryClasses.Contains(type.Class),
             _ => SentinelItems.DroneOf(catalog, item) is not null,
         };
-        if (!fits) return "not the right kind of item";
+        if (!fits) return SentinelLang.T("not the right kind of item", "物品类型不符");
         if (!item.Identified) return "unidentified";
         if (item.Rarity == ItemRarity.Unique) return "unique";
         // 3.18 Recombinators took corrupted and mirrored items (barred in 3.19 and 3.26); Sentinels are never either.
@@ -321,8 +321,8 @@ internal static class SentinelAssembly
         if (ForSentinels(kind) && item.Mirrored) return "mirrored";
         if (item.MercenaryLocked || item.Reservation is not null) return "reserved";
         if (item.Stolen) return "contraband";
-        if (ItemsOf(player).IsOffered(slot.Id)) return "offered in a trade";
-        if (item.Sockets.Any(s => s.Gem is not null)) return "has socketed gems";
+        if (ItemsOf(player).IsOffered(slot.Id)) return SentinelLang.T("offered in a trade", "正在交易中");
+        if (item.Sockets.Any(s => s.Gem is not null)) return SentinelLang.T("has socketed gems", "已镶嵌宝石");
         if (item.Mods.Any(m => m.Section == ModSection.Explicit && catalog.Mods.ByHash(m.Hash) is { } d
             && d.Stats.Any(s => s.Id == Stat.VeiledModType))) return "veiled";
         return null;
@@ -345,7 +345,7 @@ internal static class SentinelAssembly
             // wait on "Assembling..." for good.
             if (Sessions.TryGetValue(player, out var session) && session.Token == token)
                 await Assemble(player, token, Number(body, "first"), Number(body, "second"));
-            else await SendResult(player, token, false, "Sentinel Assembly: this window has expired; use the core again. Nothing was spent.", close: true);
+            else await SendResult(player, token, false, SentinelLang.T("Sentinel Assembly: this window has expired; use the core again. Nothing was spent.", "哨兵合成：此窗口已过期，请重新使用能量核心。没有任何消耗。"), close: true);
         }
         else if (type == nameof(SentinelAssemblyCancel)) await Cancel(player, token);
         else if (type == nameof(SentinelAssemblyUnavailable))
@@ -377,7 +377,7 @@ internal static class SentinelAssembly
     {
         if (!Sessions.TryGetValue(player, out var session) || session.Token != token) return;
         Sessions.Remove(player);
-        if (!session.Window) await Tell(player, "Sentinel Assembly: cancelled. Nothing was spent.");
+        if (!session.Window) await Tell(player, SentinelLang.T("Sentinel Assembly: cancelled. Nothing was spent.", "哨兵合成：已取消。没有任何消耗。"));
     }
 
     static Task<bool> SendResult(Player player, string token, bool success, string text, bool close, bool whileLeaving = false) =>
@@ -409,7 +409,7 @@ internal static class SentinelAssembly
         if (!Sessions.TryGetValue(player, out var current) || current != session) return;
         if (!CanAct(player))
         {
-            await Answer(player, session, false, "Sentinel Assembly: not while dead or leaving the area.", close: false);
+            await Answer(player, session, false, SentinelLang.T("Sentinel Assembly: not while dead or leaving the area.", "哨兵合成：死亡或离开区域时无法使用。"), close: false);
             return;
         }
         var catalog = ItemsFor(player);
@@ -419,13 +419,13 @@ internal static class SentinelAssembly
         var b = session.Candidates.FirstOrDefault(c => c.Index == second);
         if (a is null || b is null || a == b)
         {
-            await Answer(player, session, false, "Sentinel Assembly: choose two different items from the list.", close: false);
+            await Answer(player, session, false, SentinelLang.T("Sentinel Assembly: choose two different items from the list.", "哨兵合成：请从列表中选择两件不同的物品。"), close: false);
             return;
         }
         if (a.Group != b.Group)
         {
             await Answer(player, session, false, ForSentinels(session.Kind)
-                ? "Sentinel Assembly: both Sentinels must be of the same type." : "Recombinator: both items must be of the same item class.", close: false);
+                ? SentinelLang.T("Sentinel Assembly: both Sentinels must be of the same type.", "哨兵合成：两枚哨兵必须是同一类型。") : SentinelLang.T("Recombinator: both items must be of the same item class.", "重组装置：两件物品必须是同一物品类别。"), close: false);
             return;
         }
         var now = items.Items(main);
@@ -435,7 +435,7 @@ internal static class SentinelAssembly
         if (core is null || core.Item.TypeHash != session.CoreHash || core.Item.StackSize < 1 || core.Item.Stolen)
         {
             Sessions.Remove(player);
-            await Answer(player, session, false, "Sentinel Assembly: the core is no longer in your inventory. Nothing was spent.", close: true);
+            await Answer(player, session, false, SentinelLang.T("Sentinel Assembly: the core is no longer in your inventory. Nothing was spent.", "哨兵合成：能量核心已不在你的背包中。没有任何消耗。"), close: true);
             return;
         }
         if (slotA is null || slotB is null || !ReferenceEquals(slotA.Item, a.Item) || !ReferenceEquals(slotB.Item, b.Item)

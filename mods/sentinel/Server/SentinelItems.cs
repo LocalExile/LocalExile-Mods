@@ -322,12 +322,12 @@ internal static class SentinelItems
     internal static string? Refusal(Player player, byte row, Item item)
     {
         if (row != DroneRow) return null;
-        if (DroneOf(ItemsFor(player), item) is null) return "Only Sentinels go in the Sentinel slots.";
-        if (!item.Identified) return "Identify the Sentinel first.";
+        if (DroneOf(ItemsFor(player), item) is null) return SentinelLang.T("Only Sentinels go in the Sentinel slots.", "只有哨兵可以放入哨兵槽位。");
+        if (!item.Identified) return SentinelLang.T("Identify the Sentinel first.", "请先鉴定该哨兵。");
         return SentinelDeploy.Locked(player) ? Locked : null;
     }
 
-    const string Locked = "Sentinel Configuration locked in until next area.";
+    static readonly string Locked = SentinelLang.T("Sentinel Configuration locked in until next area.", "哨兵配置已锁定，进入下一个区域后解锁。");
 
     /// <summary><see cref="GameEvents.CurrencyRefusal"/>: "Sentinels drop as unidentified and are Unmodifiable"
     /// (poewiki.net/wiki/Sentinel), which the 3.29 bases no longer flag: only identifying them takes currency (Power
@@ -336,7 +336,7 @@ internal static class SentinelItems
     {
         var catalog = ItemsFor(player);
         if (DroneOf(catalog, target) is null) return null;
-        return catalog.ByHash(currency)?.Id == "Metadata/Items/Currency/CurrencyIdentification" ? null : "Sentinels are Unmodifiable.";
+        return catalog.ByHash(currency)?.Id == "Metadata/Items/Currency/CurrencyIdentification" ? null : SentinelLang.T("Sentinels are Unmodifiable.", "哨兵无法被修改。");
     }
 
     /// <summary><see cref="GameEvents.InventoryPick"/>: once a Sentinel has deployed in the area, the equipped ones stay
@@ -348,9 +348,9 @@ internal static class SentinelItems
     internal static string? PlacementRefusal(InventoryPlacement placement)
     {
         if (placement.Row != DroneRow) return null;
-        if (DroneOf(ItemsFor(placement.Player), placement.Item) is not { } drone) return "Only Sentinels go in the Sentinel slots.";
-        if (!placement.Item.Identified) return "Identify the Sentinel first.";
-        return placement.X == drone.Type * 2 && placement.Y == 0 ? null : "That Sentinel goes in its own slot.";
+        if (DroneOf(ItemsFor(placement.Player), placement.Item) is not { } drone) return SentinelLang.T("Only Sentinels go in the Sentinel slots.", "只有哨兵可以放入哨兵槽位。");
+        if (!placement.Item.Identified) return SentinelLang.T("Identify the Sentinel first.", "请先鉴定该哨兵。");
+        return placement.X == drone.Type * 2 && placement.Y == 0 ? null : SentinelLang.T("That Sentinel goes in its own slot.", "该哨兵只能放入它自己的槽位。");
     }
 
     /// <summary>The equipped Sentinel of this type (0 Stalker, 1 Pandemonium, 2 Apex), if any.</summary>

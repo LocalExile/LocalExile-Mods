@@ -8,7 +8,7 @@ namespace GameServer.Mods.Sentinel;
 /// </summary>
 public sealed class SentinelModule : IModule
 {
-    sealed record Choices(double DropRate, bool UnlockAllSlots, double EmpowermentScale, double RewardChanceScale);
+    sealed record Choices(double DropRate, bool UnlockAllSlots, double EmpowermentScale, double RewardChanceScale, string Language = "en");
 
     sealed class Cleanup(Action clean) : IDisposable { public void Dispose() => clean(); }
 
@@ -21,6 +21,7 @@ public sealed class SentinelModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
+        SentinelLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         string id = module.Manifest.Id;
         SentinelItems.DropRate = choices.DropRate;
         SentinelController.UnlockAllSlots = choices.UnlockAllSlots;

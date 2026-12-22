@@ -36,6 +36,7 @@ public sealed class SentinelClientMod : IClientMod
         ArgumentNullException.ThrowIfNull(context);
         _unloading = false;
         _context = context;
+        SentinelClientLang.Init(context);
         context.TrackDisposable(context.Net.On<SentinelAssemblyOpen>(o => DispatchOnGameThread(() => HandleOpen(o))));
         context.TrackDisposable(context.Net.On<SentinelAssemblyResult>(r => DispatchOnGameThread(() => HandleResult(r))));
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
@@ -119,8 +120,8 @@ public sealed class SentinelClientMod : IClientMod
         SetLabel("title_label", open.Title);
         SetLabel("description_label", open.Description);
         SetLabel("prompt_label", open.Prompt);
-        if (_window.Find<IButton>("confirm_button") is { } confirm) confirm.Text = "Assemble";
-        if (_window.Find<IButton>("cancel_button") is { } cancel) cancel.Text = "Cancel";
+        if (_window.Find<IButton>("confirm_button") is { } confirm) confirm.Text = SentinelClientLang.T("Assemble", "合成");
+        if (_window.Find<IButton>("cancel_button") is { } cancel) cancel.Text = SentinelClientLang.T("Cancel", "取消");
         Refresh();
         Dock(_window);
     }
@@ -194,6 +195,25 @@ public sealed class SentinelClientMod : IClientMod
         catch (Exception) { }
     }
 
+    // .ui 静态标签默认是上游英文；中文客户端在窗口创建后按 id 覆写为中文（动态文字随后由 SetStatus/SetLabel/ShowCard 覆盖）。
+    static void ApplyStaticLocalization(IUiWindow window)
+    {
+        void Set(string id, string en, string zh)
+        {
+            if (window.Find<IUiControl>(id) is { } control) control.Text = SentinelClientLang.T(en, zh);
+        }
+        Set("title_label", "Sentinel Assembly", "哨兵合成");
+        Set("description_label", "Combines two Sentinels of the same type.", "将两枚同类型的哨兵合成为一枚。");
+        Set("prompt_label", "Choose two items below.", "请在下方选择两件物品。");
+        Set("first_caption", "FIRST ITEM", "第一件物品");
+        Set("second_caption", "SECOND ITEM", "第二件物品");
+        Set("page_prev", "Previous", "上一页");
+        Set("page_next", "Next", "下一页");
+        Set("cancel_button", "Cancel", "取消");
+        Set("confirm_button", "Assemble", "合成");
+        Set("status_label", "Choose the first item.", "请选择第一件物品。");
+    }
+
     bool EnsureWindowLoaded()
     {
         if (_unloading || _context is null) return false;
@@ -219,6 +239,7 @@ public sealed class SentinelClientMod : IClientMod
                 return false;
             }
             _window = loaded;
+            ApplyStaticLocalization(loaded);
         }
         catch (Exception ex)
         {
@@ -248,7 +269,7 @@ public sealed class SentinelClientMod : IClientMod
         else if (c.Index == _second) _second = 0;
         else if (!Fits(c))
         {
-            SetStatus(_first == 0 ? "Nothing else of this kind can go in with it." : "Choose an item of the same kind as the first.", warn: true);
+            SetStatus(_first == 0 ? SentinelClientLang.T("Nothing else of this kind can go in with it.", "此物品已无法与其他同类物品一起放入。") : SentinelClientLang.T("Choose an item of the same kind as the first.", "请选择一件与第一件同类的物品。"), warn: true);
             return false;
         }
         else if (_first == 0) _first = c.Index;
@@ -273,17 +294,17 @@ public sealed class SentinelClientMod : IClientMod
         if (_context is null || _active is null || _busy) return false;
         if (_first == 0 || _second == 0)
         {
-            SetStatus("Choose two items of the same kind first.", warn: true);
+            SetStatus(SentinelClientLang.T("Choose two items of the same kind first.", "请先选择两件同类物品。"), warn: true);
             return false;
         }
         _busy = true;
         SetReady();
-        SetStatus("Assembling...");
+        SetStatus(SentinelClientLang.T("Assembling...", "正在合成…"));
         try { _context.Net.Send(new SentinelAssemblyRequest(_active.SessionToken, _first, _second)); }
         catch (Exception ex)
         {
             _busy = false;
-            SetStatus("Could not send the request; try again.", warn: true);
+            SetStatus(SentinelClientLang.T("Could not send the request; try again.", "无法发送请求，请重试。"), warn: true);
             SetReady();
             Log($"could not send the assembly request: {ex.Message}", warn: true);
             return false;
@@ -390,7 +411,7 @@ public sealed class SentinelClientMod : IClientMod
             SetColour(name, colour);
             SetLabel($"cand_base_{i}", named ? c.BaseType : "");
             SetLabel($"cand_detail_{i}", c.Detail);
-            SetLabel($"cand_state_{i}", c.Index == _first ? "FIRST" : c.Index == _second ? "SECOND" : locked ? "OTHER KIND" : "");
+            SetLabel($"cand_state_{i}", c.Index == _first ? SentinelClientLang.T("FIRST", "第一件") : c.Index == _second ? SentinelClientLang.T("SECOND", "第二件") : locked ? SentinelClientLang.T("OTHER KIND", "其他类型") : "");
         }
 
         int pages = Pages();
@@ -398,11 +419,11 @@ public sealed class SentinelClientMod : IClientMod
         SetVisible("page_prev", _page > 0);
         SetVisible("page_next", _page < pages - 1);
 
-        ShowCard("first", ByIndex(_first), "Click an item below");
-        ShowCard("second", ByIndex(_second), _first == 0 ? "Then a second of its kind" : "Click a second item of its kind");
+        ShowCard("first", ByIndex(_first), SentinelClientLang.T("Click an item below", "请点击下方的一件物品"));
+        ShowCard("second", ByIndex(_second), _first == 0 ? SentinelClientLang.T("Then a second of its kind", "再选择一件同类物品") : SentinelClientLang.T("Click a second item of its kind", "请选择第二件同类物品"));
 
-        if (_first != 0 && _second != 0) SetStatus("Assemble the two items: they are consumed, and the result goes to your inventory.");
-        else SetStatus(_first == 0 ? "Choose the first item." : "Choose the second item.");
+        if (_first != 0 && _second != 0) SetStatus(SentinelClientLang.T("Assemble the two items: they are consumed, and the result goes to your inventory.", "合成这两件物品：它们会被消耗，结果将放入你的背包。"));
+        else SetStatus(_first == 0 ? SentinelClientLang.T("Choose the first item.", "请选择第一件物品。") : SentinelClientLang.T("Choose the second item.", "请选择第二件物品。"));
         SetReady();
     }
 
@@ -426,7 +447,7 @@ public sealed class SentinelClientMod : IClientMod
         {
             string text = i < mods.Count ? mods[i] : "";
             if (i == ModLines - 1 && mods.Count > ModLines)
-                text = string.Create(CultureInfo.InvariantCulture, $"... and {mods.Count - ModLines + 1} more");
+                text = SentinelClientLang.T(string.Create(CultureInfo.InvariantCulture, $"... and {mods.Count - ModLines + 1} more"), string.Create(CultureInfo.InvariantCulture, $"…… 还有 {mods.Count - ModLines + 1} 条"));
             SetLabel($"{slot}_mod_{i}", text);
             SetVisible($"{slot}_mod_{i}", text.Length > 0);
         }
