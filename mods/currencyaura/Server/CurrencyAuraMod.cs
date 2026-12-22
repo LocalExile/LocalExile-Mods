@@ -9,7 +9,7 @@ using GameServer.Core.Protocol.Instance;
 public sealed class CurrencyAuraMod : IMod
 {
     public sealed record Choices(bool Enabled, int Radius, bool Cards, bool Scarabs, bool Fragments, List<string> Skip,
-        bool Delay, double DelaySeconds);
+        bool Delay, double DelaySeconds, string Language = "en");
 
     // When each ground item near the player was first seen, for the pickup delay (the ground keeps no drop time).
     sealed class Seen
@@ -24,11 +24,14 @@ public sealed class CurrencyAuraMod : IMod
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Player, Seen> seen = new();
     IModContext mod = null!;
     volatile Choices choices = null!;
+    bool zh;
+    string T(string en, string zh) => this.zh ? zh : en;
 
     public void Load(IModContext context)
     {
         mod = context;
         choices = Clamp(mod.Settings<Choices>());
+        zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
         GameEvents.Command(mod.Manifest.Id, "currencyaura", Usage, Command);
         mod.Log($"currency auto-loot {(choices.Enabled ? "on" : "off")} within {choices.Radius} cells" +
@@ -173,18 +176,23 @@ public sealed class CurrencyAuraMod : IMod
             "skip" or "unskip" when args.Length > 1 => c with { Skip = Edit(c.Skip, string.Join(" ", args.Skip(1)).Trim().Trim('"'), action == "skip") },
             _ => null,
         };
-        if (next is null) { await player.Commands!.Reply("Use " + Usage + "."); return; }
+        if (next is null) { await player.Commands!.Reply(T("Use " + Usage + ".", "用法：" + Usage + "。")); return; }
         // Saved first: a refused save changes nothing, so the settings in memory always match the saved ones.
         if (next != c)
         {
             try { mod.SaveSettings(next); }
-            catch (ArgumentException e) { await player.Commands!.Reply($"Currency Aura: not saved ({e.Message})."); return; }
+            catch (ArgumentException e) { await player.Commands!.Reply(T($"Currency Aura: not saved ({e.Message}).", $"通货光环：保存失败（{e.Message}）。")); return; }
             choices = next;
         }
-        await player.Commands!.Reply($"Currency Aura: {(next.Enabled ? "on" : "off")}, radius {next.Radius} cells, " +
+        await player.Commands!.Reply(T(
+            $"Currency Aura: {(next.Enabled ? "on" : "off")}, radius {next.Radius} cells, " +
             $"delay {(next.Delay ? Seconds(next.DelaySeconds) + " s" : "off")}, " +
             $"cards {(next.Cards ? "on" : "off")}, scarabs {(next.Scarabs ? "on" : "off")}, fragments {(next.Fragments ? "on" : "off")}. " +
-            $"Skipped: {(next.Skip.Count == 0 ? "none" : string.Join(", ", next.Skip))}.");
+            $"Skipped: {(next.Skip.Count == 0 ? "none" : string.Join(", ", next.Skip))}.",
+            $"通货光环：{(next.Enabled ? "开" : "关")}，半径 {next.Radius} 格，" +
+            $"延迟 {(next.Delay ? Seconds(next.DelaySeconds) + " 秒" : "关")}，" +
+            $"命运卡 {(next.Cards ? "开" : "关")}，圣甲虫 {(next.Scarabs ? "开" : "关")}，碎片 {(next.Fragments ? "开" : "关")}。" +
+            $"忽略拾取：{(next.Skip.Count == 0 ? "无" : string.Join("、", next.Skip))}。"));
     }
 
     static List<string> Edit(List<string> list, string item, bool add)

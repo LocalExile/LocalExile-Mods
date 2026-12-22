@@ -54,3 +54,7 @@ Editable in Waypoint's Mods panel, or in `data/mods/currencyaura.json`:
 
 0.7.3-beta. Version 1.2.0 uses the party loot allocation (`InstanceGround.AllocatedToOther`) added in 0.7.3-beta;
 version 1.0.2 works with 0.6.0-beta to 0.7.1-beta.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
