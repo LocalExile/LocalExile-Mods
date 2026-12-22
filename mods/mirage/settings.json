@@ -96,7 +96,17 @@
       "max": 12,
       "step": 1,
       "label": "Afarud Packs per Mirage",
-      "description": "Packs of Afarud Shieldbearers and Bladedancers in each Mirage. Afarud monsters can drop the Afarud uniques; the Mirage's Astral monsters, its Astral Wardens and Ridan can drop the Restored Maraketh uniques."
+      "description": "Packs of Afarud Shieldbearers and Bladedancers in each Mirage. Afarud monsters can drop the Afarud uniques; the Mirage's Astral monsters and its Astral Wardens can drop the Restored Maraketh uniques."
+    },
+    "ridan_chance": {
+      "type": "integer",
+      "default": 5,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "%",
+      "label": "Ridan Chance",
+      "description": "Chance for Ridan and his guard to roam a map with a captive djinn, or its Mirage (one or the other), without the Wish for Rust. Area level 81 and above (tier 14 maps). 5% is the wiki's sample of 200 maps."
     },
     "wish_offer": {
       "type": "text",

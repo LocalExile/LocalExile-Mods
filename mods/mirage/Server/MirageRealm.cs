@@ -121,7 +121,8 @@ static class MirageRealm
         // Inside the region (the client blocks the ground outside it): the chain far along the walk from the captive,
         // the rest spread out. Without a walk map, anywhere. A Jewels wish's cache comes with the chain's reward.
         var region = ReturnLink.Parse(Get(instance, KeyReturn))?.Entry is { } entry ? MirageRegion.Of(player, instance, entry) : null;
-        int wished = done ? 0 : MirageWishes.SpotsWanted(instance);
+        bool ridan = source is not null && MirageSource.RidanInMirage(source);
+        int wished = done ? 0 : MirageWishes.SpotsWanted(instance, ridan);
         var planned = region is null ? null : MirageRegion.Spots(player, region, 1 + anomalies + wished, rng);
         int next = 0;
         // The chain always stands somewhere (a Mirage without it could not be completed): a region too small for a spot
@@ -151,7 +152,7 @@ static class MirageRealm
         var wishSpots = new List<(int X, int Y)>();
         for (int i = 0; i < wished; i++)
             if (Spot() is { } s) wishSpots.Add(s);
-        MirageWishes.Plan(player, instance, wishSpots);
+        MirageWishes.Plan(player, instance, ridan, wishSpots);
         // A region too small for every spot leaves the last of them out (the Afarud packs first, then the wishes').
         if (spots.Count < anomalies || wishSpots.Count < wished)
             MirageMod.Log($"{CharacterName(player)}: the Mirage of {player.Layout.Id} had room for {spots.Count}/{anomalies} anomalies "

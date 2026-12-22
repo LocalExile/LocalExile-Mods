@@ -39,6 +39,10 @@ static class MirageSource
     const int RollSalt = 0x4d697261;     // "Mira"
     const int SpotSalt = 0x67650001;
     const int OfferSalt = 0x67650002;
+    const int RidanSalt = 0x67650003;
+
+    /// <summary>A captive stays this far from a map boss's place (3.28.0g keeps Mirage entrances out of boss arenas).</summary>
+    const double BossClearance = 60;
 
     /// <summary>How long a click on the portal waits for another player's mirage to be made.</summary>
     static readonly TimeSpan EnterWait = TimeSpan.FromSeconds(30);
@@ -54,6 +58,7 @@ static class MirageSource
     const string KeyRounds = "mirage.rounds";     // how many wishes this captive grants
     const string KeyChoices = "mirage.choices";   // cards in each of its windows
     const string KeySeed = "mirage.seed";         // its windows' seed
+    const string KeyRidan = "mirage.ridan";       // Ridan roams: "x,y" in this map, or "mirage"; absent when he does not
     public const string KeyMirage = "mirage.instance";   // the mirage's instance id
     public const string KeyComplete = "mirage.complete";
     const string KeyTold = "mirage.told";         // "1" once the Initiator said "The Astral Chain is broken."
@@ -198,7 +203,7 @@ static class MirageSource
             instance.ContentState[KeyPlaced] = "0";
             return;
         }
-        var spot = AreaPopulation.EncounterSpot(area, area.Taken, new Random(area.Seed ^ SpotSalt));
+        var spot = CaptiveSpot(area);
         if (spot is not { } at)
         {
             instance.ContentState[KeyPlaced] = "0";
@@ -213,6 +218,13 @@ static class MirageSource
         instance.ContentState[KeyRounds] = tuning.WishRounds.ToString();
         instance.ContentState[KeyChoices] = tuning.WishChoices.ToString();
         instance.ContentState[KeyOffer] = instance.ContentState[KeyShown] = string.Join(',', offer.Select(w => w.Row));
+        // Ridan rarely comes with a Mirage in tier 14+ maps, to the map or to the Mirage (poewiki Ridan, Afarud Commander).
+        var ridan = new Random(area.Seed ^ RidanSalt);
+        if (Level(player) >= MirageData.HighLevel && ridan.Next(100) < MirageMod.Settings.ridan_chance)
+        {
+            var here = ridan.Next(2) == 0 ? AreaPopulation.EncounterSpot(area, [.. area.Taken, at], ridan) : null;
+            instance.ContentState[KeyRidan] = here is { } cell ? $"{cell.X},{cell.Y}" : "mirage";
+        }
         instance.ContentState[KeyPlaced] = "1";
         MirageMod.Log($"{CharacterName(player)}: a captive djinn in {player.Layout.Id} at ({at.X}, {at.Y}); "
             + $"wishes {string.Join(", ", offer.Select(w => $"{w.Name} ({w.Row})"))}; {tuning}"
@@ -223,6 +235,25 @@ static class MirageSource
                 ? "; no map run (not opened with the Map Device): the wishes that act through the map's modifiers will have no effect"
                 : ""));
     }
+
+    /// <summary>The captive's spot: an encounter's, away from the map bosses' places when the map has such a spot.</summary>
+    static (int X, int Y)? CaptiveSpot(AreaPopulated area)
+    {
+        var rng = new Random(area.Seed ^ SpotSalt);
+        var bosses = AreaPopulation.LoadPoints(area.Player.Layout.Id, area.Player.Seed, [])
+            .Where(p => AreaPopulation.BossPoint(p.Name) is not null).Select(p => (p.X, p.Y)).ToList();
+        (int X, int Y)? first = null;
+        for (int i = 0; i < 12; i++)
+        {
+            if (AreaPopulation.EncounterSpot(area, area.Taken, rng) is not { } spot) break;
+            first ??= spot;
+            if (bosses.All(b => MirageObjects.Distance(b, spot) >= BossClearance)) return spot;
+        }
+        return first;
+    }
+
+    /// <summary>Ridan roams the Mirage of this map.</summary>
+    public static bool RidanInMirage(InstanceState source) => Get(source, KeyRidan) == "mirage";
 
     // ── Building the shared objects (once per instance and load of the mod) and each player's view ─────────────
 
@@ -326,6 +357,9 @@ static class MirageSource
         else if (state.Initiator is { } initiator && state.Guards.Count != MirageData.CaptiveGuards)
             await MirageObjects.SetStates(player, initiator, ("warlock", state.Guards.Count));
         await SpawnPack(player, MirageData.CaptivePack, at, level, rng);
+        if (Get(instance, KeyRidan).Split(',') is [var rx, var ry] && int.TryParse(rx, out int x) && int.TryParse(ry, out int y)
+            && await SpawnPack(player, MirageAfarud.RidanPack, (x, y), level, rng) is > 0 and var came)
+            MirageMod.Log($"{CharacterName(player)}: Ridan and {came - 1} of his guard roam the map at ({x}, {y})");
     }
 
     /// <summary>A MonsterPacks row around a cell, monsters of the area level and at least <paramref name="atLeast"/>.</summary>

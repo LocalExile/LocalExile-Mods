@@ -19,10 +19,10 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
 - **The Mirage of the map.** After the wish a Djinn portal opens below the captive. It leads to a Mirage of the same
   map: the same layout, the mirage look and loading screen, the minimap revealed, the map's modifiers plus the wish.
   You arrive where the captive stood in the map. The party shares one Mirage per map.
-- **The Mirage's border.** As in 3.30, only part of the map is the Mirage: a golden border closes off the rest, around
+- **The Mirage's border.** As in 3.28, only part of the map is the Mirage: a golden border closes off the rest, around
   the way from where you arrive to the chain, the anomalies, and the strongboxes and essences on the way. The map's
   league encounters are copied with the map. The Mirage holds no way into another area (Vaal side areas, trials and
-  other doors refuse); the way back, towns, hideouts and resurrecting still work.
+  other doors refuse); the way back, towns, hideouts and resurrecting still work. (3.30's Mirages cover the whole map.)
 - **Empowered Mirage maps.** A dropped map (2% by default) can carry the 3.28 enchantment "Area contains an Empowered
   Mirage which covers the entire Map". Such a map always holds the captive djinn, and its Mirage has no border: the whole
   map is the Mirage, with the chain and the anomalies anywhere in it. Unique maps and maps with an implicit or an
@@ -37,9 +37,13 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
 - **The shockwave.** Your first step in a Mirage sends out a shockwave that stuns the monsters near you and pushes
   them back.
 - **Afarud.** Each Mirage holds four packs of Afarud soldiers (Shieldbearers and Bladedancers). Afarud monsters can drop
-  the Afarud uniques (Fleshrender, Khatal's Weeping, Saresh's Darkness, The Bane of Hope, The Desecrated Chalice).
-  Zarokh's monsters, the Astral Wardens and Ridan can drop the Restored Maraketh uniques (Skysunder, Khatal's Geyser,
-  Solerai's Radiance, The Flame of Hope, The Sacred Chalice) in a Mirage. The chances are estimates.
+  the Afarud uniques (Khatal's Weeping, Saresh's Darkness, The Bane of Hope, The Desecrated Chalice). Zarokh's monsters
+  and the Astral Wardens can drop the Restored Maraketh uniques (Khatal's Geyser, Solerai's Radiance, The Flame of Hope,
+  The Sacred Chalice) in a Mirage. The chances are estimates.
+- **Ridan, Afarud Commander.** At area level 81 and above (tier 14 maps), Ridan and his guard roam 5% of the maps with a
+  captive djinn: half the time the map itself, half the time its Mirage. The Wish for Rust also brings him to the broken
+  chain. He always drops The Black Barya and has a chance (an estimate: 50%) to drop Fleshrender or Skysunder, which
+  drop from no other monster.
 - **Djinn coins.** In a Mirage, the monsters of Zarokh's anomalies can drop the coin of each chosen wish's djinn: a Coin
   of Power (Ruzhan), of Knowledge (Navira) or of Skill (Kelari). A coin corrupts a level 20 skill gem and imbues it with
   a random Strength, Intelligence or Dexterity support that can support it (not the hybrid supports such as Flamewood
@@ -91,14 +95,15 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
 | Glittering | Skill and support gems drop with random quality (1–20%) |
 | Horizons | 100% more map drop chance |
 | Treasures | 80% increased item rarity |
-| Titans | An additional pack of Atlas bosses (two of them) |
+| Titans | 1 or 3 additional packs of Atlas bosses (two in each); two cards, the second one rarer |
+| Craftsmanship | A body armour with five linked sockets in a cache at the broken chain |
 | Risk | 12 additional packs of the Atlas's hardest monsters (at least magic) |
 | Prosperity | A fountain of wealth: click it for gold, and the volatiles it wakes |
 | Uncertainty | The effects of 10 random scarabs |
 | Hindrance | Monsters are chilled and hindered |
-| Pursuit | Monsters have a 4% chance to release an Opulent Volatile on death (its kill drops much more gold) |
-| Oases | Patches of Oasis ground that regenerate life and mana |
-| Rust | Ridan and his guard come to the broken chain (area level 81 and above); Ridan drops a Black Barya |
+| Pursuit | Monsters have a 4% chance to release an Opulent Volatile on death: it flees, and turns into gold when you touch it |
+| Oases | Patches of Oasis ground that regenerate 10% of life and mana per second |
+| Rust | Ridan and his guard come to the broken chain (area level 81 and above) |
 | Providence | The Nameless Seer comes to the broken chain and gives one unique of three ("Choose Gift") |
 | Reflection | The Reflecting Mist comes to the broken chain: it reflects a rare ring or amulet, and you keep one of the pair |
 | Godhood | Echoing and Divine shrine buffs while in the Mirage |
@@ -109,7 +114,7 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
 | Croaks | 5 additional packs of toads |
 | Glyphs | Scrolls of Wisdom and Portal drop as other currency |
 | Trinkets | Rings, amulets and belts drop as jewels |
-| Terror | A pinnacle boss (Shaper, Elder, Venarius, Sirus or the Incarnation of Dread) comes to the broken chain (area level 81 and above) |
+| Terror | A pinnacle boss (Shaper, Elder, Venarius, Sirus or the Incarnation of Dread) comes to the broken chain (area level 81 and above); it has a 10% chance (an estimate) to drop a unique of its own |
 | Eminence | A unique jewel in a cache at the broken chain |
 | Avarice, Betrayal, Phantoms | Allflame packs (gold, betrayal, cleansed) |
 | Fortune, Skittering, Augury | A cache of currency, of scarabs, of Stacked Decks at the broken chain |
@@ -120,22 +125,22 @@ Each wish belongs to a djinn (Kelari, Navira or Ruzhan), whose sigil adds to the
 monsters 500% increased gold, Navira's makes them at least magic, Ruzhan's doubles the anomalies. Every Mirage also has
 3.30's fixed Mirage modifiers.
 
-The numbers are the wishes' 3.28 values where known (some are estimates: Wisps, Croaks, the Allflame packs, Oases'
-strength, Uncertainty, the Seer's three uniques). The campaign wishes and the Ruthless and hard-mode ones are not
-offered. A Mirage with the Wish for Reflection loads the Lake of Kalandra's ruleset beside its own, as the Mist's window
-lives in it. The wish caches come in an inner ring around the broken
-chain. Wishes that act through the map's modifiers (Wealth, Foreknowledge, Scarabs, Gold, Treasures, and the
-modifier-based wishes such as Foes, Hordes, Knowledge, Souls, Power and Troves) need a map opened in the Map Device (a
-map entered by a dev teleport has no map run); Horizons is also applied by the mod itself and works there too.
+The numbers are the wishes' 3.28 values where known (some are estimates: Wisps, Croaks, the Allflame packs, how often
+Titans has 3 packs, Uncertainty, the Seer's three uniques). The Ruthless and hard-mode wishes and the campaign ones are
+not offered, except Craftsmanship, the only campaign card that belongs to a djinn. A Mirage with the Wish for Reflection
+loads the Lake of Kalandra's ruleset beside its own, as the Mist's window lives in it. The wish caches come in an inner
+ring around the broken chain. Wishes that act through the map's modifiers (Wealth, Foreknowledge, Scarabs, Gold,
+Treasures, and the modifier-based wishes such as Foes, Hordes, Knowledge, Souls, Power and Troves) need a map opened in
+the Map Device (a map entered by a dev teleport has no map run); Horizons is also applied by the mod itself and works
+there too.
 
 ## Not yet
 
 - The Mirage clusters of the Atlas passive tree (needs Atlas node support in LocalExile-ClientExtender).
-- Some of 3.30's league changes in a Mirage: the Abyss pit that opens instead of leading outside, Breach's special
-  modifiers, the Ritual favour multiplier for altars left outside, Delirium's hybrid cluster jewels, the Thaumaturgic
-  Hourglass, and the Sentinels and Beyond evocators by the entrance. League encounters outside
-  the border stay where the map put them, closed off.
-- The Ruthless and hard-mode wishes and the campaign wishes.
+- Some of 3.30's league changes in a Mirage: the Ritual favour multiplier for altars left outside, Delirium's hybrid
+  cluster jewels, Ultimatum's Dextral and Sinistral Catalysts, and the Sentinels and Beyond evocators by the entrance.
+  League encounters outside the border stay where the map put them, closed off.
+- The Ruthless and hard-mode wishes and the other campaign wishes.
 - Ridan's own fight (his skills are the 3.29 client's). The Astral-touched boss's spells are LocalExile's estimate of
   3.30's (their radius, timing and damage).
 - The wish window has three places, so more than three cards are not offered.
@@ -157,6 +162,7 @@ None.
 | `cache_chance` | 50% | Chance for each anomaly to leave a Djinn's Cache | `map_mirage_djinn_cache_chance_+%` (increased) |
 | `chain_caches` | 1 | Djinn's Caches for breaking the Astral Chain (5 at most) | `map_mirage_additional_chain_caches` |
 | `afarud_packs` | 4 | Packs of Afarud soldiers in each Mirage (12 at most) | — |
+| `ridan_chance` | 5% | Chance for Ridan and his guard to roam a map with a captive djinn, or its Mirage (area level 81 and above) | — |
 | `wish_offer` | (empty) | Testing: the wishes each window offers, by name (the first ones not chosen yet) | — |
 | `empowered_chance` | 2% | Chance for a dropped map to be an Empowered Mirage map | — (the map then has `map_is_overrun_by_faridun`, which makes `mirage_chance` 100%) |
 | `coin_chance` | 500 per 100,000 kills | Chance for an anomaly's monster to drop the coin of each chosen wish's djinn | — |

@@ -5,7 +5,8 @@ namespace LocalExile.Mods.Mirage;
 /// <summary>
 /// The Afarud of a Mirage (poewiki Mirage: "Mirage areas also contain several Afarud monster packs that can drop Afarud
 /// uniques or Restored Maraketh uniques"), and 3.30.0's "Restored Maraketh Unique items have a chance to drop from
-/// Astral monsters or Ridan within a Mirage". The chances are estimates: the wiki publishes none.
+/// Astral monsters or Ridan within a Mirage". Fleshrender and Skysunder are Ridan's alone (their item pages and his). The
+/// chances are estimates: the wiki publishes none.
 /// </summary>
 static class MirageAfarud
 {
@@ -23,7 +24,13 @@ static class MirageAfarud
     /// the Coins of Restoration and Desecration).</summary>
     public static readonly string[] Restored = ["Skysunder", "Khatal's Geyser", "Solerai's Radiance", "The Flame of Hope", "The Sacred Chalice"];
 
-    const double RidanRestored = 0.5;
+    /// <summary>MonsterPacks 3145: Ridan (the pack's own boss, always one) and 4 to 8 of his guard.</summary>
+    public const string RidanPack = "FaridunOverworldMinibossPack";
+    const string BlackBarya = "Metadata/Items/MapFragments/CurrencyFaridunBossKey";
+
+    // The first pair (Fleshrender, Skysunder) drops from Ridan only, the other four from the rest.
+    const int RidanPair = 0;
+    const double RidanUnique = 0.5;
 
     static string? shieldId, bladeId, wardenId, ridanId;
 
@@ -47,7 +54,8 @@ static class MirageAfarud
 
     /// <summary>
     /// An Afarud's kill (anywhere: the mod brings them, around a captive djinn and in a Mirage) may drop an Afarud unique;
-    /// in a Mirage, an Astral monster's (an anomaly's, an Astral Warden's) or Ridan's a Restored Maraketh unique.
+    /// in a Mirage, an Astral monster's (an anomaly's, an Astral Warden's) a Restored Maraketh unique. Ridan, in the map or
+    /// its Mirage, always drops The Black Barya and may drop Fleshrender or Skysunder.
     /// </summary>
     /// <param name="astral">The monster came from one of the Mirage's anomalies.</param>
     public static void Drops(DropRoll roll, bool mirage, bool astral)
@@ -55,21 +63,24 @@ static class MirageAfarud
         Know();
         string variety = roll.Monster.VarietyId;
         var rng = Random.Shared;
+        if (ridanId is not null && variety == ridanId)
+        {
+            roll.Items.Add(BlackBarya);
+            if (rng.NextDouble() < RidanUnique) Add(roll, rng.Next(2) == 0 ? Afarud[RidanPair] : Restored[RidanPair]);
+            return;
+        }
         if (variety == shieldId || variety == bladeId)
         {
-            if (rng.NextDouble() < Chance(roll.Monster.Rarity)) Add(roll, Afarud, rng);
+            if (rng.NextDouble() < Chance(roll.Monster.Rarity)) Add(roll, Afarud[rng.Next(RidanPair + 1, Afarud.Length)]);
             return;
         }
         if (!mirage) return;
-        double chance = variety == ridanId ? RidanRestored
-            : astral || variety == wardenId ? Chance(roll.Monster.Rarity)
-            : 0;
-        if (chance > 0 && rng.NextDouble() < chance) Add(roll, Restored, rng);
+        if ((astral || variety == wardenId) && rng.NextDouble() < Chance(roll.Monster.Rarity))
+            Add(roll, Restored[rng.Next(RidanPair + 1, Restored.Length)]);
     }
 
-    static void Add(DropRoll roll, string[] uniques, Random rng)
+    static void Add(DropRoll roll, string name)
     {
-        string name = uniques[rng.Next(uniques.Length)];
         roll.Items.Add(name);
         MirageMod.Log($"Mirage: {roll.Monster.Name} drops {name}");
     }
