@@ -456,7 +456,7 @@ public sealed partial class OverlayClientMod
         ui.BeginPlot(OverlayClientLang.T("Client Frame Time (ms)##frame_plot", "客户端帧耗时 (ms)##frame_plot"), -1f, 175f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样 (5 Hz)"), yLabel: "ms", autoFit: true);
         if (nf > 0)
             ui.PlotLine(OverlayClientLang.T("Frame ms", "帧耗时 ms"), _plotScratch.AsSpan(0, nf), OverlayColors.Ok, shaded: true);
-        ui.PlotHorizontalLine("60 FPS（16.67 ms）", 16.67, OverlayColors.Warn);
+        ui.PlotHorizontalLine(OverlayClientLang.T("60 FPS (16.67 ms)", "60 FPS（16.67 ms）"), 16.67, OverlayColors.Warn);
         ui.EndPlot();
 
         int nt = CopyRing(_tickMsRing, _tickMsHead, _tickMsCount, _plotScratch);

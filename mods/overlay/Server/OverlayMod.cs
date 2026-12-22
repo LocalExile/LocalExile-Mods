@@ -30,7 +30,7 @@ public sealed class OverlayMod : IMod, IDisposable
         public string Language { get; set; } = "en";
     }
 
-    static readonly string ChatUsage = OverlayLang.T("/overlay (show area/position summary and LECE overlay bridge status)", "/overlay（显示区域/位置摘要与 LECE 覆盖层桥接状态）");
+    static string ChatUsage => OverlayLang.T("/overlay (show area/position summary and LECE overlay bridge status)", "/overlay（显示区域/位置摘要与 LECE 覆盖层桥接状态）");
     const int MaxMinimapGridDim = 2048;
     const int MaxChunkJsonBytes = 48_000;
     const int MaxMinimapCacheEntries = 16;

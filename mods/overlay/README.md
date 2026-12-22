@@ -1,6 +1,6 @@
 # In-Game Overlay (`overlay`)
 
-Dual-side Dear ImGui + ImPlot in-game overlay and shared **Mod-Tab Hub** for LocalExile, powered by **LocalExile-ClientExtender (LECE) 1.5.0+** on DirectX 12 (Windows) and Vulkan (Linux/Proton).
+Dual-side Dear ImGui + ImPlot in-game overlay and shared **Mod-Tab Hub** for LocalExile, powered by **LocalExile-ClientExtender (LECE) 1.6.0+** on DirectX 12 (Windows) and Vulkan (Linux/Proton).
 
 Unmodified clients receive zero custom overlay packets and can still run `/overlay` in chat for a quick area/position summary.
 
@@ -23,7 +23,7 @@ overlays omit this field.
 ## Pages
 
 - **PLAY:** `Status`, `Player` (`Overview`, `Stats` with 3 s change highlights, `Quest Flags`), `Entities`
-- **MODS:** Shared Mod-Tab Hub — any LECE 1.5.0+ mod calling `context.Game.Overlay.RegisterTab(...)` shows up here automatically without referencing this mod
+- **MODS:** Shared Mod-Tab Hub — any LECE 1.6.0+ mod calling `context.Game.Overlay.RegisterTab(...)` shows up here automatically without referencing this mod
 - **DEBUG:** `Console` (history Up/Down, Tab completion), `Help` (searchable auto-generated forms from `Program.CommandUsages()`, including `gm-commands`), `World / Travel`, `Character`, `Minimap` (chunked compressed server walkable grid, drag pan, wheel zoom, right-click teleport)
 - **RESEARCH:** `Sync` (client vs server position drift chart), `Timing` (frame ms, server tick ms, pkt/s chart), `Packets` (S→C opcode counters + notes saved to `packet_notes.tsv`), `Capture checklist` (built-in sample + `checklists/*.json`, bindable pass-through hotkeys, `markers.jsonl`, compact click-through HUD strip while overlay is hidden)
 - **Footer:** `Log` (merged native + managed ring), `Settings` (auto/manual UI scale, opaque background toggle, persisted to `overlay-settings.json` and `imgui.ini`)

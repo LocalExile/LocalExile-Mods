@@ -7,7 +7,7 @@ using LocalExile.Client.Sdk.Engine;
 namespace LocalExile.Mods.Overlay.Client;
 
 /// <summary>
-/// Dear ImGui + ImPlot in-game overlay shell and shared Mod-Tab Hub powered by LECE 1.5.0+.
+/// Dear ImGui + ImPlot in-game overlay shell and shared Mod-Tab Hub powered by LECE 1.6.0+.
 /// Models the WaystoneWorks U5 sidebar layout: PLAY, MODS, DEBUG, RESEARCH (folded by default),
 /// pinned Log &amp; Settings footer, collapsible Debug Results drawer, Ctrl+P command palette,
 /// Home snapshot capture, and delegated loopback control-plane actions (zero listening sockets).
@@ -160,7 +160,23 @@ public sealed partial class OverlayClientMod : IClientMod
     string _entityFilter = "";
     int _entityKindFilter; // 0=All, 1=Monster, 2=WorldItem, 3=Npc, 4=Chest, 5=Transition/Portal, 6=Player
     bool _entityAliveOnly;
-    static string[] EntityKindLabels => [OverlayClientLang.T("All", "全部"), OverlayClientLang.T("Monsters", "怪物"), OverlayClientLang.T("Loot", "战利品"), "NPC", OverlayClientLang.T("Chests", "宝箱"), OverlayClientLang.T("Exits/Portals", "出口/传送门"), OverlayClientLang.T("Players", "玩家")];
+    static string[]? _entityKindLabels;
+    static bool _entityKindLabelsZh;
+    static string[] EntityKindLabels
+    {
+        get
+        {
+            bool zh = OverlayClientLang.IsZh();
+            if (_entityKindLabels is null || _entityKindLabelsZh != zh)
+            {
+                _entityKindLabelsZh = zh;
+                _entityKindLabels = zh
+                    ? ["全部", "怪物", "战利品", "NPC", "宝箱", "出口/传送门", "玩家"]
+                    : ["All", "Monsters", "Loot", "NPC", "Chests", "Exits/Portals", "Players"];
+            }
+            return _entityKindLabels;
+        }
+    }
 
     // Console page
     string _consoleInput = "";
@@ -202,7 +218,21 @@ public sealed partial class OverlayClientMod : IClientMod
     string _logFilter = "";
     int _logSourceFilter; // 0=All, 1=native, 2=managed
     bool _logAutoScroll = true;
-    static string[] LogSourceLabels => ["All", OverlayClientLang.T("Native", "原生"), OverlayClientLang.T("Managed", "托管")];
+    static string[]? _logSourceLabels;
+    static bool _logSourceLabelsZh;
+    static string[] LogSourceLabels
+    {
+        get
+        {
+            bool zh = OverlayClientLang.IsZh();
+            if (_logSourceLabels is null || _logSourceLabelsZh != zh)
+            {
+                _logSourceLabelsZh = zh;
+                _logSourceLabels = zh ? ["全部", "原生", "托管"] : ["All", "Native", "Managed"];
+            }
+            return _logSourceLabels;
+        }
+    }
 
     // Snapshot guard
     int _snapshotInFlight;
@@ -1032,7 +1062,7 @@ public sealed partial class OverlayClientMod : IClientMod
         if (tabs.Count == 0)
         {
             ui.Spacing();
-            ui.TextDisabled(OverlayClientLang.T("Tip: other LECE 1.5.0+ mods can call context.Game.Overlay.RegisterTab(...) to appear under MODS automatically.", "提示：其他 LECE 1.5.0+ 模组可调用 context.Game.Overlay.RegisterTab(...) 自动显示在「模组」下。"));
+            ui.TextDisabled(OverlayClientLang.T("Tip: other LECE 1.6.0+ mods can call context.Game.Overlay.RegisterTab(...) to appear under MODS automatically.", "提示：其他 LECE 1.6.0+ 模组可调用 context.Game.Overlay.RegisterTab(...) 自动显示在「模组」下。"));
         }
     }
 

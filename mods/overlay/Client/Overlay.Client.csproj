@@ -1,8 +1,8 @@
 <Project>
   <!-- LECE client plugin for overlay: builds overlay.Client.dll.
-       Resolves LocalExile.Client.Sdk (1.5.0+) from:
+       Resolves LocalExile.Client.Sdk (1.6.0+) from:
          1. NativeModsRoot (a LocalExile-ClientExtender checkout)
-         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.5.0.nupkg)
+         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.6.0.nupkg)
          3. LocalExile's Client/nativemods-host/LocalExile.Client.Sdk.dll (when present in this workspace)
        With none present, restore and build do nothing so building every project under Mods/Source never fails. -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
