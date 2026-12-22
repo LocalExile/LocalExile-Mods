@@ -893,7 +893,7 @@ static class GmCommands
                 var shown = filter.Length == 0 ? Cosmetics.Portals : CosmeticCatalog.Matches(Cosmetics.Portals, filter);
                 await player.Commands!.Reply(shown.Count == 0
                     ? Cosmetics.Portals.Count == 0 ? GmLang.T("No portal effects: data/tables is missing.", "没有传送门特效：缺少 data/tables。") : GmLang.T($"No portal effects match \"{filter}\".", $"没有匹配 \"{filter}\" 的传送门特效。")
-                    : GmLang.T($"{shown.Count} portal effects: ", $"{shown.Count} 个传送门特效：") + string.Join("、", shown.Take(12).Select(c => c.ToString())) + (shown.Count > 12 ? " ……" : ""));
+                    : GmLang.T($"{shown.Count} portal effects: ", $"{shown.Count} 个传送门特效：") + string.Join(GmLang.T(", ", "、"), shown.Take(12).Select(c => c.ToString())) + (shown.Count > 12 ? GmLang.T(" ...", " ……") : ""));
                 return;
             }
             if (filter.Length == 0)
@@ -1007,7 +1007,7 @@ static class GmCommands
             await player.Commands!.Reply($"{(held.Item.NameWords.Count > 0 ? RollsFor(player).NameOf(held.Item.NameWords) + ", " : "")}" +
                 GmLang.T($"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} ilvl {held.Item.ItemLevel}, {held.Item.Rarity}", $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 物品等级 {held.Item.ItemLevel}，{held.Item.Rarity}") +
                 GmLang.T($"{(held.Item.Identified ? "" : ", unidentified")}: ", $"{(held.Item.Identified ? "" : "，未鉴定")}：") +
-                (held.Item.Mods.Count == 0 ? GmLang.T("no mods", "没有词缀") : string.Join("；", held.Item.Mods.Select(ItemsFor(player).Mods.Describe))));
+                (held.Item.Mods.Count == 0 ? GmLang.T("no mods", "没有词缀") : string.Join(GmLang.T("; ", "；"), held.Item.Mods.Select(ItemsFor(player).Mods.Describe))));
         })
         .Add("base_defence", "/base_defence [0 to 31] (show or set the held armour's shared defence base roll)", async args =>
         {
@@ -1208,7 +1208,7 @@ static class GmCommands
             player.Character.RefundPoints = total;
             player.Character.SavedPassiveProgress = new(player.Character.MainAscendancy, player.Character.Passives, player.Character.MasteryEffects, total);
             await SendPassives(player);
-            await player.Commands!.Reply(GmLang.T($"{add} refund point(s) added; {total} total.", $"已增加 {add} 点洗点点；总计 {total}。"));
+            await player.Commands!.Reply(GmLang.T($"{add} refund point(s) added; {total} total.", $"已返还 {add} 点天赋点；总计 {total}。"));
         })
         .Add("add_passive", "/add_passive <PassiveSkillGraphId> [...] (dev: allocate a connected set of passive nodes)", async args =>
         {
@@ -1902,14 +1902,14 @@ static class GmCommands
                 case "skills":
                     var actions = MonsterActions.Names(player, id.Value);
                     await player.Commands!.Reply(actions is { Count: > 0 }
-                        ? $"{who}：{string.Join("、", actions)}"
+                        ? GmLang.T($"{who}: {string.Join(", ", actions)}", $"{who}：{string.Join("、", actions)}")
                         : GmLang.T($"{who}: the server knows no skill of its actor.", $"{who}：服务器不知道其施法者的任何技能。"));
                     return;
                 case "skill":
                     if (!args[1].StartsWith("0x", StringComparison.OrdinalIgnoreCase))
                     {
                         bool taken = await MonsterActions.Use(player, id.Value, args[1]);
-                        await player.Commands!.Reply(taken ? $"{who}：{args[1]}。"
+                        await player.Commands!.Reply(taken ? GmLang.T($"{who}: {args[1]}.", $"{who}：{args[1]}。")
                             : GmLang.T($"{who}: it does not carry \"{args[1]}\" (see /entity skills).", $"{who}：它没有携带 \"{args[1]}\"（参见 /entity skills）。"));
                         return;
                     }
@@ -1943,8 +1943,8 @@ static class GmCommands
                     await player.Commands!.Reply(GmLang.T($"{who}: animation {index} at speed {speed}.", $"{who}：动画 {index}，速度 {speed}。"));
                     return;
             }
-            await player.Commands!.Reply(GmLang.T($"{who}: verbs: skills, skill <name|0xskill> [id], kill [id], life <pct> [id], ", $"{who}：可用动词：skills、skill <名称|0x技能> [id]、kill [id]、life <百分比> [id]、")
-                + "anim <index> [speed] [id], list.");
+            await player.Commands!.Reply(GmLang.T($"{who}: verbs: skills, skill <name|0xskill> [id], kill [id], life <pct> [id], ", $"{who}：可用子命令：skills、skill <名称|0x技能> [id]、kill [id]、life <百分比> [id]、")
+                + GmLang.T("anim <index> [speed] [id], list.", "anim <index> [speed] [id]、list。"));
         }, "entity")
         .Add("ai", "/ai [on|off] (monsters chase you when you come near; emerge monsters rise either way)", async args =>
         {

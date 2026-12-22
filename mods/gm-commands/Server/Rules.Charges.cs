@@ -8,7 +8,7 @@ using GameServer.Core.Diagnostics;
 
 static partial class GmCommandsRules
 {
-    internal static readonly string ChargesUsage = "/charges [endurance|frenzy|power <count>] | /charges add <type> [count] | /charges clear " +
+    internal static string ChargesUsage => "/charges [endurance|frenzy|power <count>] | /charges add <type> [count] | /charges clear " +
         GmLang.T("(dev: the charges held, their maximum, minimum and time left; set, gain or clear them)", "(dev: 显示当前充能、上限、下限与剩余时间；可设置、获得或清除充能)");
 
     // /charges: shows the charges, or sets (no refresh roll), gains (as a skill would: refreshes, can reach the maximum

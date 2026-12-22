@@ -38,7 +38,7 @@ static partial class GmCommandsRules
             int waypoints = await UnlockPresetWaypoints(player, args[0]);
             var held = await GivePresetQuestItems(player, flags);
             await player.Commands!.Reply(GmLang.T($"Preset {args[0]}: {added} of {flags.Count} quest flag(s) added, {waypoints} waypoint(s) unlocked", $"预设 {args[0]}：已添加 {added}/{flags.Count} 个任务旗标，解锁 {waypoints} 个传送点") +
-                (held.Count > 0 ? GmLang.T($", quest item(s) held: {string.Join(", ", held)}.", $"，持有的任务物品：{string.Join("、", held)}。") : "。"));
+                (held.Count > 0 ? GmLang.T($", quest item(s) held: {string.Join(", ", held)}.", $"，持有的任务物品：{string.Join("、", held)}。") : GmLang.T(".", "。")));
         });
 
     // A character that finished an act knows its waypoints; a preset stands in for having played it: the waypoints of every
