@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Modding;
@@ -164,9 +164,9 @@ public sealed class StashQolMod : IMod, IDisposable
                 case "status":
                     var sync = engine.Sync(p);
                     message = StashQolLang.T($"LECE {(bridge.Ready(p) ? "connected" : "offline")}. Regex cap {sync.MaxRegexRolls}, ", $"LECE {(bridge.Ready(p) ? "已连接" : "离线")}。正则上限 {sync.MaxRegexRolls}，") +
-                        StashQolLang.T($"bulk cap {sync.BulkUseMaxActions}, vendor confirm {sync.VendorAllRequiresConfirmation}, ", $"批量上限 {sync.BulkUseMaxActions}，一键出售需确认 {sync.VendorAllRequiresConfirmation}，") +
-                        StashQolLang.T($"corrupted maps {sync.UpgradeCorruptedMaps}, {sync.Routes.Count} affinities, ", $"升级腐化地图 {sync.UpgradeCorruptedMaps}，{sync.Routes.Count} 条亲和路线，") +
-                        $"PoB {sync.PlanNodes} nodes, auto-apply {sync.PlanAutoApply}.";
+                        StashQolLang.T($"bulk cap {sync.BulkUseMaxActions}, vendor confirm {sync.VendorAllRequiresConfirmation}, ", $"批量上限 {sync.BulkUseMaxActions}，一键出售需确认 {(sync.VendorAllRequiresConfirmation ? "是" : "否")}，") +
+                        StashQolLang.T($"corrupted maps {sync.UpgradeCorruptedMaps}, {sync.Routes.Count} affinities, ", $"升级腐化地图 {(sync.UpgradeCorruptedMaps ? "是" : "否")}，{sync.Routes.Count} 条亲和路线，") +
+                        StashQolLang.T($"PoB {sync.PlanNodes} nodes, auto-apply {sync.PlanAutoApply}.", $"PoB {sync.PlanNodes} 个天赋点，自动应用 {(sync.PlanAutoApply ? "开" : "关")}。");
                     break;
                 default: message = CommandUsage; break;
             }

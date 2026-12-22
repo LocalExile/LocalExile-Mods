@@ -306,7 +306,7 @@ public sealed partial class StashQolClientMod
         payload = value;
         pending = null;
         Preview(0);
-        Status($"Pasted {value.Length:N0} characters. Scroll to review.");
+        Status(StashQolClientLang.T($"Pasted {value.Length:N0} characters. Scroll to review.", $"已粘贴 {value.Length:N0} 个字符，请滚动检查。"));
     }
 
     private void Preview(int offset)
