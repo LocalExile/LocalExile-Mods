@@ -26,6 +26,7 @@ public sealed class IdolsClientMod : IClientMod
     bool _pending;
     nint _inventoryHandle;
     bool _menuZh;
+    bool _toggleZh;
 
     public void Load(IClientContext context)
     {
@@ -182,8 +183,7 @@ public sealed class IdolsClientMod : IClientMod
         if (!_boardAvailable)
         {
             _boardAvailable = true;
-            _toggle = Game.Input.Keybinds.Register(IdolBoardProtocol.TogglePanelKeybindId, IdolsClientLang.T("Toggle Phrecia Idol Board", "切换费西亚神像板"),
-                KeyChord.FromKey('I', KeyModifiers.Alt), Toggle, allowWhenTextInputFocused: false, suppressGameInput: true);
+            RegisterToggle();
             ReserveMenu();
             EnsureHud();
         }
@@ -336,9 +336,20 @@ public sealed class IdolsClientMod : IClientMod
     static bool WideEnough(CameraState camera) =>
         camera.ViewportHeight > 0 && camera.ViewportWidth * CameraState.VirtualUiHeight >= 2016 * camera.ViewportHeight;
 
+    void RegisterToggle()
+    {
+        bool zh = IdolsClientLang.IsZh();
+        if (_toggle is not null && _toggleZh == zh) return;
+        _toggle?.Dispose();
+        _toggleZh = zh;
+        _toggle = Game.Input.Keybinds.Register(IdolBoardProtocol.TogglePanelKeybindId, IdolsClientLang.T("Toggle Phrecia Idol Board", "切换费西亚神像板"),
+            KeyChord.FromKey('I', KeyModifiers.Alt), Toggle, allowWhenTextInputFocused: false, suppressGameInput: true);
+    }
+
     void Frame(float seconds)
     {
         if (!_boardAvailable || _unloading) return;
+        if (_toggle is not null) RegisterToggle();
         if (_pending)
         {
             float previous = _pendingSeconds;
