@@ -62,7 +62,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
 
         string owner = mod.Manifest.Id;
         _settings = SiphonSettings.Load(mod);
-        SiphonLang.Zh = (_settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        SiphonLang.Zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         SiphonProtocol.UseChinese = SiphonLang.Zh;
         _stopping = CancellationTokenSource.CreateLinkedTokenSource(mod.Lifetime.Stopping);
         _affixService = new SiphonAffixService(TryLoadStatDescriptions(mod.Log), _stopping.Token);
