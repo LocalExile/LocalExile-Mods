@@ -1,4 +1,4 @@
-using LocalExile.Client.Sdk.Engine;
+﻿using LocalExile.Client.Sdk.Engine;
 
 namespace LocalExile.Mods.StashQol.Client;
 
@@ -174,10 +174,10 @@ public sealed partial class StashQolClientMod
             "Vendor" when salePreview is not null => salePreview,
             "Vendor" => Game.Screens.ActiveStashTab?.Name + (settings?.VendorAllRequiresConfirmation == true
                 ? StashQolClientLang.T(" · Click to preview the sale.", " · 点击预览出售。") : StashQolClientLang.T(" · Sells immediately without confirmation.", " · 立即出售，无需确认。")),
-            "UpgradeMaps" => (Game.Screens.ActiveStashTab?.MapTier is int tier ? $"Tier {tier}" : StashQolClientLang.T("All ordinary tiers", "所有普通阶")) +
+            "UpgradeMaps" => (Game.Screens.ActiveStashTab?.MapTier is int tier ? StashQolClientLang.T($"Tier {tier}", $"{tier} 阶") : StashQolClientLang.T("All ordinary tiers", "所有普通阶")) +
                 (settings?.UpgradeCorruptedMaps == true ? StashQolClientLang.T(" · Includes corrupted maps.", " · 包含腐化地图。") : StashQolClientLang.T(" · Skips corrupted maps.", " · 跳过腐化地图。")),
-            "Regex" => $"Server limit · {settings?.MaxRegexRolls} rolls",
-            "Pob" => $"{settings?.PlanNodes} planned nodes",
+            "Regex" => StashQolClientLang.T($"Server limit · {settings?.MaxRegexRolls} rolls", $"服务器上限 · {settings?.MaxRegexRolls} 次"),
+            "Pob" => StashQolClientLang.T($"{settings?.PlanNodes} planned nodes", $"已规划 {settings?.PlanNodes} 个天赋点"),
             _ => Game.Screens.ActiveStashTab?.Name ?? ""
         };
         return TooltipContent.FromLines(title, [new(detail), new(hint, "rgb(227,194,146)")],

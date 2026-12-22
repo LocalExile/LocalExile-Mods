@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using LocalExile.Client.Sdk.Engine;
 
@@ -205,7 +205,7 @@ public sealed partial class StashQolClientMod
             capturedTarget.Tab != Selected()) return;
         approval = note;
         w.Require<ILabel>("target").Text = Fit(note.Name, 31);
-        w.Require<ILabel>("currency").Text = $"{note.Currency} · {note.Available} available";
+        w.Require<ILabel>("currency").Text = StashQolClientLang.T($"{note.Currency} · {note.Available} available", $"{note.Currency} · 可用 {note.Available}");
         RefreshBudget();
         Status(StashQolClientLang.T("An existing match costs nothing.", "已匹配的结果不消耗通货。"));
     }
@@ -215,9 +215,9 @@ public sealed partial class StashQolClientMod
         if (feature != "regex" || dialog is not { IsOpen: true } w || settings is null) return;
         int.TryParse(w.Require<ITextBox>("limit").Text, out int limit);
         int spend = Math.Clamp(limit, 0, Math.Min(settings.MaxRegexRolls, approval?.Available ?? 0));
-        w.Require<ILabel>("cap").Text = $"Server limit · {settings.MaxRegexRolls}";
+        w.Require<ILabel>("cap").Text = StashQolClientLang.T($"Server limit · {settings.MaxRegexRolls}", $"服务器上限 · {settings.MaxRegexRolls}");
         w.Require<ILabel>("preview").Text = approval is null ? StashQolClientLang.T("Choose a target to check the cost.", "选择目标以查看消耗。")
-            : $"Maximum spend · {spend} × {approval.Currency}";
+            : StashQolClientLang.T($"Maximum spend · {spend} × {approval.Currency}", $"最多消耗 · {spend} × {approval.Currency}");
         w.Require<IButton>("roll").Enabled = approval is not null && limit > 0 &&
             !string.IsNullOrWhiteSpace(w.Require<ITextBox>("pattern").Text);
     }
@@ -283,7 +283,7 @@ public sealed partial class StashQolClientMod
         SetChecked(auto, settings.PlanAutoApply && settings.PobAutoApplyOnLevelUp);
         w.Require<IButton>("toggle").Enabled = settings.PobAutoApplyOnLevelUp && settings.PlanNodes > 0;
         w.Require<IButton>("clear").Enabled = settings.PlanNodes > 0;
-        w.Require<ILabel>("summary").Text = $"{settings.PlanNodes} planned nodes · " +
+        w.Require<ILabel>("summary").Text = StashQolClientLang.T($"{settings.PlanNodes} planned nodes · ", $"已规划 {settings.PlanNodes} 个天赋点 · ") +
             (!settings.PobAutoApplyOnLevelUp ? StashQolClientLang.T("Auto-apply disabled by server", "服务器已禁用自动应用") : settings.PlanAutoApply ? StashQolClientLang.T("Auto-apply on", "自动应用开启") : StashQolClientLang.T("Auto-apply off", "自动应用关闭"));
     }
 
