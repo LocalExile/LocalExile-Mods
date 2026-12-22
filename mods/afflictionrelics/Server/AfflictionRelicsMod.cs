@@ -31,6 +31,7 @@ public sealed class AfflictionRelicsMod : IMod
     public sealed record Choices(bool EnableTWWT, double TwwtDropWeight, int TwwtMinAreaLevel, double TwwtDropChance,
         bool EnableCharms, double CharmDropRate, int CharmMinAreaLevel, bool ExcludeInertModifiers, bool CharmTwoModifiers = true, string Language = "en");
 
+    const string TwwtNameZh = "剥夺之念";
     string _status = "not loaded";
     volatile bool _zh;
     static string T(string en, string zh) => _zh ? zh : en;
@@ -45,7 +46,7 @@ public sealed class AfflictionRelicsMod : IMod
 
         if (!choices.EnableTWWT)
         {
-            lines.Add("霸占：关闭");
+            lines.Add(TwwtNameZh + "：关闭");
             linesEn.Add("That Which Was Taken: off");
         }
         else
@@ -56,7 +57,7 @@ public sealed class AfflictionRelicsMod : IMod
             var definition = Twwt(stock, choices);
             int floor = definition.MinDropLevel ?? TwwtGameDataFloor;
             UniqueCatalog.RegisterOverlay(id, definition, choices.TwwtDropWeight, choices.TwwtDropWeight);
-            lines.Add($"{TwwtName}：掉落权重 {choices.TwwtDropWeight:0.#####}，" +
+            lines.Add($"{TwwtNameZh}：掉落权重 {choices.TwwtDropWeight:0.#####}，" +
                       $"区域等级 {floor} 起" +
                       "、限 1 件" +
                       (choices.TwwtDropChance > 0 ? $"，每次击杀、宝箱或保险箱另有 {choices.TwwtDropChance:0.####%} 几率" : ""));
@@ -69,7 +70,7 @@ public sealed class AfflictionRelicsMod : IMod
 
         if (!choices.EnableCharms)
         {
-            lines.Add("咒语：关闭");
+            lines.Add("咒符：关闭");
             linesEn.Add("Charms: off");
         }
         else
@@ -78,7 +79,7 @@ public sealed class AfflictionRelicsMod : IMod
             bool two = choices.CharmTwoModifiers;
             GameEvents.Drops.Add(id, roll => roll.AddTransform(list => MakeCharmsMagic(list, Game.RollsFor(roll.Player), Random.Shared, two)));
             GameEvents.ChestDrops.Add(id, (player, kind, chest, list) => MakeCharmsMagic(list, Game.RollsFor(player), Random.Shared, two));
-            lines.Add($"咒语：{choices.CharmDropRate:0.####%} 几率由击杀、宝箱或保险箱掉落（击杀受物品数量加成），" +
+            lines.Add($"咒符：{choices.CharmDropRate:0.####%} 几率由击杀、宝箱或保险箱掉落（击杀受物品数量加成），" +
                       (choices.CharmMinAreaLevel > 0 ? $"区域等级 {choices.CharmMinAreaLevel} 起" : "任意区域等级") +
                       (two ? "，魔法物品带 1-2 条词缀（本模组选项）" : "，魔法物品带 1 条词缀"));
             linesEn.Add($"Charms: {choices.CharmDropRate:0.####%} a kill, chest or strongbox (kills x item quantity), " +
@@ -90,14 +91,14 @@ public sealed class AfflictionRelicsMod : IMod
         {
             var inert = InertCharmMods(Program.Items.Mods);
             foreach (var m in inert) ModCatalog.RegisterOverlay(id, Retired(m));
-            lines.Add($"{inert.Count} 条服务器未实现的咒语词缀不会出现在新的随机结果中");
+            lines.Add($"{inert.Count} 条服务器未实现的咒符词缀不会出现在新的随机结果中");
             linesEn.Add($"{inert.Count} charm modifiers the server does not implement are left out of new rolls");
         }
 
         _status = _zh ? string.Join("; ", lines) : string.Join("; ", linesEn);
         mod.Log(_status);
 
-        GameEvents.Command(id, "afflictionrelics", T("/afflictionrelics (Affliction Relics: what is on, and That Which Was Taken's drop weight here)", "/afflictionrelics（Affliction Relics：显示启用项与霸占在本区域的掉落权重）"),
+        GameEvents.Command(id, "afflictionrelics", T("/afflictionrelics (Affliction Relics: what is on, and That Which Was Taken's drop weight here)", "/afflictionrelics（Affliction Relics：显示启用项与剥夺之念在本区域的掉落权重）"),
             async (player, args) =>
             {
                 var drops = Game.DropsFor(player);
@@ -114,7 +115,7 @@ public sealed class AfflictionRelicsMod : IMod
                 await player.Commands!.Reply(T($"Affliction Relics: {_status.Replace("; ", "\n")}{here}", $"Affliction Relics：{_status.Replace("; ", "\n")}{here}"));
             });
 
-        GameEvents.Command(id, "wildwood", T("/wildwood [remove] (Affliction Relics: become a Wildwood Primalist, whose tree has the three Charm Sockets; remove: leave it)", "/wildwood [remove]（Affliction Relics：成为荒野始者，其天赋树拥有三个咒语插槽；remove：退出）"),
+        GameEvents.Command(id, "wildwood", T("/wildwood [remove] (Affliction Relics: become a Wildwood Primalist, whose tree has the three Charm Sockets; remove: leave it)", "/wildwood [remove]（Affliction Relics：成为荒野始者，其天赋树拥有三个咒符插槽；remove：退出）"),
             async (player, args) =>
             {
                 if (player.Closed || player.LeavingArea || Game.HardcoreProgressBlocked(player)) return;
@@ -149,8 +150,8 @@ public sealed class AfflictionRelicsMod : IMod
         {
             await player.Commands!.Reply(T("You are a Wildwood Primalist: allocate its Charm Sockets in the passive tree " +
                 "(ascendancy view), then place charms in them. /wildwood remove leaves it.",
-                "你已是荒野始者：请在天赋树（升华视图）中点亮它的咒语插槽，" +
-                "然后把咒语放入其中。/wildwood remove 可退出。"));
+                "你已是荒野始者：请在天赋树（升华视图）中点亮它的咒符插槽，" +
+                "然后把咒符放入其中。/wildwood remove 可退出。"));
             return;
         }
         if (player.Character.DescendancyNodes.Count > 0)
@@ -159,14 +160,14 @@ public sealed class AfflictionRelicsMod : IMod
             await player.Commands!.Reply(T($"Your second ascendancy layer is {current} with allocated passives: refund them first, " +
                 "then /wildwood again (the Primalist takes its place).",
                 $"你的第二升华层是 {current}，且已分配天赋点：请先退还这些点数，" +
-                "再输入 /wildwood（荒野始者会取代它）。"));
+                "再输入 /wildwood（荒林原初者会取代它）。"));
             return;
         }
         if (OtherWildwoodClassFlags.Any(player.Character.HasQuestFlag))
         {
             await player.Commands!.Reply(T("This character has another Wildwood class (Warden or Voodoo Shaman). Clear it first " +
                 "(gm-commands: /descendancy none), then /wildwood again. Nothing was changed.",
-                "该角色已有另一个荒野职业（Warden 或 Voodoo Shaman）。请先清除它" +
+                "该角色已有另一个荒野职业（守望者或巫毒萨满）。请先清除它" +
                 "（gm-commands：/descendancy none），再输入 /wildwood。本次未做任何更改。"));
             return;
         }
@@ -179,7 +180,7 @@ public sealed class AfflictionRelicsMod : IMod
         await player.Commands!.Reply(T("Choose the Wildwood Primalist in the window that opened. The area reloads with its tree: " +
             "eight points of its own; the path to all three Charm Sockets takes all eight.",
             "请在打开的窗口中选择荒野始者。区域会带着它的天赋树重新载入：" +
-            "它自带八点天赋点；点亮三个咒语插槽需要全部八点。"));
+            "它自带八点天赋点；点亮三个咒符插槽需要全部八点。"));
     }
 
     /// <summary>Leaves the Wildwood Primalist: no second ascendancy layer (its passives go, charms in its sockets go back to
