@@ -1050,7 +1050,6 @@ public sealed partial class NecropolisMorgueUI
         string body = lower.StartsWith("necropolis_", StringComparison.Ordinal) ? lower["necropolis_".Length..] : lower;
         string sg = value >= 0 ? "+" : "";
 
-        // 标签权重/相邻/不消耗类（中文模式给出完整中文短语；英文保持原通用措辞）。
         if (body.EndsWith("_mod_weight_+%", StringComparison.Ordinal))
         {
             string tag = body[..^"_mod_weight_+%".Length];

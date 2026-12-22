@@ -1,4 +1,3 @@
-// 双语助手：英文默认，language 以 zh 开头时显示中文。
 namespace Necropolis;
 
 internal static class NecropolisLang
@@ -6,7 +5,7 @@ internal static class NecropolisLang
     internal static volatile bool Zh;
     internal static string T(string en, string zh) => Zh ? zh : en;
 
-    /// <summary>制作目标/物品类别显示名（英文默认保持服务端原值；中文模式转简体类别名）。</summary>
+    /// Localized display text.</summary>
     internal static string ArchetypeName(string raw)
     {
         if (!Zh || string.IsNullOrWhiteSpace(raw)) return raw;
@@ -26,10 +25,10 @@ internal static class NecropolisLang
         };
     }
 
-    /// <summary>中文模式下把物品基底英文名翻译为客户端官方简体名；查不到时回退原名。</summary>
+    /// Localized display text.</summary>
     internal static string BaseName(string raw) => Zh ? NecropolisZhBaseNames.Lookup(raw) : raw;
 
-    /// <summary>传奇词缀家族显示名。</summary>
+    /// Localized display text.</summary>
     internal static string UniqueFamilyName(string raw)
     {
         if (!Zh || string.IsNullOrWhiteSpace(raw)) return raw;
@@ -41,7 +40,7 @@ internal static class NecropolisLang
         };
     }
 
-    /// <summary>标签英文键/缩写的简体中文名（词缀短语绑定用；未收录原样返回）。</summary>
+    /// Localized display text.</summary>
     internal static string TagZh(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return raw;
@@ -61,8 +60,6 @@ internal static class NecropolisLang
     }
 }
 
-// 供共享根文件 NecropolisCoffinFilter.cs（同时编译进服务端与客户端程序集）使用：
-// 服务端侧转发到 NecropolisLang.T（服务端 language 设置）；客户端侧由 Client/NecropolisClientLang.cs 提供同名实现。
 internal static class NecropolisClientLang
 {
     internal static bool IsZh() => NecropolisLang.Zh;

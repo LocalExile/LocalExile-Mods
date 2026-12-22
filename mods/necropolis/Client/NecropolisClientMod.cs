@@ -26,7 +26,6 @@ public sealed class NecropolisClientMod : IClientMod
     ];
 
     static readonly string[] CorpseFilters = ["All", "Undead", "Beast", "Demon", "Construct", "Humanoid", "Eldritch"];
-    // 英文默认直接显示原始键；中文模式才走词条映射表。
     static string UiLabel(string key) => !NecropolisClientLang.IsZh() ? key : UiLabelZh(key);
 
     static string UiLabelZh(string key) => key switch
@@ -128,7 +127,6 @@ public sealed class NecropolisClientMod : IClientMod
     }
 
     IClientContext? _ctx;
-    // 中文字体：ImGui 默认字体不含 CJK 字形，不加载时中文会显示成问号。
     OverlayFontHandle _cjkFont;
     bool _unloading;
     bool _open;
@@ -183,7 +181,6 @@ public sealed class NecropolisClientMod : IClientMod
     bool _showAutoDeleteFilterWindow;
     readonly HashSet<string> _autoDeleteRulesDraft = new(StringComparer.OrdinalIgnoreCase);
     int _autoDeleteMinLevelDraft;
-    // 初始为空：在 Load 里 Init 之后按语言赋值（字段初始化器早于 Init 会把语言冻结为英文）。
     string _cachedAutoDeleteMinLevelLabel = "";
     string _autoDeleteSearch = string.Empty;
     bool _hasPendingAutoDeleteSync;
@@ -285,7 +282,6 @@ public sealed class NecropolisClientMod : IClientMod
         _unloading = false;
         _cachedAutoDeleteMinLevelLabel = NecropolisClientLang.T("Auto-delete below iLvl: Off (all levels kept)", "自动删除低于物品等级的灵柩：关（保留所有等级）");
         _cachedGlobalTierHintText = NecropolisClientLang.T("Tier Rating: +0 (all tiers possible)", "词缀等阶：+0（所有等阶均可出现）");
-        // 中文字体：使用游戏自带的中文字体渲染模组面板，避免中文变成问号。
         try
         {
             _cjkFont = context.Game.Overlay.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
@@ -625,7 +621,6 @@ public sealed class NecropolisClientMod : IClientMod
         catch { }
     }
 
-    // 中文字体作用域：绘制期间临时切到中文字体，结束后恢复，保证所有面板中文正常显示。
     bool PushCjkFont(IOverlayDraw ui)
     {
         if (!NecropolisClientLang.IsZh() || !_cjkFont.IsValid) return false;
@@ -2321,7 +2316,6 @@ public sealed class NecropolisClientMod : IClientMod
         {
             ui.SetNextItemWidth(-1f);
             int idx = Math.Clamp(_selectedArchetypeIndex, 0, snap.AvailableArchetypes.Count - 1);
-            // 下拉显示中文类别名（含“自动”）；Combo 选中后仍用原键向服务端请求，避免把显示名当内部值。
             var archLabels = snap.AvailableArchetypes.Select(static a => NecropolisClientLang.ArchetypeName(a)).ToList();
             if (ui.Combo("##necro_arch", ref idx, archLabels))
             {

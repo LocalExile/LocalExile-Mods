@@ -1,8 +1,6 @@
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
-// 双语助手（necropolis 客户端）：优先 ActiveLanguage；社区汉化覆盖英文表时回退扫货币名 CJK（排除假名/谚文）；表未就绪不缓存阴性。
-// 放在 Necropolis 命名空间：Necropolis.Client.NecropolisClientMod 与共享的 Necropolis.NecropolisCoffinFilter 都可直接使用。
 namespace Necropolis;
 
 internal static class NecropolisClientLang
@@ -77,7 +75,7 @@ internal static class NecropolisClientLang
 
     internal static string T(string en, string zh) => IsZh() ? zh : en;
 
-    /// <summary>标签英文键/缩写的简体中文名（未收录的原样返回）。</summary>
+    /// Localized display text.</summary>
     internal static string TagZh(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return raw;
@@ -99,7 +97,7 @@ internal static class NecropolisClientLang
         };
     }
 
-    /// <summary>尸体类型（Humanoid/Beast/Undead/Demon/Construct/Eldritch）的显示名。</summary>
+    /// Localized display text.</summary>
     internal static string CorpseTypeName(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return raw;
@@ -110,7 +108,7 @@ internal static class NecropolisClientLang
         });
     }
 
-    /// <summary>目标/物品类别下拉（NecropolisCraftItemTypes.Name）的显示名。</summary>
+    /// Localized display text.</summary>
     internal static string ArchetypeName(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return raw;
@@ -131,7 +129,7 @@ internal static class NecropolisClientLang
         return T(raw, zh);
     }
 
-    /// <summary>传奇制作家族键的简体显示名（未收录的原样返回）。</summary>
+    /// Localized display text.</summary>
     internal static string UniqueFamilyName(string raw)
     {
         if (!IsZh() || string.IsNullOrWhiteSpace(raw)) return raw;
@@ -143,10 +141,9 @@ internal static class NecropolisClientLang
         };
     }
 
-    // 基底中文名按 Metadata/Items/... 从当前客户端 BaseItemTypes 表查（中文模式只建一次索引）。
     static Dictionary<string, string>? _baseNames;
 
-    /// <summary>中文模式下把服务端英文 BaseType.Name 换成客户端当前语言的基底名；查不到回退原名。</summary>
+    /// Localized display text.</summary>
     internal static string BaseName(string? id, string fallback)
     {
         if (!IsZh() || string.IsNullOrWhiteSpace(id)) return fallback;
@@ -154,7 +151,6 @@ internal static class NecropolisClientLang
         {
             if (_baseNames is null)
             {
-                // LECE_LANGUAGE=zh-Hans 只覆盖宿主界面语言，游戏数据里的中文表在 Traditional Chinese 目录。
                 var table = _context?.Game.DatTables.GetTable("BaseItemTypes", "Traditional Chinese");
                 if (table is null) return fallback;
                 var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -174,7 +170,7 @@ internal static class NecropolisClientLang
 
     static readonly Dictionary<string, string?> _monsterNames = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>中文模式下按怪物种类 Metadata id 从客户端 MonsterVarieties 中文表取名；查不到回退服务端名。</summary>
+    /// Localized display text.</summary>
     internal static string MonsterName(string? varietyId, string fallback)
     {
         if (!IsZh() || string.IsNullOrWhiteSpace(varietyId)) return fallback;

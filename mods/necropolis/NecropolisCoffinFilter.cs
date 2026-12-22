@@ -14,8 +14,6 @@ public static class NecropolisCoffinFilter
 
     public sealed record TagGroup(string GroupName, IReadOnlyList<SubTagOption> Options, string? WholeTagKey = null);
 
-    // 组名/选项文案由 T() 生成：不能在类型初始化时固定（会冻结为英文）；按当前语言惰性构建并缓存。
-    // 服务端与客户端各自经所在程序集的 NecropolisClientLang.IsZh() 读取本侧语言（服务端在 Mod.Load 设好后才首次访问）。
     static IReadOnlyList<TagGroup>? _groups;
     static bool _groupsZh;
     public static IReadOnlyList<TagGroup> Groups

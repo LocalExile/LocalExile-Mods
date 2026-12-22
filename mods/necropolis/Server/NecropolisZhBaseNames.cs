@@ -1,5 +1,3 @@
-// 自动生成：由客户端 3.29.3d 官方繁体中文 BaseItemTypes 名称经 OpenCC t2s 单字映射转简体。
-// 仅用于中文模式的服务端聊天/预览显示；查找与制作逻辑始终使用英文原名。
 using System.Collections.Generic;
 
 namespace Necropolis;

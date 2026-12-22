@@ -14,7 +14,7 @@ internal static partial class NecropolisModFormatter
     static readonly Lazy<StatDescriptions> ChineseDescriptions = new(() => StatDescriptions.Parse(
         NecropolisZhStatTexts.Text.Split('\n').Select(line => line.TrimEnd('\r'))));
 
-    /// <summary>中文模式用官方简体中文词缀说明；英文默认仍读 Gateway 的英文表。个别官方未提供简中的冷门说明回退英文，不编造译文。</summary>
+    /// Localized display text.</summary>
     static StatDescriptions ActiveDescriptions => NecropolisLang.Zh ? ChineseDescriptions.Value : EnglishDescriptions.Value;
 
     public static string FormatItemMod(ItemMod itemMod, ModCatalog mods, bool isFractured = false)
