@@ -14,14 +14,14 @@ public sealed class PrestigeMod : IMod
 
     readonly ConditionalWeakTable<Player, Selection> selections = new();
     PrestigeSettings settings = new();
-    internal static bool Zh;
+    internal static volatile bool Zh;
     internal static string T(string en, string zh) => Zh ? zh : en;
     Action<string> log = _ => { };
 
     public void Load(IModContext mod)
     {
         settings = mod.Settings<PrestigeSettings>();
-        Zh = (settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        Zh = (string.Equals(settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         PrestigeRules.ValidateSettings(settings);
         log = mod.Log;
         var owner = mod.Manifest.Id;
