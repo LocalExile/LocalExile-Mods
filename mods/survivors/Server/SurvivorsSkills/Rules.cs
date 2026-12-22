@@ -163,12 +163,12 @@ static partial class SurvivorsSkills
         string target = choice.Target >= 0 && choice.Target < catalog.Count ? catalog[choice.Target].Name : "?";
         return choice.Kind switch
         {
-            SurvivorsChoiceKind.NewSkill => $"New skill: {name}",
-            SurvivorsChoiceKind.SkillRank => $"{name} -> rank {run.RankOf(choice.Index) + 1}",
+            SurvivorsChoiceKind.NewSkill => SurvivorsLang.T($"New skill: {name}", $"新技能：{name}"),
+            SurvivorsChoiceKind.SkillRank => SurvivorsLang.T($"{name} -> rank {run.RankOf(choice.Index) + 1}", $"{name} -> 等阶 {run.RankOf(choice.Index) + 1}"),
             SurvivorsChoiceKind.Support => $"{name} -> {target}",
-            SurvivorsChoiceKind.Blessing => $"{name} -> level {run.BlessingLevel((SurvivorsBlessing)choice.Index) + 1}",
+            SurvivorsChoiceKind.Blessing => SurvivorsLang.T($"{name} -> level {run.BlessingLevel((SurvivorsBlessing)choice.Index) + 1}", $"{name} -> 等级 {run.BlessingLevel((SurvivorsBlessing)choice.Index) + 1}"),
             SurvivorsChoiceKind.Item => $"Unique: {name}",
-            SurvivorsChoiceKind.Heal => "Healthstone: restores all life",
+            SurvivorsChoiceKind.Heal => SurvivorsLang.T("Healthstone: restores all life", "生命石：恢复全部生命"),
             _ => name,
         };
     }
@@ -586,7 +586,7 @@ static partial class SurvivorsSkills
             ? (float)Math.Clamp(clip.LengthMs / 1000.0 / interval, 0.1, 10) : 1;
         await global::Game.SendWorldRecord(player, player.Id, InstanceProtocol.AnimationUpdate(player.Id, 0, clip.Index, speed),
             $"0x01b2 survivors cast {clip.Name} ({kind}) for {skill.Name}: index {clip.Index}, " +
-            $"{clip.LengthMs} ms over {interval:0.00} s (speed {speed:0.##})", still: () => ownership.Current);
+            SurvivorsLang.T($"{clip.LengthMs} ms over {interval:0.00} s (speed {speed:0.##})", $"{clip.LengthMs} 毫秒，间隔 {interval:0.00} 秒（速度 {speed:0.##}）"), still: () => ownership.Current);
     }
 
     /// <summary>

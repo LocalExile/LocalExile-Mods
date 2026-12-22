@@ -13,7 +13,7 @@ static partial class SurvivorsRunRules
 
     internal static string? TravelRefusal(Player player, PendingTransfer transfer) =>
         StateOf(player).Survivors is not null && !ReferenceEquals(StateOf(player).StageTransfer, transfer)
-            ? "Finish the Survivors stage; the run opens the next area after its boss falls." : null;
+            ? SurvivorsLang.T("Finish the Survivors stage; the run opens the next area after its boss falls.", "请先完成幸存者阶段；击败首领后，对局会开启下一个区域。") : null;
 
     internal static async Task TransferResolved(Player player, PendingTransfer transfer, ControlResponse response)
     {

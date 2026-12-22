@@ -83,12 +83,12 @@ static partial class SurvivorsRunRules
         if (!Enabled(player)) return;
         if (StateOf(player).Survivors is not null)
         {
-            await player.Commands!.Reply("A survivors run is already active. End it with /survivors stop.");
+            await player.Commands!.Reply(SurvivorsLang.T("A survivors run is already active. End it with /survivors stop.", "已有幸存者对局在进行中。可用 /survivors stop 结束。"));
             return;
         }
         if (player.PlayerLife == 0)
         {
-            await player.Commands!.Reply("You are dead. Resurrect first.");
+            await player.Commands!.Reply(SurvivorsLang.T("You are dead. Resurrect first.", "你已经死亡，请先复活。"));
             return;
         }
         // A previous run's open window may have left the clock stopped; a new run always begins unpaused.
@@ -102,17 +102,17 @@ static partial class SurvivorsRunRules
         }
         if (SurvivorsRosterFor(player) is not { } roster)
         {
-            await player.Commands!.Reply($"The area {player.Layout.Id} has no monster packs to draw a horde from. Try an area with monsters, such as The Coast.");
+            await player.Commands!.Reply(SurvivorsLang.T($"The area {player.Layout.Id} has no monster packs to draw a horde from. Try an area with monsters, such as The Coast.", $"区域 {player.Layout.Id} 没有可供抽取怪群的怪物群。请尝试有怪物的区域，例如海岸。"));
             return;
         }
         if (roster.Varieties.Count == 0)
         {
-            await player.Commands!.Reply($"The area {player.Layout.Id} has no supported monsters for a run.");
+            await player.Commands!.Reply(SurvivorsLang.T($"The area {player.Layout.Id} has no supported monsters for a run.", $"区域 {player.Layout.Id} 没有可用于对局的受支持怪物。"));
             return;
         }
         if (SurvivorsCatalogFor(player) is not { Count: > 0 } catalog)
         {
-            await player.Commands!.Reply("No run skills are available: the item catalogue or the projectile definitions are missing.");
+            await player.Commands!.Reply(SurvivorsLang.T("No run skills are available: the item catalogue or the projectile definitions are missing.", "没有可用的对局技能：缺少物品目录或投射物定义。"));
             return;
         }
         // Every run starts from an empty character with no skill: the opening window offers the first one, and each
@@ -132,7 +132,7 @@ static partial class SurvivorsRunRules
         StateOf(player).Stage = 0;
         // A run has no entry protection: the horde (and later the gate boss) must start pressing at once.
         if (InGracePeriod(player)) await EndGracePeriod(player, action: true);
-        await player.Commands!.Reply(
+        await player.Commands!.Reply(SurvivorsLang.T(
             "--- Survivors ---:\n" +
             $"Survive seven stages. Your skills cast themselves at the nearest monster. " +
             $"Every {SurvivorsRules.StageSeconds / 60:0.#} minutes the stage's gate boss rises: kill it to move on, " +
@@ -143,7 +143,18 @@ static partial class SurvivorsRunRules
                   "all its supports. ") +
             "Each level opens the reward window (six choices, says which skill each upgrade is for, and always lists " +
             "the supports a skill is missing); /survivors stop ends the run. /survivors curve prints the difficulty and " +
-            "power curve.");
+            "power curve.",
+            "--- 幸存者 ---：\n" +
+            $"在七个阶段中存活。你的技能会自动对最近的怪物施放。" +
+            $"每 {SurvivorsRules.StageSeconds / 60:0.#} 分钟，本阶段的守关首领会出现：击败它才能继续，" +
+            $"击败第七个守关首领即可赢得对局。\n" +
+            (only is int chosenZh
+                ? $"起始：{catalog[chosenZh].Name}。"
+                : "请在开场窗口中选择你的第一个技能；当前技能拥有 " +
+                  "全部辅助宝石后，才会提供下一个技能。") +
+            "每次升级都会打开奖励窗口（六个选项，标明每项升级对应的技能，并始终列出 " +
+            "技能尚缺的辅助）；/survivors stop 可结束对局。/survivors curve 可打印难度与 " +
+            "强度曲线。"));
         if (!ownership.Current) return;
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors run started in {player.Layout.Id} at level {roster.Level}: " +
             $"{roster.Varieties.Count} varieties, {roster.Bosses.Count} boss(es), {run.MaxAlive} alive at most, " +
@@ -200,8 +211,11 @@ static partial class SurvivorsRunRules
         // The new area's ground too: the run keeps the map clear.
         await SurvivorsClearGround(player);
         if (!ownership.Current) return;
-        await player.Commands!.Reply($"--- Level {carry.Stage + 1} ---\nThe run resumes: {SurvivorsClock(carry.Run.Elapsed)}, " +
-            $"{carry.Run.Kills} kills.");
+        await player.Commands!.Reply(SurvivorsLang.T(
+            $"--- Level {carry.Stage + 1} ---\nThe run resumes: {SurvivorsClock(carry.Run.Elapsed)}, " +
+            $"{carry.Run.Kills} kills.",
+            $"--- 等级 {carry.Stage + 1} ---\n对局继续：{SurvivorsClock(carry.Run.Elapsed)}，" +
+            $"击杀 {carry.Run.Kills}。"));
         if (!ownership.Current) return;
         StartRunner(player, token => RunSurvivors(player, carry.Run, roster, catalog, carry.Stage, token));
     }
@@ -224,13 +238,13 @@ static partial class SurvivorsRunRules
         }
         string opening = why switch
         {
-            "victory" => "You survived the run",
-            "defeat" => "You died",
-            "stopped" => "Run stopped",
-            _ => "Run ended",
+            "victory" => SurvivorsLang.T("You survived the run", "你在对局中存活了下来"),
+            "defeat" => SurvivorsLang.T("You died", "你已死亡"),
+            "stopped" => SurvivorsLang.T("Run stopped", "对局已停止"),
+            _ => SurvivorsLang.T("Run ended", "对局结束"),
         };
-        string text = $"--- Survivors ---:\n{opening} after {SurvivorsClock(run.Elapsed)} with {run.Kills} kills at run level {run.Level}.";
-        if (run.PendingChoices > 0) text += $"\n{run.PendingChoices} upgrade(s) were left unspent.";
+        string text = SurvivorsLang.T($"--- Survivors ---:\n{opening} after {SurvivorsClock(run.Elapsed)} with {run.Kills} kills at run level {run.Level}.", $"--- 幸存者 ---：\n{opening}，用时 {SurvivorsClock(run.Elapsed)}，击杀 {run.Kills}，对局等级 {run.Level}。");
+        if (run.PendingChoices > 0) text += SurvivorsLang.T($"\n{run.PendingChoices} upgrade(s) were left unspent.", $"\n还有 {run.PendingChoices} 次升级未使用。");
         if (player.Commands is { } commands) await commands.Reply(text);
     }
 
@@ -250,12 +264,12 @@ static partial class SurvivorsRunRules
             int index = known.ToList().FindIndex(s => s.Name.ToLowerInvariant().Contains(wanted));
             if (wanted.Length == 0 || index < 0)
             {
-                await player.Commands!.Reply("Usage: /survivors test <gem name>, e.g. /survivors test fireball.");
+                await player.Commands!.Reply(SurvivorsLang.T("Usage: /survivors test <gem name>, e.g. /survivors test fireball.", "用法：/survivors test <宝石名称>，例如 /survivors test fireball。"));
                 return;
             }
             if (StateOf(player).Survivors is not null) await EndSurvivors(player, "stopped");
             await StartSurvivors(player, index);
-            await player.Commands!.Reply($"Test run: {known[index].Name} only (dev).");
+            await player.Commands!.Reply(SurvivorsLang.T($"Test run: {known[index].Name} only (dev).", $"测试对局：仅 {known[index].Name}（dev）。"));
             return;
         }
         // Dev: print the reference's difficulty and power curve, for eyeballing a run's pacing without waiting 15 min.
@@ -264,8 +278,8 @@ static partial class SurvivorsRunRules
             var roster = SurvivorsRosterFor(player);
             var lines = new List<string>
             {
-                "--- Survivors curve (14 -> 220 horde, x6 life, x3 damage, DPS threat, a boss a minute) ---:",
-                " time   horde  monster life  monster damage  boss life  boss xp  rank damage",
+                SurvivorsLang.T("--- Survivors curve (14 -> 220 horde, x6 life, x3 damage, DPS threat, a boss a minute) ---:", "--- 幸存者曲线（14 -> 220 怪群，生命 x6，伤害 x3，DPS 威胁，每分钟一个首领）---："),
+                SurvivorsLang.T(" time   horde  monster life  monster damage  boss life  boss xp  rank damage", " 时间   怪群  怪物生命  怪物伤害  首领生命  首领经验  等阶伤害"),
             };
             for (int step = 0; step <= 7; step++)
             {
@@ -281,8 +295,11 @@ static partial class SurvivorsRunRules
                     $"x{SurvivorsRules.BossLifeRatio(stage),5:0.00}  +{SurvivorsRules.BossExperience(stage),4}  {rank}");
             }
             if (roster is { } area)
-                lines.Add($"Area {SurvivorsAreaName(player.Layout.Id)}: tiers {area.Varieties.Count}, opening anchor " +
-                    $"{area.WeaponDamage} life, top {area.TopLife} life, boss 0 {Math.Round(SurvivorsPoolTop(area, 0) * SurvivorsRules.BossLifeRatio(0))} life.");
+                lines.Add(SurvivorsLang.T(
+                    $"Area {SurvivorsAreaName(player.Layout.Id)}: tiers {area.Varieties.Count}, opening anchor " +
+                    $"{area.WeaponDamage} life, top {area.TopLife} life, boss 0 {Math.Round(SurvivorsPoolTop(area, 0) * SurvivorsRules.BossLifeRatio(0))} life.",
+                    $"区域 {SurvivorsAreaName(player.Layout.Id)}：{area.Varieties.Count} 个阶级，起始锚点 " +
+                    $"{area.WeaponDamage} 生命，顶级 {area.TopLife} 生命，首领 0 阶 {Math.Round(SurvivorsPoolTop(area, 0) * SurvivorsRules.BossLifeRatio(0))} 生命。"));
             await player.Commands!.Reply(string.Join('\n', lines));
             return;
         }
@@ -292,7 +309,7 @@ static partial class SurvivorsRunRules
         {
             if (StateOf(player).Survivors is not { } devRun || StateOf(player).SurvivorsCatalog is not { } devCatalog)
             {
-                await player.Commands!.Reply("No survivors run is active.");
+                await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active.", "没有进行中的幸存者对局。"));
                 return;
             }
             int rank = args.Length > 1 && int.TryParse(args[1], out int wantedRank)
@@ -300,29 +317,29 @@ static partial class SurvivorsRunRules
             foreach (int index in devRun.Skills.Keys.ToList()) devRun.SetRank(index, rank);
             await SendSkills(player);
             await SendSkillBar(player);
-            await player.Commands!.Reply($"Every learned skill is at rank {rank} (dev).");
+            await player.Commands!.Reply(SurvivorsLang.T($"Every learned skill is at rank {rank} (dev).", $"所有已学技能均为等阶 {rank}（dev）。"));
             return;
         }
         // Dev: bank a level without waiting for the horde to die, so the choice window can be tested at once.
         if (what == "level")
         {
-            if (StateOf(player).Survivors is not { } levelling) { await player.Commands!.Reply("No survivors run is active."); return; }
+            if (StateOf(player).Survivors is not { } levelling) { await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active.", "没有进行中的幸存者对局。")); return; }
             int before = levelling.Level;
             for (int i = 0; i < 4; i++)
             {
                 levelling.RecordKill(MonsterRarity.Unique);
                 levelling.RecordExperience(SurvivorsRules.LevelRequirement(levelling.Level));
             }
-            await player.Commands!.Reply($"Run level {before} -> {levelling.Level} (dev).");
+            await player.Commands!.Reply(SurvivorsLang.T($"Run level {before} -> {levelling.Level} (dev).", $"对局等级 {before} -> {levelling.Level}（dev）。"));
             return;
         }
         // Dev: learn the first Herald skill at once, so its aura pulse can be watched without hunting the offer list.
         if (what == "herald")
         {
-            if (StateOf(player).Survivors is not { } heraldRun) { await player.Commands!.Reply("No survivors run is active."); return; }
+            if (StateOf(player).Survivors is not { } heraldRun) { await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active.", "没有进行中的幸存者对局。")); return; }
             var heraldCatalog = SurvivorsCatalogFor(player);
             int index = heraldCatalog.ToList().FindIndex(s => s.Kind == SurvivorsSkillKind.Herald);
-            if (index < 0) { await player.Commands!.Reply("No Herald skill gem in the catalogue."); return; }
+            if (index < 0) { await player.Commands!.Reply(SurvivorsLang.T("No Herald skill gem in the catalogue.", "目录中没有捷类技能宝石。")); return; }
             heraldRun.Learn(index);
             await player.Commands!.Reply($"Learned {heraldCatalog[index].Name} (herald, dev).");
             await SendSkills(player);
@@ -336,7 +353,7 @@ static partial class SurvivorsRunRules
             if (StateOf(player).Survivors is not { } linked || StateOf(player).SurvivorsSupports is not { } linkCatalog
                 || StateOf(player).SurvivorsCatalog is not { } linkSkills)
             {
-                await player.Commands!.Reply("No survivors run is active.");
+                await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active.", "没有进行中的幸存者对局。"));
                 return;
             }
             string wanted = string.Join(' ', args.Skip(1)).Trim().ToLowerInvariant();
@@ -344,18 +361,18 @@ static partial class SurvivorsRunRules
             int target = linked.Skills.Keys.OrderBy(k => k).DefaultIfEmpty(-1).First();
             if (wanted.Length == 0 || support < 0 || target < 0)
             {
-                await player.Commands!.Reply("Usage: /survivors link <support name>, e.g. /survivors link added cold.");
+                await player.Commands!.Reply(SurvivorsLang.T("Usage: /survivors link <support name>, e.g. /survivors link added cold.", "用法：/survivors link <辅助名称>，例如 /survivors link added cold。"));
                 return;
             }
             if (!SurvivorsCanSupport(player, target, support))
             {
                 await player.Commands!.Reply(
-                    $"{linkCatalog[support].Name} cannot support {linkSkills[target].Name} (the game's skill types).");
+                    SurvivorsLang.T($"{linkCatalog[support].Name} cannot support {linkSkills[target].Name} (the game's skill types).", $"{linkCatalog[support].Name} 无法辅助 {linkSkills[target].Name}（依据游戏的技能类型）。"));
                 return;
             }
             await player.Commands!.Reply(linked.Link(target, support)
                 ? $"Linked {linkCatalog[support].Name} to {linkSkills[target].Name} (dev)."
-                : $"Could not link {linkCatalog[support].Name}: the skill already has five supports.");
+                : SurvivorsLang.T($"Could not link {linkCatalog[support].Name}: the skill already has five supports.", $"无法连接 {linkCatalog[support].Name}：该技能已有五个辅助。"));
             return;
         }
         // Dev: equip a named unique, for checking its mods on the character and on the run's casts.
@@ -364,12 +381,12 @@ static partial class SurvivorsRunRules
             string wanted = string.Join(' ', args.Skip(1)).Trim();
             if (wanted.Length == 0 || UniquesFor(player).Create(wanted, AreaRng(player)) is not { } unique)
             {
-                await player.Commands!.Reply($"Usage: /survivors unique <name>, e.g. /survivors unique The Searing Touch.");
+                await player.Commands!.Reply(SurvivorsLang.T($"Usage: /survivors unique <name>, e.g. /survivors unique The Searing Touch.", $"用法：/survivors unique <名称>，例如 /survivors unique The Searing Touch。"));
                 return;
             }
             bool equipped = await SurvivorsEquip(player, unique);
             await player.Commands!.Reply(equipped
-                ? $"Equipped {wanted} (dev)." : $"{wanted} could not be equipped.");
+                ? $"Equipped {wanted} (dev)." : SurvivorsLang.T($"{wanted} could not be equipped.", $"{wanted} 无法装备。"));
             return;
         }
         // Dev: the full gem x support matrix through the same computation the live cast uses, so every support's
@@ -383,7 +400,7 @@ static partial class SurvivorsRunRules
                 : matrixCatalog.ToList().FindIndex(s => s.Name.ToLowerInvariant().Contains(wanted));
             if (index < 0 || index >= matrixCatalog.Count)
             {
-                await player.Commands!.Reply("Usage: /survivors matrix <gem>, e.g. /survivors matrix fireball.");
+                await player.Commands!.Reply(SurvivorsLang.T("Usage: /survivors matrix <gem>, e.g. /survivors matrix fireball.", "用法：/survivors matrix <宝石>，例如 /survivors matrix fireball。"));
                 return;
             }
             StateOf(player).SurvivorsCatalog ??= matrixCatalog;
@@ -399,32 +416,46 @@ static partial class SurvivorsRunRules
             }
             if (SurvivorsComputeCast(player, Bare(), skill, 1, index, roster) is not { } bare)
             {
-                await player.Commands!.Reply($"{skill.Name} has no cast to compare.");
+                await player.Commands!.Reply(SurvivorsLang.T($"{skill.Name} has no cast to compare.", $"{skill.Name} 没有可对比的施放数据。"));
                 return;
             }
-            string baseLine = bare.Herald
+            string baseLine = SurvivorsLang.T(
+                bare.Herald
                 ? $"base: interval {bare.Interval:0.00}, pulse {bare.HeraldDamage}, radius {bare.HeraldRadius:0.#}"
                 : $"base: interval {bare.Interval:0.00}, radius {bare.Profile?.Radius:0.#}, " +
                   $"speed {bare.Profile?.Speed:0.#}, crit {bare.Shot?.CriticalChance / 100.0:0.##}%, " +
-                  $"leech {bare.Shot?.Leech.Life.MinTotal:0.#}, hit {bare.Shot?.Hit}";
-            await player.Commands!.Reply($"--- Survivors matrix: {skill.Name} rank 1 ---\n{baseLine}");
+                  $"leech {bare.Shot?.Leech.Life.MinTotal:0.#}, hit {bare.Shot?.Hit}",
+                bare.Herald
+                ? $"基础：间隔 {bare.Interval:0.00}，脉冲 {bare.HeraldDamage}，半径 {bare.HeraldRadius:0.#}"
+                : $"基础：间隔 {bare.Interval:0.00}，半径 {bare.Profile?.Radius:0.#}，" +
+                  $"速度 {bare.Profile?.Speed:0.#}，暴击率 {bare.Shot?.CriticalChance / 100.0:0.##}%，" +
+                  $"偷取 {bare.Shot?.Leech.Life.MinTotal:0.#}，命中 {bare.Shot?.Hit}");
+            await player.Commands!.Reply(SurvivorsLang.T($"--- Survivors matrix: {skill.Name} rank 1 ---\n{baseLine}", $"--- 幸存者矩阵：{skill.Name} 等阶 1 ---\n{baseLine}"));
             foreach (int support in Enumerable.Range(0, matrixSupports.Count))
             {
                 if (!SurvivorsCanSupport(player, index, support))
                 {
-                    await player.Commands!.Reply($"{matrixSupports[support].Name}: cannot support {skill.Name} (skill types).");
+                    await player.Commands!.Reply(SurvivorsLang.T($"{matrixSupports[support].Name}: cannot support {skill.Name} (skill types).", $"{matrixSupports[support].Name}：无法辅助 {skill.Name}（技能类型不符）。"));
                     continue;
                 }
                 var linkedRun = Bare();
                 linkedRun.Link(index, support);
                 if (SurvivorsComputeCast(player, linkedRun, skill, 1, index, roster) is not { } with) continue;
-                await player.Commands!.Reply($"{matrixSupports[support].Name}: " +
+                await player.Commands!.Reply(SurvivorsLang.T(
+                    $"{matrixSupports[support].Name}: " +
                     $"interval {bare.Interval:0.00}->{with.Interval:0.00}, " +
                     $"radius {bare.Profile?.Radius:0.#}->{with.Profile?.Radius:0.#}, " +
                     $"speed {bare.Profile?.Speed:0.#}->{with.Profile?.Speed:0.#}, " +
                     $"crit {bare.Shot?.CriticalChance / 100.0:0.##}->{with.Shot?.CriticalChance / 100.0:0.##}%, " +
                     $"leech {bare.Shot?.Leech.Life.MinTotal:0.#}->{with.Shot?.Leech.Life.MinTotal:0.#}, " +
-                    $"hit {bare.Shot?.Hit} -> {with.Shot?.Hit}");
+                    $"hit {bare.Shot?.Hit} -> {with.Shot?.Hit}",
+                    $"{matrixSupports[support].Name}: " +
+                    $"间隔 {bare.Interval:0.00}->{with.Interval:0.00}，" +
+                    $"半径 {bare.Profile?.Radius:0.#}->{with.Profile?.Radius:0.#}，" +
+                    $"速度 {bare.Profile?.Speed:0.#}->{with.Profile?.Speed:0.#}，" +
+                    $"暴击率 {bare.Shot?.CriticalChance / 100.0:0.##}->{with.Shot?.CriticalChance / 100.0:0.##}%，" +
+                    $"偷取 {bare.Shot?.Leech.Life.MinTotal:0.#}->{with.Shot?.Leech.Life.MinTotal:0.#}，" +
+                    $"命中 {bare.Shot?.Hit} -> {with.Shot?.Hit}"));
             }
             return;
         }
@@ -436,7 +467,7 @@ static partial class SurvivorsRunRules
         }
         if (what == "stop")
         {
-            if (StateOf(player).Survivors is null) { await player.Commands!.Reply("No survivors run is active."); return; }
+            if (StateOf(player).Survivors is null) { await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active.", "没有进行中的幸存者对局。")); return; }
             await EndSurvivors(player, "stopped");
             return;
         }
@@ -444,26 +475,26 @@ static partial class SurvivorsRunRules
         {
             if (StateOf(player).Survivors is not { } picking)
             {
-                await player.Commands!.Reply("No survivors run is active. /survivors start begins one in this area.");
+                await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active. /survivors start begins one in this area.", "没有进行中的幸存者对局。在本区域输入 /survivors start 即可开始。"));
                 return;
             }
             if (picking.Offer.Count == 0)
             {
-                await player.Commands!.Reply("No skill is waiting right now.");
+                await player.Commands!.Reply(SurvivorsLang.T("No skill is waiting right now.", "当前没有待选择的技能。"));
                 return;
             }
             int index = args.Length > 1 ? int.Parse(args[1]) : 0;
             if (index < 1 || index > picking.Offer.Count
                 || !await ApplySurvivorsChoice(player, picking.Offer[index - 1]))
             {
-                await player.Commands!.Reply($"Pick a number from 1 to {picking.Offer.Count}.");
+                await player.Commands!.Reply(SurvivorsLang.T($"Pick a number from 1 to {picking.Offer.Count}.", $"请选择 1 到 {picking.Offer.Count} 之间的编号。"));
                 return;
             }
             return;
         }
         if (StateOf(player).Survivors is not { } run)
         {
-            await player.Commands!.Reply("No survivors run is active. /survivors start begins one in this area.");
+            await player.Commands!.Reply(SurvivorsLang.T("No survivors run is active. /survivors start begins one in this area.", "没有进行中的幸存者对局。在本区域输入 /survivors start 即可开始。"));
             return;
         }
         string offer = "";
@@ -480,10 +511,13 @@ static partial class SurvivorsRunRules
             }
             offer = "\n" + string.Join("\n", lines);
         }
-        await player.Commands!.Reply(
+        await player.Commands!.Reply(SurvivorsLang.T(
             $"--- Survivors ---\n{SurvivorsClock(run.Elapsed)}, stage {StateOf(player).Stage + 1}/{SurvivorsLevels.Length}, " +
             $"{run.Kills} kills, run level {run.Level}, {run.Skills.Count} skill(s), {run.PendingChoices} choice(s) waiting, " +
-            $"horde up to {run.TargetAlive} of {run.MaxAlive}." + offer);
+            $"horde up to {run.TargetAlive} of {run.MaxAlive}." + offer,
+            $"--- 幸存者 ---\n{SurvivorsClock(run.Elapsed)}，阶段 {StateOf(player).Stage + 1}/{SurvivorsLevels.Length}，" +
+            $"击杀 {run.Kills}，对局等级 {run.Level}，技能 {run.Skills.Count} 个，待选 {run.PendingChoices} 项，" +
+            $"怪群数量上限 {run.TargetAlive}/{run.MaxAlive}。" + offer));
     }
 
     internal static async Task RunSurvivors(Player player,
@@ -558,10 +592,10 @@ static partial class SurvivorsRunRules
                     int bonus = total - SurvivorsRules.ExperienceForKill(MonsterRarity.Unique);
                     if (bonus > 0) await SurvivorsDropOrb(player, at, bonus);
                     await player.Commands!.Reply(id == stageBoss
-                        ? $"{bossName} falls. +{total} run experience."
+                        ? SurvivorsLang.T($"{bossName} falls. +{total} run experience.", $"{bossName} 倒下了。+{total} 对局经验。")
                         : id == gateFight?.BossId
-                            ? $"The gate boss falls. +{total} run experience."
-                            : $"A guardian falls. +{total} run experience.");
+                            ? SurvivorsLang.T($"The gate boss falls. +{total} run experience.", $"守关首领倒下了。+{total} 对局经验。")
+                            : SurvivorsLang.T($"A guardian falls. +{total} run experience.", $"一名守卫倒下了。+{total} 对局经验。"));
                 }
                 // The two-minute stage ends with its gate boss; only its death opens the way onward or wins the run.
                 if (!gateSpawned && run.Elapsed - stageStart >= SurvivorsRules.StageSeconds)
@@ -593,7 +627,7 @@ static partial class SurvivorsRunRules
                             [.. StateOf(player).SurvivorsItemIds], player.Character.Name);
                         carried = true;
                         string nextName = AreaTransitionCatalog.NameOf(nextArea) ?? SurvivorsLevels[stage + 1];
-                        await player.Commands!.Reply($"--- Level {stage + 2} ---\nMoving to {nextName}.");
+                        await player.Commands!.Reply(SurvivorsLang.T($"--- Level {stage + 2} ---\nMoving to {nextName}.", $"--- 等级 {stage + 2} ---\n正在前往 {nextName}。"));
                         await ChangeArea(player, transfer, "survivors level");
                         break;
                     }
@@ -735,7 +769,7 @@ static partial class SurvivorsRunRules
             spawned++;
         }
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors ranged ring at {SurvivorsClock(run.Elapsed)}: {spawned} of {count} spawned");
-        if (spawned > 0) await player.Commands!.Reply("Archers close in!");
+        if (spawned > 0) await player.Commands!.Reply(SurvivorsLang.T("Archers close in!", "弓手正在逼近！"));
     }
 
     /// <summary>
@@ -762,7 +796,7 @@ static partial class SurvivorsRunRules
             spawned++;
         }
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors ring wave at {SurvivorsClock(run.Elapsed)}: {spawned} of {count} spawned");
-        if (spawned > 0) await player.Commands!.Reply("They're surrounding you!");
+        if (spawned > 0) await player.Commands!.Reply(SurvivorsLang.T("They're surrounding you!", "它们正在包围你！"));
     }
 
     internal static async Task<uint> SpawnSurvivorsBoss(Player player,
@@ -780,8 +814,8 @@ static partial class SurvivorsRunRules
         horde.Add(id);
         string area = SurvivorsAreaName(player.Layout.Id);
         await player.Commands!.Reply(bossIndex == 0
-            ? $"{boss.Name} guards {area}. Defeat it to open the way onward."
-            : $"{boss.Name} rises in {area}.");
+            ? SurvivorsLang.T($"{boss.Name} guards {area}. Defeat it to open the way onward.", $"{boss.Name} 守卫着 {area}。击败它以开启前进的道路。")
+            : SurvivorsLang.T($"{boss.Name} rises in {area}.", $"{boss.Name} 在 {area} 中现身。"));
         return id;
     }
 

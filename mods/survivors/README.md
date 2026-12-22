@@ -37,3 +37,7 @@ is the one used, and this mod is not loaded, as no league lists it.
 `tests/` holds its tests from LocalExile as they were for the three modules; they need LocalExile's test project and do
 not run here yet. Before they do, they need the league read from this mod's `Leagues/`, the one owner `survivors` in place
 of the three module ids, and `SurvivorsSkillsModule.LoadData()` called once.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

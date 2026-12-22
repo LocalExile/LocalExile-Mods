@@ -8,6 +8,8 @@ public sealed class SurvivorsRewardsModule : IModule
 {
     public void Load(IModuleContext module)
     {
+        SurvivorsLang.Load(module);
+        SurvivorsLang.Load(module);
         RewardsStopping = module.Lifetime.Stopping;
         GameEvents.RequirementExemptions.Add(module.Manifest.Id,
             player => StateOf(player).SurvivorsItemIds.ToArray());
