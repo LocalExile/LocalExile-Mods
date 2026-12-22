@@ -268,7 +268,9 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (ticks.Count > 0 && (hits.Count == 0 || !hits[^1].Lethal && lastTick.Now >= lastHitAt))
         {
             // Over-time callbacks precede the shared resource payment. They cannot identify a lethal contributor.
-            killing = DeathRecapLang.T(string.Create(c, $"Killing blow not recorded. Last damage over time: {lastTick.Amount:N0} {DeathRecapProtocol.Types[lastTick.Type]}"), string.Create(c, $"未记录到致命一击。最后一次持续伤害：{lastTick.Amount:N0} {DeathRecapProtocol.Types[lastTick.Type]}"));
+            killing = DeathRecapLang.T(
+                string.Create(c, $"Killing blow not recorded. Last damage over time: {lastTick.Amount:N0} {DeathRecapLang.TypeName(lastTick.Type)}"),
+                string.Create(c, $"未记录到致命一击。最后一次持续伤害：{lastTick.Amount:N0} {DeathRecapLang.TypeName(lastTick.Type)}"));
             end = lastTick.Now;
         }
         else
@@ -281,7 +283,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 if (v > topVal) { topVal = v; top = i; }
             }
             string label = last.Lethal ? DeathRecapLang.T("Killing blow", "致命一击") : DeathRecapLang.T("Killing blow not recorded. Last hit", "未记录到致命一击。最后一次命中");
-            string type = topVal > 0 ? $" ({DeathRecapProtocol.Types[top]})" : "";
+            string type = topVal > 0 ? $" ({DeathRecapLang.TypeName(top)})" : "";
             killing = string.Create(c, $"{label}: {last.Attacker}, {last.Damage:N0}{type}");
             end = last.Now;
         }
@@ -567,10 +569,14 @@ public sealed class DeathRecapMod : IMod, IDisposable
         var c = CultureInfo.InvariantCulture;
         yield return DeathRecapLang.T(string.Create(c, $"Death Summary: taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds ({r.Hits} hit{(r.Hits == 1 ? "" : "s")})"), string.Create(c, $"死亡摘要：在 {r.Seconds:0.0} 秒内承受 {r.TotalDamage:N0} 点伤害（{r.Hits} 次命中）"));
         if (r.TotalDamage == 0 && r.Hits == 0) { yield return DeathRecapLang.T("No damage recorded in the last 10 seconds.", "最近 10 秒内没有伤害记录。"); yield break; }
-        yield return DeathRecapLang.T("Damage taken: ", "承受伤害：") + string.Join(", ", r.Types.Where(t => t.Taken > 0 || t.Mitigated > 0).Select(t =>
-            DeathRecapLang.T(string.Create(c, $"{t.Type} {t.Taken:N0} ({t.Mitigated:N0} mitigated{(t.OverTime > 0 ? $", {t.OverTime:N0} over time" : "")})"), string.Create(c, $"{t.Type} {t.Taken:N0} ({t.Mitigated:N0} mitigated{(t.OverTime > 0 ? $"，其中 {t.OverTime:N0} 为持续伤害" : "")})"))));
+        yield return DeathRecapLang.T("Damage taken: ", "承受伤害：") + string.Join(", ", r.Types.Select((t, i) => (t, i)).Where(x => x.t.Taken > 0 || x.t.Mitigated > 0).Select(x =>
+            DeathRecapLang.T(
+                string.Create(c, $"{x.t.Type} {x.t.Taken:N0} ({x.t.Mitigated:N0} mitigated{(x.t.OverTime > 0 ? $", {x.t.OverTime:N0} over time" : "")})"),
+                string.Create(c, $"{DeathRecapLang.TypeName(x.i)} {x.t.Taken:N0}（减免 {x.t.Mitigated:N0}{(x.t.OverTime > 0 ? $"，其中 {x.t.OverTime:N0} 为持续伤害" : "")}）"))));
         foreach (var a in r.Attackers)
-            yield return string.Create(c, $"  {a.Name}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)");
+            yield return DeathRecapLang.T(
+                string.Create(c, $"  {a.Name}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)"),
+                string.Create(c, $"  {a.Name}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次"));
         foreach (var d in r.Debuffs) yield return $"  {d.Name}: {string.Join(", ", d.Lines)}";
         yield return r.KillingBlow;
     }

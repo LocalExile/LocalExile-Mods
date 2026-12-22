@@ -49,4 +49,49 @@ internal static class DeathRecapClientLang
     }
 
     internal static string T(string en, string zh) => IsZh() ? zh : en;
+
+    /// <summary>伤害类型显示名。下标与 <see cref="DeathRecapProtocol.Types"/> 同序，英文默认，中文模式用官方简中名。</summary>
+    internal static string TypeName(int index) => IsZh() && (uint)index < (uint)DeathRecapProtocol.ChineseTypes.Length
+        ? DeathRecapProtocol.ChineseTypes[index]
+        : DeathRecapProtocol.Types[index];
+
+    static Dictionary<string, string>? _monsterNames;
+
+    /// <summary>攻击者是服务端按内部 Variety 发来的英文 <c>Name</c>。中文模式把客户端的英文/繁中
+    /// MonsterVarieties 表按同一 Id 对齐成英→简中显示名；只用于显示，不改服务端统计数据或协议字段。</summary>
+    internal static string MonsterName(string? englishName)
+    {
+        if (!IsZh() || string.IsNullOrWhiteSpace(englishName)) return englishName ?? "";
+        try
+        {
+            if (_monsterNames is null)
+            {
+                var tables = _context?.Game.DatTables;
+                IDatTable? zh = tables?.GetTable("MonsterVarieties", "Traditional Chinese");
+                IDatTable? en = tables?.GetTable("MonsterVarieties", "English");
+                if (zh is null || en is null) return englishName;
+                var zhById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (IDatRow row in zh.Rows)
+                {
+                    string? id = row.GetString("Id");
+                    string? name = row.GetString("Name");
+                    if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name)) zhById[id] = name;
+                }
+                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (IDatRow row in en.Rows)
+                {
+                    string? id = row.GetString("Id");
+                    string? name = row.GetString("Name");
+                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
+                    if (zhById.TryGetValue(id, out string? localized) && !string.IsNullOrWhiteSpace(localized))
+                        map.TryAdd(name.Trim(), DeathRecapT2S.Convert(localized.Trim()));
+                }
+                if (map.Count == 0) return englishName;
+                _monsterNames = map;
+                _context?.Logger.Info($"[deathrecap] Chinese monster display names mapped: {map.Count}");
+            }
+            return _monsterNames.TryGetValue(englishName.Trim(), out string? translated) ? translated : englishName;
+        }
+        catch { return englishName; }
+    }
 }
