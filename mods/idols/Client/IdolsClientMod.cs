@@ -50,6 +50,7 @@ public sealed class IdolsClientMod : IClientMod
 
     public void Unload()
     {
+        IdolsClientLang.Reset();
         _unloading = true;
         Game.Lifecycle.AreaEntered -= Entered;
         Game.Lifecycle.AreaLeft -= Left;
