@@ -35,6 +35,8 @@ static class MirageRegion
         public required int[] Dist;
         /// <summary>Walkable grid cells in the map and covered by the region's points.</summary>
         public int WalkableCells, CoveredCells;
+        /// <summary>Walkable grid cells nearest each point (by rows), for recounting <see cref="CoveredCells"/> after Join.</summary>
+        public required int[] Weight;
         /// <summary>An Empowered Mirage: every point the captive's point reaches, and no ground closed.</summary>
         public bool Whole;
         public bool Joined;
@@ -141,7 +143,7 @@ static class MirageRegion
             var full = new Region
             {
                 W = w, H = h, Point = point, In = Grow(inside, w, h), Open = open, Dist = dist,
-                WalkableCells = walkableCells, CoveredCells = walkableCells, Whole = true,
+                WalkableCells = walkableCells, CoveredCells = walkableCells, Weight = weight, Whole = true,
             };
             Fill(full.In, w, h);
             return full;
@@ -156,11 +158,21 @@ static class MirageRegion
             added = true;
             covered += weight[c];
         }
+        Fill(inside, w, h);
         return new Region
         {
             W = w, H = h, Point = point, In = inside, Open = open, Dist = dist,
-            WalkableCells = walkableCells, CoveredCells = Math.Min(covered, walkableCells), Whole = false,
+            WalkableCells = walkableCells, CoveredCells = CountCovered(inside, weight, walkableCells),
+            Weight = weight, Whole = false,
         };
+    }
+
+    static int CountCovered(bool[] inside, int[] weight, int walkableCells)
+    {
+        int covered = 0;
+        for (int c = 0; c < inside.Length; c++)
+            if (inside[c]) covered += weight[c];
+        return Math.Min(covered, walkableCells);
     }
 
     /// <summary>The open point nearest the wanted cell (a ring search), or -1.</summary>
@@ -274,6 +286,7 @@ static class MirageRegion
                     if ((uint)ni < (uint)w && (uint)nj < (uint)h) region.In[nj * w + ni] = true;
                 }
         }
+        region.CoveredCells = CountCovered(region.In, region.Weight, region.WalkableCells);
     }
 
     static bool Surrounded(Region region, (int X, int Y) at)
@@ -445,7 +458,7 @@ static class MirageRegion
                 }
         // Prefer points with a full 3x3 point margin so the chain's anchors stay inside; in a narrow region whose mask
         // is only a corridor, any open point in the region still works (the client's border leaves a margin around it).
-        if (interior.Count > 0) core = interior;
+        if (interior.Count >= count) core = interior;
         var spots = new List<(int X, int Y)>();
         if (count <= 0 || core.Count == 0) return spots;
         int far = core.Max(c => region.Dist[c]);

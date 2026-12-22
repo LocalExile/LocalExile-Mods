@@ -53,7 +53,7 @@ static class MirageMaps
         });
     }
 
-    /// <summary>The copy's stats keep the whole-map statue explicitly when its source is an Empowered Mirage map.</summary>
+    /// <summary>The copy's stats keep the whole-map stat explicitly when its source is an Empowered Mirage map.</summary>
     public static Dictionary<uint, int> WithEmpowered(IReadOnlyDictionary<uint, int>? source, Dictionary<uint, int> copy)
     {
         if (Empowered(source)) copy[MirageData.StatOverrun] = Math.Max(1, copy.GetValueOrDefault(MirageData.StatOverrun));

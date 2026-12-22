@@ -60,8 +60,10 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
   - Legion (the Afarud faction), the Rogue Exiles of the Afarud, Expedition, Ultimatum and the rest of
     3.30's Mirage modifiers already act in LocalExile.
 - **The way back** is a portal labelled with the map's name, where the Djinn portal stands in the map. The HUD's
-  "Return to Mirage Portal" skill (F7) takes you back to the entrance from anywhere in the Mirage. Portal scrolls do not
-  open in a Mirage. The map stays open while its Mirage does, however long you stay in the Mirage.
+  "Return to Mirage Portal" skill (F7) takes you back to the entrance from anywhere in the Mirage. The server binds it to
+  the first free skill-bar slot from slot 3 onward; if slots 3–12 are all bound to other skills, the HUD button cannot
+  be added, and the way back portal still works. Portal scrolls do not open in a Mirage. The map stays open while its
+  Mirage does, however long you stay in the Mirage.
 - **Again.** The Djinn portal stays open. A Mirage whose instance closed is made again; once its chain was broken, it
   has the map's monsters but no chain, anomalies or caches.
 

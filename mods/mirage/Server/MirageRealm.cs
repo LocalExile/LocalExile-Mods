@@ -953,6 +953,7 @@ static class MirageRealm
     /// <summary>
     /// Puts the return skill on the client's skill bar inside a Mirage (the Crucible temporary-skill pattern): the
     /// 3.29 client draws the bottom-right "Return to Mirage Portal" HUD button and binds F7 only for a skill on the bar.
+    /// If a player has all slots 3..12 bound to other skills, no slot is replaced; the way back portal still works.
     /// </summary>
     public static void OnSkillBarBuilding(Player player, ushort[] ids)
     {

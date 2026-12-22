@@ -30,9 +30,8 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     public const string FaridunOverrunEnchantBytes =
         "40534883ec20488b591880bbe20200000075";
 
-    [ThreadStatic] private static int _validationDepth;
-
-    private IClientContext? _context;
+    private int _validationDepth;
+    private volatile bool _disposed;
     private IDisposable? _validatePre;
     private IDisposable? _validatePost;
     private IDisposable? _enchantPre;
@@ -40,7 +39,8 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _context = context;
+        _disposed = false;
+        Volatile.Write(ref _validationDepth, 0);
         try
         {
             InstallHooks(context);
@@ -85,25 +85,35 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         return false;
     }
 
-    private static void OnValidatePre(HookContext ctx) => _validationDepth++;
-
-    private static void OnValidatePost(HookContext ctx)
+    private void OnValidatePre(HookContext ctx)
     {
-        if (_validationDepth > 0) _validationDepth--;
+        if (_disposed) return;
+        Interlocked.Increment(ref _validationDepth);
     }
 
-    private static void OnEnchantProbePre(HookContext ctx)
+    private void OnValidatePost(HookContext ctx)
     {
-        if (_validationDepth <= 0) return;
+        while (true)
+        {
+            int depth = Volatile.Read(ref _validationDepth);
+            if (depth <= 0) return;
+            if (Interlocked.CompareExchange(ref _validationDepth, depth - 1, depth) == depth) return;
+        }
+    }
+
+    private void OnEnchantProbePre(HookContext ctx)
+    {
+        if (_disposed || Volatile.Read(ref _validationDepth) <= 0) return;
         ctx.SkipOriginal = true;
         ctx.ReturnValue = 0;
     }
 
     private void Cleanup()
     {
+        _disposed = true;
         Interlocked.Exchange(ref _enchantPre, null)?.Dispose();
         Interlocked.Exchange(ref _validatePost, null)?.Dispose();
         Interlocked.Exchange(ref _validatePre, null)?.Dispose();
-        _context = null;
+        Volatile.Write(ref _validationDepth, 0);
     }
 }
