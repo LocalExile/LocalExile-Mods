@@ -8,9 +8,29 @@
       "description": "Off, as in Legacy of Phrecia: Idols replace the Atlas passive tree, which the client hides. On: the Atlas passive tree stays usable beside the Idols."
     },
     "dropRate": {
-      "type": "number", "default": 1, "min": 0, "max": 100, "format": "multiplier",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 100,
+      "format": "multiplier",
       "label": "Idol drop rate",
       "description": "How many times as often monsters in maps drop Idols. 0 stops them dropping."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of [Idols] chat replies and board toasts (English by default)."
     }
   }
 }

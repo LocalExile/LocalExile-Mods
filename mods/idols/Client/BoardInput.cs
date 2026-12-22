@@ -151,19 +151,19 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
             view.Hover(item);
             if (item is not null)
             {
-                view.Guidance(Describe(item), "Click or drag to move. Right-click to return.");
+                view.Guidance(Describe(item), IdolsClientLang.T("Click or drag to move. Right-click to return.", "点击或拖动以移动。右键点击可放回。"));
                 return;
             }
             if (IdolBoardGeometry.IsCornerBlocked(col, row))
             {
-                view.Guidance("Locked corner", "All four corners are unavailable.");
+                view.Guidance(IdolsClientLang.T("Locked corner", "已锁定的角落"), IdolsClientLang.T("All four corners are unavailable.", "四个角落均不可用。"));
                 return;
             }
         }
         view.Hover(null);
-        view.Guidance("Drag an Idol from Inventory. Ctrl-click to transfer.",
-            inventory is null ? "Open Inventory (I) to place Idols." :
-            _bag == default ? "Hover an Idol in Inventory to locate the bag." : "Only identified Idols affect maps.");
+        view.Guidance(IdolsClientLang.T("Drag an Idol from Inventory. Ctrl-click to transfer.", "从背包中拖动神像。Ctrl+点击可转移。"),
+            inventory is null ? IdolsClientLang.T("Open Inventory (I) to place Idols.", "按 I 打开背包以放置神像。") :
+            _bag == default ? IdolsClientLang.T("Hover an Idol in Inventory to locate the bag.", "将鼠标悬停在背包中的神像上以定位背包。") : IdolsClientLang.T("Only identified Idols affect maps.", "只有已鉴定的神像才会影响地图。"));
     }
 
     public void Mouse(MouseEventArgs e, bool pending)
@@ -215,7 +215,7 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
             if (!quick && _bag == default)
             {
                 e.Handled = true;
-                view.Status("Could not locate the bag. Ctrl-click the Idol to transfer it.", true);
+                view.Status(IdolsClientLang.T("Could not locate the bag. Ctrl-click the Idol to transfer it.", "无法定位背包。Ctrl+点击神像以转移。"), true);
                 return;
             }
             if (!quick && !Contains(Footprint(_bag, bagItem.Col, bagItem.Row, bagItem), x, y)) return;
@@ -226,7 +226,7 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
                 if (bagItem.PlacementRefusal is { } reason) view.Status(reason, true);
                 else if (IdolBoardGeometry.FindFirstFreeCell(bagItem.Width, bagItem.Height, _state.Placed) is { } cell)
                     place(new(bagItem.SourceInventoryId, bagItem.ItemId, cell.Col, cell.Row));
-                else view.Status("There is no space for that Idol on the board.", true);
+                else view.Status(IdolsClientLang.T("There is no space for that Idol on the board.", "神像板上没有放置该神像的空间。"), true);
                 return;
             }
             item = bagItem;
@@ -272,11 +272,11 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
                 error = reason;
             else if (item is InventoryIdolItem bagItem) error = bagItem.PlacementRefusal;
         }
-        else if (item is InventoryIdolItem) error = "Drop on the board or right-click to cancel.";
-        else if (c < 0 || r < 0 || c > 12 - item.Width || r > 5 - item.Height) error = "Outside Inventory";
-        else if (_contents is null) error = "Inventory is unavailable.";
+        else if (item is InventoryIdolItem) error = IdolsClientLang.T("Drop on the board or right-click to cancel.", "放到神像板上，或右键点击取消。");
+        else if (c < 0 || r < 0 || c > 12 - item.Width || r > 5 - item.Height) error = IdolsClientLang.T("Outside Inventory", "超出背包范围");
+        else if (_contents is null) error = IdolsClientLang.T("Inventory is unavailable.", "背包不可用。");
         else if (_contents.Items.Any(i => c < i.GridX + i.Width && c + item.Width > i.GridX
-            && r < i.GridY + i.Height && r + item.Height > i.GridY)) error = "That space is occupied.";
+            && r < i.GridY + i.Height && r + item.Height > i.GridY)) error = IdolsClientLang.T("That space is occupied.", "该位置已被占用。");
         return new(board, c, r, footprint, error);
     }
 

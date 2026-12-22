@@ -78,3 +78,7 @@ The optional board requires matching Idols 1.3.0 client and server halves and LE
 for Path of Exile 3.29.3c or 3.29.3d. If LocalExile still has the Legacy module, that module takes precedence.
 
 `tests/` holds its tests from LocalExile; they need LocalExile's test project and do not run here yet.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

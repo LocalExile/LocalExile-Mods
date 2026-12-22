@@ -40,6 +40,8 @@ internal sealed class BoardView : IDisposable
         try
         {
             _slots = Require<IUiControl>(_panel, "slots");
+            // .ui 已还原上游英文默认；中文模式在面板创建后按 id 覆写标题静态标签。
+            Label("title").Text = IdolsClientLang.T("Phrecia Idols", "费西亚神像");
             _migrate = Require<IButton>(_panel, "migrate");
             _effects = Enumerable.Range(0, VisibleLines).Select(i => Label($"effect_{i}")).ToArray();
             Require<IButton>(_panel, "close_button").Clicked += close;
@@ -106,8 +108,8 @@ internal sealed class BoardView : IDisposable
     {
         Hover(null);
         _state = state;
-        Label("cells").Text = $"{state.OccupiedCells} / {state.ActiveCellsTotal} cells";
-        Label("count").Text = state.Placed.Length == 1 ? "1 Idol" : $"{state.Placed.Length} Idols";
+        Label("cells").Text = IdolsClientLang.T($"{state.OccupiedCells} / {state.ActiveCellsTotal} cells", $"{state.OccupiedCells} / {state.ActiveCellsTotal} 格");
+        Label("count").Text = state.Placed.Length == 1 ? IdolsClientLang.T("1 Idol", "1 个神像") : IdolsClientLang.T($"{state.Placed.Length} Idols", $"{state.Placed.Length} 个神像");
         foreach (var (id, art) in _placed.ToArray())
         {
             if (state.Placed.Any(p => p.ItemId == id && p.IconPath == art.Path
@@ -212,7 +214,7 @@ internal sealed class BoardView : IDisposable
             tint.SetSize(r.Width, r.Height);
             Position(tint, r.X, r.Y);
         }
-        Guidance(message, error ?? (target.HasValue ? "Fits here" : "Drop on the board or in Inventory."), error is not null ? Red : Green);
+        Guidance(message, error ?? (target.HasValue ? IdolsClientLang.T("Fits here", "可放在这里") : IdolsClientLang.T("Drop on the board or in Inventory.", "放到神像板或背包中。")), error is not null ? Red : Green);
     }
 
     public void Cancel()
@@ -245,7 +247,7 @@ internal sealed class BoardView : IDisposable
         bool offer = string.IsNullOrEmpty(text) && _state is { LegacyPanelCount: > 0 };
         status.Visible = !offer;
         _migrate.Visible = offer;
-        if (offer) Label("migrate_label").Text = $"Migrate from Atlas panel ({_state!.LegacyPanelCount})";
+        if (offer) Label("migrate_label").Text = IdolsClientLang.T($"Migrate from Atlas panel ({_state!.LegacyPanelCount})", $"从异界图鉴面板迁移（{_state!.LegacyPanelCount}）");
     }
 
     public void Hover(PlacedIdolItem? item)
@@ -271,7 +273,7 @@ internal sealed class BoardView : IDisposable
         lines.Add(new($"{item.Width}x{item.Height}   ·   {(item.Identified ? "Identified" : "Unidentified")}", Muted));
         foreach (string line in item.ModLines)
             lines.Add(new(line, line.StartsWith("Limited to ", StringComparison.Ordinal) ? Bone : item.Identified ? Magic : Red));
-        lines.Add(new("Right-click to return to Inventory.", Muted));
+        lines.Add(new(IdolsClientLang.T("Right-click to return to Inventory.", "右键点击放回背包。"), Muted));
         _game.Tooltips.ShowTooltip(TooltipContent.FromLines(item.Name, lines, rarity, color),
             _panel.Rect.X + _panel.Rect.Width + 16, Grid.Y + item.Row * Pitch);
         _tip = true;
@@ -280,10 +282,10 @@ internal sealed class BoardView : IDisposable
     string _heading = "";
     void SetEffects(string[] effects, string? title = null)
     {
-        _heading = title ?? $"Active Modifiers ({effects.Length})";
+        _heading = title ?? IdolsClientLang.T($"Active Modifiers ({effects.Length})", $"生效词缀（{effects.Length}）");
         _lines.Clear();
         foreach (string effect in effects) Wrap(effect);
-        if (_lines.Count == 0) _lines.Add("Identified Idols apply their modifiers to maps you open.");
+        if (_lines.Count == 0) _lines.Add(IdolsClientLang.T("Identified Idols apply their modifiers to maps you open.", "已鉴定的神像会将其词缀应用于你开启的地图。"));
         Scroll(0);
     }
 
@@ -318,7 +320,7 @@ internal sealed class BoardView : IDisposable
     {
         _offset = Math.Clamp(_offset + delta, 0, Math.Max(0, _lines.Count - VisibleLines));
         Label("effects").Text = _lines.Count <= VisibleLines ? _heading
-            : $"{_heading}    ·    {_offset + 1}–{_offset + VisibleLines} of {_lines.Count}    ·    Scroll";
+            : IdolsClientLang.T($"{_heading}    ·    {_offset + 1}–{_offset + VisibleLines} of {_lines.Count}    ·    Scroll", $"{_heading}    ·    第 {_offset + 1}–{_offset + VisibleLines} 条，共 {_lines.Count} 条    ·    滚动");
         for (int i = 0; i < VisibleLines; i++)
             _effects[i].Text = _offset + i < _lines.Count ? _lines[_offset + i] : "";
     }
