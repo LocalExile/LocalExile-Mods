@@ -241,15 +241,22 @@ public sealed class PetLootMod : IMod
             string action = args.Length == 0 ? "status" : args[0].ToLowerInvariant();
             if (action is "status" or "list")
             {
-                string rulesEn = string.Join(", ", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}: {(r.Value == 0 ? "blocked" : "min " + r.Value)}"));
-                string rulesZh = string.Join("、", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}：{(r.Value == 0 ? "禁止" : "最低 " + r.Value)}"));
-                await player.Commands!.Reply(T(
-                    $"Pet Loot: {(profile.Enabled ? "on" : "paused")}; gold {profile.Gold}; common currency {profile.CommonCurrency}; all currency {profile.AllCurrency}; cards {profile.DivinationCards}; fragments {profile.MapFragments}; range {profile.Range}; pet speed {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)}x.\n"
-                    + $"Overrides: {(rulesEn.Length == 0 ? "none" : rulesEn)}\n"
-                    + "/petloot on|off|toggle; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset",
-                    $"宠物拾取：{(profile.Enabled ? "开" : "已暂停")}；金币 {profile.Gold}；常用通货 {profile.CommonCurrency}；所有通货 {profile.AllCurrency}；命运卡 {profile.DivinationCards}；碎片 {profile.MapFragments}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
-                    + $"单项规则：{(rulesZh.Length == 0 ? "无" : rulesZh)}\n"
-                    + "/petloot on|off|toggle; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset"));
+                if (zh)
+                {
+                    string rulesZh = string.Join("、", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}：{(r.Value == 0 ? "禁止" : "最低 " + r.Value)}"));
+                    await player.Commands!.Reply(
+                        $"宠物拾取：{(profile.Enabled ? "开" : "已暂停")}；金币 {profile.Gold}；常用通货 {profile.CommonCurrency}；所有通货 {profile.AllCurrency}；命运卡 {profile.DivinationCards}；碎片 {profile.MapFragments}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
+                        + $"单项规则：{(rulesZh.Length == 0 ? "无" : rulesZh)}\n"
+                        + "/petloot on|off|toggle; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
+                }
+                else
+                {
+                    string rulesEn = string.Join(", ", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}: {(r.Value == 0 ? "blocked" : "min " + r.Value)}"));
+                    await player.Commands!.Reply(
+                        $"Pet Loot: {(profile.Enabled ? "on" : "paused")}; gold {profile.Gold}; common currency {profile.CommonCurrency}; all currency {profile.AllCurrency}; cards {profile.DivinationCards}; fragments {profile.MapFragments}; range {profile.Range}; pet speed {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)}x.\n"
+                        + $"Overrides: {(rulesEn.Length == 0 ? "none" : rulesEn)}\n"
+                        + "/petloot on|off|toggle; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
+                }
                 return;
             }
             if (action == "nearby")
