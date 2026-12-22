@@ -61,6 +61,7 @@ public sealed partial class StashQolClientMod : IClientMod
 
     public void Unload()
     {
+        StashQolClientLang.Reset();
         if (!loaded) return;
         loaded = false;
         Game.Frame -= Frame;
