@@ -45,7 +45,7 @@ public sealed class SentinelClientMod : IClientMod
         context.Game.Lifecycle.Disconnected += OnDisconnected;
     }
 
-    /// <summary>中文客户端：只覆写客户端半添加的 14 条哨兵词缀的显示名；英文名仍在静态 datpatch 中，物品哈希/属性/生成不变。</summary>
+    /// Localized display text.</summary>
     static void RegisterLocalizedAffixNames(IClientContext context)
     {
         try
@@ -219,7 +219,6 @@ public sealed class SentinelClientMod : IClientMod
         catch (Exception) { }
     }
 
-    // .ui 静态标签默认是上游英文；中文客户端在窗口创建后按 id 覆写为中文（动态文字随后由 SetStatus/SetLabel/ShowCard 覆盖）。
     static void ApplyStaticLocalization(IUiWindow window)
     {
         void Set(string id, string en, string zh)

@@ -16,8 +16,8 @@ public static class SentinelAssemblyProtocol
     public const int ModLines = 6;
 }
 
-/// <summary>3.18.0 哨兵缺失的 14 条词缀的中文显示名（本地化构建；仅中文语言时覆盖 Mods.Name，骰子/哈希/标识不变）。
-/// 英文原文仍是静态 datpatch 与英文模式的唯一来源；中文名按词缀含义翻译，供魔法/稀有哨兵的物品名称显示。</summary>
+/// Localized display text.
+/// Localized display text.</summary>
 public static class SentinelAffixNames
 {
     public static readonly IReadOnlyDictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)

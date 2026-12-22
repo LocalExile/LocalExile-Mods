@@ -17,8 +17,6 @@ internal static class SentinelUniques
     /// <summary>Ours: GGG did not publish how often a Sentinel reward is a unique one.</summary>
     internal const double RewardChance = 0.03;
 
-    // 传奇风味文本：英文默认取 17 个 3.18.0 传奇哨兵的官方原文，中文模式显示本模组自译。
-    // 注：FlavourText 目前只是 UniqueCatalog.Definition 的元数据，核心暂无读取点；见文档说明。
     static string Flavor(string en, string zh) => SentinelLang.T(en, zh);
 
     /// <summary>A Cosmic Apex Sentinel's reward: one of these, rolled when it drops.</summary>

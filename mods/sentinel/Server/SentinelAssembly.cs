@@ -185,7 +185,6 @@ internal static class SentinelAssembly
             bool sent = await SentinelBridge.Send(player, nameof(SentinelAssemblyOpen), w =>
             {
                 w.WriteString("sessionToken", session.Token);
-                // 3.18's own window over a Power Core was SentinelLang.T("Sentinel Assembly", "哨兵合成"); a Recombinator's keeps its name.
                 w.WriteString("title", ForSentinels(kind) ? SentinelLang.T("Sentinel Assembly", "哨兵合成") : type.Name);
                 w.WriteString("description", description);
                 // The item's own directions ("Right click this item...") are done once the window is open.
