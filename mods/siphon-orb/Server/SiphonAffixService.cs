@@ -961,7 +961,7 @@ internal sealed class SiphonAffixService
 
                 granted = clamped - remaining;
                 if (granted == 0)
-                    throw new AbortTransactionException($"No free space in main inventory for {SiphonProtocol.EmptyOrbLocalizedName}.");
+                    throw new AbortTransactionException(SiphonLang.T($"No free space in main inventory for {SiphonProtocol.EmptyOrbLocalizedName}.", $"主背包没有足够空间放置{SiphonProtocol.EmptyOrbLocalizedName}。"));
             });
         }
         catch (AbortTransactionException ex)
