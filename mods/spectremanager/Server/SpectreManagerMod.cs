@@ -34,7 +34,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         string id = mod.Manifest.Id;
         var choices = mod.Settings<Choices>();
         _defaultScope = choices.Scope;
-        SpectreLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        SpectreLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, seconds) => Check(player, seconds) ? Push(player) : Task.CompletedTask));
         GameEvents.Command(id, "spectres",
             SpectreLang.T("/spectres [filter] lists the library; /spectres <number or name> spawns that spectre's corpse at your feet; /spectres forget <number>; /spectres fav <number> lists it first (again: not); /spectres scope character|account; /spectres panel opens the window (LECE)", "/spectres [filter] 列出幽魂库；/spectres <编号或名称> 在脚下生成该幽魂的尸骸；/spectres forget <编号> 遗忘；/spectres fav <编号> 收藏并置顶（再输一次取消）；/spectres scope character|account 设置共享范围；/spectres panel 打开窗口（需 LECE）"),
