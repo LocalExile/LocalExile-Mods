@@ -10,6 +10,8 @@ public sealed partial class LootToolsClientMod : IClientMod
 
     IClientContext? _context;
     Tool[] _tools = [];
+    readonly List<IDisposable> _keyRegs = [];
+    bool _toolsZh;
     IHudMenuEntry? _menu;
     LootToolsState? _state;
     LootToolsState? _incoming;
@@ -81,17 +83,7 @@ public sealed partial class LootToolsClientMod : IClientMod
         _zhDecided = false;
         _zh = false;
         var game = context.Game;
-        _tools =
-        [
-            new("Magnet", L("Loot magnet", "战利品吸附"), MagnetKeybindId, 'M', TriggerLootMagnet),
-            new("Pickup", L("Pick up loot", "拾取战利品"), AoePickupKeybindId, 'G', TriggerAoePickup),
-            new("Merge", L("Merge stacks", "合并堆叠"), LootMergeKeybindId, 'R', TriggerLootMerge),
-            new("Filter", L("Reload filter", "重新载入过滤器"), FilterReloadKeybindId, 'F', TriggerFilterReload),
-            new("Settings", L("Loot Tools", "战利品工具"), TogglePanelKeybindId, 'K', TogglePanel),
-        ];
-        foreach (var tool in _tools)
-            context.TrackDisposable(game.Input.Keybinds.Register(tool.Binding, tool.Caption,
-                KeyChord.FromKey(tool.Key, KeyModifiers.Alt), tool.Run, allowWhenTextInputFocused: false, suppressGameInput: true));
+        RegisterTools();
 
         const string art = "Art/2DArt/UIImages/InGame/LootToolsSettings";
         _menu = game.Screens.RegisterHudMenuEntry("settings", Caption(_tools[4]), art + "Normal",
@@ -126,6 +118,10 @@ public sealed partial class LootToolsClientMod : IClientMod
         ClosePanel();
         ReleaseRail();
         ResetArea();
+        foreach (IDisposable reg in _keyRegs) reg.Dispose();
+        _keyRegs.Clear();
+        _tools = [];
+        _toolsZh = false;
         _menu = null;
         _context = null;
     }
@@ -176,10 +172,32 @@ public sealed partial class LootToolsClientMod : IClientMod
     // Touch neither world nor UI here. The next stable frame consumes the result.
     void OnFilterLoaded(ItemFilterReloadedEventArgs args) => _filterEvent = args;
 
+    void RegisterTools()
+    {
+        if (_context is not { } context) return;
+        bool zh = IsZh();
+        if (_tools.Length > 0 && _toolsZh == zh) return;
+        foreach (IDisposable reg in _keyRegs) reg.Dispose();
+        _keyRegs.Clear();
+        _toolsZh = zh;
+        _tools =
+        [
+            new("Magnet", L("Loot magnet", "战利品吸附"), MagnetKeybindId, 'M', TriggerLootMagnet),
+            new("Pickup", L("Pick up loot", "拾取战利品"), AoePickupKeybindId, 'G', TriggerAoePickup),
+            new("Merge", L("Merge stacks", "合并堆叠"), LootMergeKeybindId, 'R', TriggerLootMerge),
+            new("Filter", L("Reload filter", "重新载入过滤器"), FilterReloadKeybindId, 'F', TriggerFilterReload),
+            new("Settings", L("Loot Tools", "战利品工具"), TogglePanelKeybindId, 'K', TogglePanel),
+        ];
+        foreach (Tool tool in _tools)
+            _keyRegs.Add(context.Game.Input.Keybinds.Register(tool.Binding, tool.Caption,
+                KeyChord.FromKey(tool.Key, KeyModifiers.Alt), tool.Run, allowWhenTextInputFocused: false, suppressGameInput: true));
+    }
+
     void OnFrame(float _)
     {
         if (_context is not { } ctx) return;
         var game = ctx.Game;
+        RegisterTools();
         if (!game.Screens.IsInGame || game.Lifecycle.FrameCount < _stableAfter) return;
         if (game.Screens.GetPanelControl(GamePanel.Hud) is not { NativeHandle: not 0 } hud) return;
         if (_hudHandle != hud.NativeHandle)
