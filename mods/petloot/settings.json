@@ -131,6 +131,14 @@
       "type": "bool",
       "default": false,
       "label": "Stackable map fragments"
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /petloot's chat replies (English by default)."
     }
   }
 }

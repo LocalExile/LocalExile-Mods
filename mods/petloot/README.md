@@ -54,3 +54,7 @@ defaults. Reset that profile to follow future default changes again. Keep this u
 The server checks the pet and the item again when collecting. The same pet then goes straight to the closest eligible drop
 from its current position, within the character's pickup radius. If another player picks up the target first, the pet can
 switch to another drop. Once no eligible drop remains, it returns to ordinary pet following.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
