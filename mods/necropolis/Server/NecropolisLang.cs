@@ -3,7 +3,7 @@ namespace Necropolis;
 
 internal static class NecropolisLang
 {
-    internal static bool Zh;
+    internal static volatile bool Zh;
     internal static string T(string en, string zh) => Zh ? zh : en;
 
     /// <summary>制作目标/物品类别显示名（英文默认保持服务端原值；中文模式转简体类别名）。</summary>

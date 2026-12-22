@@ -19,7 +19,7 @@ public sealed class NecropolisMod : IMod, IDisposable
         _context = mod;
         string id = mod.Manifest.Id;
         _settings = NecropolisSettings.Clamp(mod.Settings<NecropolisSettings>());
-        NecropolisLang.Zh = (_settings.language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        NecropolisLang.Zh = (string.Equals(_settings.language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.language, "zh-CN", StringComparison.OrdinalIgnoreCase));
 
         if (!Item.CanSerialize([Item.NecropolisCorpseContentKey]))
             mod.Log(NecropolisLang.T("Native NecropolisCorpse support unavailable. Filled Coffin drops will be skipped.", "原生 NecropolisCorpse 支持不可用，将跳过满灵柩掉落。"));
