@@ -22,6 +22,14 @@
         { "value": "flasks", "label": "Flasks" },
         { "value": "league", "label": "League tabs (Delve, Blight, Delirium, Ultimatum)" }
       ]
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /deposit's chat replies (English by default)."
     }
   }
 }

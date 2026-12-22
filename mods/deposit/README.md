@@ -32,3 +32,7 @@ Editable in Waypoint's Mods panel, or in `data/mods/deposit.json`:
 ## LocalExile versions
 
 0.6.0-beta, 0.6.1-beta, 0.7.0-beta and 0.7.1-beta.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
