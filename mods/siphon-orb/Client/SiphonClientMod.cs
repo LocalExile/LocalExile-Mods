@@ -128,6 +128,7 @@ public sealed class SiphonClientMod : IClientMod
 
     public void Unload()
     {
+        SiphonClientLang.Reset();
         _unloading = true;
         TryCancel();
         if (_context is { } context)
