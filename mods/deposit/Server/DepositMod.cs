@@ -22,7 +22,7 @@ public sealed class DepositMod : IMod
     public void Load(IModContext context)
     {
         mod = context;
-        zh = (mod.Settings<Choices>().Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        zh = (string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase));
         GameEvents.Command(mod.Manifest.Id, "deposit", T(Usage, UsageZh), Run);
     }
 
