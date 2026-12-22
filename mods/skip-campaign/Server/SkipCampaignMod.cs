@@ -269,7 +269,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         try
         {
             RawSettings raw = mod.Settings<RawSettings>();
-            SkipCampaignLang.Zh = (raw.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+            SkipCampaignLang.Zh = (string.Equals(raw.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(raw.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
             return new SkipCampaignSettings
             {
                 Enabled = raw.Enabled,
