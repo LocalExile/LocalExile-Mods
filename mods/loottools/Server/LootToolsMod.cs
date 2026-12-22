@@ -6,7 +6,7 @@ namespace LocalExile.Mods.LootTools;
 
 public sealed class LootToolsMod : IMod, IDisposable
 {
-    static readonly string Usage = LootToolsLang.T("/loottools magnet|pickup|merge [radius], automerge [on|off], status, help", "/loottools magnet|pickup|merge [半径], automerge [on|off], status, help（拾取工具：磁吸/拾取/合并/自动合并/状态/帮助）");
+    static string Usage => LootToolsLang.T("/loottools magnet|pickup|merge [radius], automerge [on|off], status, help", "/loottools magnet|pickup|merge [半径], automerge [on|off], status, help（战利品工具：吸附/拾取/合并/自动合并/状态/帮助）");
 
     // Timers and filter passes belong to one connection. Preferences belong to the character.
     sealed class AreaSession

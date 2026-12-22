@@ -205,7 +205,7 @@ internal sealed class LootToolsService(LootToolsSettings settings)
         if (full > 0) await Program.Send(player, InstanceItems.InventoryFull(), "0x0117 Loot Tools inventory full");
         List<string> parts = [];
         if (picked > 0) parts.Add(LootToolsLang.T($"Picked up {picked} item(s)", $"已拾取 {picked} 件物品"));
-        if (gold > 0) parts.Add($"+{gold} gold");
+        if (gold > 0) parts.Add(LootToolsLang.T($"+{gold} gold", $"+{gold} 金币"));
         if (goldAtLimit) parts.Add(LootToolsLang.T("gold limit reached", "已达金币上限"));
         if (full > 0) parts.Add(LootToolsLang.T($"{full} did not fit", $"有 {full} 件放不下"));
         return new(title, LootToolsLang.T(parts.Count > 0 ? string.Join(", ", parts) + "." : "No eligible items to pick up.", parts.Count > 0 ? string.Join("，", parts) + "。" : "没有可拾取的物品。"),

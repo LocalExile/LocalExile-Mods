@@ -78,6 +78,8 @@ public sealed partial class LootToolsClientMod : IClientMod
     {
         _context = context;
         _langContext = context;
+        _zhDecided = false;
+        _zh = false;
         var game = context.Game;
         _tools =
         [
@@ -110,6 +112,9 @@ public sealed partial class LootToolsClientMod : IClientMod
 
     public void Unload()
     {
+        _langContext = null;
+        _zhDecided = false;
+        _zh = false;
         if (_context is not { } ctx) return;
         var game = ctx.Game;
         game.Lifecycle.Frame -= OnFrame;

@@ -191,7 +191,7 @@ public sealed partial class LootToolsClientMod
             auto.IsEnabled = s is not null;
             filter.IsEnabled = s is { RequireFilter: false };
             panel.Require<ILabel>("auto_merge_hint").Text = s is null ? "" : L($"Every {s.AutoMergeIntervalSeconds:0.##} s", $"每 {s.AutoMergeIntervalSeconds:0.##} 秒");
-            panel.Require<ILabel>("scope_merge_filter_hint").Text = s?.RequireFilter == true ? L("Server required", "需要服务器") : L("Manual and auto", "手动与自动");
+            panel.Require<ILabel>("scope_merge_filter_hint").Text = s?.RequireFilter == true ? L("Server required", "服务器强制要求") : L("Manual and auto", "手动与自动");
             panel.Require<ILabel>("limits_label").Text = s is null ? L("Waiting for settings", "正在等待设置") : L($"Up to {s.MaxBatchSize} items per action", $"每次操作最多 {s.MaxBatchSize} 件物品");
             SetApplyEnabled(false);
             Status(s is null ? L("Waiting for server", "正在等待服务器") : _applying ? L("Settings applied.", "设置已应用。") : L("Ready", "就绪"));
@@ -261,7 +261,7 @@ public sealed partial class LootToolsClientMod
             visible = VisibleIds(game, radius) is { } ids
                 ? L($"{ids.Length} visible within {radius} cells", $"{radius} 格内可见 {ids.Length} 件") : L("Waiting for your character", "正在等待你的角色");
         }
-        panel.Require<ILabel>("filter_name_label").Text = L("Filter · ", "筛选 · ") + Fit(filter, 27);
+        panel.Require<ILabel>("filter_name_label").Text = L("Filter · ", "过滤器 · ") + Fit(filter, 27);
         panel.Require<ILabel>("area_status_label").Text = L("Area · ", "区域 · ") + Fit(areaName, 29);
         panel.Require<ILabel>("visible_items_label").Text = Fit(visible ?? L("Waiting for loot", "正在等待战利品"), 37);
     }
