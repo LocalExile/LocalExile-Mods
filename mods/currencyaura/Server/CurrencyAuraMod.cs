@@ -31,7 +31,7 @@ public sealed class CurrencyAuraMod : IMod
     {
         mod = context;
         choices = Clamp(mod.Settings<Choices>());
-        zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
         GameEvents.Command(mod.Manifest.Id, "currencyaura", Usage, Command);
         mod.Log($"currency auto-loot {(choices.Enabled ? "on" : "off")} within {choices.Radius} cells" +
