@@ -27,7 +27,7 @@ public sealed class StashQolMod : IMod, IDisposable
     public void Load(IModContext mod)
     {
         settings = LoadSettings(mod);
-        StashQolLang.Zh = (settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        StashQolLang.Zh = (string.Equals(settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         engine = new(settings, lifetime.Token);
         string id = mod.Manifest.Id;
         GameEvents.Packet(InstanceRulesets.ActionId).Add(id, (p, packet) => bridge.Handle(p, packet, Sync, Dispatch));
