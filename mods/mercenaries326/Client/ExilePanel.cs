@@ -163,7 +163,6 @@ internal sealed class ExilePanel : IDisposable
         return TooltipContent.FromLines(Mercenaries326ClientLang.T($"Exile {attr}", $"放逐 {attr}"), lines, titleColor: "rgb(227, 194, 146)");
     }
 
-    // 确认框 .ui 静态标签默认是上游英文；中文客户端在窗口创建后按 id 覆写（wager/prompt 等动态文字随后由 OpenDialog 覆盖）。
     static void ApplyStaticDialogText(IUiWindow dialog)
     {
         void Set(string id, string en, string zh)

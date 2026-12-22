@@ -1,8 +1,6 @@
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
-// 双语助手（mercenaries326 客户端）：优先 ActiveLanguage；社区汉化覆盖英文表时回退扫货币名 CJK（排除假名/谚文）；表未就绪不缓存阴性。
-// 与共享契约 Mercenaries326Messages.cs 同一命名空间（LocalExile.Mods.Mercenaries326）；Mercenaries326.Client.* 已有该 using。
 namespace LocalExile.Mods.Mercenaries326;
 
 internal static class Mercenaries326ClientLang
