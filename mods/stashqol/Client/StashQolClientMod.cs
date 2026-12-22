@@ -18,6 +18,7 @@ public sealed partial class StashQolClientMod : IClientMod
     public void Load(IClientContext client)
     {
         context = client;
+        StashQolClientLang.Init(client);
         loaded = true;
         var game = Game;
         game.Screens.ScreenChanged += ScreenChanged;
@@ -27,7 +28,7 @@ public sealed partial class StashQolClientMod : IClientMod
         game.Lifecycle.AreaLeft += AreaLeft;
         game.Lifecycle.Disconnected += Disconnected;
         game.Frame += Frame;
-        client.TrackDisposable(game.Input.Keybinds.Register(StashQolProtocol.BulkUseKeybindId, "Bulk stack use",
+        client.TrackDisposable(game.Input.Keybinds.Register(StashQolProtocol.BulkUseKeybindId, StashQolClientLang.T("Bulk stack use", "批量堆叠使用"),
             KeyChord.FromMouse(MouseButton.Right, KeyModifiers.Control | KeyModifiers.Shift),
             (Func<bool>)TryBulk, allowWhenTextInputFocused: false));
         client.TrackDisposable(game.Input.OnKey(Key, priority: 100, allowWhenTextInputFocused: true));
@@ -173,5 +174,5 @@ public sealed partial class StashQolClientMod : IClientMod
         });
     }
 
-    private void Warn(string message) => Game.Toasts.Show("Stash QoL", message, ToastSeverity.Warning);
+    private void Warn(string message) => Game.Toasts.Show(StashQolClientLang.T("Stash QoL", "仓库优化"), message, ToastSeverity.Warning);
 }

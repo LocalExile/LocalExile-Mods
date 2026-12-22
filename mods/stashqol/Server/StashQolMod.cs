@@ -13,7 +13,8 @@ public sealed class StashQolMod : IMod, IDisposable
         int BulkUseMaxActions = 200,
         bool PobAutoApplyOnLevelUp = true,
         bool UpgradeCorruptedMaps = false,
-        List<string>? CustomAffinityRoutes = null);
+        List<string>? CustomAffinityRoutes = null,
+        string Language = "en");
 
     private const string CommandUsage =
         "/stashqol [deposit [tab] | sort [expanded] | vendor <tab> [confirm] | maps [tab] [tier] | oils [tab] [stopTier] | affinity [list|add <pattern> <tab>|remove <pattern>|clear] | status | help]";
@@ -26,6 +27,7 @@ public sealed class StashQolMod : IMod, IDisposable
     public void Load(IModContext mod)
     {
         settings = LoadSettings(mod);
+        StashQolLang.Zh = (settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         engine = new(settings, lifetime.Token);
         string id = mod.Manifest.Id;
         GameEvents.Packet(InstanceRulesets.ActionId).Add(id, (p, packet) => bridge.Handle(p, packet, Sync, Dispatch));
@@ -93,9 +95,9 @@ public sealed class StashQolMod : IMod, IDisposable
                 _ => throw new JsonException()
             };
             if (feature == "pob") await Sync(p);
-            await Toast(p, new(feature, "Stash QoL", result));
+            await Toast(p, new(feature, StashQolLang.T("Stash QoL", "仓库体验优化"), result));
         }
-        catch (JsonException) { await Toast(p, new(feature, "Stash QoL", "Invalid request. Check the client version.", "Error")); }
+        catch (JsonException) { await Toast(p, new(feature, "Stash QoL", StashQolLang.T("Invalid request. Check the client version.", "无效的请求，请检查客户端版本。"), "Error")); }
         catch (Refusal ex) { await Toast(p, new(feature, "Stash QoL", ex.Message, "Warning")); }
     }
 
@@ -105,16 +107,16 @@ public sealed class StashQolMod : IMod, IDisposable
         try { result = await engine.LevelUp(p, previous, current); }
         catch (Refusal ex) { result = ex.Message; }
         if (result is null) return;
-        if (bridge.Ready(p)) await Toast(p, new("pob", "PoB Auto-Apply", result));
+        if (bridge.Ready(p)) await Toast(p, new("pob", StashQolLang.T("PoB Auto-Apply", "PoB 自动加点"), result));
         else await Reply(p, result);
     }
 
-    private static Task Reply(Player player, string message) => Client.For(player).SendChat($"[Stash QoL] {message}");
+    private static Task Reply(Player player, string message) => Client.For(player).SendChat(StashQolLang.T($"[Stash QoL] {message}", $"[仓库体验优化] {message}"));
 
     private async Task HandleCommand(Player p, string[] args)
     {
         int? Number(int index) => args.Length <= index ? null :
-            ushort.TryParse(args[index], out var value) ? value : throw new Refusal("Expected a non-negative number.");
+            ushort.TryParse(args[index], out var value) ? value : throw new Refusal(StashQolLang.T("Expected a non-negative number.", "应为非负数。"));
         string sub = args.FirstOrDefault()?.ToLowerInvariant() ?? "help";
         try
         {
@@ -156,14 +158,14 @@ public sealed class StashQolMod : IMod, IDisposable
                     }
                     await Sync(p);
                     var routes = engine.Routes(p);
-                    message = routes.Count == 0 ? "No custom affinities." :
+                    message = routes.Count == 0 ? StashQolLang.T("No custom affinities.", "没有自定义亲和路线。") :
                         string.Join(", ", routes.Select(r => $"{r.Pattern}={r.TabIndex}"));
                     break;
                 case "status":
                     var sync = engine.Sync(p);
-                    message = $"LECE {(bridge.Ready(p) ? "connected" : "offline")}. Regex cap {sync.MaxRegexRolls}, " +
-                        $"bulk cap {sync.BulkUseMaxActions}, vendor confirm {sync.VendorAllRequiresConfirmation}, " +
-                        $"corrupted maps {sync.UpgradeCorruptedMaps}, {sync.Routes.Count} affinities, " +
+                    message = StashQolLang.T($"LECE {(bridge.Ready(p) ? "connected" : "offline")}. Regex cap {sync.MaxRegexRolls}, ", $"LECE {(bridge.Ready(p) ? "已连接" : "离线")}。正则上限 {sync.MaxRegexRolls}，") +
+                        StashQolLang.T($"bulk cap {sync.BulkUseMaxActions}, vendor confirm {sync.VendorAllRequiresConfirmation}, ", $"批量上限 {sync.BulkUseMaxActions}，一键出售需确认 {sync.VendorAllRequiresConfirmation}，") +
+                        StashQolLang.T($"corrupted maps {sync.UpgradeCorruptedMaps}, {sync.Routes.Count} affinities, ", $"升级腐化地图 {sync.UpgradeCorruptedMaps}，{sync.Routes.Count} 条亲和路线，") +
                         $"PoB {sync.PlanNodes} nodes, auto-apply {sync.PlanAutoApply}.";
                     break;
                 default: message = CommandUsage; break;
@@ -201,7 +203,8 @@ public sealed class StashQolMod : IMod, IDisposable
                 BulkUseMaxActions: Math.Clamp(raw.BulkUseMaxActions, 1, StashQolProtocol.MaxBulkUseHardCap),
                 PobAutoApplyOnLevelUp: raw.PobAutoApplyOnLevelUp,
                 UpgradeCorruptedMaps: raw.UpgradeCorruptedMaps,
-                CustomAffinityRoutes: routes);
+                CustomAffinityRoutes: routes,
+                Language: raw.Language ?? "en");
         }
         catch (Exception ex)
         {

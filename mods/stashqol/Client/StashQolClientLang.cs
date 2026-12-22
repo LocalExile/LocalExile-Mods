@@ -1,0 +1,52 @@
+using LocalExile.Client.Sdk;
+using LocalExile.Client.Sdk.Engine;
+
+// 双语助手（客户端）：优先 ActiveLanguage；社区汉化覆盖英文表时回退扫货币名 CJK（排除假名/谚文）；表未就绪不缓存阴性。
+namespace LocalExile.Mods.StashQol.Client;
+
+internal static class StashQolClientLang
+{
+    static IClientContext? _context;
+    static bool _decided, _zh;
+
+    internal static void Init(IClientContext context) => _context = context;
+
+    internal static bool IsZh()
+    {
+        if (_decided) return _zh;
+        try
+        {
+            var tables = _context?.Game.DatTables;
+            if (tables is null) return false;
+            string lang = tables.ActiveLanguage ?? "";
+            if (lang.Contains("Chinese", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            { _decided = true; return _zh = true; }
+            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
+            { _decided = true; return _zh = false; }
+            var baseTypes = tables.GetTable("BaseItemTypes");
+            if (baseTypes is null) return false;
+            bool any = false, sawCjk = false;
+            foreach (IDatRow row in baseTypes.Rows)
+            {
+                any = true;
+                string? id = row.GetString("Id");
+                if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
+                    || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                string? name = row.GetString("Name");
+                if (name is null) continue;
+                foreach (char ch in name)
+                {
+                    if ((ch >= '\u3040' && ch <= '\u30FF') || (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF'))
+                    { _decided = true; return _zh = false; }
+                }
+                foreach (char ch in name) if (ch >= '\u4E00' && ch <= '\u9FFF') { sawCjk = true; break; }
+            }
+            if (!any) return false;
+            _decided = true;
+            return _zh = sawCjk;
+        }
+        catch { return false; }
+    }
+
+    internal static string T(string en, string zh) => IsZh() ? zh : en;
+}

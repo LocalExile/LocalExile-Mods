@@ -72,3 +72,7 @@ Edit these in Waypoint. Reloading the mod refreshes the client settings and rout
 | `pobAutoApplyOnLevelUp` | true | Permit automatic allocation for opted-in plans. Turning this off overrides character preferences. |
 | `upgradeCorruptedMaps` | false | Permit corrupted maps in tier upgrades. |
 | `customAffinityRoutes` | [] | Ordered default list of `pattern=tab` entries for accounts without saved overrides. |
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

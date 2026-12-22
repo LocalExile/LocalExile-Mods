@@ -11,7 +11,8 @@ internal sealed record StashQolSettings(
     int BulkUseMaxActions = 200,
     bool PobAutoApplyOnLevelUp = true,
     bool UpgradeCorruptedMaps = false,
-    IReadOnlyList<CustomAffinityRouteRule>? CustomAffinityRoutes = null);
+    IReadOnlyList<CustomAffinityRouteRule>? CustomAffinityRoutes = null,
+    string Language = "en");
 
 internal sealed class Refusal(string message) : Exception(message);
 
@@ -59,10 +60,10 @@ internal sealed partial class StashQolEngine
     private void Ready(Player player)
     {
         Require(!stopping.IsCancellationRequested && !player.Closed && !player.LeavingArea && player.PlayerLife > 0,
-            "Session ended or character unavailable.");
+            StashQolLang.T("Session ended or character unavailable.", "会话已结束或角色不可用。"));
         Require(player.Trade is null && player.Sale is null && player.ForesightRequest is null &&
             Game.ItemsOf(player).Offered().Count == 0,
-            "Finish the current trade, sale or foresight preview first.");
+            StashQolLang.T("Finish the current trade, sale or foresight preview first.", "请先完成当前的交易、出售或预见预览。"));
     }
 
     private AccountStash Stash(Player player)
@@ -70,7 +71,7 @@ internal sealed partial class StashQolEngine
         Ready(player);
         Require(player.StashOpen && !player.GuildStashOpen && !player.TradeStashOpen && player.StashObject != 0
             && PlayerWalk.InWalkUpRange(player.Walk.Position(Game.AreaTime(player)), player.StashAt, Player.StashBlockerSize),
-            "Open your personal stash and stay within reach.");
+            StashQolLang.T("Open your personal stash and stay within reach.", "请打开你的个人仓库并保持在可触及范围内。"));
         return Game.PersonalStashOf(player);
     }
 
@@ -87,7 +88,7 @@ internal sealed partial class StashQolEngine
     {
         var tabs = Stash(player).Records(null);
         var tab = tabs.Where(t => Writable(t) && (type is null || type == t.Type) && (index is null || index == t.Index))
-            .OrderBy(t => t.Position).FirstOrDefault() ?? throw new Refusal("No matching writable personal tab.");
+            .OrderBy(t => t.Position).FirstOrDefault() ?? throw new Refusal(StashQolLang.T("No matching writable personal tab.", "没有匹配的可写个人仓库页。"));
         return Identity(tab);
     }
 
@@ -95,10 +96,10 @@ internal sealed partial class StashQolEngine
     {
         var stash = Stash(player);
         Require(id is { Mode: 0, IsRemoveOnly: false } && (id.Flags & 0x29) == 0
-            && id.Index >= 0 && id.Index < stash.Count, "Select a writable personal tab.");
+            && id.Index >= 0 && id.Index < stash.Count, StashQolLang.T("Select a writable personal tab.", "请选择一个可写的个人仓库页。"));
         var tab = stash.Records(null)[id.Index];
         Require(Writable(tab) && !stash.IsPublic(id.Index) && tab.Inventory == id.Id &&
-            tab.Type == id.Type && (type is null || tab.Type == type), "Tab changed or is protected.");
+            tab.Type == id.Type && (type is null || tab.Type == type), StashQolLang.T("Tab changed or is protected.", "仓库页已更改或受保护。"));
         return stash;
     }
 
@@ -155,13 +156,13 @@ internal sealed partial class StashQolEngine
                 Commit(player, () =>
                 {
                     Require(ReferenceEquals(stash, CheckTab(player, fallback)) && ReferenceEquals(items, Game.ItemsOf(player)),
-                        "Stash or inventory changed during deposit.");
+                        StashQolLang.T("Stash or inventory changed during deposit.", "存入期间仓库或背包发生了变化。"));
                     CheckTab(player, Identity(tabs[tab]));
-                    Require(items.Items(Main).Contains(remaining), "Inventory changed during deposit.");
+                    Require(items.Items(Main).Contains(remaining), StashQolLang.T("Inventory changed during deposit.", "存入期间背包发生了变化。"));
                     moved = ItemMoves.InventoryToStash(stash, items, tab, original.Id, Game.ShapeOf, out _);
                     if (moved is not null)
                         Require(items.Items(Main).FirstOrDefault(i => i.Id == original.Id) == moved.LeftInInventory,
-                            "Deposit could not update the source stack.");
+                            StashQolLang.T("Deposit could not update the source stack.", "存入时无法更新来源堆叠。"));
                 });
                 if (moved is null) continue; // Incompatible/full. The stock transfer left this item untouched.
                 await Game.SendTransfer(player, items, stash, moved, tabFirst: false);
@@ -172,7 +173,7 @@ internal sealed partial class StashQolEngine
             else if (remaining.Item.StackSize < original.Item.StackSize) partial++;
             else skipped++;
         }
-        return $"Deposited {deposited} stacks. {partial} partial, {skipped} skipped.";
+        return StashQolLang.T($"Deposited {deposited} stacks. {partial} partial, {skipped} skipped.", $"已存入 {deposited} 个堆叠。{partial} 个部分存入，{skipped} 个跳过。");
     }
 
     // No read-only packet revision is exposed. Pin the complete immutable tab snapshot as the
@@ -192,8 +193,8 @@ internal sealed partial class StashQolEngine
         sales.TryRemove(player, out var previous);
         var id = request.Tab;
         var stash = CheckTab(player, id);
-        Require(id.Type is not (StashRules.Map or StashRules.Unique), "Collection tabs cannot be sold.");
-        var character = player.Character.Id ?? throw new Refusal("Character unavailable.");
+        Require(id.Type is not (StashRules.Map or StashRules.Unique), StashQolLang.T("Collection tabs cannot be sold.", "收藏仓库页无法出售。"));
+        var character = player.Character.Id ?? throw new Refusal(StashQolLang.T("Character unavailable.", "角色不可用。"));
         var catalog = Game.ItemsFor(player);
         int tab = id.Index;
         Sale sale;
@@ -201,26 +202,26 @@ internal sealed partial class StashQolEngine
         {
             Require(previous is not null && previous.Character == character && previous.Chat == chat &&
                 previous.Tab == id && previous.Expires > Environment.TickCount64 &&
-                (chat || previous.Token == request.ConfirmationToken), "Sale expired or changed. Preview it again.");
+                (chat || previous.Token == request.ConfirmationToken), StashQolLang.T("Sale expired or changed. Preview it again.", "出售已过期或发生变化，请重新预览。"));
             sale = previous;
         }
         else
         {
             var revision = stash.Inventory(tab).Items.ToArray();
             var offered = Eligible(catalog, id.Type, revision);
-            Require(offered.Length > 0, "No eligible items in this tab.");
-            var quote = GameEvents.QuoteVendor(player, offered) ?? throw new Refusal("Vendor unavailable.");
-            Require(string.IsNullOrEmpty(quote.Error), quote.Error ?? "Vendor refused the offer.");
-            Require(quote.Rewards.Count > 0, "The vendor offered no rewards.");
+            Require(offered.Length > 0, StashQolLang.T("No eligible items in this tab.", "该仓库页中没有可出售的物品。"));
+            var quote = GameEvents.QuoteVendor(player, offered) ?? throw new Refusal(StashQolLang.T("Vendor unavailable.", "商人不可用。"));
+            Require(string.IsNullOrEmpty(quote.Error), quote.Error ?? StashQolLang.T("Vendor refused the offer.", "商人拒绝了此次出售。"));
+            Require(quote.Rewards.Count > 0, StashQolLang.T("The vendor offered no rewards.", "商人没有提供任何奖励。"));
             sale = new(character, id, stash.NameOf(tab), revision, offered, quote, Guid.NewGuid().ToString("N"),
                 Environment.TickCount64 + StashQolProtocol.ConfirmationSeconds * 1000, chat);
             if (settings.VendorAllRequiresConfirmation)
             {
                 sales[player] = sale;
-                return new("vendor", "Confirm Vendor All",
-                    $"Sell {offered.Length} items from '{sale.Name}' for {quote.Rewards.Count} reward stacks? " +
-                    (chat ? $"Use /stashqol vendor {tab} confirm" : "Click Vendor All again") +
-                    $" within {StashQolProtocol.ConfirmationSeconds}s.", "Warning", sale.Token, request.RequestId);
+                return new("vendor", StashQolLang.T("Confirm Vendor All", "确认全部出售"),
+                    StashQolLang.T($"Sell {offered.Length} items from '{sale.Name}' for {quote.Rewards.Count} reward stacks? ", $"以 {quote.Rewards.Count} 份奖励出售「{sale.Name}」中的 {offered.Length} 件物品？") +
+                    (chat ? StashQolLang.T($"Use /stashqol vendor {tab} confirm", $"请使用 /stashqol vendor {tab} confirm") : StashQolLang.T("Click Vendor All again", "请再次点击「全部出售」")) +
+                    StashQolLang.T($" within {StashQolProtocol.ConfirmationSeconds}s.", $"，限时 {StashQolProtocol.ConfirmationSeconds} 秒。"), "Warning", sale.Token, request.RequestId);
             }
         }
 
@@ -236,17 +237,17 @@ internal sealed partial class StashQolEngine
             Require(ReferenceEquals(current, stash) && ReferenceEquals(items, Game.ItemsOf(player)) && sale.Character == player.Character.Id &&
                 sale.Expires > Environment.TickCount64 && sale.Name == stash.NameOf(tab) &&
                 sale.Revision.SequenceEqual(live) && offeredItems.SequenceEqual(Eligible(catalog, id.Type, live)),
-                "Tab contents changed. Start a new sale.");
+                StashQolLang.T("Tab contents changed. Start a new sale.", "仓库页内容已变化，请重新发起出售。"));
             var quote = sale.Quote;
-            const string full = "Make room for the entire vendor reward.";
+            string full = StashQolLang.T("Make room for the entire vendor reward.", "请腾出空间以容纳商人的全部奖励。");
             Require(items.CanExchange([.. quote.Rewards.OrderBy(Hidden)], Game.ShapeOf), full);
             try { paid = GameEvents.RevealVendorRewards(player, quote.Rewards); }
             catch (InvalidOperationException ex) { throw new AbortTransactionException(ex.Message); }
-            Require(paid.Count > 0 && paid.All(i => i.StackSize > 0 && !Hidden(i)), "Invalid vendor reward.");
+            Require(paid.Count > 0 && paid.All(i => i.StackSize > 0 && !Hidden(i)), StashQolLang.T("Invalid vendor reward.", "无效的商人奖励。"));
             received = items.TryReceive(paid, Game.ShapeOf);
             Require(received is { Left: 0 }, full);
             foreach (var item in offeredItems)
-                Require(stash.Take(tab, item.Id) == item, "Offered item changed.");
+                Require(stash.Take(tab, item.Id) == item, StashQolLang.T("Offered item changed.", "提供的物品已变化。"));
         });
 
         await GameEvents.RunVendorSaleCompleted(player, offeredItems, paid);
@@ -254,7 +255,7 @@ internal sealed partial class StashQolEngine
         // RemovedIds includes both Gone and the ids of stacks replaced in the final inventory.
         await Program.Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(Main),
             items.NextRevision(Main), received!.RemovedIds, received.AddedItems), "stashqol rewards");
-        return new("vendor", "Vendor All", $"Sold {offeredItems.Length} items from '{sale.Name}' for {paid.Count} stacks.",
+        return new("vendor", StashQolLang.T("Vendor All", "全部出售"), StashQolLang.T($"Sold {offeredItems.Length} items from '{sale.Name}' for {paid.Count} stacks.", $"已出售「{sale.Name}」中的 {offeredItems.Length} 件物品，获得 {paid.Count} 个堆叠。"),
             "Success", RequestId: request.RequestId);
     }
 

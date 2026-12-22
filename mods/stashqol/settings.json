@@ -43,6 +43,16 @@
       "item": {
         "type": "text"
       }
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of /stashqol replies and toasts (English by default)."
     }
   }
 }

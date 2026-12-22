@@ -91,7 +91,7 @@ public sealed partial class StashQolClientMod
                     return;
                 }
                 if (next is not Layout layout) return;
-                if (!layout.FitsDialog) { CloseDialog(); Warn("Collapse the tab list to make room."); }
+                if (!layout.FitsDialog) { CloseDialog(); Warn(StashQolClientLang.T("Collapse the tab list to make room.", "收起页签列表以腾出空间。")); }
                 else if (placed != layout || !At(window.Rect, MathF.Round(layout.DialogX), 420))
                 {
                     PositionDialog(window, layout);
@@ -111,19 +111,19 @@ public sealed partial class StashQolClientMod
         failed.Add(path);
         context.Logger.Error($"Could not mount {path}", ex);
         ResetUi();
-        Warn("Stash rail unavailable. Use /stashqol help.");
+        Warn(StashQolClientLang.T("Stash rail unavailable. Use /stashqol help.", "仓库栏不可用。请使用 /stashqol help。"));
     }
 
     private IUiWindow Mount(Layout layout, string path, string id)
     {
         var hud = Game.Screens.GetPanelControl(GamePanel.Hud);
-        if (hud is null || hud.NativeHandle != layout.Hud) throw new InvalidOperationException("HUD changed.");
+        if (hud is null || hud.NativeHandle != layout.Hud) throw new InvalidOperationException(StashQolClientLang.T("HUD changed.", "HUD 已改变。"));
         var window = Game.Ui.CreateWindowInto(hud, path, id);
         if (!window.IsOpen || window.NativeHandle == 0 || window.NativeHandle == hud.NativeHandle ||
             window.Children.Count == 0 || window.Children.Any(child => child.NativeHandle == 0))
         {
             if (window.IsOpen && window.NativeHandle != hud.NativeHandle) window.Close();
-            throw new InvalidOperationException("Incomplete native window.");
+            throw new InvalidOperationException(StashQolClientLang.T("Incomplete native window.", "原生窗口不完整。"));
         }
         return window;
     }
@@ -139,17 +139,17 @@ public sealed partial class StashQolClientMod
         control.UpdateLayout();
         if (!control.MoveTo(rx, ry) || !At(control.Rect, rx, ry) ||
             Math.Abs(control.Rect.Width - rw) > 2f || Math.Abs(control.Rect.Height - rh) > 2f)
-            throw new InvalidOperationException($"Cannot position {control.Id} safely (target=({rx},{ry},{rw},{rh}), actual={control.Rect}).");
+            throw new InvalidOperationException(StashQolClientLang.T($"Cannot position {control.Id} safely (target=({rx},{ry},{rw},{rh}), actual={control.Rect}).", $"无法安全定位 {control.Id} (target=({rx},{ry},{rw},{rh}), actual={control.Rect})."));
     }
 
     private static readonly (string Id, int Order, string Title, string Detail)[] IconActions =
     [
-        ("Deposit", 10, "Deposit All · Uses affinities first", "Move eligible inventory stacks. This tab takes the remainder."),
-        ("Sort", 20, "Sort inventory", "Pack the main inventory. Use /stashqol sort expanded for both bags."),
-        ("Regex", 30, "Regex Roller", "Choose an item and set a pattern and spending limit."),
-        ("Pob", 40, "Import Path of Building", "Review a passive plan for this character and manage level-up allocation."),
-        ("UpgradeMaps", 50, "Upgrade maps · 3 to 1", "Combine ordinary map keys up to tier 16. Special keys stay put."),
-        ("UpgradeOils", 55, "Upgrade oils · 3 to 1", "Combine oil stacks up to Golden Oil. Crafting slots stay untouched."),
+        ("Deposit", 10, StashQolClientLang.T("Deposit All · Uses affinities first", "全部存入 · 优先使用特殊页签"), StashQolClientLang.T("Move eligible inventory stacks. This tab takes the remainder.", "移动符合条件的背包堆叠。此页签接收剩余物品。")),
+        ("Sort", 20, StashQolClientLang.T("Sort inventory", "整理背包"), StashQolClientLang.T("Pack the main inventory. Use /stashqol sort expanded for both bags.", "整理主背包。使用 /stashqol sort expanded 可整理两个背包。")),
+        ("Regex", 30, StashQolClientLang.T("Regex Roller", "正则重铸"), StashQolClientLang.T("Choose an item and set a pattern and spending limit.", "选择物品并设置模式与消耗上限。")),
+        ("Pob", 40, StashQolClientLang.T("Import Path of Building", "导入 Path of Building"), StashQolClientLang.T("Review a passive plan for this character and manage level-up allocation.", "查看该角色的天赋方案并管理升级分配。")),
+        ("UpgradeMaps", 50, StashQolClientLang.T("Upgrade maps · 3 to 1", "升级地图 · 3 换 1"), StashQolClientLang.T("Combine ordinary map keys up to tier 16. Special keys stay put.", "将普通地图钥匙合成为最高 16 阶。特殊钥匙保持不动。")),
+        ("UpgradeOils", 55, StashQolClientLang.T("Upgrade oils · 3 to 1", "升级涂料 · 3 换 1"), StashQolClientLang.T("Combine oil stacks up to Golden Oil. Crafting slots stay untouched.", "将涂料堆叠合成为最高黄金涂料。工艺槽保持不动。")),
     ];
 
     private static bool Sellable(StashIdentity? selected) =>
@@ -159,12 +159,12 @@ public sealed partial class StashQolClientMod
     {
         string hint = id switch
         {
-            "Vendor" when !Sellable(tab) => "Collection tabs cannot be sold.",
+            "Vendor" when !Sellable(tab) => StashQolClientLang.T("Collection tabs cannot be sold.", "收藏页签无法出售。"),
             "Vendor" when salePreview is not null => salePreview,
             "Vendor" => Game.Screens.ActiveStashTab?.Name + (settings?.VendorAllRequiresConfirmation == true
-                ? " · Click to preview the sale." : " · Sells immediately without confirmation."),
-            "UpgradeMaps" => (Game.Screens.ActiveStashTab?.MapTier is int tier ? $"Tier {tier}" : "All ordinary tiers") +
-                (settings?.UpgradeCorruptedMaps == true ? " · Includes corrupted maps." : " · Skips corrupted maps."),
+                ? StashQolClientLang.T(" · Click to preview the sale.", " · 点击预览出售。") : StashQolClientLang.T(" · Sells immediately without confirmation.", " · 立即出售，无需确认。")),
+            "UpgradeMaps" => (Game.Screens.ActiveStashTab?.MapTier is int tier ? $"Tier {tier}" : StashQolClientLang.T("All ordinary tiers", "所有普通阶")) +
+                (settings?.UpgradeCorruptedMaps == true ? StashQolClientLang.T(" · Includes corrupted maps.", " · 包含腐化地图。") : StashQolClientLang.T(" · Skips corrupted maps.", " · 跳过腐化地图。")),
             "Regex" => $"Server limit · {settings?.MaxRegexRolls} rolls",
             "Pob" => $"{settings?.PlanNodes} planned nodes",
             _ => Game.Screens.ActiveStashTab?.Name ?? ""
@@ -213,7 +213,7 @@ public sealed partial class StashQolClientMod
         vendorButton = button;
         button.Clicked += OnVendorClicked;
         vendorTip = Game.Tooltips.AttachTooltip(button, () =>
-            Tooltip("Vendor", "Vendor All", "Sell eligible items in this tab. This cannot be undone."));
+            Tooltip("Vendor", StashQolClientLang.T("Vendor All", "全部出售"), StashQolClientLang.T("Sell eligible items in this tab. This cannot be undone.", "出售此页签中符合条件的物品。此操作无法撤销。")));
         SyncVendorControls(tab);
     }
 
@@ -337,7 +337,7 @@ public sealed partial class StashQolClientMod
                 break;
             case "UpgradeMaps" when tab.Type == (int)StashTabType.Map:
                 int? tier = Game.Screens.ActiveStashTab?.MapTier;
-                if (tier is < 1 or > 15) { Warn("Select an ordinary tier from 1 to 15."); break; }
+                if (tier is < 1 or > 15) { Warn(StashQolClientLang.T("Select an ordinary tier from 1 to 15.", "请选择 1 到 15 之间的普通阶。")); break; }
                 context.Net.Send(new UpgradeMapTiersRequest(tab, tier, settings.UpgradeCorruptedMaps));
                 break;
             case "UpgradeOils" when tab.Type == (int)StashTabType.Blight:

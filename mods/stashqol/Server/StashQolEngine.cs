@@ -59,8 +59,8 @@ internal sealed partial class StashQolEngine
         {
             var slot = InstanceInventories.PlayerDefaults[row];
             var before = items.Items(row).ToArray();
-            Require(!before.Any(i => Protected(i.Item)), "Remove protected items before sorting.");
-            var ordered = before.Select(i => (Entry: i, Shape: Game.ShapeOf(i.Item) ?? throw new Refusal("Unknown item size.")))
+            Require(!before.Any(i => Protected(i.Item)), StashQolLang.T("Remove protected items before sorting.", "整理前请先移除受保护的物品。"));
+            var ordered = before.Select(i => (Entry: i, Shape: Game.ShapeOf(i.Item) ?? throw new Refusal(StashQolLang.T("Unknown item size.", "未知的物品尺寸。"))))
                 .OrderByDescending(i => i.Shape.Width * i.Shape.Height).ThenByDescending(i => i.Shape.Height)
                 .ThenByDescending(i => i.Shape.Width).ThenBy(i => i.Shape.Class, StringComparer.Ordinal)
                 .ThenBy(i => catalog.ByHash(i.Entry.Item.TypeHash)?.Name, StringComparer.Ordinal)
@@ -74,7 +74,7 @@ internal sealed partial class StashQolEngine
                 ordered = [.. ordered.OrderByDescending(i => i.Shape.Height).ThenByDescending(i => i.Shape.Width)];
                 cells = Pack();
             }
-            Require(cells is not null, "No safe arrangement found. Inventory unchanged.");
+            Require(cells is not null, StashQolLang.T("No safe arrangement found. Inventory unchanged.", "找不到安全的排列方式，背包未改动。"));
             var after = ordered.Select((i, n) => i.Entry with { X = cells[n].X, Y = cells[n].Y }).ToArray();
             plans[row] = (before, after);
         }
@@ -88,42 +88,42 @@ internal sealed partial class StashQolEngine
                 Require(ReferenceEquals(items, Game.ItemsOf(player)) && !GameEvents.HoldsItems(player, row) &&
                     (row != Expanded || Game.ExpandedInventoryGranted(player)) && items.Items(row).SequenceEqual(before)
                     && before.Length == after.Length && before.Select(i => i.Id).Distinct().Count() == before.Length,
-                    "Inventory changed while sorting.");
+                    StashQolLang.T("Inventory changed while sorting.", "整理期间背包发生了变化。"));
                 var original = before.ToDictionary(i => i.Id);
                 var occupied = new HashSet<(int, int)>();
                 foreach (var entry in after)
                 {
-                    var shape = Game.ShapeOf(entry.Item) ?? throw new Refusal("Item size unavailable.");
+                    var shape = Game.ShapeOf(entry.Item) ?? throw new Refusal(StashQolLang.T("Item size unavailable.", "无法获取物品尺寸。"));
                     Require(original[entry.Id].Item == entry.Item && shape.Width > 0 && shape.Height > 0 &&
-                        entry.X + shape.Width <= slot.Width && entry.Y + shape.Height <= slot.Height, "Invalid placement.");
+                        entry.X + shape.Width <= slot.Width && entry.Y + shape.Height <= slot.Height, StashQolLang.T("Invalid placement.", "无效的放置位置。"));
                     for (int x = entry.X; x < entry.X + shape.Width; x++)
                         for (int y = entry.Y; y < entry.Y + shape.Height; y++)
-                            Require(occupied.Add((x, y)), "Overlapping inventory cells.");
+                            Require(occupied.Add((x, y)), StashQolLang.T("Overlapping inventory cells.", "背包格子重叠。"));
                 }
                 var moved = after.Where(i => i != original[i.Id]).ToArray();
                 if (moved.Length == 0) continue;
                 var diff = changes[row] = new Diff();
                 foreach (var entry in moved)
-                    Require(items.Remove(row, entry.Id) == original[entry.Id], "Inventory item moved.");
+                    Require(items.Remove(row, entry.Id) == original[entry.Id], StashQolLang.T("Inventory item moved.", "背包物品被移动了。"));
                 foreach (var entry in moved)
                 {
-                    Require(items.Put(row, entry) == entry, "Could not put the item back.");
+                    Require(items.Put(row, entry) == entry, StashQolLang.T("Could not put the item back.", "无法放回该物品。"));
                     diff.Replace(entry);
                 }
-                Require(items.Items(row).OrderBy(i => i.Id).SequenceEqual(after.OrderBy(i => i.Id)), "Inventory changed.");
+                Require(items.Items(row).OrderBy(i => i.Id).SequenceEqual(after.OrderBy(i => i.Id)), StashQolLang.T("Inventory changed.", "背包发生了变化。"));
             }
         });
         foreach (var (row, diff) in changes) await diff.Send(player, row, "stashqol sort");
-        return $"Sorted inventory. Moved {changes.Values.Sum(d => d.Added.Count)} items.";
+        return StashQolLang.T($"Sorted inventory. Moved {changes.Values.Sum(d => d.Added.Count)} items.", $"已整理背包，移动了 {changes.Values.Sum(d => d.Added.Count)} 件物品。");
     }
 
     public async Task<string> UpgradeMaps(Player player, UpgradeMapTiersRequest request)
     {
         var stash = CheckTab(player, request.Tab, StashRules.Map);
-        Require(request.SpecificTier is null or >= 1 and <= 16, "Select a tier from 1 to 16.");
+        Require(request.SpecificTier is null or >= 1 and <= 16, StashQolLang.T("Select a tier from 1 to 16.", "请选择 1 到 16 的等阶。"));
         var catalog = Game.ItemsFor(player);
         AtlasCatalog atlas = (ReferenceEquals(catalog, Game.HardModeItems) ? Game.HardModeAtlas : Game.MapDevices.Atlas)
-            ?? throw new Refusal("Atlas data unavailable.");
+            ?? throw new Refusal(StashQolLang.T("Atlas data unavailable.", "异界图鉴数据不可用。"));
         bool corrupted = settings.UpgradeCorruptedMaps && request.IncludeCorrupted;
         int parent = request.Tab.Index;
         var pages = stash.MapChildren(parent).Where(t => !stash.IsPublic(t) && AccountStash.MapGroupOf(stash.PageKeyOf(t)) == 0)
@@ -149,7 +149,7 @@ internal sealed partial class StashQolEngine
                 created.Add(ItemCatalog.Create(next) with { ItemLevel = triple[0].Entry.Item.ItemLevel });
             }
         }
-        if (created.Count == 0) return "No matching map triples.";
+        if (created.Count == 0) return StashQolLang.T("No matching map triples.", "没有可匹配的三张同阶地图。");
         var removed = consumed.Select(c => (c.Page, c.Entry.Id)).ToHashSet();
         var placements = new List<(int Page, byte X, byte Y, Item Item)>();
         foreach (var group in created.GroupBy(i => i.TypeHash))
@@ -163,7 +163,7 @@ internal sealed partial class StashQolEngine
                     for (byte y = 0; y < slot.Height; y++)
                         if (!occupied.Contains((x, y))) free.Enqueue((page, x, y));
             }
-            Require(free.Count >= group.Count(), "Map pages full. No maps changed.");
+            Require(free.Count >= group.Count(), StashQolLang.T("Map pages full. No maps changed.", "地图页已满，未更改任何地图。"));
             foreach (var map in group)
             {
                 var (page, x, y) = free.Dequeue();
@@ -174,27 +174,27 @@ internal sealed partial class StashQolEngine
         Dictionary<int, Diff> diffs = [];
         Commit(player, () =>
         {
-            Require(ReferenceEquals(stash, CheckTab(player, request.Tab, StashRules.Map)), "Stash changed.");
+            Require(ReferenceEquals(stash, CheckTab(player, request.Tab, StashRules.Map)), StashQolLang.T("Stash changed.", "仓库发生了变化。"));
             var children = stash.MapChildren(parent).ToHashSet();
             foreach (int page in consumed.Select(c => c.Page).Union(placements.Select(p => p.Page)))
                 Require(children.Contains(page) && !stash.IsPublic(page) && stash.PageKeyOf(page) == pages[page].Key &&
-                    stash.Inventory(page).Items.SequenceEqual(pages[page].Contents.Items), "Map pages changed.");
+                    stash.Inventory(page).Items.SequenceEqual(pages[page].Contents.Items), StashQolLang.T("Map pages changed.", "地图页发生了变化。"));
             foreach (var (page, entry) in consumed)
             {
-                Require(stash.Take(page, entry.Id) == entry, "Map moved.");
+                Require(stash.Take(page, entry.Id) == entry, StashQolLang.T("Map moved.", "地图被移动了。"));
                 Changes(diffs, page).Removed.Add(entry.Id);
             }
             foreach (var (page, x, y, map) in placements)
             {
-                Require(stash.MapPageTakes(pages[page].Key, map), "Map page no longer accepts this key.");
+                Require(stash.MapPageTakes(pages[page].Key, map), StashQolLang.T("Map page no longer accepts this key.", "地图页不再接受该地图。"));
                 var put = stash.Place(page, x, y, new(0, x, y, map), Game.ShapeOf, out _);
                 Require(put is { Displaced: null } && put.Value.Placed.X == x && put.Value.Placed.Y == y &&
-                    put.Value.Placed.Item == map, "Map placement failed.");
+                    put.Value.Placed.Item == map, StashQolLang.T("Map placement failed.", "地图放置失败。"));
                 Changes(diffs, page).Added.Add(put.Value.Placed);
             }
         });
         foreach (var (page, diff) in diffs) await diff.SendTab(player, stash, page, "stashqol maps");
-        return $"Upgraded {consumed.Count} maps into {created.Count} higher-tier maps.";
+        return StashQolLang.T($"Upgraded {consumed.Count} maps into {created.Count} higher-tier maps.", $"已将 {consumed.Count} 张地图升级为 {created.Count} 张更高阶地图。");
     }
 
     internal static int StopTier(string? stop)
@@ -203,7 +203,7 @@ internal sealed partial class StashQolEngine
         if (stop is null) return tiers.Count - 1;
         var matches = Enumerable.Range(0, tiers.Count)
             .Where(i => tiers[i].StartsWith(stop.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
-        Require(matches.Length == 1, "Unknown or ambiguous oil tier. Use a name such as Silver Oil.");
+        Require(matches.Length == 1, StashQolLang.T("Unknown or ambiguous oil tier. Use a name such as Silver Oil.", "未知或含糊的涂油等阶。请使用诸如 Silver Oil 的名称。"));
         return matches[0];
     }
 
@@ -232,28 +232,28 @@ internal sealed partial class StashQolEngine
         var catalog = Game.ItemsFor(player);
         var before = stash.Inventory(tab).Items;
         var types = StashQolProtocol.BlightOilTiers.Take(stop + 1).Select(name =>
-            catalog.Find(name) is { Supported: true } t && t.Name == name ? t : throw new Refusal($"Missing {name}.")).ToArray();
+            catalog.Find(name) is { Supported: true } t && t.Name == name ? t : throw new Refusal(StashQolLang.T($"Missing {name}.", $"缺少 {name}。"))).ToArray();
         var stacks = types.Select(t => before.Where(e => e.Item.TypeHash == t.Hash &&
             !CraftCell(catalog, StashRules.Blight, e)).ToArray()).ToArray();
         int[] original = [.. stacks.Select(group => group.Sum(e => e.Item.StackSize))];
         int[] counts = [.. original];
         int total = Cascade(counts, stop);
-        if (total == 0) return "No oils can be upgraded.";
+        if (total == 0) return StashQolLang.T("No oils can be upgraded.", "没有可升级的涂油。");
         var diff = new Diff();
         Commit(player, () =>
         {
             Require(ReferenceEquals(stash, CheckTab(player, request.Tab, StashRules.Blight)) &&
-                before.SequenceEqual(stash.Inventory(tab).Items), "Oil stacks changed.");
+                before.SequenceEqual(stash.Inventory(tab).Items), StashQolLang.T("Oil stacks changed.", "涂油堆叠发生了变化。"));
             for (int i = 0; i <= stop; i++)
             {
                 int delta = counts[i] - original[i];
                 if (delta == 0) continue;
-                Require(!stacks[i].Any(s => Protected(s.Item)), "A required oil stack is protected.");
+                Require(!stacks[i].Any(s => Protected(s.Item)), StashQolLang.T("A required oil stack is protected.", "所需的涂油堆叠处于受保护状态。"));
                 if (delta > 0)
                 {
                     var added = stash.AddStacked(tab, ItemCatalog.Create(types[i]) with { StackSize = checked((ushort)delta) },
                         Game.ShapeOf, out _);
-                    Require(added is { Left: 0 }, "Not enough room for the upgraded oils.");
+                    Require(added is { Left: 0 }, StashQolLang.T("Not enough room for the upgraded oils.", "没有足够空间放置升级后的涂油。"));
                     foreach (var change in added.Changed) diff.Replace(change);
                     diff.Added.AddRange(added.Added);
                 }
@@ -265,21 +265,21 @@ internal sealed partial class StashQolEngine
                         int take = Math.Min(-delta, stack.Item.StackSize);
                         if (take == stack.Item.StackSize)
                         {
-                            Require(stash.Take(tab, stack.Id) == stack, "Oil stack moved.");
+                            Require(stash.Take(tab, stack.Id) == stack, StashQolLang.T("Oil stack moved.", "涂油堆叠被移动了。"));
                             diff.Removed.Add(stack.Id);
                         }
                         else
                             diff.Replace(stash.Shrink(tab, stack.Id, take) ?? throw new Refusal("Oil stack changed."));
                         delta += take;
                     }
-                    Require(delta == 0, "Oil count changed.");
+                    Require(delta == 0, StashQolLang.T("Oil count changed.", "涂油数量发生了变化。"));
                 }
                 var actual = stash.Inventory(tab).Items.Where(e => e.Item.TypeHash == types[i].Hash &&
                     !CraftCell(catalog, StashRules.Blight, e)).Sum(e => e.Item.StackSize);
-                Require(actual == counts[i], "Unexpected oil balance.");
+                Require(actual == counts[i], StashQolLang.T("Unexpected oil balance.", "涂油数量不平衡。"));
             }
         });
         await diff.SendTab(player, stash, tab, "stashqol oils");
-        return $"Completed {total} oil upgrades.";
+        return StashQolLang.T($"Completed {total} oil upgrades.", $"已完成 {total} 次涂油升级。");
     }
 }

@@ -17,6 +17,38 @@ public sealed partial class StashQolClientMod
     private string? pending;
     private bool pasting;
 
+    // 两份对话框 .ui 恢复上游英文默认；中文客户端在窗口挂载后按 id 覆写静态标签文字（动态文字随后由 ConfigureRegex/ConfigurePlan/Status 覆盖）。
+    private static void ApplyStaticDialogText(IUiWindow w, bool regex)
+    {
+        void Set(string id, string en, string zh)
+        {
+            if (w.Find<IUiControl>(id) is { } control) control.Text = StashQolClientLang.T(en, zh);
+        }
+        if (regex)
+        {
+            Set("title", "Regex Roller", "正则重铸");
+            Set("patternLabel", "Pattern", "模式");
+            Set("limitLabel", "Roll limit", "重铸上限");
+            Set("ignoreCase", "Ignore letter case", "忽略大小写");
+            Set("fullCard", "Match the full item card", "匹配完整物品卡");
+            Set("roll", "Roll until match", "重铸至匹配");
+            Set("choose", "Choose item", "选择物品");
+            Set("cancel", "Cancel", "取消");
+            Set("target", "Choose an item to roll", "选择要重铸的物品");
+            Set("currency", "Chaos Orb", "混沌石");
+        }
+        else
+        {
+            Set("prompt", "Import a passive tree", "导入天赋树");
+            Set("hint", "PoB code, XML or comma-separated node IDs", "PoB 代码、XML 或逗号分隔的节点 ID");
+            Set("paste", "Paste", "粘贴");
+            Set("import", "Import plan", "导入方案");
+            Set("clear", "Clear plan", "清除方案");
+            Set("toggle", "Save setting", "保存设置");
+            Set("autoApply", "Apply on level up", "升级时应用");
+        }
+    }
+
     private void PositionDialog(IUiWindow window, Layout layout)
     {
         Place(window, MathF.Round(layout.DialogX), 420f, 800f, 760f);
@@ -25,14 +57,15 @@ public sealed partial class StashQolClientMod
     private void OpenDialog(Layout layout, bool regex)
     {
         string path = regex ? StashQolProtocol.RegexRollerUiPath : StashQolProtocol.PobImportUiPath;
-        if (!layout.FitsDialog) { Warn("Collapse the tab list to make room for the dialog."); return; }
-        if (failed.Contains(path)) { Warn("Panel unavailable. Use /stashqol status."); return; }
+        if (!layout.FitsDialog) { Warn(StashQolClientLang.T("Collapse the tab list to make room for the dialog.", "收起页签列表为对话框腾出空间。")); return; }
+        if (failed.Contains(path)) { Warn(StashQolClientLang.T("Panel unavailable. Use /stashqol status.", "面板不可用。请使用 /stashqol status。")); return; }
         try
         {
             Invalidate();
             CloseRail();
             feature = regex ? "regex" : "pob";
             var win = Mount(layout, path, regex ? StashQolProtocol.RegexRollerWindowId : StashQolProtocol.PobImportWindowId);
+            ApplyStaticDialogText(win, regex);
             dialog = win;
             win.Closed += () => { if (dialog == win) CloseDialog(); };
             win.Require<IButton>("close").Clicked += CloseDialog;
@@ -99,7 +132,7 @@ public sealed partial class StashQolClientMod
         e.Handled = true;
         if (Game.Hover.RefreshCursorItem() is { Mode: CursorMode.HoldingItem })
         {
-            Status("Put the held item down first.");
+            Status(StashQolClientLang.T("Put the held item down first.", "请先放下手中的物品。"));
             return;
         }
         // A currency click selects the recipe only. It must never reach the game's use-item handler.
@@ -107,12 +140,12 @@ public sealed partial class StashQolClientMod
         {
             currency = item.MetadataPath;
             w.Require<ILabel>("currency").Text = Fit(item.BaseName, 32);
-            Status("Now click the item you want to roll.");
+            Status(StashQolClientLang.T("Now click the item you want to roll.", "现在点击你想重铸的物品。"));
             return;
         }
         choosing = false;
         capturedTarget = new(tab, Locate(item), currency, Guid.NewGuid());
-        Status("Checking the item and available currency…");
+        Status(StashQolClientLang.T("Checking the item and available currency…", "正在检查物品与可用通货…"));
         context.Net.Send(capturedTarget);
     }
 
@@ -142,23 +175,23 @@ public sealed partial class StashQolClientMod
         limit.Text = Math.Min(20, settings!.MaxRegexRolls).ToString(CultureInfo.InvariantCulture);
         SetChecked(w.Require<ICheckBox>("ignoreCase"), true);
         SetChecked(w.Require<ICheckBox>("fullCard"), false);
-        w.Require<ILabel>("target").Text = "Choose an item to roll";
-        w.Require<ILabel>("currency").Text = "Chaos Orb";
+        w.Require<ILabel>("target").Text = StashQolClientLang.T("Choose an item to roll", "选择要重铸的物品");
+        w.Require<ILabel>("currency").Text = StashQolClientLang.T("Chaos Orb", "混沌石");
         w.Require<IButton>("cancel").Clicked += CloseDialog;
         w.Require<IButton>("choose").Clicked += () =>
         {
             ClearCapture();
             choosing = true;
-            w.Require<ILabel>("target").Text = "Waiting for your selection";
-            w.Require<ILabel>("currency").Text = "Chaos Orb";
+            w.Require<ILabel>("target").Text = StashQolClientLang.T("Waiting for your selection", "等待你的选择");
+            w.Require<ILabel>("currency").Text = StashQolClientLang.T("Chaos Orb", "混沌石");
             RefreshBudget();
-            Status("Click an item to use Chaos Orbs. To change currency, click its stack before the target.");
+            Status(StashQolClientLang.T("Click an item to use Chaos Orbs. To change currency, click its stack before the target.", "点击物品以使用混沌石。要更换通货，请先点击其堆叠，再点击目标。"));
         };
         w.Require<IButton>("roll").Clicked += Roll;
         limit.TextChanged += _ => RefreshBudget();
         pattern.TextChanged += _ => RefreshBudget();
         RefreshBudget();
-        Status("Enter a regular expression above and choose an item.");
+        Status(StashQolClientLang.T("Enter a regular expression above and choose an item.", "在上方输入正则表达式并选择一件物品。"));
     }
 
     private static void SetChecked(ICheckBox box, bool value)
@@ -175,7 +208,7 @@ public sealed partial class StashQolClientMod
         w.Require<ILabel>("target").Text = Fit(note.Name, 31);
         w.Require<ILabel>("currency").Text = $"{note.Currency} · {note.Available} available";
         RefreshBudget();
-        Status("An existing match costs nothing.");
+        Status(StashQolClientLang.T("An existing match costs nothing.", "已匹配的结果不消耗通货。"));
     }
 
     private void RefreshBudget()
@@ -184,7 +217,7 @@ public sealed partial class StashQolClientMod
         int.TryParse(w.Require<ITextBox>("limit").Text, out int limit);
         int spend = Math.Clamp(limit, 0, Math.Min(settings.MaxRegexRolls, approval?.Available ?? 0));
         w.Require<ILabel>("cap").Text = $"Server limit · {settings.MaxRegexRolls}";
-        w.Require<ILabel>("preview").Text = approval is null ? "Choose a target to check the cost."
+        w.Require<ILabel>("preview").Text = approval is null ? StashQolClientLang.T("Choose a target to check the cost.", "选择目标以查看消耗。")
             : $"Maximum spend · {spend} × {approval.Currency}";
         w.Require<IButton>("roll").Enabled = approval is not null && limit > 0 &&
             !string.IsNullOrWhiteSpace(w.Require<ITextBox>("pattern").Text);
@@ -195,24 +228,24 @@ public sealed partial class StashQolClientMod
         if (dialog is not { IsOpen: true } w || settings is null || capturedTarget is not { } captured ||
             approval is null || captured.Tab != Selected()) return;
         string pattern = w.Require<ITextBox>("pattern").Text;
-        if (pattern.Length > 256) { Status("Use a pattern of 256 characters or fewer."); return; }
+        if (pattern.Length > 256) { Status(StashQolClientLang.T("Use a pattern of 256 characters or fewer.", "请使用不超过 256 个字符的模式。")); return; }
         if (string.IsNullOrWhiteSpace(pattern) || !int.TryParse(w.Require<ITextBox>("limit").Text, out int n) || n < 1)
         {
-            Status("Enter a pattern and a positive roll limit.");
+            Status(StashQolClientLang.T("Enter a pattern and a positive roll limit.", "请输入模式与正数重铸上限。"));
             return;
         }
         bool ignore = w.Require<ICheckBox>("ignoreCase").IsChecked;
         try { _ = new Regex(pattern, RegexOptions.CultureInvariant | (ignore ? RegexOptions.IgnoreCase : 0),
             TimeSpan.FromMilliseconds(StashQolProtocol.RegexTimeoutMilliseconds)); }
-        catch (ArgumentException) { Status("Invalid regular expression. Check the pattern."); return; }
+        catch (ArgumentException) { Status(StashQolClientLang.T("Invalid regular expression. Check the pattern.", "正则表达式无效，请检查模式。")); return; }
         var request = new RollUntilRegexRequest(captured.Tab, captured.Target, approval.Revision,
             captured.CurrencyMetadataPath, pattern, Math.Min(n, settings.MaxRegexRolls), ignore,
             w.Require<ICheckBox>("fullCard").IsChecked);
         ClearCapture();
         RefreshBudget();
-        w.Require<ILabel>("target").Text = "Choose again to roll another item";
+        w.Require<ILabel>("target").Text = StashQolClientLang.T("Choose again to roll another item", "再次选择以重铸另一件物品");
         w.Require<ILabel>("currency").Text = "";
-        Status("Checking for a match…");
+        Status(StashQolClientLang.T("Checking for a match…", "正在检查匹配…"));
         context.Net.Send(request);
     }
 
@@ -239,7 +272,7 @@ public sealed partial class StashQolClientMod
         w.Require<ICheckBox>("autoApply").CheckedChanged += _ => pending = null;
         RefreshPlan();
         Preview(0);
-        Status("Paste with Ctrl+V or type a node list. Scroll the preview with the mouse wheel.");
+        Status(StashQolClientLang.T("Paste with Ctrl+V or type a node list. Scroll the preview with the mouse wheel.", "用 Ctrl+V 粘贴或输入节点列表。用鼠标滚轮滚动预览。"));
     }
 
     private void RefreshPlan()
@@ -252,7 +285,7 @@ public sealed partial class StashQolClientMod
         w.Require<IButton>("toggle").Enabled = settings.PobAutoApplyOnLevelUp && settings.PlanNodes > 0;
         w.Require<IButton>("clear").Enabled = settings.PlanNodes > 0;
         w.Require<ILabel>("summary").Text = $"{settings.PlanNodes} planned nodes · " +
-            (!settings.PobAutoApplyOnLevelUp ? "Auto-apply disabled by server" : settings.PlanAutoApply ? "Auto-apply on" : "Auto-apply off");
+            (!settings.PobAutoApplyOnLevelUp ? StashQolClientLang.T("Auto-apply disabled by server", "服务器已禁用自动应用") : settings.PlanAutoApply ? StashQolClientLang.T("Auto-apply on", "自动应用开启") : StashQolClientLang.T("Auto-apply off", "自动应用关闭"));
     }
 
     private void Paste()
@@ -265,7 +298,7 @@ public sealed partial class StashQolClientMod
             payload = "";
             w.Require<ITextBox>("payload").Text = "";
             Preview(0);
-            Status("Paste a non-empty plan of up to 1,048,576 characters.");
+            Status(StashQolClientLang.T("Paste a non-empty plan of up to 1,048,576 characters.", "粘贴非空方案，最多 1,048,576 个字符。"));
             return;
         }
         pasting = true;
@@ -293,12 +326,12 @@ public sealed partial class StashQolClientMod
     private void PlanAction(string action)
     {
         if (settings is null || dialog is not { IsOpen: true } w || Selected() != tab) return;
-        if (action == "import" && string.IsNullOrWhiteSpace(payload)) { Status("Enter a plan first."); return; }
+        if (action == "import" && string.IsNullOrWhiteSpace(payload)) { Status(StashQolClientLang.T("Enter a plan first.", "请先输入方案。")); return; }
         if (settings.PlanNodes > 0 && action != "toggle" && pending != action)
         {
             pending = action;
-            Status(action == "clear" ? "Click Clear plan again to forget the saved plan. Allocated points stay spent."
-                : "Click Import plan again to replace the saved plan and spend available points.");
+            Status(action == "clear" ? StashQolClientLang.T("Click Clear plan again to forget the saved plan. Allocated points stay spent.", "再次点击「清除方案」可忘记已保存方案。已分配的天赋点不会退还。")
+                : StashQolClientLang.T("Click Import plan again to replace the saved plan and spend available points.", "再次点击「导入方案」可替换已保存方案并消耗可用天赋点。"));
             return;
         }
         pending = null;
