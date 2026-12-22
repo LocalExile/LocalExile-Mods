@@ -10,7 +10,12 @@ namespace Necropolis;
 /// </summary>
 internal static partial class NecropolisModFormatter
 {
-    static readonly Lazy<StatDescriptions> Descriptions = new(StatDescriptions.Load);
+    static readonly Lazy<StatDescriptions> EnglishDescriptions = new(StatDescriptions.Load);
+    static readonly Lazy<StatDescriptions> ChineseDescriptions = new(() => StatDescriptions.Parse(
+        NecropolisZhStatTexts.Text.Split('\n').Select(line => line.TrimEnd('\r'))));
+
+    /// <summary>中文模式用官方简体中文词缀说明；英文默认仍读 Gateway 的英文表。个别官方未提供简中的冷门说明回退英文，不编造译文。</summary>
+    static StatDescriptions ActiveDescriptions => NecropolisLang.Zh ? ChineseDescriptions.Value : EnglishDescriptions.Value;
 
     public static string FormatItemMod(ItemMod itemMod, ModCatalog mods, bool isFractured = false)
     {
@@ -69,7 +74,7 @@ internal static partial class NecropolisModFormatter
         if (mod.Stats.Count == 0)
             return !string.IsNullOrWhiteSpace(mod.Name) ? mod.Name : mod.Id;
 
-        var descs = Descriptions.Value;
+        var descs = ActiveDescriptions;
         var rendered = new List<string>(mod.Stats.Count);
         var consumed = new bool[mod.Stats.Count];
 
@@ -80,6 +85,8 @@ internal static partial class NecropolisModFormatter
 
             string statName = mod.Stats[i].Name;
             var desc = descs.For(statName);
+            if (desc is null && NecropolisLang.Zh)
+                desc = EnglishDescriptions.Value.For(statName);
             if (desc is null)
             {
                 int val = i < values.Count ? values[i] : 0;
