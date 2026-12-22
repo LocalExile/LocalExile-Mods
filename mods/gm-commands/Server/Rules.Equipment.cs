@@ -11,8 +11,8 @@ static partial class GmCommandsRules
         string component = "Mods")
     {
         var items = ItemsOf(player);
-        if (items.Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply("Hold an item first"); return; }
-        if (!held.Item.Components.Contains(component)) { await player.Commands!.Reply($"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} has no {component} component"); return; }
+        if (items.Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
+        if (!held.Item.Components.Contains(component)) { await player.Commands!.Reply(GmLang.T($"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} has no {component} component", $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 没有 {component} 组件")); return; }
         if (items.Change(PlayerInventories.Cursor, held.Id, change) is not { } changed) return;
         await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.Cursor),
             items.NextRevision(PlayerInventories.Cursor), [held.Id], [changed]), $"0x00bf cursor: item {held.Id} {what}");

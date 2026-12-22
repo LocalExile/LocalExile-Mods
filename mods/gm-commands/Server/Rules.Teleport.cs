@@ -14,7 +14,7 @@ static partial class GmCommandsRules
     // happens), the server's position estimate jumps to the cell, and S→C 0x1b7 moves the client's player there.
     internal static async Task DevTeleport(Player player, string[] args)
     {
-        if (args.Length == 0) throw new ArgumentException("a cell, target or list");
+        if (args.Length == 0) throw new ArgumentException(GmLang.T("a cell, target or list", "需要格子坐标、目标或 list"));
         // The interactive objects and ground items too (by the ids /state reports), after the others so that the
         // indices of equal names stay as they were; then the room and tile objects the quest engine watches without
         // creating them (On.Near, On.SpawnsNear), by type.
@@ -30,7 +30,7 @@ static partial class GmCommandsRules
             return;
         }
         // A teleport sent while the player is dead leaves them where they died (Resurrect, Program.Player.cs).
-        if (player.PlayerLife == 0) { await player.Commands!.Reply("You are dead."); return; }
+        if (player.PlayerLife == 0) { await player.Commands!.Reply(GmLang.T("You are dead.", "你已经死亡。")); return; }
         if (TeleportTargets.Resolve(player, args, candidates, out string? error) is not { } to)
         {
             await player.Commands!.Reply(error!);
@@ -43,6 +43,6 @@ static partial class GmCommandsRules
         }
         await SendWorldRecord(player, player.Id, TeleportPacket(player.Id, to.X, to.Y),
             $"0x01b7 player /tp to ({to.X}, {to.Y}){(to.Next is null ? "" : $" next to {to.Next}")}");
-        await player.Commands!.Reply($"Teleported to ({to.X}, {to.Y}) in {player.Layout.Id}{(to.Next is null ? "" : $", next to {to.Next}")}.");
+        await player.Commands!.Reply(GmLang.T($"Teleported to ({to.X}, {to.Y}) in {player.Layout.Id}{(to.Next is null ? "" : $", next to {to.Next}")}.", $"已传送至 ({to.X}, {to.Y})，位于 {player.Layout.Id}{(to.Next is null ? "" : $"，在 {to.Next} 旁")}。"));
     }
 }

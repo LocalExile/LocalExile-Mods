@@ -26,19 +26,19 @@ static partial class GmCommandsRules
             var killed = new List<string>();
             foreach (var (id, m) in targets)
                 if (await KillMonster(player, id, m)) killed.Add($"{m.Label} 0x{id:x}");
-            await player.Commands!.Reply(killed.Count == 0 ? "Nothing killed." : $"Killed {killed.Count}: {string.Join(", ", killed)}");
+            await player.Commands!.Reply(killed.Count == 0 ? GmLang.T("Nothing killed.", "没有击杀任何目标。") : GmLang.T($"Killed {killed.Count}: {string.Join(", ", killed)}", $"已击杀 {killed.Count} 个：{string.Join("、", killed)}"));
         }, "monster")
         .Add("quest_preset", "/quest_preset <CharacterStartQuestState Id> (dev: add that preset's quest flags and the earlier acts', e.g. /quest_preset Act1Complete)", async args =>
         {
-            if (args.Length != 1) throw new ArgumentException("a CharacterStartQuestState Id, e.g. Act1Complete");
+            if (args.Length != 1) throw new ArgumentException(GmLang.T("a CharacterStartQuestState Id, e.g. Act1Complete", "需要 CharacterStartQuestState Id，例如 Act1Complete"));
             if (CampaignState.PresetFlags(args[0], out string? error) is not { } flags) { await player.Commands!.Reply(error!); return; }
             int before = player.Character.QuestFlagsSnapshot().Count;
             await SetQuestFlags(player, flags);
             int added = player.Character.QuestFlagsSnapshot().Count - before;
             int waypoints = await UnlockPresetWaypoints(player, args[0]);
             var held = await GivePresetQuestItems(player, flags);
-            await player.Commands!.Reply($"Preset {args[0]}: {added} of {flags.Count} quest flag(s) added, {waypoints} waypoint(s) unlocked" +
-                (held.Count > 0 ? $", quest item(s) held: {string.Join(", ", held)}." : "."));
+            await player.Commands!.Reply(GmLang.T($"Preset {args[0]}: {added} of {flags.Count} quest flag(s) added, {waypoints} waypoint(s) unlocked", $"预设 {args[0]}：已添加 {added}/{flags.Count} 个任务旗标，解锁 {waypoints} 个传送点") +
+                (held.Count > 0 ? GmLang.T($", quest item(s) held: {string.Join(", ", held)}.", $"，持有的任务物品：{string.Join("、", held)}。") : "。"));
         });
 
     // A character that finished an act knows its waypoints; a preset stands in for having played it: the waypoints of every

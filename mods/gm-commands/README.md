@@ -457,3 +457,7 @@ server's monster calls changed). 1.1.3 works with v0.4.3-beta and v0.5.0-beta, n
 fails and ends the connection. 1.1.2 works with v0.4.3-beta, the first with the client-table API it reads
 (LocalExile/LocalExile#862). Mods reach what modules reach from v0.4.0-beta (LocalExile/LocalExile#815); not
 v0.3.0-beta or earlier.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
