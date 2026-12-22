@@ -44,7 +44,11 @@ public sealed partial class PassiveLoadoutsMod : IMod
     {
         _mod = mod;
         try { LoadoutLang.Zh = (string.Equals(mod.Settings<LoadoutChoices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<LoadoutChoices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase)); }
-        catch { LoadoutLang.Zh = false; }
+        catch (Exception e)
+        {
+            LoadoutLang.Zh = false;
+            _mod.Log($"language setting could not be read: {e.Message}");
+        }
         GameEvents.Command(mod.Manifest.Id, "tree",
             LoadoutLang.T("/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)", "/tree [list | <n|name> | rename [<n|name>] <name>]（3 套天赋与装备配置）"),
             (player, args) => Run(player, args));
@@ -152,7 +156,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
         string asc = Asc(player.Character.MainAscendancy);
         if (store.Trees.Count == 0)
             for (int i = 1; i <= FixedTrees; i++)
-                store.Trees.Add(new Loadout { Name = LoadoutLang.T($"Tree {i}", $"天赋 {i}"), Ascendancy = asc });
+                store.Trees.Add(new Loadout { Name = $"Tree {i}", Ascendancy = asc });
         return store;
     }
 

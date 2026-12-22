@@ -49,42 +49,46 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     bool IsZh()
     {
         if (_zhChecked) return _zh;
-        _zhChecked = true;
         try
         {
             var tables = _context?.Game.DatTables;
-            if (tables is null) return _zh = false;
+            if (tables is null) return false;
             string lang = tables.ActiveLanguage ?? "";
-            if (IsSimplifiedClientLanguage(lang))
-                return _zh = true;
+            if (IsSimplifiedClientLanguage(lang)) { _zh = true; _zhChecked = true; return _zh; }
             if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-                return _zh = false;
+            { _zh = false; _zhChecked = true; return _zh; }
             var baseTypes = tables.GetTable("BaseItemTypes");
-            if (baseTypes is null) return _zh = false;
-            bool sawCjk = false;
+            if (baseTypes is null) return false;
+            bool any = false, sawCjk = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
                 if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                any = true;
                 string? name = row.GetString("Name");
                 if (name is null) continue;
                 foreach (char ch in name)
                 {
                     if ((ch >= '\u3040' && ch <= '\u30FF') || (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF'))
-                        return _zh = false;
+                    { _zh = false; _zhChecked = true; return _zh; }
                 }
                 foreach (char ch in name) if (ch >= '\u4E00' && ch <= '\u9FFF') { sawCjk = true; break; }
             }
-            return _zh = sawCjk;
+            if (!any) return false;
+            _zh = sawCjk;
+            _zhChecked = true;
+            return _zh;
         }
-        catch { return _zh = false; }
+        catch { return false; }
     }
 
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        _zhChecked = false;
+        _zh = false;
         _unloading = false;
         context.TrackDisposable(context.Net.On<LoadoutsState>(state => OnGameThread(() => Show(state))));
         context.Game.Screens.ScreenChanged += OnScreenChanged;
@@ -96,6 +100,8 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
+        _zhChecked = false;
+        _zh = false;
         if (_context is { } ctx) ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
         Clear();
         ClearInventoryTabs();
