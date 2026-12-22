@@ -80,4 +80,4 @@ Because this mod adds the `Crucible` league, installing, enabling, or disabling 
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The server replies follow this setting. The client interface strings are not part of this change and remain English.
