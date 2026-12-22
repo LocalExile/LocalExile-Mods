@@ -58,7 +58,7 @@ static class MirageSource
     const string KeyRounds = "mirage.rounds";     // how many wishes this captive grants
     const string KeyChoices = "mirage.choices";   // cards in each of its windows
     const string KeySeed = "mirage.seed";         // its windows' seed
-    const string KeyRidan = "mirage.ridan";       // Ridan roams: "x,y" in this map, or "mirage"; absent when he does not
+    const string KeyRidan = "mirage.ridan";       // Ridan roams: "x,y" in this map, "mirage", or "came"; absent when he does not
     public const string KeyMirage = "mirage.instance";   // the mirage's instance id
     public const string KeyComplete = "mirage.complete";
     const string KeyTold = "mirage.told";         // "1" once the Initiator said "The Astral Chain is broken."
@@ -254,6 +254,12 @@ static class MirageSource
 
     /// <summary>Ridan roams the Mirage of this map.</summary>
     public static bool RidanInMirage(InstanceState source) => Get(source, KeyRidan) == "mirage";
+
+    /// <summary>Ridan came to this mirage: he does not come again when it closes unfinished and the map makes it again.</summary>
+    public static void RidanCame(ulong mirage)
+    {
+        if (SourceOf(mirage) is { } source) source.ContentState[KeyRidan] = "came";
+    }
 
     // ── Building the shared objects (once per instance and load of the mod) and each player's view ─────────────
 

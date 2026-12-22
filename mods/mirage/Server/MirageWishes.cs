@@ -300,7 +300,10 @@ static class MirageWishes
                     break;
                 case "ridan":
                     if (await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, at, level, rng) is > 0 and var came)
+                    {
+                        MirageSource.RidanCame(player.InstanceNumber);
                         MirageMod.Log($"{CharacterName(player)}: Ridan and {came - 1} of his guard roam the Mirage at ({at.X}, {at.Y})");
+                    }
                     break;
                 case "titans":
                     // Wish for Titans: one or three additional packs of Atlas bosses.
@@ -488,10 +491,9 @@ static class MirageWishes
         var wishes = state.Wishes;
         if (wishes is null)
         {
-            wishes = MirageSource.SourceOf(player.InstanceNumber) is { } source
-                ? MirageSource.SelectionOf(source)
-                : MirageSource.WishSelection.Empty;
-            state.Wishes = wishes;
+            // Kept only once the map is found: a miss must not cost the whole Mirage its coins.
+            if (MirageSource.SourceOf(player.InstanceNumber) is { } source) state.Wishes = wishes = MirageSource.SelectionOf(source);
+            else wishes = MirageSource.WishSelection.Empty;
         }
         MirageCoins.Drops(roll, wishes.Rows.Length > 0, wishes.Djinns, anomalous);
         if (anomalous)
@@ -500,7 +502,7 @@ static class MirageWishes
             if (gold == int.MinValue)
             {
                 gold = MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats), wishes.Rows).AnomalyGoldIncreased;
-                state.AnomalyGold = gold;
+                if (state.Wishes is not null) state.AnomalyGold = gold;
             }
             if (gold != 0) roll.Gold *= Math.Max(0, 1 + gold / 100.0);
         }
@@ -518,11 +520,36 @@ static class MirageWishes
         int index = Array.FindIndex(Pinnacles, row => Monsters.Find(row)?.Id == roll.Monster.VarietyId);
         var rng = Random.Shared;
         if (index < 0 || rng.NextDouble() >= PinnacleUnique) return;
-        var unique = DropsFor(roll.Player).BossDrops(PinnaclePools[index], roll.Monster.Level, rng, isUber: false)
-            .FirstOrDefault(d => d.Item.Rarity == ItemRarity.Unique);
-        if (unique is null) return;
-        roll.Made.Add(unique.Item);
-        MirageMod.Log($"Mirage: {roll.Monster.Name} drops {UniquesFor(roll.Player).NameOf(unique.Item) ?? unique.Type.Name}");
+        var uniques = UniquesFor(roll.Player);
+        var item = DropsFor(roll.Player).BossDrops(PinnaclePools[index], roll.Monster.Level, rng, isUber: false)
+            .FirstOrDefault(d => d.Item.Rarity == ItemRarity.Unique)?.Item;
+        // The Incarnation of Dread's are kept as shares of one unique, which BossDrops leaves to the boss's own handler.
+        if (item is null && SharedUnique(DropDataProvider.Default.Current, PinnaclePools[index], rng) is { } name
+            && uniques.Find(name) is { } definition && definition.Name == name)
+        {
+            int bonus = definition.EncounterItemLevelBonus ?? ItemDrops.ItemLevelBonus(MonsterRarity.Unique);
+            byte level = (byte)Math.Clamp(roll.Monster.Level + bonus, 1, 100);
+            item = uniques.Create(definition with { ItemLevel = level }, rng) is { } made ? made with { Identified = false } : null;
+        }
+        if (item is null) return;
+        roll.Made.Add(item);
+        MirageMod.Log($"Mirage: {roll.Monster.Name} drops {uniques.NameOf(item) ?? "a unique"}");
+    }
+
+    /// <summary>One of a boss's drop_boss_items uniques noted "guaranteed unique", by their shares; null without any.</summary>
+    static string? SharedUnique(DropDataProvider.Snapshot data, string bossId, Random rng)
+    {
+        var shares = data.BossItems.Values
+            .Where(r => r.BossId == bossId && r.ItemKind == "unique" && (r.OverrideChance ?? r.Chance) > 0
+                && r.Notes?.StartsWith("guaranteed unique", StringComparison.Ordinal) == true)
+            .Select(r => (r.ItemId, Share: (r.OverrideChance ?? r.Chance)!.Value)).ToList();
+        double pick = rng.NextDouble() * shares.Sum(s => s.Share);
+        foreach (var (item, share) in shares)
+        {
+            if (pick < share) return item;
+            pick -= share;
+        }
+        return shares.Count > 0 ? shares[^1].ItemId : null;
     }
 
     /// <summary>A mirage's chests (its caches and the map's own copied ones): the same changes as its kills.</summary>
