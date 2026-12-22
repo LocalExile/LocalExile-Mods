@@ -15,7 +15,7 @@ public static class DeathRecapProtocol
     /// <summary>Damage types in the order the panel lists them (as PoE2's Death Summary does).</summary>
     public static readonly string[] Types = ["Physical", "Fire", "Cold", "Lightning", "Chaos"];
 
-    /// <summary>显示用简体中文伤害类型；与 <see cref="Types"/> 同序。协议、统计与持久状态仍用英文键。</summary>
+    /// Localized display text.</summary>
     public static readonly string[] ChineseTypes = ["物理", "火焰", "冰霜", "闪电", "混沌"];
 
     public const int AttackerRows = 4;

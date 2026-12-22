@@ -1,7 +1,6 @@
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
-// 双语助手（客户端）：优先 ActiveLanguage；社区汉化覆盖英文表时回退扫货币名 CJK（排除假名/谚文）；表未就绪不缓存阴性。
 namespace LocalExile.Mods.DeathRecap.Client;
 
 internal static class DeathRecapClientLang
@@ -76,15 +75,15 @@ internal static class DeathRecapClientLang
 
     internal static string T(string en, string zh) => IsZh() ? zh : en;
 
-    /// <summary>伤害类型显示名。下标与 <see cref="DeathRecapProtocol.Types"/> 同序，英文默认，中文模式用官方简中名。</summary>
+    /// Localized display text.</summary>
     internal static string TypeName(int index) => IsZh() && (uint)index < (uint)DeathRecapProtocol.ChineseTypes.Length
         ? DeathRecapProtocol.ChineseTypes[index]
         : DeathRecapProtocol.Types[index];
 
     static Dictionary<string, string>? _monsterNames;
 
-    /// <summary>攻击者是服务端按内部 Variety 发来的英文 <c>Name</c>。中文模式把客户端的英文/繁中
-    /// MonsterVarieties 表按同一 Id 对齐成英→简中显示名；只用于显示，不改服务端统计数据或协议字段。</summary>
+    /// Localized display text.
+    /// Localized display text.</summary>
     internal static string MonsterName(string? englishName)
     {
         if (!IsZh() || string.IsNullOrWhiteSpace(englishName)) return englishName ?? "";

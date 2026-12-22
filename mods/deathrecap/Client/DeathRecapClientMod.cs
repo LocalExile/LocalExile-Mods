@@ -942,7 +942,7 @@ public sealed class DeathRecapClientMod : IClientMod
         return string.Join("  ", parts);
     }
 
-    /// <summary>服务端致命一击已按语言写好标签与伤害类型；攻击者名来自 Variety 英文 Name，这里仅替换为客户端官方简中显示名。</summary>
+    /// Localized display text.</summary>
     static string LocalizeKillingBlow(string text, IReadOnlyList<DeathRecapAttacker>? attackers)
     {
         if (string.IsNullOrEmpty(text) || !DeathRecapClientLang.IsZh()) return text;
