@@ -64,3 +64,7 @@ For example, this keeps the early ranks two levels apart, then requires 97, 98, 
 ```
 
 Credit: evrydayjunglist. The icon depicts a bronze ouroboros around the Book of Lives.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

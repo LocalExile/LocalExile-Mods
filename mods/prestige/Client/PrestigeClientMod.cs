@@ -14,6 +14,7 @@ public sealed class PrestigeClientMod : IClientMod
     public void Load(IClientContext context)
     {
         this.context = context;
+        PrestigeClientLang.Init(context);
         panel = new PrestigePanel(context);
         panel.Install();
         context.TrackDisposable(context.Net.On<RankReply>(reply =>

@@ -68,6 +68,14 @@
     "goldPerRank": {
       "type": "integer", "default": 1000, "min": 0, "max": 10000000,
       "label": "Extra gold per rank", "description": "Added to the gold award for each rank after the first. Past choices keep the value recorded when earned."
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /prestige chat replies (English by default)."
     }
   }
 }

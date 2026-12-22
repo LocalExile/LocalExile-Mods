@@ -12,15 +12,32 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
     const string FoilLayout = "Metadata/UI/Mods/Prestige/Foil.ui";
     const string ControlType = "PrestigeRankLine";
     const string Anchor = "id = pic_difficulty_icon;";
-    const string Caption = "Prestige Rank";
+    // 英文默认显示上游的 Prestige Rank，中文模式显示 转生等级。
+    static string Caption => PrestigeClientLang.T("Prestige Rank", "转生等级");
     const string StockColour = "Colours.LabelTextColour";
     const int FramesPerSecond = 30;
     const int SweepFrames = 60;
     const float CycleSeconds = SweepFrames / (float)FramesPerSecond + 0.8f;
     static readonly (string Id, string Colour, float Edge)[] FoilLayers = BuildLayers();
-    static readonly byte[,] FoilPhases = BuildPhases();
-    static readonly string[] Prefixes = Enumerable.Range(0, Caption.Length + 1)
-        .Select(length => Caption[..length]).ToArray();
+    // Prefixes / FoilPhases 依赖标题文字长度（英文 Prestige Rank 13 字符 vs 中文 转生等级 4 字符），
+    // 不能在类型初始化时按某种语言固定；按当前语言惰性构建并按语言缓存。
+    static byte[,]? _foilPhases;
+    static string[]? _prefixes;
+    static bool _captionDataReady, _captionDataZh;
+
+    static void EnsureCaptionData()
+    {
+        bool zh = PrestigeClientLang.IsZh();
+        if (_captionDataReady && _captionDataZh == zh) return;
+        string caption = Caption;
+        _foilPhases = BuildPhases(caption.Length);
+        _prefixes = Enumerable.Range(0, caption.Length + 1).Select(length => caption[..length]).ToArray();
+        _captionDataZh = zh;
+        _captionDataReady = true;
+    }
+
+    static byte[,] FoilPhases { get { EnsureCaptionData(); return _foilPhases!; } }
+    static string[] Prefixes { get { EnsureCaptionData(); return _prefixes!; } }
 
     static (string, string, float)[] BuildLayers()
     {
@@ -41,18 +58,18 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
         return layers.ToArray();
     }
 
-    static byte[,] BuildPhases()
+    static byte[,] BuildPhases(int captionLength)
     {
         // The extra all-zero phase clears the caption during the pause.
         var phases = new byte[SweepFrames + 1, FoilLayers.Length];
         float radius = FoilLayers[0].Edge;
         for (int frame = 0; frame < SweepFrames; frame++)
         {
-            float center = -radius + frame * (Caption.Length + 2 * radius) / (SweepFrames - 1);
+            float center = -radius + frame * (captionLength + 2 * radius) / (SweepFrames - 1);
             int covering = 0;
             for (int i = FoilLayers.Length - 1; i >= 0; i--)
             {
-                int length = Math.Clamp((int)MathF.Floor(center + FoilLayers[i].Edge + 0.5f), 0, Caption.Length);
+                int length = Math.Clamp((int)MathF.Floor(center + FoilLayers[i].Edge + 0.5f), 0, captionLength);
                 // A later, identical prefix already paints this entire layer.
                 if (length > covering) phases[frame, i] = (byte)length;
                 covering = length;

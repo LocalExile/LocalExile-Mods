@@ -27,6 +27,7 @@ public sealed record PrestigeSettings
     public int MaxMovementSpeedPicks { get; init; } = 5;
     public int BaseGold { get; init; } = 5000;
     public int GoldPerRank { get; init; } = 1000;
+    public string Language { get; init; } = "en";
 }
 
 public sealed record PrestigeLife(int Rank, int ActualLevel, int RequiredLevel, string Ascendancy,
@@ -77,10 +78,10 @@ public static class PrestigeRules
 
     public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava)
     {
-        if (actualLevel is < 1 or > 100) return "The saved character level is invalid.";
+        if (actualLevel is < 1 or > 100) return PrestigeMod.T("The saved character level is invalid.", "角色存档等级无效。");
         int level = RequiredLevel(settings, history.Rank + 1);
-        if (actualLevel < level) return $"Reach level {level} to earn prestige rank {history.Rank + 1}.";
-        if (settings.RequireKitava && !earnedKitava) return "Defeat Act 10 Kitava in this life.";
+        if (actualLevel < level) return PrestigeMod.T($"Reach level {level} to earn prestige rank {history.Rank + 1}.", $"达到 {level} 级即可获得转生等阶 {history.Rank + 1}。");
+        if (settings.RequireKitava && !earnedKitava) return PrestigeMod.T("Defeat Act 10 Kitava in this life.", "请在本次周目中击败第十章的首领奇塔弗。");
         return null;
     }
 
@@ -104,9 +105,9 @@ public static class PrestigeRules
             _ => throw new ArgumentOutOfRangeException(nameof(reward))
         };
         if (history.Lives.Count(life => life.Reward != PrestigeReward.Gold) >= settings.MaxBonusPicks)
-            return "All permanent bonus choices have been used.";
+            return PrestigeMod.T("All permanent bonus choices have been used.", "所有永久加成的选择次数已用完。");
         if (history.Lives.Count(life => life.Reward == reward) >= cap)
-            return "This permanent bonus has reached its limit.";
+            return PrestigeMod.T("This permanent bonus has reached its limit.", "该永久加成已达上限。");
         return null;
     }
 
