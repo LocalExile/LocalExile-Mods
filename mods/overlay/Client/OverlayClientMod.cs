@@ -289,6 +289,7 @@ public sealed partial class OverlayClientMod : IClientMod
 
     public void Unload()
     {
+        OverlayClientLang.Reset();
         if (_settingsDirty && SaveClientSettingsNow())
             _settingsDirty = false;
         _unloading = true;
