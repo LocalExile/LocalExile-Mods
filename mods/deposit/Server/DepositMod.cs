@@ -16,7 +16,7 @@ public sealed class DepositMod : IMod
         ["league"] = [StashRules.Delve, StashRules.Blight, StashRules.Delirium, StashRules.Ultimatum],
     };
     IModContext mod = null!;
-    bool zh;
+    volatile bool zh;
     string T(string en, string zh) => this.zh ? zh : en;
 
     public void Load(IModContext context)
