@@ -29,8 +29,6 @@ public sealed partial class LootToolsClientMod : IClientMod
     static IClientContext? _langContext;
     static bool _zhDecided, _zh;
 
-    // 游戏语言：优先 ActiveLanguage；社区汉化覆盖英文表时 ActiveLanguage 仍是 English，回退扫货币名 CJK（排除假名/谚文）。
-    // 数据表尚未就绪时不缓存阴性结果，避免 Load 阶段过早定死英文。
     static bool IsSimplifiedClientLanguage(string? lang) =>
         string.Equals(lang, "zh-Hans", StringComparison.OrdinalIgnoreCase)
         || string.Equals(lang, "zh-CN", StringComparison.OrdinalIgnoreCase)

@@ -115,7 +115,6 @@ public sealed partial class LootToolsClientMod
         }
     }
 
-    // 面板 .ui 已还原上游英文默认；中文模式在窗口创建后按控件 id 覆写 16 个静态标签（动态文案仍由 SyncPanel/Status 更新）。
     void ApplyStaticLabels(IUiWindow window)
     {
         void Set(string id, string en, string zh) => Live<IUiControl>(window, id).Text = L(en, zh);
