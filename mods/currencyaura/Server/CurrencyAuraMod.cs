@@ -21,10 +21,11 @@ public sealed class CurrencyAuraMod : IMod
     const int SightCells = 60;       // about a screen: with the delay on, drops this close get their timer when they land
     const double PruneSeconds = 5;   // how often timers of items gone from the ground are dropped
     const string Usage = "/currencyaura [on|off|radius <5-100>|delay on|off|<seconds>|cards on|off|scarabs on|off|fragments on|off|skip <item>|unskip <item>]";
+    const string UsageZh = "/currencyaura [on|off|radius <5-100>|delay on|off|<秒数>|cards on|off|scarabs on|off|fragments on|off|skip <物品>|unskip <物品>]";
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Player, Seen> seen = new();
     IModContext mod = null!;
     volatile Choices choices = null!;
-    bool zh;
+    volatile bool zh;
     string T(string en, string zh) => this.zh ? zh : en;
 
     public void Load(IModContext context)
@@ -33,7 +34,7 @@ public sealed class CurrencyAuraMod : IMod
         choices = Clamp(mod.Settings<Choices>());
         zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
-        GameEvents.Command(mod.Manifest.Id, "currencyaura", Usage, Command);
+        GameEvents.Command(mod.Manifest.Id, "currencyaura", T(Usage, UsageZh), Command);
         mod.Log($"currency auto-loot {(choices.Enabled ? "on" : "off")} within {choices.Radius} cells" +
             (choices.Delay ? $", {Seconds(choices.DelaySeconds)} s after an item drops." : "."));
     }
@@ -176,12 +177,12 @@ public sealed class CurrencyAuraMod : IMod
             "skip" or "unskip" when args.Length > 1 => c with { Skip = Edit(c.Skip, string.Join(" ", args.Skip(1)).Trim().Trim('"'), action == "skip") },
             _ => null,
         };
-        if (next is null) { await player.Commands!.Reply(T("Use " + Usage + ".", "用法：" + Usage + "。")); return; }
+        if (next is null) { await player.Commands!.Reply(T("Use " + Usage + ".", "用法：" + UsageZh + "。")); return; }
         // Saved first: a refused save changes nothing, so the settings in memory always match the saved ones.
         if (next != c)
         {
             try { mod.SaveSettings(next); }
-            catch (ArgumentException e) { await player.Commands!.Reply(T($"Currency Aura: not saved ({e.Message}).", $"通货光环：保存失败（{e.Message}）。")); return; }
+            catch (ArgumentException e) { await player.Commands!.Reply(T($"Currency Aura: not saved ({e.Message}).", "通货光环：保存失败（参数无效）。")); return; }
             choices = next;
         }
         await player.Commands!.Reply(T(
