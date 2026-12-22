@@ -78,6 +78,14 @@
           "description": "Prevents Top Tier Only and Max Roll rules from affecting Maps (/tto_maps)."
         }
       }
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /tto chat replies (English by default)."
     }
   }
 }

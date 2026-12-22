@@ -65,3 +65,7 @@ Settings can be edited directly in **Waypoint** (under the mod's settings panel)
 - **`maxRolls.maxImplicitRolls`** (`bool`, default: `true`): Maximizes numeric rolls on Implicit modifiers.
 - **`maxRolls.maxBasePercentile`** (`bool`, default: `true`): Maximizes base defence percentile rolls (`DefenceBaseRoll = 31`) when using a Sacred Orb, and on ground drops when ground loot options are active.
 - **`exclude.excludeMaps`** (`bool`, default: `true`): Excludes Maps from all rules.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
