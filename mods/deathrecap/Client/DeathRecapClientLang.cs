@@ -26,7 +26,6 @@ internal static class DeathRecapClientLang
 
     static void ResetCaches()
     {
-        _baseNames = null;
         _monsterNames = null;
     }
 
