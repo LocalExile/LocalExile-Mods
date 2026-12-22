@@ -18,6 +18,16 @@
       "format": "multiplier",
       "label": "Geode drop rate",
       "description": "Multiplier for the per-monster Igneous and Crystalline Geode drop chance from Crucible monsters in maps (area level 68+). Item quantity also applies. 0 disables geode drops."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of /crucible chat replies and notices (English by default)."
     }
   }
 }

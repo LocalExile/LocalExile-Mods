@@ -77,3 +77,7 @@ Configured via `settings.json`:
 Requires LocalExile `0.7.3-beta` or later (the generic modding item hooks from `#1718`: `ItemModsWire`, `ItemExtraMods`, `GrantedPassives`, `CurrencyUse`, `CurrencyCrafted`, `MapDevice.MapArea.IsUniqueMapArea`; and, for the drops, `GameEvents.Drops` with `DropRoll.Made`/`Changes` and the game's `LootModifiersOf`, which `0.7.2-beta` does not have).
 
 Because this mod adds the `Crucible` league, installing, enabling, or disabling it requires restarting the LocalExile servers.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
