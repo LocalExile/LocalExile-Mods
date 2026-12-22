@@ -7,11 +7,36 @@ namespace LocalExile.Mods.Overlay.Client;
 internal static class OverlayClientLang
 {
     static IClientContext? _context;
-    static bool _decided, _zh;
+    static volatile bool _decided, _zh;
 
-    internal static void Init(IClientContext context) => _context = context;
+    internal static void Init(IClientContext context)
+    {
+        _context = context;
+        _decided = false;
+        _zh = false;
+        ResetCaches();
+    }
+
+    internal static void Reset()
+    {
+        _context = null;
+        _decided = false;
+        _zh = false;
+        ResetCaches();
+    }
+
+    static void ResetCaches()
+    {
+        // No cached language data in this helper.
+    }
 
     internal static bool Decided => _decided;
+
+    internal static bool IsSimplifiedLanguage(string? lang) =>
+        string.Equals(lang, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(lang, "zh-CN", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(lang, "zh-SG", StringComparison.OrdinalIgnoreCase)
+        || (lang?.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) ?? false);
 
     internal static bool IsZh()
     {
@@ -21,7 +46,7 @@ internal static class OverlayClientLang
             var tables = _context?.Game.DatTables;
             if (tables is null) return false;
             string lang = tables.ActiveLanguage ?? "";
-            if (lang.Contains("Chinese", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            if (IsSimplifiedLanguage(lang))
             { _decided = true; return _zh = true; }
             if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
             { _decided = true; return _zh = false; }

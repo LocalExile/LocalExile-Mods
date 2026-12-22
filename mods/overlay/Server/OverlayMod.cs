@@ -70,7 +70,7 @@ public sealed class OverlayMod : IMod, IDisposable
     {
         string id = mod.Manifest.Id;
         _settings = mod.Settings<OverlaySettings>();
-        OverlayLang.Zh = (_settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        OverlayLang.Zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         _settings.SyncIntervalMs = Math.Clamp(_settings.SyncIntervalMs, 50, 5000);
         _allowedAccounts = ParseAllowedAccounts(_settings.AllowedAccounts);
         _serverGeneration = Random.Shared.Next(1, int.MaxValue);
