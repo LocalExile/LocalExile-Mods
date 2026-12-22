@@ -262,7 +262,7 @@ public sealed class SiphonClientMod : IClientMod
         var emptyBaseFields = new Dictionary<string, object?>
         {
             ["Id"] = SiphonProtocol.EmptyOrbBaseId,
-            ["Name"] = SiphonProtocol.EmptyOrbDisplayName,
+            ["Name"] = SiphonProtocol.EmptyOrbLocalizedName,
             ["HASH32"] = emptyBase?.Hash32 ?? SiphonProtocol.EmptyOrbTypeHash,
         };
         if (hasEmptyVis && emptyVis is not null)
@@ -276,7 +276,7 @@ public sealed class SiphonClientMod : IClientMod
         var chargedBaseFields = new Dictionary<string, object?>
         {
             ["Id"] = SiphonProtocol.ChargedOrbBaseId,
-            ["Name"] = SiphonProtocol.ChargedOrbDisplayName,
+            ["Name"] = SiphonProtocol.ChargedOrbLocalizedName,
             ["HASH32"] = chargedBase?.Hash32 ?? SiphonProtocol.ChargedOrbTypeHash,
         };
         if (hasChargedVis && chargedVis is not null)
@@ -292,6 +292,10 @@ public sealed class SiphonClientMod : IClientMod
             ["StackSize"] = SiphonProtocol.EmptyOrbMaxStack,
             ["CurrencyUseType"] = 2,
             ["Action"] = SiphonProtocol.MagicOrRareTargetAction,
+            // 原生物品提示框的语言字段：随语言设置覆写，不能让静态 datpatch 的英文说明留在中文端。
+            ["Directions"] = SiphonProtocol.EmptyOrbDirections,
+            ["XBoxDirections"] = SiphonProtocol.EmptyOrbDirections,
+            ["Description"] = SiphonProtocol.EmptyOrbDescription,
         };
         if (hasEmptyBase && emptyBase is not null)
             emptyCurrencyFields["BaseItemTypesKey"] = emptyBase.RowIndex;
@@ -306,6 +310,9 @@ public sealed class SiphonClientMod : IClientMod
             ["StackSize"] = SiphonProtocol.ChargedOrbMaxStack,
             ["CurrencyUseType"] = 2,
             ["Action"] = SiphonProtocol.MagicOrRareTargetAction,
+            ["Directions"] = SiphonProtocol.ChargedOrbDirections,
+            ["XBoxDirections"] = SiphonProtocol.ChargedOrbDirections,
+            ["Description"] = SiphonProtocol.ChargedOrbDescription,
         };
         if (hasChargedBase && chargedBase is not null)
             chargedCurrencyFields["BaseItemTypesKey"] = chargedBase.RowIndex;
@@ -480,9 +487,11 @@ public sealed class SiphonClientMod : IClientMod
         bool isImbue = picker.Mode == SiphonPickerMode.Imbue;
         bool isMagic = string.Equals(picker.TargetRarity, "Magic", StringComparison.OrdinalIgnoreCase);
 
-        SetLabel("title_label", isImbue ? "Charged Orb of Siphoning" : "Orb of Siphoning");
+        string emptyOrbName = SiphonProtocol.EmptyOrbLocalizedName;
+        string chargedOrbName = SiphonProtocol.ChargedOrbLocalizedName;
+        SetLabel("title_label", isImbue ? chargedOrbName : emptyOrbName);
         SetLabel("subtitle_label", string.IsNullOrWhiteSpace(picker.PromptText)
-            ? SiphonClientLang.T("Select an explicit modifier below to siphon into a Charged Orb of Siphoning.", "从下方选择一条显式词缀，吸取到 Charged Orb of Siphoning 中。")
+            ? (SiphonProtocol.UseChinese ? $"从下方选择一条显式词缀，吸取到{chargedOrbName}中。" : $"Select an explicit modifier below to siphon into a {chargedOrbName}.")
             : picker.PromptText);
 
         SetVisible("steal_orb_box", !isImbue);
@@ -523,8 +532,8 @@ public sealed class SiphonClientMod : IClientMod
         }
 
         SetLabel("cost_label", isImbue
-            ? SiphonClientLang.T("Consumes 1 Charged Orb of Siphoning -> replaces chosen modifier on item", "消耗 1 枚 Charged Orb of Siphoning -> 替换物品上所选词缀")
-            : SiphonClientLang.T("Consumes 1 Empty Orb of Siphoning -> creates 1 Charged Orb in inventory", "消耗 1 枚 Empty Orb of Siphoning -> 在背包中创建 1 枚充能宝珠"));
+            ? (SiphonProtocol.UseChinese ? $"消耗 1 枚{chargedOrbName} -> 替换物品上所选词缀" : $"Consumes 1 {chargedOrbName} -> replaces chosen modifier on item")
+            : (SiphonProtocol.UseChinese ? $"消耗 1 枚{emptyOrbName} -> 在背包中创建 1 枚{chargedOrbName}" : $"Consumes 1 {emptyOrbName} -> creates 1 {chargedOrbName} in inventory"));
 
         SetConfirmEnabled(false);
         RefreshRowStates();
@@ -1061,7 +1070,7 @@ public sealed class SiphonClientMod : IClientMod
     // 静态 .ui 标签默认是上游英文；中文客户端在窗口创建后按 id 覆写为中文（动态文字随后由 SetLabel/RefreshRows 覆盖）。
     private static void ApplyStaticLocalization(IUiWindow window)
     {
-        SetControlText(window, "subtitle_label", SiphonClientLang.T("Select an explicit modifier below to siphon into a Charged Orb of Siphoning.", "从下方选择一条显式词缀，吸取到 Charged Orb of Siphoning 中。"));
+        SetControlText(window, "subtitle_label", SiphonProtocol.UseChinese ? $"从下方选择一条显式词缀，吸取到{SiphonProtocol.ChargedOrbLocalizedName}中。" : $"Select an explicit modifier below to siphon into a {SiphonProtocol.ChargedOrbLocalizedName}.");
         SetControlText(window, "stored_mod_title", SiphonClientLang.T("STORED MODIFIER TO IMBUE", "待注入的已储存词缀"));
         SetControlText(window, "stored_mod_label", SiphonClientLang.T("(None)", "（无）"));
         SetControlText(window, "item_rare_name_label", SiphonClientLang.T("RARE ITEM", "稀有物品"));
@@ -1075,7 +1084,7 @@ public sealed class SiphonClientMod : IClientMod
             SetControlText(window, $"affix_label_{i}", SiphonClientLang.T($"Modifier {i + 1}", $"词缀 {i + 1}"));
         }
         SetControlText(window, "status_label", SiphonClientLang.T("Select an explicit modifier above to preview the siphon.", "从上方选择一条显式词缀以预览吸取结果。"));
-        SetControlText(window, "cost_label", SiphonClientLang.T("Consumes 1 Empty Orb of Siphoning -> creates 1 Charged Orb in inventory", "消耗 1 枚 Empty Orb of Siphoning -> 在背包中创建 1 枚充能宝珠"));
+        SetControlText(window, "cost_label", SiphonProtocol.UseChinese ? $"消耗 1 枚{SiphonProtocol.EmptyOrbLocalizedName} -> 在背包中创建 1 枚{SiphonProtocol.ChargedOrbLocalizedName}" : $"Consumes 1 {SiphonProtocol.EmptyOrbLocalizedName} -> creates 1 {SiphonProtocol.ChargedOrbLocalizedName} in inventory");
         SetControlText(window, "confirm_button", SiphonClientLang.T("Siphon Modifier", "吸取词缀"));
         SetControlText(window, "cancel_button", SiphonClientLang.T("Cancel", "取消"));
     }

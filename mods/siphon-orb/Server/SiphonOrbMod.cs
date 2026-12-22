@@ -72,7 +72,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         RegisterCatalogOverlay(
             owner,
             SiphonProtocol.EmptyOrbBaseId,
-            SiphonProtocol.EmptyOrbDisplayName,
+            SiphonProtocol.EmptyOrbLocalizedName,
             SiphonProtocol.EmptyOrbTypeHash,
             SiphonProtocol.EmptyOrbVisualId,
             SiphonProtocol.EmptyOrbVisualHash16,
@@ -83,7 +83,7 @@ public sealed class SiphonOrbMod : IMod, IDisposable
         RegisterCatalogOverlay(
             owner,
             SiphonProtocol.ChargedOrbBaseId,
-            SiphonProtocol.ChargedOrbDisplayName,
+            SiphonProtocol.ChargedOrbLocalizedName,
             SiphonProtocol.ChargedOrbTypeHash,
             SiphonProtocol.ChargedOrbVisualId,
             SiphonProtocol.ChargedOrbVisualHash16,
