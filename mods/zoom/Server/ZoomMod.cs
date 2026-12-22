@@ -56,12 +56,14 @@ public sealed class ZoomMod : IMod
     sealed record Choices(double Level, double Step, string Language = "en");
 
     Choices _choices = new(1.6, 0.2);
-    bool _zh;
+    volatile bool _zh;
     string T(string en, string zh) => _zh ? zh : en;
     static bool IsSimplifiedChinese(string? language) =>
-        string.Equals(language, "zh-Hans", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(language, "zh-CN", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(language, "zh-SG", StringComparison.OrdinalIgnoreCase);
+        (language ?? string.Empty).Trim() is var l
+        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
     IModContext _mod = null!;
     int _refused;
 
@@ -74,7 +76,7 @@ public sealed class ZoomMod : IMod
         // A tick only runs once the area is ready on the client, and catches every way the level can differ from what the
         // client has: a new area, a /zoom, a changed setting, the mod switched on.
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, _) => Follow(player)));
-        GameEvents.Command(id, "zoom", T("/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", "/zoom [1 to 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）"), Command);
+        GameEvents.Command(id, "zoom", _zh ? "/zoom [1 to 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
         mod.Log($"level {Text(_choices.Level)} for players who have not picked one");
     }
 
