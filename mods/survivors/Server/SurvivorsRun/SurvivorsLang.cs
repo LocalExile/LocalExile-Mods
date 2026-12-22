@@ -9,7 +9,7 @@ internal static class SurvivorsLang
 
     internal static void Load(IModuleContext module)
     {
-        try { Zh = (string.Equals(module.Settings<SurvivorsChoices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(module.Settings<SurvivorsChoices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase));
+        try { Zh = (string.Equals(module.Settings<SurvivorsChoices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(module.Settings<SurvivorsChoices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase)); }
         catch { Zh = false; }
     }
 }
