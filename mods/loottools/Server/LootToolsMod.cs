@@ -26,7 +26,7 @@ public sealed class LootToolsMod : IMod, IDisposable
     public void Load(IModContext mod)
     {
         var settings = mod.Settings<LootToolsSettings>();
-        LootToolsLang.Zh = (settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        LootToolsLang.Zh = (string.Equals(settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         _service = new(settings);
         string id = mod.Manifest.Id;
         _subscriptions.Add(Client.OnRuleset(id, Client.DefaultRulesetId,
