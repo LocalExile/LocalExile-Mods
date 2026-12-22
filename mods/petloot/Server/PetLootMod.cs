@@ -32,7 +32,7 @@ public sealed class PetLootMod : IMod
     readonly ConditionalWeakTable<Player, RunState> states = new();
     IModContext mod = null!;
     Choices choices = null!;
-    bool zh;
+    volatile bool zh;
     string T(string en, string zh) => this.zh ? zh : en;
 
     sealed class RunState
@@ -47,7 +47,7 @@ public sealed class PetLootMod : IMod
     {
         mod = context;
         var loaded = mod.Settings<Choices>();
-        zh = (string.Equals(loaded.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(loaded.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        zh = IsSimplifiedChinese(loaded.Language);
         // A hand-edited settings file gets the same 0.25-10 range /petloot speed and Waypoint enforce.
         choices = loaded with { Rules = Normalize(loaded.Rules), MovementSpeed = Speed(loaded.MovementSpeed),
             Profiles = loaded.Profiles.ToDictionary(p => p.Key,
@@ -67,6 +67,15 @@ public sealed class PetLootMod : IMod
         .Select(Uri.EscapeDataString));
 
     static double Speed(double value) => double.IsFinite(value) ? Math.Clamp(value, .25, 10) : 2;
+
+    static bool IsSimplifiedChinese(string? language)
+    {
+        string lang = (language ?? string.Empty).Trim();
+        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
+    }
 
     static Dictionary<string, int> Normalize(Dictionary<string, int> rules)
     {
@@ -244,10 +253,11 @@ public sealed class PetLootMod : IMod
                 if (zh)
                 {
                     string rulesZh = string.Join("、", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}：{(r.Value == 0 ? "禁止" : "最低 " + r.Value)}"));
+                    static string OnOff(bool value) => value ? "是" : "否";
                     await player.Commands!.Reply(
-                        $"宠物拾取：{(profile.Enabled ? "开" : "已暂停")}；金币 {profile.Gold}；常用通货 {profile.CommonCurrency}；所有通货 {profile.AllCurrency}；命运卡 {profile.DivinationCards}；碎片 {profile.MapFragments}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
+                        $"宠物拾取：{(profile.Enabled ? "开" : "已暂停")}；金币 {OnOff(profile.Gold)}；常用通货 {OnOff(profile.CommonCurrency)}；所有通货 {OnOff(profile.AllCurrency)}；命运卡 {OnOff(profile.DivinationCards)}；碎片 {OnOff(profile.MapFragments)}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
                         + $"单项规则：{(rulesZh.Length == 0 ? "无" : rulesZh)}\n"
-                        + "/petloot on|off|toggle; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
+                        + "/petloot on|off|toggle|list; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
                 }
                 else
                 {
@@ -255,7 +265,7 @@ public sealed class PetLootMod : IMod
                     await player.Commands!.Reply(
                         $"Pet Loot: {(profile.Enabled ? "on" : "paused")}; gold {profile.Gold}; common currency {profile.CommonCurrency}; all currency {profile.AllCurrency}; cards {profile.DivinationCards}; fragments {profile.MapFragments}; range {profile.Range}; pet speed {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)}x.\n"
                         + $"Overrides: {(rulesEn.Length == 0 ? "none" : rulesEn)}\n"
-                        + "/petloot on|off|toggle; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
+                        + "/petloot on|off|toggle|list; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
                 }
                 return;
             }
@@ -302,11 +312,11 @@ public sealed class PetLootMod : IMod
                 mod.SaveSettings(next);
                 choices = next;
             }
-            await player.Commands!.Reply(T(
-                action == "reset" ? "Pet Loot: this character now uses the server defaults."
-                : $"Pet Loot saved for {Program.CharacterName(player)}: {(profile.Enabled ? "on" : "paused")}. /petloot list",
-                action == "reset" ? "宠物拾取：该角色已恢复使用服务器默认设置。"
-                : $"宠物拾取已为 {Program.CharacterName(player)} 保存：{(profile.Enabled ? "开" : "已暂停")}。/petloot list 查看。"));
+            await player.Commands!.Reply(zh
+                ? (action == "reset" ? "宠物拾取：该角色已恢复使用服务器默认设置。"
+                    : $"宠物拾取已为 {Program.CharacterName(player)} 保存：{(profile.Enabled ? "开" : "已暂停")}。/petloot list 查看。")
+                : (action == "reset" ? "Pet Loot: this character now uses the server defaults."
+                    : $"Pet Loot saved for {Program.CharacterName(player)}: {(profile.Enabled ? "on" : "paused")}. /petloot list"));
         }
         finally { state.Gate.Release(); }
     }
