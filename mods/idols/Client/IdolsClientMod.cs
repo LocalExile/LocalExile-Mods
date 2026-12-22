@@ -349,7 +349,13 @@ public sealed class IdolsClientMod : IClientMod
     void Frame(float seconds)
     {
         if (!_boardAvailable || _unloading) return;
-        if (_toggle is not null) RegisterToggle();
+        bool previousZh = _toggleZh;
+        RegisterToggle();
+        if (previousZh != _toggleZh)
+        {
+            ReserveMenu();
+            _view?.RefreshLocalization();
+        }
         if (_pending)
         {
             float previous = _pendingSeconds;

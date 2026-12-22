@@ -24,7 +24,7 @@ public sealed class IdolsModule : IModule, IDisposable
     {
         LoadData();
         var choices = module.Settings<Choices>();
-        IdolsLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        IdolsLang.Zh = IsSimplifiedChinese(choices.Language);
         string id = module.Manifest.Id;
         module.Lifetime.Own(new CleanupAction(_bridge.Clear));
 
@@ -115,6 +115,16 @@ public sealed class IdolsModule : IModule, IDisposable
         if (_disposed) return;
         _disposed = true;
         _bridge.Clear();
+        IdolsLang.Zh = false;
+    }
+
+    static bool IsSimplifiedChinese(string? language)
+    {
+        string lang = (language ?? string.Empty).Trim();
+        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
     }
 
     Task OnPlayerLeaving(Player player, string _)
