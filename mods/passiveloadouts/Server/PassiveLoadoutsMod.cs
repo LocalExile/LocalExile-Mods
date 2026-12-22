@@ -43,7 +43,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
     public void Load(IModContext mod)
     {
         _mod = mod;
-        try { LoadoutLang.Zh = (mod.Settings<LoadoutChoices>().Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase); }
+        try { LoadoutLang.Zh = (string.Equals(mod.Settings<LoadoutChoices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<LoadoutChoices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase));
         catch { LoadoutLang.Zh = false; }
         GameEvents.Command(mod.Manifest.Id, "tree",
             LoadoutLang.T("/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)", "/tree [list | <n|name> | rename [<n|name>] <name>]（3 套天赋与装备配置）"),

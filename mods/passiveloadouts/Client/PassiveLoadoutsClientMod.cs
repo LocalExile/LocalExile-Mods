@@ -41,6 +41,12 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     bool _zhChecked, _zh;
 
     // 游戏语言：优先 ActiveLanguage；社区汉化覆盖英文表时 ActiveLanguage 仍是 English，回退扫货币名 CJK（排除假名/谚文）。
+    static bool IsSimplifiedClientLanguage(string? lang) =>
+        string.Equals(lang, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(lang, "zh-CN", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(lang, "zh-SG", StringComparison.OrdinalIgnoreCase)
+        || (lang?.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) ?? false);
+
     bool IsZh()
     {
         if (_zhChecked) return _zh;
@@ -50,7 +56,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
             var tables = _context?.Game.DatTables;
             if (tables is null) return _zh = false;
             string lang = tables.ActiveLanguage ?? "";
-            if (lang.Contains("Chinese", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            if (IsSimplifiedClientLanguage(lang))
                 return _zh = true;
             if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
                 return _zh = false;
