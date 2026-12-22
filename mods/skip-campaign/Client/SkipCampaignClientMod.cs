@@ -174,6 +174,7 @@ public sealed class SkipCampaignClientMod : IClientMod
 
     public void Unload()
     {
+        SkipCampaignClientLang.Reset();
         _unloading = true;
         Interlocked.Increment(ref _session);
 
