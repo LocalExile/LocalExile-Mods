@@ -70,6 +70,21 @@ public sealed class LegacyDropsMod : IMod
         new("Metadata/Monsters/LeagueBetrayal/BetrayalCatarina2", "Worldcarver", 0.004200, false),
     ];
 
+    static readonly Dictionary<string, BossDrop[]> BossDropsByBoss = BuildBossDropsByBoss();
+
+    static Dictionary<string, BossDrop[]> BuildBossDropsByBoss()
+    {
+        var grouped = new Dictionary<string, List<BossDrop>>(StringComparer.Ordinal);
+        foreach (var rule in BossDrops)
+        {
+            if (!grouped.TryGetValue(rule.BossId, out var list)) grouped[rule.BossId] = list = [];
+            list.Add(rule);
+        }
+        var byBoss = new Dictionary<string, BossDrop[]>(grouped.Count, StringComparer.Ordinal);
+        foreach (var (boss, list) in grouped) byBoss[boss] = [.. list];
+        return byBoss;
+    }
+
     readonly record struct ShippingDrop(string Unique, double Chance, int MinLevel, bool QuotaOnly, string[] Ports);
 
     static readonly ShippingDrop[] ShippingDrops =
@@ -82,6 +97,7 @@ public sealed class LegacyDropsMod : IMod
     public const string ShippingPool = "settlers_shipping_special_uniques";
     const string ScrapId = "Metadata/Items/Currency/CurrencyArmourQuality";
     const string WhetstoneId = "Metadata/Items/Currency/CurrencyWeaponQuality";
+    static readonly string[] QualityCurrencyIds = [ScrapId, WhetstoneId];
     const double RottingLegionChancePct = 0.42;
 
     public void Load(IModContext mod)
@@ -89,6 +105,7 @@ public sealed class LegacyDropsMod : IMod
         string id = mod.Manifest.Id;
         mod.Lifetime.Own(GameEvents.Drops.Add(id, roll =>
         {
+            if (roll.Cancel) return;
             OnDrops(roll);
             ApplyQualityWeights(global::Game.ItemsFor(roll.Player), roll.Weights);
         }));
@@ -99,28 +116,34 @@ public sealed class LegacyDropsMod : IMod
 
     public static void ApplyQualityWeights(ItemCatalog catalog, DropWeights weights)
     {
-        foreach (var (type, factor) in new[] { (ScrapId, 0.5), (WhetstoneId, 0.5) })
+        foreach (string type in QualityCurrencyIds)
             if (catalog.ById(type) is { Supported: true } item)
-                weights.Items[item.Id] = weights.Item(item.Id) * factor;
+                weights.Items[item.Id] = weights.Item(item.Id) * 0.5;
     }
 
     public static void OnDrops(DropRoll roll)
     {
-        if (roll.Cancel || roll.Monster.VarietyId is not { Length: > 0 }) return;
+        if (roll.Cancel || roll.Monster.Rarity != MonsterRarity.Unique
+            || roll.Monster.VarietyId is not { Length: > 0 } variety
+            || !BossDropsByBoss.TryGetValue(variety, out var rules)) return;
         string area = roll.Player.Layout.Id;
-        if (!BossDrops.Any(r => r.BossId == roll.Monster.VarietyId && (!r.UberAtziriOnly || area == "MapAtziri2"))) return;
+        bool applies = false;
+        foreach (var rule in rules)
+            if (!rule.UberAtziriOnly || area == "MapAtziri2") { applies = true; break; }
+        if (!applies) return;
         roll.AddTransform(items => AddBossDrops(roll.Player, roll.Monster, area, items, Random.Shared));
     }
 
     public static void AddBossDrops(Player player, MonsterInfo monster, string area, List<ItemDrops.Drop> items, Random rng)
     {
-        if (monster.VarietyId is not { Length: > 0 } variety) return;
+        if (monster.VarietyId is not { Length: > 0 } variety
+            || !BossDropsByBoss.TryGetValue(variety, out var rules)) return;
         var uniques = global::Game.UniquesFor(player);
         var catalog = global::Game.ItemsFor(player);
         int level = Math.Clamp(monster.Level, 1, 100);
-        foreach (var rule in BossDrops)
+        foreach (var rule in rules)
         {
-            if (rule.BossId != variety || rule.UberAtziriOnly && area != "MapAtziri2") continue;
+            if (rule.UberAtziriOnly && area != "MapAtziri2") continue;
             if (rng.NextDouble() >= rule.Chance || uniques.Find(rule.Unique) is not { } definition) continue;
             byte itemLevel = (byte)Math.Clamp(level + ItemDrops.ItemLevelBonus(MonsterRarity.Unique), 1, 100);
             if (uniques.Create(definition with { ItemLevel = itemLevel }, rng) is not { } item
@@ -159,7 +182,7 @@ public sealed class LegacyDropsMod : IMod
         if (!BlightedChestArea(player) || rng.NextDouble() * 100.0 >= RottingLegionChancePct) return null;
         var uniques = global::Game.UniquesFor(player);
         if (uniques.Find("Rotting Legion") is not { } definition) return null;
-        int level = Math.Clamp((int)player.Pools.Level, 68, 100);
+        int level = Math.Clamp((int)BlightEncounter.LevelOf(player), 68, 100);
         return uniques.Create(definition with { ItemLevel = (byte)level }, rng) is { } item
             ? item with { ItemLevel = (byte)level, Identified = false }
             : null;
