@@ -40,7 +40,6 @@ internal sealed class BoardView : IDisposable
         try
         {
             _slots = Require<IUiControl>(_panel, "slots");
-            // .ui 已还原上游英文默认；中文模式在面板创建后按 id 覆写标题静态标签。
             Label("title").Text = IdolsClientLang.T("Phrecia Idols", "费西亚神像");
             _migrate = Require<IButton>(_panel, "migrate");
             _effects = Enumerable.Range(0, VisibleLines).Select(i => Label($"effect_{i}")).ToArray();
