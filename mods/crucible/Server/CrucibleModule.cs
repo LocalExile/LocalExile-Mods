@@ -35,7 +35,7 @@ public sealed class CrucibleModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
-        CrucibleLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        CrucibleLang.Zh = IsSimplifiedChinese(choices.Language);
         string id = module.Manifest.Id;
         module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##})");
 
@@ -48,6 +48,7 @@ public sealed class CrucibleModule : IModule
             CrucibleTreeStorage.Clear();
             CrucibleTables.Clear();
             CrucibleMonsters.Clear();
+            CrucibleLang.Zh = false;
         }));
         (CrucibleEncounter.ExperienceMultiplier, CrucibleDrops.GeodeDropRate) = (choices.ExperienceMultiplier, choices.GeodeDropRate);
 
@@ -214,5 +215,14 @@ public sealed class CrucibleModule : IModule
             CrucibleForgeOfTheTitans.OnPlayerLeaving(player);
             return CrucibleEncounter.OnPlayerLeaving(player);
         });
+    }
+
+    static bool IsSimplifiedChinese(string? language)
+    {
+        string lang = (language ?? string.Empty).Trim();
+        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
     }
 }

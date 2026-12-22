@@ -44,7 +44,9 @@ public static class CrucibleRemnants
         string remnantId = uber ? CrucibleTables.PrimordialRemnantId : CrucibleTables.PrimevalRemnantId;
         if (catalog.Find(remnantId) is not { Supported: true } remnantBase)
         {
-            await PlayerOf(player).Tell(CrucibleLang.T($"Cannot open {type.Name}: {remnantId} is unavailable.", $"无法打开 {type.Name}：{remnantId} 不可用。"));
+        await PlayerOf(player).Tell(CrucibleLang.Zh
+            ? $"无法打开 {type.Name}：{remnantId} 不可用。"
+            : $"Cannot open {type.Name}: {remnantId} is unavailable.");
             return true;
         }
 
@@ -218,7 +220,7 @@ public static class CrucibleRemnants
             if (!string.Equals(wa.Text("Id"), areaId, StringComparison.Ordinal)) continue;
             if (wa.IntOrNull("HASH16") is not int hash) return null;
             int level = wa.IntOrNull("AreaLevel") ?? (uber ? 84 : 80);
-            return new MapDevice.MapArea((ushort)hash, areaId, wa.Text("Name") ?? CrucibleLang.T("Forge of the Titans", "泰坦之炉"), 0)
+            return new MapDevice.MapArea((ushort)hash, areaId, wa.Text("Name") ?? "Forge of the Titans", 0)
             {
                 Level = level,
                 UsesAtlas = false,
@@ -324,7 +326,10 @@ public static class CrucibleRemnants
             $"0x00bf inventory {foundRow}: consumed {foundType.Name} for Forge of the Titans");
 
         Console.WriteLine($"[crucible] {CharacterName(player)} opened {forgeArea.Id} (lvl {forgeArea.Level}) from {foundType.Name} via /crucible open");
-        await PlayerOf(player).Tell(CrucibleLang.T($"Crucible: opened {forgeArea.Name} (Area Level {forgeArea.Level}) from {foundType.Name}.", $"熔炉：已通过{foundType.Name}打开 {forgeArea.Name}（区域等级 {forgeArea.Level}）。"));
+        string forgeName = forgeArea.Name == "Forge of the Titans" ? CrucibleLang.T(forgeArea.Name, "泰坦之炉") : forgeArea.Name;
+        await PlayerOf(player).Tell(CrucibleLang.Zh
+            ? $"熔炉：已通过 {foundType.Name} 打开 {forgeName}（区域等级 {forgeArea.Level}）。"
+            : $"Crucible: opened {forgeName} (Area Level {forgeArea.Level}) from {foundType.Name}.");
     }
 
     static void RestoreRemnant(PlayerInventories items, byte row, InventoryItem original,
