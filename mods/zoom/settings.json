@@ -8,6 +8,14 @@
     "step": {
       "type": "number", "default": 0.2, "min": 0.05, "max": 1, "step": 0.05, "advanced": true,
       "label": "Step", "description": "How much /zoom out and /zoom in change the level."
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /zoom's chat replies (English by default)."
     }
   }
 }
