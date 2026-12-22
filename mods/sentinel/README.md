@@ -8,7 +8,8 @@ levels, the base drop levels and the modifier texts match the 3.18.0 client's ow
 ## Features
 
 - **Sentinel League**: adds the `Sentinel` league next to the standard leagues, with the Standard league's rules plus
-  the Sentinels. Standard and the other leagues are not affected.
+  the Sentinels. Standard and the other leagues are not affected, unless you add the mod to them
+  ([Other leagues](#other-leagues)).
 - **Drops**: monsters drop Stalker, Pandemonium and Apex Sentinels in maps, the campaign's combat areas and Vaal side
   areas, but not in unique maps (3.18.0e). Bases follow the 3.18.0 drop levels, weighted toward the monster's level, as
   other item bases are. Magic and rare Sentinels drop unidentified, with 3.18.0 modifier weights and levels: magic
@@ -120,17 +121,34 @@ The client half is optional and needs LocalExile-ClientExtender (LECE) 1.7.0 or 
 ## Other leagues
 
 The mod runs only in leagues that list it. To add Sentinels to another league, add the mod in
-`data/league-modules.json` and restart the servers, for example:
+`data/league-modules.json` and restart the servers. Each league needs its own entry, the Hardcore, Ruthless and Solo
+Self-Found versions too:
 
 ```json
-{ "Standard": { "add": ["sentinel"] } }
+{
+  "Standard": { "add": ["sentinel"] },
+  "Allflame": { "add": ["sentinel"] },
+  "SSF Allflame": { "add": ["sentinel"] }
+}
 ```
+
+The client shows the Sentinel slots only in an area of the Sentinel league's own category, and an area has one category.
+In a league whose content already uses it (Allflame), the mod replaces it, so there:
+
+- The Coast, The Ship Graveyard and its Cave keep Allflame's category, as Allflame has its own levels of them. The
+  Sentinel slots are hidden in these three areas: equip Sentinels before entering. The ones you have equipped still
+  deploy.
+- The client leaves out what it shows only for Allflame's category: the three Allflame quests in the quest log, The
+  Sovereign's pin on the world map (use the rowboat on The Coast, or `/boat` once it is unlocked) and the travel
+  button of a party member who is in an Allflame area. The server does not use the category for Allflame's encounters,
+  voyages and rewards.
 
 ## Compatibility
 
 Requires a LocalExile build whose item serializer sends the SentinelDrone item component
-([LocalExile#2347](https://github.com/LocalExile/LocalExile/pull/2347)) and whose charge grants can name their own
-duration ([LocalExile#2417](https://github.com/LocalExile/LocalExile/pull/2417)).
+([LocalExile#2347](https://github.com/LocalExile/LocalExile/pull/2347)), whose charge grants can name their own
+duration ([LocalExile#2417](https://github.com/LocalExile/LocalExile/pull/2417)), and where a mod can replace a league's
+category (`AreaStatsRequest.LeagueCategory`). LocalExile 0.9.1-beta does not have the last one yet: use a newer build.
 
 Because this mod adds the `Sentinel` league, installing, enabling, or disabling it requires restarting the LocalExile
 servers.
