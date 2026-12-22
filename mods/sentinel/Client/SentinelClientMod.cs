@@ -2,6 +2,7 @@ using System.Globalization;
 using GameServer.Mods.Sentinel;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
+using LocalExile.Client.Sdk.Extend;
 
 namespace LocalExile.Mods.Sentinel.Client;
 
@@ -37,10 +38,32 @@ public sealed class SentinelClientMod : IClientMod
         _unloading = false;
         _context = context;
         SentinelClientLang.Init(context);
+        if (SentinelClientLang.IsZh()) RegisterLocalizedAffixNames(context);
         context.TrackDisposable(context.Net.On<SentinelAssemblyOpen>(o => DispatchOnGameThread(() => HandleOpen(o))));
         context.TrackDisposable(context.Net.On<SentinelAssemblyResult>(r => DispatchOnGameThread(() => HandleResult(r))));
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
         context.Game.Lifecycle.Disconnected += OnDisconnected;
+    }
+
+    /// <summary>中文客户端：只覆写客户端半添加的 14 条哨兵词缀的显示名；英文名仍在静态 datpatch 中，物品哈希/属性/生成不变。</summary>
+    static void RegisterLocalizedAffixNames(IClientContext context)
+    {
+        try
+        {
+            int applied = 0;
+            foreach ((string id, string zh) in SentinelAffixNames.Chinese)
+            {
+                if (!context.Game.Content.TryResolveRow("Mods", id, out ContentRowEntry? row) || row is null) continue;
+                context.TrackDisposable(context.Game.Content.DeclareDatRow(new DatRowDeclaration(
+                    TableName: "Mods", EntryKey: id, Fields: new Dictionary<string, object?> { ["Name"] = zh })));
+                applied++;
+            }
+            if (applied > 0) context.Logger.Info($"[sentinel] localized {applied} of {SentinelAffixNames.Chinese.Count} Sentinel affix names for Chinese");
+        }
+        catch (Exception ex)
+        {
+            context.Logger.Warn($"[sentinel] localized affix names could not be applied: {ex.Message}");
+        }
     }
 
     public void Unload()

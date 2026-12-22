@@ -16,6 +16,32 @@ public static class SentinelAssemblyProtocol
     public const int ModLines = 6;
 }
 
+/// <summary>3.18.0 哨兵缺失的 14 条词缀的中文显示名（本地化构建；仅中文语言时覆盖 Mods.Name，骰子/哈希/标识不变）。
+/// 英文原文仍是静态 datpatch 与英文模式的唯一来源；中文名按词缀含义翻译，供魔法/稀有哨兵的物品名称显示。</summary>
+public static class SentinelAffixNames
+{
+    public static readonly IReadOnlyDictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["SentinelAggroRadius1"] = "敌对",
+        ["SentinelAggroRadius2"] = "执着",
+        ["SentinelAggroRadius3"] = "好战",
+        ["SentinelLocalCharge1"] = "充足",
+        ["SentinelLocalCharge2"] = "浩瀚",
+        ["SentinelLocalCharge3"] = "丰厚",
+        ["SentinelLocalCharge4"] = "广延",
+        ["SentinelLocalCharge5"] = "宽绰",
+        ["SentinelReducedDifficulty1"] = "纾解之",
+        ["SentinelReducedDifficulty2"] = "慰藉之",
+        ["SentinelReducedDifficulty3"] = "安宁之",
+        ["SentinelDroneSentinelRewardChance1"] = "神秘之",
+        ["SentinelDroneSentinelRewardChance2"] = "神秘之",
+        ["SentinelDroneSentinelRewardChance3"] = "神秘之",
+    };
+
+    public static string Localize(string id, string english, bool chinese) =>
+        chinese && Chinese.TryGetValue(id, out string? zh) ? zh : english;
+}
+
 /// <summary>An item the player may put in: Rarity 0 normal, 1 magic, 2 rare. Only two items of the same Group (the
 /// Sentinel type, or the item class) assemble together.</summary>
 public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, int Rarity, int Group,
