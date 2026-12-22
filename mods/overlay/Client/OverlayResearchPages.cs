@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using LocalExile.Client.Sdk;
@@ -87,6 +87,7 @@ public sealed partial class OverlayClientMod
     readonly List<ChecklistDoc> _checklists = [];
     string[] _checklistNames = [];
     string? _checklistDir;
+    bool _checklistsZh;
     bool _checklistsLoaded;
     int _selectedChecklistIdx;
     ChecklistDoc? _activeChecklist;

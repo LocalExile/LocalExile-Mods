@@ -722,10 +722,15 @@ public sealed partial class OverlayClientMod : IClientMod
         if (_unloading || _ctx is not { } ctx) return;
 
         OverlayState st = ui.State;
-        if (!_checklistsLoaded && _checklistDir is { } pendingChecklistDir && (OverlayClientLang.Decided || st.RenderedFrames > 240))
+        if (_checklistDir is { } pendingChecklistDir)
         {
-            LoadChecklists(pendingChecklistDir);
-            _checklistsLoaded = true;
+            bool checklistZh = OverlayClientLang.IsZh();
+            if (!_checklistsLoaded || _checklistsZh != checklistZh)
+            {
+                LoadChecklists(pendingChecklistDir);
+                _checklistsLoaded = true;
+                _checklistsZh = checklistZh;
+            }
         }
         if (!st.IsVisible && _capturingHotkeySlot != 0)
             _capturingHotkeySlot = 0;
