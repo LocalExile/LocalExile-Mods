@@ -26,7 +26,7 @@ public sealed class OverlayMod : IMod, IDisposable
         public bool AllowPacketCounters { get; set; } = true;
         public int SyncIntervalMs { get; set; } = 200;
         public string AllowedAccounts { get; set; } = "";
-        /// Localized display text.</summary>
+        /// <summary>Localized display text.</summary>
         public string Language { get; set; } = "en";
     }
 

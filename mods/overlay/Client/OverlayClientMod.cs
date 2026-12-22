@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using LocalExile.Client.Sdk;
@@ -47,8 +47,8 @@ public sealed partial class OverlayClientMod : IClientMod
         _ => group,
     };
 
-    static PageDef[]? _builtinPages;
-    static bool _builtinPagesZh;
+    static volatile PageDef[]? _builtinPages;
+    static volatile bool _builtinPagesZh;
     static PageDef[] BuiltinPages
     {
         get
@@ -91,6 +91,7 @@ public sealed partial class OverlayClientMod : IClientMod
 
     IClientContext? _ctx;
     OverlayFontHandle _cjkFont;
+    float _cjkFontScale;
     bool _unloading;
 
     // Navigation & global UI state
@@ -266,11 +267,6 @@ public sealed partial class OverlayClientMod : IClientMod
         _checklistsLoaded = false;
 
         IOverlayService ov = context.Game.Overlay;
-        try
-        {
-            _cjkFont = ov.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
-        }
-        catch (Exception e) { context.Logger.Warn(OverlayClientLang.T($"[overlay] Failed to load CJK font: {e.Message}", $"[overlay] 中文字体加载失败: {e.Message}")); }
         ApplyOverlayConfig(ov);
 
         ov.VisibilityChanged += OnVisibilityChanged;
@@ -349,6 +345,7 @@ public sealed partial class OverlayClientMod : IClientMod
             if (_cjkFont.IsValid) { try { ov.DestroyFont(_cjkFont); } catch { } }
         }
         _cjkFont = default;
+        _cjkFontScale = 0f;
         _ctx = null;
     }
 
@@ -705,8 +702,25 @@ public sealed partial class OverlayClientMod : IClientMod
 
     bool PushCjkFont(IOverlayDraw ui)
     {
-        if (!OverlayClientLang.IsZh() || !_cjkFont.IsValid) return false;
-        ui.PushFont(_cjkFont, 13f);
+        if (!OverlayClientLang.IsZh() || _ctx is not { } ctx) return false;
+        float fontSize = 13f * Math.Max(0.5f, ui.Scale);
+        if (!_cjkFont.IsValid || Math.Abs(_cjkFontScale - fontSize) > 0.01f)
+        {
+            if (_cjkFont.IsValid) { try { ctx.Game.Overlay.DestroyFont(_cjkFont); } catch { } }
+            _cjkFont = default;
+            try
+            {
+                _cjkFont = ctx.Game.Overlay.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", fontSize);
+                _cjkFontScale = _cjkFont.IsValid ? fontSize : 0f;
+            }
+            catch (Exception e)
+            {
+                _cjkFontScale = 0f;
+                _ctx?.Logger.Warn($"[overlay] Failed to load CJK font: {e.Message}");
+            }
+        }
+        if (!_cjkFont.IsValid) return false;
+        ui.PushFont(_cjkFont, fontSize);
         return true;
     }
 
@@ -891,7 +905,7 @@ public sealed partial class OverlayClientMod : IClientMod
         float footerReserve = 66f * Math.Max(0.75f, ui.Scale);
         ui.BeginChild("##nav_scroll", 0f, -footerReserve, OverlayChildFlags.None);
 
-        DrawNavGroup(ui, OverlayClientLang.T("PLAY", "游戏"), defaultOpen: true, filter, filtering);
+        DrawNavGroup(ui, "PLAY", defaultOpen: true, filter, filtering);
 
         IReadOnlyList<OverlayRegisteredTab> modTabs = ctx.Game.Overlay.RegisteredTabs;
         if (modTabs.Count > 0 || filtering)
@@ -982,12 +996,12 @@ public sealed partial class OverlayClientMod : IClientMod
                     }
                     catch (Exception ex)
                     {
-                        ui.TextColored(OverlayColors.Bad, OverlayClientLang.T($"Mod tab '{t.Descriptor.Id}' failed: {ex.GetType().Name}: {ex.Message}", $"模组标签页「{t.Descriptor.Id}」加载失败：{ex.GetType().Name}: {ex.Message}"));
+                        ui.TextColored(OverlayColors.Bad, OverlayClientLang.T($"Mod tab '{t.Descriptor.Id}' failed: {ex.GetType().Name}: {ex.Message}", $"模组标签页“{t.Descriptor.Id}”加载失败：{ex.GetType().Name}: {ex.Message}"));
                     }
                     return;
                 }
             }
-            ui.TextColored(OverlayColors.Warn, OverlayClientLang.T($"Mod tab '{tabId}' is no longer loaded.", $"模组标签页「{tabId}」已不再加载。"));
+            ui.TextColored(OverlayColors.Warn, OverlayClientLang.T($"Mod tab '{tabId}' is no longer loaded.", $"模组标签页“{tabId}”已不再加载。"));
             return;
         }
 
@@ -1076,7 +1090,7 @@ public sealed partial class OverlayClientMod : IClientMod
         if (tabs.Count == 0)
         {
             ui.Spacing();
-            ui.TextDisabled(OverlayClientLang.T("Tip: other LECE 1.6.0+ mods can call context.Game.Overlay.RegisterTab(...) to appear under MODS automatically.", "提示：其他 LECE 1.6.0+ 模组可调用 context.Game.Overlay.RegisterTab(...) 自动显示在「模组」下。"));
+            ui.TextDisabled(OverlayClientLang.T("Tip: other LECE 1.6.0+ mods can call context.Game.Overlay.RegisterTab(...) to appear under MODS automatically.", "提示：其他 LECE 1.6.0+ 模组可调用 context.Game.Overlay.RegisterTab(...) 自动显示在“模组”下。"));
         }
     }
 
@@ -1087,7 +1101,7 @@ public sealed partial class OverlayClientMod : IClientMod
 
         ui.BeginTabBar("player_tabs");
 
-        ui.BeginTabItem(OverlayClientLang.T("Overview", "概览"));
+        ui.BeginTabItem(OverlayClientLang.T("Overview###player_overview", "概览###player_overview"));
         if (local is null && _lastSync is null)
         {
             ui.TextDisabled(OverlayClientLang.T("Enter an area to inspect live player state.", "进入一个区域以查看实时玩家状态。"));
@@ -1099,17 +1113,17 @@ public sealed partial class OverlayClientMod : IClientMod
             ui.TableSetupColumn(OverlayClientLang.T("Value", "值"), OverlayTableColumnFlags.WidthStretch, 1f);
             if (_lastSync is { } s)
             {
-                KvRow(ui, "Character", $"{s.CharacterName}  (Level {s.Level}, {s.League})");
-                KvRow(ui, "Experience / Gold", $"{s.Experience:N0} XP  |  {s.Gold:N0} Gold");
-                KvRow(ui, "Passives / Refunds", $"{s.PassiveCount} allocated  |  {s.RefundPoints} refund point(s)");
-                KvRow(ui, "Waypoints / Quests", $"{s.WaypointCount} waypoint(s)  |  {s.QuestFlagCount} quest flag(s)");
-                KvRow(ui, "Server Grid Pos", $"({s.GridX}, {s.GridY})");
+                KvRow(ui, OverlayClientLang.T("Character", "角色"), $"{s.CharacterName}  (Level {s.Level}, {s.League})");
+                KvRow(ui, OverlayClientLang.T("Experience / Gold", "经验 / 金币"), $"{s.Experience:N0} XP  |  {s.Gold:N0} Gold");
+                KvRow(ui, OverlayClientLang.T("Passives / Refunds", "天赋 / 洗点"), $"{s.PassiveCount} allocated  |  {s.RefundPoints} refund point(s)");
+                KvRow(ui, OverlayClientLang.T("Waypoints / Quests", "传送点 / 任务"), $"{s.WaypointCount} waypoint(s)  |  {s.QuestFlagCount} quest flag(s)");
+                KvRow(ui, OverlayClientLang.T("Server Grid Pos", "服务器网格坐标"), $"({s.GridX}, {s.GridY})");
             }
             if (local is not null)
             {
-                KvRow(ui, "Entity ID", $"0x{local.EntityId:x} ({local.EntityId})");
-                KvRow(ui, "Client Grid Pos", $"({local.GridX}, {local.GridY})  last stationary drift={_lastDriftCells:0.00} cells");
-                KvRow(ui, "Client World Pos", $"({local.Position.X:0.0}, {local.Position.Y:0.0}, {local.Position.Z:0.0})");
+                KvRow(ui, OverlayClientLang.T("Entity ID", "实体 ID"), $"0x{local.EntityId:x} ({local.EntityId})");
+                KvRow(ui, OverlayClientLang.T("Client Grid Pos", "客户端网格坐标"), $"({local.GridX}, {local.GridY})  last stationary drift={_lastDriftCells:0.00} cells");
+                KvRow(ui, OverlayClientLang.T("Client World Pos", "客户端世界坐标"), $"({local.Position.X:0.0}, {local.Position.Y:0.0}, {local.Position.Z:0.0})");
             }
             ui.EndTable();
 
@@ -1137,7 +1151,7 @@ public sealed partial class OverlayClientMod : IClientMod
         }
         ui.EndTabItem();
 
-        ui.BeginTabItem(OverlayClientLang.T("Stats (3s highlight)", "属性（3 秒高亮）"));
+        ui.BeginTabItem(OverlayClientLang.T("Stats (3s highlight)###player_stats", "属性（3 秒高亮）###player_stats"));
         {
             if (_focusPageFilterNext) ui.SetKeyboardFocusHere();
             ui.SetNextItemWidth(240f * ui.Scale);
@@ -1202,7 +1216,7 @@ public sealed partial class OverlayClientMod : IClientMod
         }
         ui.EndTabItem();
 
-        ui.BeginTabItem(OverlayClientLang.T("Quest Flags", "任务旗标"));
+        ui.BeginTabItem(OverlayClientLang.T("Quest Flags###player_quest_flags", "任务旗标###player_quest_flags"));
         {
             long now = Environment.TickCount64;
             if (now - _lastQuestSnapMs >= 200)
@@ -1211,7 +1225,7 @@ public sealed partial class OverlayClientMod : IClientMod
                 _cachedCharFlags = ctx.Game.World.GetPlayerQuestFlags(isLeagueFlag: false, 0);
                 _cachedLeagueFlags = ctx.Game.World.GetPlayerQuestFlags(isLeagueFlag: true, 0);
                 _cachedCharFlagsText = string.Join(", ", _cachedCharFlags);
-                _cachedCharFlagsPreview = _cachedCharFlags.Count > 0 ? string.Join(", ", _cachedCharFlags.Take(200)) : "(none read on client)";
+                _cachedCharFlagsPreview = _cachedCharFlags.Count > 0 ? string.Join(", ", _cachedCharFlags.Take(200)) : OverlayClientLang.T("(none read on client)", "（客户端未读取到）");
                 _cachedLeagueFlagsText = string.Join(", ", _cachedLeagueFlags);
             }
             ui.Text(OverlayClientLang.T($"Active character quest flag IDs: {_cachedCharFlags.Count}   |   League flag IDs: {_cachedLeagueFlags.Count}", $"角色当前任务旗标 ID：{_cachedCharFlags.Count}   |   联盟旗标 ID：{_cachedLeagueFlags.Count}"));
@@ -1256,7 +1270,7 @@ public sealed partial class OverlayClientMod : IClientMod
         IReadOnlyList<WorldEntitySnapshot> entities = _cachedEntities;
         string f = _entityFilter.Trim();
 
-        ui.TextDisabled(OverlayClientLang.T($"Snapshot: {entities.Count} entities (max 300). Click TP to teleport when bridge allows.", $"快照：{entities.Count} 个实体（最多 300）。桥接允许时可点击「传送」传送。"));
+        ui.TextDisabled(OverlayClientLang.T($"Snapshot: {entities.Count} entities (max 300). Click TP to teleport when bridge allows.", $"快照：{entities.Count} 个实体（最多 300）。桥接允许时可点击“传送”传送。"));
         ui.BeginTable("ent_tbl", 6, OverlayTableFlags.DataTable, 0f, 0f);
         ui.TableSetupScrollFreeze(0, 1);
         ui.TableSetupColumn("ID", OverlayTableColumnFlags.WidthFixed, 76f * ui.Scale);
@@ -1595,7 +1609,7 @@ public sealed partial class OverlayClientMod : IClientMod
             ui.TableSetupColumn("ID", OverlayTableColumnFlags.WidthFixed, 130f * ui.Scale);
             ui.TableSetupColumn(OverlayClientLang.T("Seed", "种子"), OverlayTableColumnFlags.WidthFixed, 92f * ui.Scale);
             ui.TableSetupColumn(OverlayClientLang.T("Grid", "网格"), OverlayTableColumnFlags.WidthFixed, 82f * ui.Scale);
-            ui.TableSetupColumn("Player", OverlayTableColumnFlags.WidthFixed, 100f * ui.Scale);
+            ui.TableSetupColumn(OverlayClientLang.T("Player", "玩家"), OverlayTableColumnFlags.WidthFixed, 100f * ui.Scale);
             ui.TableHeadersRow();
             foreach (OverlayLiveInstance inst in ws.Instances)
             {

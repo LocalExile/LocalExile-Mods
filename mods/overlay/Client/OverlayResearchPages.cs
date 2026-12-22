@@ -1,4 +1,4 @@
-﻿using System.IO.Compression;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using LocalExile.Client.Sdk;
@@ -105,6 +105,7 @@ public sealed partial class OverlayClientMod
     ushort _hudCachedNext;
     string _hudTitleLine = "";
     string _hudHintLine = "";
+    bool _hudCachedZh;
 
     // ───────────────────────── Minimap ─────────────────────────
 
@@ -568,7 +569,7 @@ public sealed partial class OverlayClientMod
         ui.Text($"0x{_editingOpcode:x4}:");
         ui.SameLine();
         ui.SetNextItemWidth(-(76f * ui.Scale));
-        var nr = ui.InputText("##pkt_note_in", ref _editingNote, hint: OverlayClientLang.T("Select a row's Note button to annotate opcode...", "点击某行的「备注」按钮为 opcode 添加注释…"), maxLength: 160, flags: OverlayInputTextFlags.EnterReturnsTrue, forceSetBuffer: _editingNoteForce.Take(ui.State.RenderedFrames));
+        var nr = ui.InputText("##pkt_note_in", ref _editingNote, hint: OverlayClientLang.T("Select a row's Note button to annotate opcode...", "点击某行的“备注”按钮为 opcode 添加注释…"), maxLength: 160, flags: OverlayInputTextFlags.EnterReturnsTrue, forceSetBuffer: _editingNoteForce.Take(ui.State.RenderedFrames));
         ui.SameLine();
         if ((ui.Button(OverlayClientLang.T("Save", "保存"), 68f * ui.Scale, 0f) || nr.Submitted) && _editingOpcode != 0)
         {
@@ -637,11 +638,21 @@ public sealed partial class OverlayClientMod
 
     void LoadChecklists(string modDir)
     {
+        var savedSteps = new Dictionary<(string Doc, string Step), (string Status, string Note)>();
+        foreach (ChecklistDoc doc in _checklists)
+            foreach (ChecklistStep step in doc.Steps)
+                if (step.Status != "pending" || step.Note.Length > 0)
+                    savedSteps[(doc.Name, step.Id)] = (step.Status, step.Note);
+        string? savedDoc = _checklists.Count > 0 && _selectedChecklistIdx >= 0 && _selectedChecklistIdx < _checklists.Count
+            ? _checklists[_selectedChecklistIdx].Name : null;
+        string? savedStep = _activeChecklist is { Steps.Count: > 0 } && _activeStepIdx >= 0 && _activeStepIdx < _activeChecklist.Steps.Count
+            ? _activeChecklist.Steps[_activeStepIdx].Id : null;
+
         _checklists.Clear();
         _checklists.Add(new ChecklistDoc(OverlayClientLang.T("Built-in Smoke Checklist", "内置冒烟检查清单"),
         [
             new("login", OverlayClientLang.T("Verify login & town spawn", "验证登录与城镇出生"), OverlayClientLang.T("Check Status chips: DX12/VULKAN, BRIDGE OK, SYNC OK.", "检查状态徽章：DX12/VULKAN、桥接正常、同步正常。")),
-            new("walk", OverlayClientLang.T("Walk around & check drift", "走动并检查漂移"), OverlayClientLang.T("Stop moving, then check stationary drift on Sync stays under 1.50 cells.", "停下后检查「同步」页的静止漂移保持在 1.50 格以内。")),
+            new("walk", OverlayClientLang.T("Walk around & check drift", "走动并检查漂移"), OverlayClientLang.T("Stop moving, then check stationary drift on Sync stays under 1.50 cells.", "停下后检查“同步”页的静止漂移保持在 1.50 格以内。")),
             new("minimap", OverlayClientLang.T("Inspect walkable minimap", "查看可行走小地图"), OverlayClientLang.T("Pan, zoom, and right-click teleport to a walkable cell.", "平移、缩放，并右键传送到可行走的格子。")),
             new("console", OverlayClientLang.T("Run slash command", "执行斜杠命令"), OverlayClientLang.T("Test /overlay or /commands in Console with Tab completion.", "在控制台测试 /overlay 或 /commands，以及 Tab 补全。")),
             new("transition", OverlayClientLang.T("Change areas", "切换区域"), OverlayClientLang.T("Enter an adjacent area and confirm minimap reloads.", "进入相邻区域并确认小地图重新加载。")),
@@ -682,12 +693,28 @@ public sealed partial class OverlayClientMod
             }
         }
 
+        foreach (ChecklistDoc doc in _checklists)
+            foreach (ChecklistStep step in doc.Steps)
+                if (savedSteps.TryGetValue((doc.Name, step.Id), out var saved))
+                {
+                    step.Status = saved.Status;
+                    step.Note = saved.Note;
+                }
+
         _checklistNames = [.. _checklists.Select(static c => c.Name)];
-        _selectedChecklistIdx = 0;
-        _activeChecklist = _checklists[0];
-        _activeStepIdx = 0;
-        _stepNoteInput = _activeChecklist.Steps.Count > 0 ? _activeChecklist.Steps[0].Note : "";
+        _selectedChecklistIdx = savedDoc is not null
+            ? Math.Max(0, Array.IndexOf(_checklistNames, savedDoc))
+            : 0;
+        if (_selectedChecklistIdx >= _checklists.Count) _selectedChecklistIdx = 0;
+        _activeChecklist = _checklists[_selectedChecklistIdx];
+        _activeStepIdx = savedStep is not null && savedDoc is not null && _checklistNames[_selectedChecklistIdx] == savedDoc
+            ? Math.Max(0, _activeChecklist.Steps.FindIndex(s => s.Id == savedStep))
+            : 0;
+        if (_activeStepIdx >= _activeChecklist.Steps.Count) _activeStepIdx = 0;
+        _stepNoteInput = _activeChecklist.Steps.Count > 0 ? _activeChecklist.Steps[_activeStepIdx].Note : "";
         _stepNoteForce.Arm();
+        _hudCachedDoc = null;
+        _hudHintLine = "";
     }
 
     void OnPassthroughHotkey(ushort vk)
@@ -797,7 +824,7 @@ public sealed partial class OverlayClientMod
             _stepNoteForce.Arm();
         }
         ui.SameLine();
-        if (ui.SmallButton("Reload checklists/*.json") && _ctx is not null)
+        if (ui.SmallButton(OverlayClientLang.T("Reload checklists/*.json", "重新加载 checklists/*.json")) && _ctx is not null)
             LoadChecklists(_ctx.ModDirectory);
         ui.SameLine();
         if (ui.Checkbox(OverlayClientLang.T("HUD strip when hidden", "隐藏时显示 HUD 条"), ref _showHudStripWhenHidden))
@@ -885,12 +912,14 @@ public sealed partial class OverlayClientMod
             _hudCachedStep = idx;
             _hudTitleLine = $"[{idx + 1}/{_activeChecklist.Steps.Count}] {_activeChecklist.Steps[idx].Title}";
         }
-        if (_hudCachedPass != _hkMarkPass || _hudCachedFail != _hkMarkFail || _hudCachedPrev != _hkPrevStep || _hudCachedNext != _hkNextStep || _hudHintLine.Length == 0)
+        bool zh = OverlayClientLang.IsZh();
+        if (_hudCachedPass != _hkMarkPass || _hudCachedFail != _hkMarkFail || _hudCachedPrev != _hkPrevStep || _hudCachedNext != _hkNextStep || _hudCachedZh != zh || _hudHintLine.Length == 0)
         {
             _hudCachedPass = _hkMarkPass;
             _hudCachedFail = _hkMarkFail;
             _hudCachedPrev = _hkPrevStep;
             _hudCachedNext = _hkNextStep;
+            _hudCachedZh = zh;
             _hudHintLine = OverlayClientLang.T($"{VkLabel(_hkMarkPass)}=Pass  {VkLabel(_hkMarkFail)}=Fail  {VkLabel(_hkPrevStep)}/{VkLabel(_hkNextStep)}=Step  Ins=Overlay", $"{VkLabel(_hkMarkPass)}=通过  {VkLabel(_hkMarkFail)}=失败  {VkLabel(_hkPrevStep)}/{VkLabel(_hkNextStep)}=步骤  Ins=覆盖层");
         }
         float scale = Math.Max(0.5f, ui.Scale);
