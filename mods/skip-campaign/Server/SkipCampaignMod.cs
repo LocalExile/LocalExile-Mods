@@ -238,12 +238,12 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         var world = new LocalExilePlayerWorldAdapter(player, Program.WorldOf(player));
         string? pendingTravel = SkipCampaignHandler.GetPendingTravelArea(world);
         string charState = SkipCampaignHandler.IsPersistedFinalized(world)
-            ? (pendingTravel is not null ? SkipCampaignLang.T($"applied (travel pending to {ResolveAreaDisplayName(pendingTravel)})", $"已应用（等待传送到 {ResolveAreaDisplayName(pendingTravel)}）") : "applied")
-            : world.GetCharacterData(SkipCampaignProtocol.PendingCharacterDataKey) is not null ? "pending" : SkipCampaignLang.T("not applied", "未应用");
+            ? (pendingTravel is not null ? SkipCampaignLang.T($"applied (travel pending to {ResolveAreaDisplayName(pendingTravel)})", $"已应用（等待传送到 {ResolveAreaDisplayName(pendingTravel)}）") : SkipCampaignLang.T("applied", "已应用"))
+            : world.GetCharacterData(SkipCampaignProtocol.PendingCharacterDataKey) is not null ? SkipCampaignLang.T("pending", "待应用") : SkipCampaignLang.T("not applied", "未应用");
 
-        await Client.For(player).SendChat(string.Create(
-            CultureInfo.InvariantCulture,
-            $"[Skip Campaign] enabled={cfg.Enabled}, requireLeagueCompletion={cfg.RequireLeagueCompletion}, start={ResolveAreaDisplayName(cfg.StartingAreaId)} ({cfg.StartingAreaId}) Lv.{cfg.StartingLevel}, passiveBooks={cfg.GrantCampaignPassiveBooks}, ascendancyTrials={cfg.GrantAscendancyTrials}, gold={cfg.StartingGold:N0}, refunds={cfg.RefundPoints} | character: {charState} | client: {clientState}."))
+        await Client.For(player).SendChat(SkipCampaignLang.T(
+            string.Create(CultureInfo.InvariantCulture, $"[Skip Campaign] enabled={cfg.Enabled}, requireLeagueCompletion={cfg.RequireLeagueCompletion}, start={ResolveAreaDisplayName(cfg.StartingAreaId)} ({cfg.StartingAreaId}) Lv.{cfg.StartingLevel}, passiveBooks={cfg.GrantCampaignPassiveBooks}, ascendancyTrials={cfg.GrantAscendancyTrials}, gold={cfg.StartingGold:N0}, refunds={cfg.RefundPoints} | character: {charState} | client: {clientState}."),
+            string.Create(CultureInfo.InvariantCulture, $"[跳过剧情] 已启用={cfg.Enabled}，需完成联盟={cfg.RequireLeagueCompletion}，起点={ResolveAreaDisplayName(cfg.StartingAreaId)}（{cfg.StartingAreaId}）等级 {cfg.StartingLevel}，被动技能点={cfg.GrantCampaignPassiveBooks}，升华试炼={cfg.GrantAscendancyTrials}，金币={cfg.StartingGold:N0}，天赋重置点={cfg.RefundPoints} | 角色：{charState} | 客户端：{clientState}。")))
             .ConfigureAwait(false);
     }
 
@@ -326,6 +326,8 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         string townName = !string.IsNullOrWhiteSpace(notice.StartingAreaName)
             ? notice.StartingAreaName
             : ResolveAreaDisplayName(notice.StartingAreaId);
+        if (SkipCampaignLang.Zh)
+            return string.Create(CultureInfo.InvariantCulture, $"跳过剧情：在 {townName}，等级 {notice.StartingLevel}：{notice.QuestFlagsApplied} 个任务旗标、{notice.WaypointsGranted} 个传送点、{notice.RefundPoints} 点天赋重置、+{notice.AscendancyPointsEarned} 点升华点、+{notice.GoldGranted:N0} 金币。");
         return string.Create(
             CultureInfo.InvariantCulture,
             $"[Skip Campaign] Lv.{notice.StartingLevel} in {townName}: {notice.QuestFlagsApplied} quest flags, {notice.WaypointsGranted} waypoints, {notice.RefundPoints} refund pts, +{notice.AscendancyPointsEarned} ascendancy pts, +{notice.GoldGranted:N0} gold.");
