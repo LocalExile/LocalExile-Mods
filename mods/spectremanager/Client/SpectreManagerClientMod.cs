@@ -158,6 +158,7 @@ public sealed class SpectreManagerClientMod : IClientMod
 
     public void Unload()
     {
+        SpectreClientLang.Reset();
         _unloading = true;
         if (_context is { } ctx)
         {
