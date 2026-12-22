@@ -38,28 +38,30 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     long _renameSeq;
     bool _unloading;
 
-    bool _zhChecked, _zh;
+    int _zhState; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
 
     static bool IsSimplifiedClientLanguage(string? lang) =>
-        string.Equals(lang, "zh-Hans", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(lang, "zh-CN", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(lang, "zh-SG", StringComparison.OrdinalIgnoreCase)
-        || (lang?.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) ?? false);
+        (lang ?? string.Empty).Trim() is var l
+        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     bool IsZh()
     {
-        if (_zhChecked) return _zh;
+        int state = Volatile.Read(ref _zhState);
+        if (state != 0) return state == 2;
         try
         {
             var tables = _context?.Game.DatTables;
             if (tables is null) return false;
             string lang = tables.ActiveLanguage ?? "";
-            if (IsSimplifiedClientLanguage(lang)) { _zh = true; _zhChecked = true; return _zh; }
+            if (IsSimplifiedClientLanguage(lang)) { Volatile.Write(ref _zhState, 2); return true; }
             if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { _zh = false; _zhChecked = true; return _zh; }
+            { Volatile.Write(ref _zhState, 1); return false; }
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
-            bool any = false, sawCjk = false;
+            bool any = false, sawSimplified = false, sawTraditional = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
@@ -70,25 +72,26 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
                 if (name is null) continue;
                 foreach (char ch in name)
                 {
-                    if ((ch >= '\u3040' && ch <= '\u30FF') || (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF'))
-                    { _zh = false; _zhChecked = true; return _zh; }
+                    if (IsTraditionalOnly(ch)) sawTraditional = true;
+                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
-                foreach (char ch in name) if (ch >= '\u4E00' && ch <= '\u9FFF') { sawCjk = true; break; }
             }
             if (!any) return false;
-            _zh = sawCjk;
-            _zhChecked = true;
-            return _zh;
+            bool result = sawSimplified && !sawTraditional;
+            Volatile.Write(ref _zhState, result ? 2 : 1);
+            return result;
         }
         catch { return false; }
     }
+
+    static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
+    static bool IsTraditionalOnly(char ch) => "貨質變聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語簡".IndexOf(ch) >= 0;
 
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
-        _zhChecked = false;
-        _zh = false;
+        _zhState = 0;
         _unloading = false;
         context.TrackDisposable(context.Net.On<LoadoutsState>(state => OnGameThread(() => Show(state))));
         context.Game.Screens.ScreenChanged += OnScreenChanged;
@@ -100,8 +103,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
-        _zhChecked = false;
-        _zh = false;
+        _zhState = 0;
         if (_context is { } ctx) ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
         Clear();
         ClearInventoryTabs();

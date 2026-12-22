@@ -43,7 +43,7 @@ public sealed partial class PassiveLoadoutsMod : IMod
     public void Load(IModContext mod)
     {
         _mod = mod;
-        try { LoadoutLang.Zh = (string.Equals(mod.Settings<LoadoutChoices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<LoadoutChoices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase)); }
+        try { LoadoutLang.Zh = IsSimplifiedChinese(mod.Settings<LoadoutChoices>().Language); }
         catch (Exception e)
         {
             LoadoutLang.Zh = false;
@@ -64,6 +64,13 @@ public sealed partial class PassiveLoadoutsMod : IMod
             return true;
         });
     }
+
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     async Task Run(Player player, string[] args, bool requestOnly = false)
     {
