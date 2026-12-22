@@ -914,7 +914,7 @@ internal sealed class SiphonAffixService
         ItemCatalog catalog = Game.ItemsFor(player);
         ItemCatalog.BaseType? baseType = catalog.ByHash(SiphonProtocol.EmptyOrbTypeHash);
         if (baseType is null)
-            return (false, SiphonLang.T($"{SiphonProtocol.EmptyOrbLocalizedName} is not registered in the live item catalog.", $"{SiphonProtocol.EmptyOrbLocalizedName} 未在实时物品目录中注册。"));
+            return (false, SiphonLang.T($"{SiphonProtocol.EmptyOrbDisplayName} is not registered in the live item catalog.", $"{SiphonProtocol.EmptyOrbLocalizedName} 未在实时物品目录中注册。"));
 
         ushort clamped = Math.Clamp(count, (ushort)1, SiphonProtocol.EmptyOrbMaxStack);
         Item template = ItemCatalog.Create(baseType) with { Identified = true, StackSize = clamped };
@@ -961,7 +961,7 @@ internal sealed class SiphonAffixService
 
                 granted = clamped - remaining;
                 if (granted == 0)
-                    throw new AbortTransactionException(SiphonLang.T($"No free space in main inventory for {SiphonProtocol.EmptyOrbLocalizedName}.", $"主背包没有足够空间放置{SiphonProtocol.EmptyOrbLocalizedName}。"));
+                    throw new AbortTransactionException(SiphonLang.T($"No free space in main inventory for {SiphonProtocol.EmptyOrbDisplayName}.", $"主背包没有足够空间放置{SiphonProtocol.EmptyOrbLocalizedName}。"));
             });
         }
         catch (AbortTransactionException ex)
@@ -975,7 +975,7 @@ internal sealed class SiphonAffixService
             [(null, null, PlayerInventories.MainInventory, removedIds, addedItems)],
             $"siphon-orb grant {granted}x").ConfigureAwait(false);
 
-        return (true, SiphonLang.T($"Granted {granted}x {SiphonProtocol.EmptyOrbLocalizedName} to your inventory.", $"已给予 {granted} 个{SiphonProtocol.EmptyOrbLocalizedName}到你的背包。"));
+        return (true, SiphonLang.T($"Granted {granted}x {SiphonProtocol.EmptyOrbDisplayName} to your inventory.", $"已给予 {granted} 个{SiphonProtocol.EmptyOrbLocalizedName}到你的背包。"));
     }
 
     public async Task<StealCommitResult> CommitStealAsync(
@@ -1030,11 +1030,11 @@ internal sealed class SiphonAffixService
 
                 ItemCatalog.BaseType? chargedBase = catalog.ByHash(SiphonProtocol.ChargedOrbTypeHash);
                 if (chargedBase is null)
-                    throw new AbortTransactionException(SiphonLang.T($"{SiphonProtocol.ChargedOrbLocalizedName} is not registered in the live item catalog.", $"{SiphonProtocol.ChargedOrbLocalizedName} 未在实时物品目录中注册。"));
+                    throw new AbortTransactionException(SiphonLang.T($"{SiphonProtocol.ChargedOrbDisplayName} is not registered in the live item catalog.", $"{SiphonProtocol.ChargedOrbLocalizedName} 未在实时物品目录中注册。"));
 
                 bool orbVacatesMain = usedLoc.Tab is null && usedLoc.Row == PlayerInventories.MainInventory && usedLoc.Item.StackSize <= 1;
                 if (!orbVacatesMain && inventories.FreeCell(PlayerInventories.MainInventory, 1, 1, item => ShapeOf(catalog, item)) is null)
-                    throw new AbortTransactionException(SiphonLang.T($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbLocalizedName}.", $"需要至少 1 个空闲背包格来放置{SiphonProtocol.ChargedOrbLocalizedName}。"));
+                    throw new AbortTransactionException(SiphonLang.T($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbDisplayName}.", $"需要至少 1 个空闲背包格来放置{SiphonProtocol.ChargedOrbLocalizedName}。"));
 
                 if (!TryBuildWithoutExplicitMod(targetLoc.Item, affixIndex, out Item? updatedSource, out ushort stolenHash, out int[] stolenValues)
                     || updatedSource is null)
@@ -1074,7 +1074,7 @@ internal sealed class SiphonAffixService
 
                 (byte X, byte Y)? freeCell = inventories.FreeCell(PlayerInventories.MainInventory, 1, 1, item => ShapeOf(catalog, item));
                 if (freeCell is null)
-                    throw new AbortTransactionException(SiphonLang.T($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbLocalizedName}.", $"需要至少 1 个空闲背包格来放置{SiphonProtocol.ChargedOrbLocalizedName}。"));
+                    throw new AbortTransactionException(SiphonLang.T($"Need at least 1 free inventory cell for {SiphonProtocol.ChargedOrbDisplayName}.", $"需要至少 1 个空闲背包格来放置{SiphonProtocol.ChargedOrbLocalizedName}。"));
 
                 InventoryItem placed = inventories.Add(PlayerInventories.MainInventory, freeCell.Value.X, freeCell.Value.Y, chargedOrb);
 
