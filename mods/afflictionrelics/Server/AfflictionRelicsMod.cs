@@ -32,14 +32,14 @@ public sealed class AfflictionRelicsMod : IMod
         bool EnableCharms, double CharmDropRate, int CharmMinAreaLevel, bool ExcludeInertModifiers, bool CharmTwoModifiers = true, string Language = "en");
 
     string _status = "not loaded";
-    static bool _zh;
+    volatile bool _zh;
     static string T(string en, string zh) => _zh ? zh : en;
 
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
         var choices = mod.Settings<Choices>();
-        _zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        _zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         var lines = new List<string>();
         var linesEn = new List<string>();
 
