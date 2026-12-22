@@ -34,6 +34,8 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
         ArgumentNullException.ThrowIfNull(context);
         _unloading = false;
         _context = context;
+        EnsureLanguage();
+        if (_isZh) RegisterLocalizedItemText(context);
         context.TrackDisposable(context.Net.On<FcOpenPicker>(p => DispatchOnGameThread(() => HandleOpenPicker(p))));
         context.TrackDisposable(context.Net.On<FcPickerResult>(r => DispatchOnGameThread(() => HandleResult(r))));
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
@@ -346,6 +348,41 @@ public sealed class ForbiddenCraftingClientMod : IClientMod
         catch (Exception ex)
         {
             _context?.Logger.Warn($"[forbiddencrafting] language detection failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Chinese client language: override only the display text of the mod's own currency rows. The static
+    /// datpatch keeps its English names/descriptions for the default mode and for clients without this mod installed.</summary>
+    static void RegisterLocalizedItemText(IClientContext context)
+    {
+        try
+        {
+            int applied = 0;
+            foreach (FcItemLocalization item in FcItemLocalizations.All)
+            {
+                if (!context.Game.Content.TryResolveRow("BaseItemTypes", item.BasePatchKey, out ContentRowEntry? baseRow) || baseRow is null) continue;
+                context.TrackDisposable(context.Game.Content.DeclareDatRow(new DatRowDeclaration(
+                    TableName: "BaseItemTypes", EntryKey: item.BasePatchKey,
+                    Fields: new Dictionary<string, object?> { ["Name"] = item.ChineseName })));
+                string currencyKey = item.BasePatchKey + "_currency";
+                if (context.Game.Content.TryResolveRow("CurrencyItems", currencyKey, out ContentRowEntry? currencyRow) && currencyRow is not null)
+                {
+                    context.TrackDisposable(context.Game.Content.DeclareDatRow(new DatRowDeclaration(
+                        TableName: "CurrencyItems", EntryKey: currencyKey,
+                        Fields: new Dictionary<string, object?>
+                        {
+                            ["Directions"] = item.ChineseDirections,
+                            ["XBoxDirections"] = item.ChineseDirections,
+                            ["Description"] = item.ChineseDescription,
+                        })));
+                }
+                applied++;
+            }
+            if (applied > 0) context.Logger.Info($"[forbiddencrafting] localized {applied} of {FcItemLocalizations.All.Length} custom currency names and descriptions for Chinese");
+        }
+        catch (Exception ex)
+        {
+            context.Logger.Warn($"[forbiddencrafting] localized item text could not be applied: {ex.Message}");
         }
     }
 

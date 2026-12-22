@@ -7,6 +7,10 @@ public sealed record Currency(string Key, string Id, string Name, string VisualI
     string Action, bool HoldsMod)
 {
     public uint TypeHash => ItemCatalog.ComputeHash32(Id);
+
+    /// <summary>Player-facing name: canonical English by default, Simplified Chinese only when this mod's language is zh.
+    /// The Chinese names match the optional Chinese fields declared by the client half.</summary>
+    public string DisplayName => ForbiddenCraftingLang.T(Name, FcItemLocalizations.ChineseNameOf(Id) ?? Name);
 }
 
 public static class Currencies
@@ -52,7 +56,7 @@ public static class Currencies
 
     /// <summary>The server half of a currency item, as Siphon Orb registers its own (stackable currency, class row 30).</summary>
     public static ItemCatalog.BaseType BaseType(Currency c) => new(
-        Row: -1, Id: c.Id, Name: c.Name, Hash: c.TypeHash, Width: 1, Height: 1, VisualIdentity: c.VisualHash16,
+        Row: -1, Id: c.Id, Name: c.DisplayName, Hash: c.TypeHash, Width: 1, Height: 1, VisualIdentity: c.VisualHash16,
         Components: c.HoldsMod ? WithMods : Plain, MaxCharges: 0, Class: "StackableCurrency", Stance: 0xFF, DropLevel: 1,
         MaxStack: c.MaxStack, FullStackRow: -1)
     {

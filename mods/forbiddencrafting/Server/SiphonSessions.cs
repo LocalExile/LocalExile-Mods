@@ -183,7 +183,7 @@ public sealed class SiphonSessions(Func<ForbiddenCraftingMod.Choices> choices, A
     {
         var kind = KindOf(typeHash);
         bool imbue = typeHash == CurrenciesOf(kind).Charged.TypeHash;
-        string name = Currencies.Of(typeHash)!.Name;
+        string name = Currencies.Of(typeHash)!.DisplayName;
         Clear(player);
         if (!IsEnabled(kind)) { await Tell(player, ForbiddenCraftingLang.T($"{name} is turned off. Nothing was spent.", $"{name}已关闭。未消耗任何物品。")); return; }
         var items = Game.ItemsOf(player);
