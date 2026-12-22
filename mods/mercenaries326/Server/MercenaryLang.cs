@@ -3,7 +3,7 @@ namespace LocalExile.Mods.Mercenaries326;
 
 internal static class MercenaryLang
 {
-    internal static bool Zh;
+    internal static volatile bool Zh;
     internal static string T(string en, string zh) => Zh ? zh : en;
 }
 

@@ -71,7 +71,7 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
     {
         _log = mod.Log;
         _settings = mod.Settings<Settings>();
-        MercenaryLang.Zh = (_settings.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        MercenaryLang.Zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         _areas = LoadAreas();
 
         string id = mod.Manifest.Id;
