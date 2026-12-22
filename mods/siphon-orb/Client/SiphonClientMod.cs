@@ -1069,7 +1069,7 @@ public sealed class SiphonClientMod : IClientMod
 
     private static void ApplyStaticLocalization(IUiWindow window)
     {
-        SetControlText(window, "subtitle_label", SiphonProtocol.UseChinese ? $"从下方选择一条显式词缀，吸取到{SiphonProtocol.ChargedOrbLocalizedName}中。" : $"Select an explicit modifier below to siphon into a {SiphonProtocol.ChargedOrbLocalizedName}.");
+        SetControlText(window, "subtitle_label", SiphonProtocol.UseChinese ? $"从下方选择一条显式词缀，吸取到{SiphonProtocol.ChargedOrbLocalizedName}中。" : $"Select an explicit modifier below to siphon into a {SiphonProtocol.ChargedOrbDisplayName}.");
         SetControlText(window, "stored_mod_title", SiphonClientLang.T("STORED MODIFIER TO IMBUE", "待注入的已储存词缀"));
         SetControlText(window, "stored_mod_label", SiphonClientLang.T("(None)", "（无）"));
         SetControlText(window, "item_rare_name_label", SiphonClientLang.T("RARE ITEM", "稀有物品"));
@@ -1083,7 +1083,7 @@ public sealed class SiphonClientMod : IClientMod
             SetControlText(window, $"affix_label_{i}", SiphonClientLang.T($"Modifier {i + 1}", $"词缀 {i + 1}"));
         }
         SetControlText(window, "status_label", SiphonClientLang.T("Select an explicit modifier above to preview the siphon.", "从上方选择一条显式词缀以预览吸取结果。"));
-        SetControlText(window, "cost_label", SiphonProtocol.UseChinese ? $"消耗 1 枚{SiphonProtocol.EmptyOrbLocalizedName} -> 在背包中创建 1 枚{SiphonProtocol.ChargedOrbLocalizedName}" : $"Consumes 1 {SiphonProtocol.EmptyOrbLocalizedName} -> creates 1 {SiphonProtocol.ChargedOrbLocalizedName} in inventory");
+        SetControlText(window, "cost_label", SiphonProtocol.UseChinese ? $"消耗 1 枚{SiphonProtocol.EmptyOrbLocalizedName} -> 在背包中创建 1 枚{SiphonProtocol.ChargedOrbLocalizedName}" : $"Consumes 1 {SiphonProtocol.EmptyOrbDisplayName} -> creates 1 {SiphonProtocol.ChargedOrbDisplayName} in inventory");
         SetControlText(window, "confirm_button", SiphonClientLang.T("Siphon Modifier", "吸取词缀"));
         SetControlText(window, "cancel_button", SiphonClientLang.T("Cancel", "取消"));
     }
