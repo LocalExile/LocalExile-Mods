@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of the death recap chat and panel text (English by default)."
+      "description": "The language of death recap chat replies (English by default). Panel text follows the client language independently."
     }
   }
 }

@@ -16,7 +16,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
     const double WindowSeconds = 10;
     const double DebuffRefreshSeconds = 0.5; // non-lethal debuff snapshot cadence (lethal hits snapshot immediately)
-    static readonly string Usage = DeathRecapLang.T("/recap (your last death: damage taken by type and by attacker)", "/recap（你上一次死亡：按类型与攻击者统计的承受伤害）");
+    static string Usage => DeathRecapLang.T("/recap (your last death: damage taken by type and by attacker)", "/recap（你上一次死亡：按类型与攻击者统计的承受伤害）");
 
     // DeathRecapProtocol.Types order: Physical, Fire, Cold, Lightning, Chaos.
     static readonly DamageType[] Order = [DamageType.Physical, DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos];
@@ -317,14 +317,14 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         // 2. Alternate elemental ailments (Scorch, Brittle, Sap)
         if ((int)player.RuleAilments.Magnitude((int)Game.AlternateKind.Scorch, now) is > 0 and var scorch)
-            Add(new("Scorched", DeathRecapLang.T(string.Create(c, $"Scorched ({scorch}%)"), string.Create(c, $"焦灼（{scorch}%）")), [DeathRecapLang.T(string.Create(c, $"-{scorch}% to Elemental Resistances"), string.Create(c, $"元素抗性 -{scorch}%"))]));
+            Add(new("Scorched", DeathRecapLang.T(string.Create(c, $"Scorched ({scorch}%)"), string.Create(c, $"烧灼（{scorch}%）")), [DeathRecapLang.T(string.Create(c, $"-{scorch}% to Elemental Resistances"), string.Create(c, $"元素抗性 -{scorch}%"))]));
         if (player.RuleAilments.Magnitude((int)Game.AlternateKind.Brittle, now) is > 0 and var brittleRaw)
         {
             double brittle = brittleRaw / 100.0;
-            Add(new("Brittle", DeathRecapLang.T(string.Create(c, $"Brittle (+{brittle:0.#}%)"), string.Create(c, $"易碎（+{brittle:0.#}%）")), [DeathRecapLang.T(string.Create(c, $"+{brittle:0.#}% Critical Strike Chance taken"), string.Create(c, $"承受暴击率 +{brittle:0.#}%"))]));
+            Add(new("Brittle", DeathRecapLang.T(string.Create(c, $"Brittle (+{brittle:0.#}%)"), string.Create(c, $"脆骨（+{brittle:0.#}%）")), [DeathRecapLang.T(string.Create(c, $"+{brittle:0.#}% Critical Strike Chance taken"), string.Create(c, $"承受暴击率 +{brittle:0.#}%"))]));
         }
         if ((int)player.RuleAilments.Magnitude((int)Game.AlternateKind.Sap, now) is > 0 and var sap)
-            Add(new("Sapped", DeathRecapLang.T(string.Create(c, $"Sapped ({sap}%)"), string.Create(c, $"残喘（{sap}%）")), [DeathRecapLang.T(string.Create(c, $"{sap}% less Damage dealt"), string.Create(c, $"造成伤害降低 {sap}%"))]));
+            Add(new("Sapped", DeathRecapLang.T(string.Create(c, $"Sapped ({sap}%)"), string.Create(c, $"衰竭（{sap}%）")), [DeathRecapLang.T(string.Create(c, $"{sap}% less Damage dealt"), string.Create(c, $"造成伤害降低 {sap}%"))]));
 
         // 3. Damaging ailments & DoT debuffs (Bleeding, Poison, Corrupted Blood, Decay)
         var ailments = player.IncomingAilments;
@@ -407,7 +407,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         {
             int pct = Math.Abs(SumStat(Stat.BaseAdditionalPhysicalDamageReductionPct));
             if (pct == 0) pct = Game.CrushReductionPct;
-            return new("Crushed", DeathRecapLang.T(string.Create(c, $"Crushed ({pct}%)"), string.Create(c, $"压碎（{pct}%）")),
+            return new("Crushed", DeathRecapLang.T(string.Create(c, $"Crushed ({pct}%)"), string.Create(c, $"碾压（{pct}%）")),
                 WithRem(DeathRecapLang.T(string.Create(c, $"-{pct}% Physical Damage Reduction"), string.Create(c, $"物理伤害减免 -{pct}%"))));
         }
         if (row == Game.MaimedBuffRow || id == "maim")
@@ -428,9 +428,9 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 WithRem(DeathRecapLang.T(string.Create(c, $"{slow}% reduced Movement Speed"), string.Create(c, $"移动速度降低 {slow}%"))));
         }
         if (row == Game.IntimidatedBuffRow || id.StartsWith("intimidated", StringComparison.Ordinal))
-            return new("Intimidated", DeathRecapLang.T("Intimidated (10%)", "恐吓（10%）"), WithRem(DeathRecapLang.T("10% increased Attack Damage taken", "承受攻击伤害提高 10%")));
+            return new("Intimidated", DeathRecapLang.T("Intimidated (10%)", "威吓（10%）"), WithRem(DeathRecapLang.T("10% increased Attack Damage taken", "承受攻击伤害提高 10%")));
         if (row == Game.UnnervedBuffRow || id == "unnerved")
-            return new("Unnerved", DeathRecapLang.T("Unnerved (10%)", "胆怯（10%）"), WithRem(DeathRecapLang.T("10% increased Spell Damage taken", "承受法术伤害提高 10%")));
+            return new("Unnerved", DeathRecapLang.T("Unnerved (10%)", "畏惧（10%）"), WithRem(DeathRecapLang.T("10% increased Spell Damage taken", "承受法术伤害提高 10%")));
         if (row == Game.CoveredInAshBuffRow || id == "cover_in_ash")
             return new("CoveredInAsh", DeathRecapLang.T("Covered in Ash (20%)", "灰烬缠身（20%）"), WithRem(DeathRecapLang.T("20% increased Fire Damage taken", "承受火焰伤害提高 20%"), DeathRecapLang.T("20% less Movement Speed", "移动速度降低 20%")));
         if (id == "cover_in_frost")
@@ -485,7 +485,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (id == "curse_elemental_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseResistAllElementsPct));
-            return new("ElementalWeakness", pct > 0 ? DeathRecapLang.T(string.Create(c, $"Elemental Weakness ({pct}%)"), string.Create(c, $"元素弱点（{pct}%）")) : DeathRecapLang.T("Elemental Weakness", "元素弱点"),
+            return new("ElementalWeakness", pct > 0 ? DeathRecapLang.T(string.Create(c, $"Elemental Weakness ({pct}%)"), string.Create(c, $"元素要害（{pct}%）")) : DeathRecapLang.T("Elemental Weakness", "元素要害"),
                 WithRem(pct > 0 ? DeathRecapLang.T(string.Create(c, $"-{pct}% to Elemental Resistances"), string.Create(c, $"元素抗性 -{pct}%")) : DeathRecapLang.T("Reduced Elemental Resistances", "元素抗性降低")));
         }
         if (id == "curse_fire_weakness")
@@ -497,7 +497,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (id == "curse_cold_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseColdDamageResistancePct));
-            return new("Frostbite", pct > 0 ? DeathRecapLang.T(string.Create(c, $"Frostbite ({pct}%)"), string.Create(c, $"霜咬（{pct}%）")) : DeathRecapLang.T("Frostbite", "霜咬"),
+            return new("Frostbite", pct > 0 ? DeathRecapLang.T(string.Create(c, $"Frostbite ({pct}%)"), string.Create(c, $"冻伤（{pct}%）")) : DeathRecapLang.T("Frostbite", "冻伤"),
                 WithRem(pct > 0 ? DeathRecapLang.T(string.Create(c, $"-{pct}% Cold Resistance"), string.Create(c, $"冰霜抗性 -{pct}%")) : DeathRecapLang.T("Reduced Cold Resistance", "冰霜抗性降低")));
         }
         if (id == "curse_lightning_weakness")
@@ -551,7 +551,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         // Fallback for any other visible PlayerDebuff row
         if (row == 0 || info is { Invisible: true }) return null;
-        string name = id.Length > 0 ? PrettyId(id) : $"Debuff #{row}";
+        string name = id.Length > 0 ? PrettyId(id) : $"减益 #{row}";
         return new("Other", stacks > 1 ? string.Create(c, $"{name} x{stacks}") : name, WithRem(DeathRecapLang.T("Active debuff", "生效中的减益")));
     }
 
