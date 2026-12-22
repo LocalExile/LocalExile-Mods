@@ -70,6 +70,22 @@
       "applies": "now",
       "label": "Luminary small passive bonuses",
       "description": "Grant the five active Luminary small passives (+30% Mercenary and Minion maximum Life, +15% Mercenary and Minion Damage, +20% Link Skill Cast Speed, +25% Light Radius)."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of /merc326 chat replies (English by default)."
     }
   }
 }

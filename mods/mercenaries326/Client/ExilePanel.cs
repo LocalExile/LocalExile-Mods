@@ -25,6 +25,7 @@ internal sealed class ExilePanel : IDisposable
     public ExilePanel(IClientContext context, Action<ExileStateSync, byte?> send)
     {
         _context = context;
+        Mercenaries326ClientLang.Init(context);
         _send = send;
         _escape = context.Game.Input.OnKey(key =>
         {
@@ -65,9 +66,11 @@ internal sealed class ExilePanel : IDisposable
         try
         {
             if (root is not IUiWindow { IsOpen: true } || root.NativeHandle == 0)
-                throw new InvalidOperationException("Missing native action frame.");
+                throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing native action frame.", "缺少原生动作框架。"));
+            if (root is IUiWindow exileWindow && exileWindow.Find<IUiControl>("caption") is { } caption)
+                caption.Text = Mercenaries326ClientLang.T("EXILE", "放逐");
             _button = root.Require<IButton>("exile");
-            if (_button.NativeHandle == 0) throw new InvalidOperationException("Missing native Exile button.");
+            if (_button.NativeHandle == 0) throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing native Exile button.", "缺少原生放逐按钮。"));
             _button.SetSize(Width, Height);
             _faces = [root.Require<IUiControl>("faceNormal"), root.Require<IUiControl>("faceHover"), root.Require<IUiControl>("faceDown")];
             _button.Clicked += OpenDialog;
@@ -120,7 +123,7 @@ internal sealed class ExilePanel : IDisposable
                 || _button.Rect is not { Width: > 0, Height: > 0 })
             {
                 root.Visible = false;
-                if (++_unresolved >= 3) Fail("Could not measure the encounter footer.");
+                if (++_unresolved >= 3) Fail(Mercenaries326ClientLang.T("Could not measure the encounter footer.", "无法测量遭遇战页脚。"));
                 return;
             }
             _lastPanel = panel;
@@ -144,20 +147,36 @@ internal sealed class ExilePanel : IDisposable
         string attr = ExileRules.Name(offer.AttributeMask);
         var lines = new List<TooltipLine>
         {
-            new(offer.IsWarrantCall ? $"{offer.DisplayName} (Warrant)" : offer.DisplayName),
-            new($"Wager {offer.WagerCost:N0} gold", "rgb(255, 213, 115)"),
-            new($"Win to exclude {attr} for {ExileRules.Duration} natural encounters."),
-            new("No hire, temporary recruit, item or Warrant."),
-            new("Warrant calls bypass exclusions and do not count."),
-            new($"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})", "rgb(227, 194, 146)")
+            new(offer.IsWarrantCall ? Mercenaries326ClientLang.T($"{offer.DisplayName} (Warrant)", $"{offer.DisplayName}（令状）") : offer.DisplayName),
+            new(Mercenaries326ClientLang.T($"Wager {offer.WagerCost:N0} gold", $"赌注 {offer.WagerCost:N0} 金币"), "rgb(255, 213, 115)"),
+            new(Mercenaries326ClientLang.T($"Win to exclude {attr} for {ExileRules.Duration} natural encounters.", $"获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {attr}。")),
+            new(Mercenaries326ClientLang.T("No hire, temporary recruit, item or Warrant.", "不会获得雇佣、临时招募、物品或令状。")),
+            new(Mercenaries326ClientLang.T("Warrant calls bypass exclusions and do not count.", "令状召唤会绕过排除项，且不计入统计。")),
+            new(Mercenaries326ClientLang.T($"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})", $"生效中的放逐（{state.Exiled.Length}/{ExileRules.Limit}）"), "rgb(227, 194, 146)")
         };
         foreach (var entry in state.Exiled) lines.Add(new(entry.ToString()));
         if (offer.Refusal is { } reason) lines.Add(new(reason, "rgb(242, 121, 103)"));
         else if (ExileRules.NeedsReplacement(state.Exiled, offer.AttributeMask))
-            lines.Add(new("Choose an exile to replace before starting the duel."));
+            lines.Add(new(Mercenaries326ClientLang.T("Choose an exile to replace before starting the duel.", "开始决斗前请选择要替换的放逐项。")));
         else if (state.Exiled.Any(e => e.AttributeMask == offer.AttributeMask))
-            lines.Add(new("Victory refreshes the existing exile."));
-        return TooltipContent.FromLines($"Exile {attr}", lines, titleColor: "rgb(227, 194, 146)");
+            lines.Add(new(Mercenaries326ClientLang.T("Victory refreshes the existing exile.", "获胜会刷新现有放逐项。")));
+        return TooltipContent.FromLines(Mercenaries326ClientLang.T($"Exile {attr}", $"放逐 {attr}"), lines, titleColor: "rgb(227, 194, 146)");
+    }
+
+    // 确认框 .ui 静态标签默认是上游英文；中文客户端在窗口创建后按 id 覆写（wager/prompt 等动态文字随后由 OpenDialog 覆盖）。
+    static void ApplyStaticDialogText(IUiWindow dialog)
+    {
+        void Set(string id, string en, string zh)
+        {
+            if (dialog.Find<IUiControl>(id) is { } control) control.Text = Mercenaries326ClientLang.T(en, zh);
+        }
+        Set("title", "Exile Duel", "放逐决斗");
+        Set("recruit", "This duel grants no recruit, item or Warrant.", "此决斗不会给予招募、物品或令状。");
+        Set("slot0", "Choose", "选择");
+        Set("slot1", "Choose", "选择");
+        Set("slot2", "Choose", "选择");
+        Set("cancel", "Cancel", "取消");
+        Set("confirm", "Start Duel", "开始决斗");
     }
 
     void OpenDialog()
@@ -167,9 +186,10 @@ internal sealed class ExilePanel : IDisposable
         if (!game.Screens.IsPanelOpen(GamePanel.MercenaryEncounter)) return;
         try
         {
-            var hud = game.Screens.GetPanelControl(GamePanel.Hud) ?? throw new InvalidOperationException("HUD unavailable.");
+            var hud = game.Screens.GetPanelControl(GamePanel.Hud) ?? throw new InvalidOperationException(Mercenaries326ClientLang.T("HUD unavailable.", "HUD 不可用。"));
             var dialog = _dialog = game.Ui.CreateWindowInto(hud, Path + "ConfirmExile.ui", "mercenaries326.confirm");
-            if (!dialog.IsOpen || dialog.NativeHandle == 0) throw new InvalidOperationException("Missing confirmation frame.");
+            ApplyStaticDialogText(dialog);
+            if (!dialog.IsOpen || dialog.NativeHandle == 0) throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing confirmation frame.", "缺少确认框架。"));
             dialog.Closed += () => { if (_dialog == dialog) _dialog = null; };
             var confirm = dialog.Require<IButton>("confirm");
             var cancel = dialog.Require<IButton>("cancel");
@@ -178,11 +198,11 @@ internal sealed class ExilePanel : IDisposable
             bool refresh = state.Exiled.Any(e => e.AttributeMask == offer.AttributeMask);
             byte? replace = null;
             dialog.Require<ILabel>("name").Text = offer.DisplayName;
-            dialog.Require<ILabel>("wager").Text = $"Wager {offer.WagerCost:N0} gold. Defeat forfeits the wager.";
+            dialog.Require<ILabel>("wager").Text = Mercenaries326ClientLang.T($"Wager {offer.WagerCost:N0} gold. Defeat forfeits the wager.", $"赌注 {offer.WagerCost:N0} 金币。失败将失去赌注。");
             dialog.Require<ILabel>("consequence").Text =
-                $"Win to {(refresh ? "renew" : "exile")} {ExileRules.Name(offer.AttributeMask)} for {ExileRules.Duration} natural encounters.";
+                Mercenaries326ClientLang.T($"Win to {(refresh ? "renew" : "exile")} {ExileRules.Name(offer.AttributeMask)} for {ExileRules.Duration} natural encounters.", $"获胜后{(refresh ? "刷新" : "放逐")} {ExileRules.Name(offer.AttributeMask)}，持续 {ExileRules.Duration} 次自然遭遇。");
             var prompt = dialog.Require<ILabel>("prompt");
-            prompt.Text = full ? "Choose an exile to replace on victory" : $"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})";
+            prompt.Text = full ? Mercenaries326ClientLang.T("Choose an exile to replace on victory", "选择获胜后要替换的放逐项") : Mercenaries326ClientLang.T($"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})", $"生效中的放逐（{state.Exiled.Length}/{ExileRules.Limit}）");
             confirm.Enabled = !full;
             confirm.SetSize(252, 58);
             cancel.SetSize(252, 58);
@@ -193,13 +213,13 @@ internal sealed class ExilePanel : IDisposable
                 slot.SetSize(254, 56);
                 slot.Enabled = full;
                 slot.Text = i < state.Exiled.Length
-                    ? $"{ExileRules.Name(state.Exiled[i].AttributeMask)} ({state.Exiled[i].RemainingEncounters})" : "Empty";
+                    ? $"{ExileRules.Name(state.Exiled[i].AttributeMask)} ({state.Exiled[i].RemainingEncounters})" : Mercenaries326ClientLang.T("Empty", "空");
                 if (!full) continue;
                 var entry = state.Exiled[i];
                 slot.Clicked += () =>
                 {
                     replace = entry.AttributeMask;
-                    prompt.Text = $"Victory replaces {ExileRules.Name(entry.AttributeMask)}";
+                    prompt.Text = Mercenaries326ClientLang.T($"Victory replaces {ExileRules.Name(entry.AttributeMask)}", $"获胜将替换 {ExileRules.Name(entry.AttributeMask)}");
                     foreach (var choice in slots) choice.Enabled = choice != slot;
                     confirm.Enabled = true;
                 };
@@ -214,9 +234,9 @@ internal sealed class ExilePanel : IDisposable
             };
             dialog.SetSize(DialogWidth, DialogHeight);
             if (!CenterDialog(dialog))
-                throw new InvalidOperationException("Could not center the confirmation.");
+                throw new InvalidOperationException(Mercenaries326ClientLang.T("Could not center the confirmation.", "无法将确认框居中。"));
             if (dialog.Rect is not { Width: > 0, Height: > 0 } || confirm.NativeHandle == 0 || cancel.NativeHandle == 0
-                || slots.Any(s => s.NativeHandle == 0)) throw new InvalidOperationException("Incomplete confirmation layout.");
+                || slots.Any(s => s.NativeHandle == 0)) throw new InvalidOperationException(Mercenaries326ClientLang.T("Incomplete confirmation layout.", "确认布局不完整。"));
         }
         catch (Exception ex) { Fail(ex.Message); }
     }
@@ -259,7 +279,7 @@ internal sealed class ExilePanel : IDisposable
     void Fail(string reason)
     {
         _failed = true;
-        _context.Logger.Warn($"Exile controls unavailable. Use /merc326 exile. {reason}");
+        _context.Logger.Warn(Mercenaries326ClientLang.T($"Exile controls unavailable. Use /merc326 exile. {reason}", $"放逐控件不可用。请使用 /merc326 exile。{reason}"));
         Hide();
     }
 

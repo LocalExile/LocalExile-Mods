@@ -71,6 +71,7 @@ public sealed class Mercenaries326ClientMod : IClientMod, IDisposable
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        Mercenaries326ClientLang.Init(context);
         _unloading = false;
         try
         {
@@ -116,9 +117,11 @@ public sealed class Mercenaries326ClientMod : IClientMod, IDisposable
                 out nint canEquipAddr,
                 out string canEquipBytes))
         {
-            context.Logger.Warn(
+            context.Logger.Warn(Mercenaries326ClientLang.T(
                 $"Unsupported client build '{context.Addresses.BuildVersion}' ({context.Addresses.Build}); " +
-                "mercenaries326 native hooks skipped.");
+                "mercenaries326 native hooks skipped.",
+                $"不支持的客户端版本 '{context.Addresses.BuildVersion}' ({context.Addresses.Build}); " +
+                "mercenaries326 已跳过原生钩子。"));
             return;
         }
 

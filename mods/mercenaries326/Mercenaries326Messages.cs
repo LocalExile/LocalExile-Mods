@@ -8,7 +8,7 @@ public sealed record ExileStateSync(string Session, long Generation, bool Enable
 public sealed record ExileOffer(string DisplayName, byte AttributeMask, uint WagerCost, bool IsWarrantCall, string? Refusal);
 public sealed record ExileEntry(byte AttributeMask, byte RemainingEncounters)
 {
-    public override string ToString() => $"{ExileRules.Name(AttributeMask)} ({RemainingEncounters} left)";
+    public override string ToString() => Mercenaries326ClientLang.T($"{ExileRules.Name(AttributeMask)} ({RemainingEncounters} left)", $"{ExileRules.Name(AttributeMask)}（剩余 {RemainingEncounters} 次）");
 }
 
 public static class ExileRules
