@@ -1,7 +1,6 @@
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
-// 双语助手（客户端）：优先 ActiveLanguage；社区汉化覆盖英文表时回退扫货币名 CJK（排除假名/谚文）；表未就绪不缓存阴性。
 namespace LocalExile.Mods.SpectreManager.Client;
 
 internal static class SpectreClientLang
