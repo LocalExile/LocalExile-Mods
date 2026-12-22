@@ -14,6 +14,7 @@ static class SpectreReport
     static StatDescriptions? _descriptions;
     static readonly IReadOnlyDictionary<uint, int> Nothing = new Dictionary<uint, int>();
     static readonly DamageType[] Resisted = [DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos];
+    static string TypeName(DamageType t) => SpectreLang.T(t.ToString(), t switch { DamageType.Physical => "物理", DamageType.Fire => "火焰", DamageType.Cold => "冰霜", DamageType.Lightning => "闪电", DamageType.Chaos => "混沌", _ => t.ToString() });
 
     static StatDescriptions Descriptions { get { lock (Gate) return _descriptions ??= StatDescriptions.Load(); } }
 
@@ -94,7 +95,7 @@ static class SpectreReport
         Row(SpectreLang.T("Energy shield", "能量护盾"), f => N(f.EnergyShield));
         Row(SpectreLang.T("Armour", "护甲"), f => N(Armour(f)));
         Row(SpectreLang.T("Evasion", "闪避"), f => N(Evasion(f)));
-        foreach (var type in Resisted) Row($"{type} resistance", f => Resistance(variety, f, type));
+        foreach (var type in Resisted) Row(SpectreLang.T($"{TypeName(type)} resistance", $"{TypeName(type)}抗性"), f => Resistance(variety, f, type));
         Row(SpectreLang.T("Accuracy", "命中"), f => N(f.Effects.Accuracy(Monsters.BaseAccuracy(f.Level) ?? 0)));
         Row(SpectreLang.T("Critical strike chance", "暴击率"), f => SpectreLang.T($"{Signed(f.Effects[Stat.CriticalStrikeChancePlusPct])}% increased", $"{Signed(f.Effects[Stat.CriticalStrikeChancePlusPct])}% 提高"));
         Row(SpectreLang.T("Critical strike multiplier", "暴击伤害加成"), f => $"{CriticalMultiplier(f)}%");
@@ -115,7 +116,7 @@ static class SpectreReport
 
         var modifiers = s is null ? [] : StatWording.WordAll(s.Effects.Stats.OrderBy(p => p.Key).Select(p => (Stats.Name(p.Key), p.Value)),
             Descriptions.For, Bookkeeping);
-        if (modifiers.Count > MaxModifiers) modifiers = [.. modifiers.Take(MaxModifiers), $"... and {modifiers.Count - MaxModifiers} more."];
+        if (modifiers.Count > MaxModifiers) modifiers = [.. modifiers.Take(MaxModifiers), SpectreLang.T($"... and {modifiers.Count - MaxModifiers} more.", $"……另有 {modifiers.Count - MaxModifiers} 条。")];
         if (s is not null && modifiers.Count == 0) modifiers.Add(SpectreLang.T("No modifiers.", "无词缀。"));
         return new(name, subtitle, stats, skills, modifiers, note);
     }
@@ -130,7 +131,7 @@ static class SpectreReport
         foreach (var type in DamageTypes.ConversionOrder)
         {
             if (a.Attack.Damage[type].IsZero && (s is null || s.Attack.Damage[type].IsZero)) continue;
-            yield return new($"{type} damage", Range(a.Attack.Damage[type]), Of(s, x => Range(x.Attack.Damage[type])));
+            yield return new(SpectreLang.T($"{TypeName(type)} damage", $"{TypeName(type)}伤害"), Range(a.Attack.Damage[type]), Of(s, x => Range(x.Attack.Damage[type])));
         }
         yield return new(SpectreLang.T("Use time", "使用时间"), Seconds(a.Attack.Seconds), Of(s, x => Seconds(x.Attack.Seconds)));
         yield return new(SpectreLang.T("Critical strike chance", "暴击率"), Crit(a, first), Of(s, x => Crit(x, sf!)));

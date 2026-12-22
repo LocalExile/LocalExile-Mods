@@ -348,7 +348,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         return e.Favorite ? SpectreLang.T($"{e.Name} is no longer a favorite.", $"{e.Name} 已取消收藏。") : SpectreLang.T($"{e.Name} is a favorite: it is listed first.", $"{e.Name} 已收藏：会排在最前。");
     }
 
-    string ScopeText(Player player) => Shared(player) ? SpectreLang.T("this account's characters in this league", "本账号在本赛季的所有角色") : SpectreLang.T("this character", "本角色");
+    string ScopeText(Player player) => Shared(player) ? SpectreLang.T("this account's characters in this league", "本账号在本联盟的所有角色") : SpectreLang.T("this character", "本角色");
 
     async Task Run(Player player, string[] args)
     {
@@ -374,7 +374,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         if (args.Length == 1 && args[0].Equals("panel", StringComparison.OrdinalIgnoreCase))
         {
             if (_bridge.IsPluginReady(player)) await _bridge.SendStateAsync(player, State(player, "", openPanel: true));
-            else await player.Commands!.Reply(SpectreLang.T("The panel needs the Spectre Manager client half (LECE); /spectres works without it.", "该面板需要 Spectre Manager 客户端组件（LECE）；没有它也能用 /spectres。"));
+            else await player.Commands!.Reply(SpectreLang.T("The panel needs the Spectre Manager client half (LECE); /spectres works without it.", "该面板需要幽魂管理器客户端组件（LECE）；没有它也能用 /spectres。"));
             return;
         }
 

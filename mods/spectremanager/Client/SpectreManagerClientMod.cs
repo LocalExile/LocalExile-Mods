@@ -885,7 +885,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         Label(sb, "\t", "hint_label", Pad + (Inner / 2), y, Inner / 2, lineH, "MiddleRight", "Fonts.Small", "rgb( 194, 168, 138 )", SpectreClientLang.T("/spectres in chat", "聊天输入 /spectres")); // Render sets the real text
         y += lineH + 8;
         const int tabW = (Inner - 20) / 3;
-        Button(sb, "\t", "tab_normal", Pad, y, tabW, tabH, "幽魂");
+        Button(sb, "\t", "tab_normal", Pad, y, tabW, tabH, SpectreClientLang.T("Spectres", "幽魂"));
         Button(sb, "\t", "tab_items", Pad + tabW + 10, y, tabW, tabH, SpectreClientLang.T("Corpse items", "尸体物品"));
         Button(sb, "\t", "tab_summoned", Pad + (2 * (tabW + 10)), y, tabW, tabH, SpectreClientLang.T("Summoned", "已召唤"));
         y += tabH + 8;

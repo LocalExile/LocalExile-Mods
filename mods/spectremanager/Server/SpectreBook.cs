@@ -194,7 +194,7 @@ public static class SpectreBook
     /// <summary>Why a raise without a spectre to replace must wait for the player's choice; null when below the limit.</summary>
     public static string? LimitRefusal(int summoned, int limit, uint replace) =>
         replace == 0 && summoned >= limit
-            ? SpectreLang.T($"You have {summoned} of {limit} spectres: choose one to replace in the Spectre Manager window.", $"你已有 {summoned}/{limit} 只幽魂：请在 Spectre Manager 窗口中选择一只来替换。") : null;
+            ? SpectreLang.T($"You have {summoned} of {limit} spectres: choose one to replace in the Spectre Manager window.", $"你已有 {summoned}/{limit} 只幽魂：请在幽魂管理器窗口中选择一只来替换。") : null;
 
     public const string CharacterScope = "character";
     public const string AccountScope = "account";
