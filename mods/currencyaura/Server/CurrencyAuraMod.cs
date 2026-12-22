@@ -27,12 +27,18 @@ public sealed class CurrencyAuraMod : IMod
     volatile Choices choices = null!;
     volatile bool zh;
     string T(string en, string zh) => this.zh ? zh : en;
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     public void Load(IModContext context)
     {
         mod = context;
         choices = Clamp(mod.Settings<Choices>());
-        zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        zh = IsSimplifiedChinese(choices.Language);
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
         GameEvents.Command(mod.Manifest.Id, "currencyaura", T(Usage, UsageZh), Command);
         mod.Log($"currency auto-loot {(choices.Enabled ? "on" : "off")} within {choices.Radius} cells" +
@@ -182,7 +188,11 @@ public sealed class CurrencyAuraMod : IMod
         if (next != c)
         {
             try { mod.SaveSettings(next); }
-            catch (ArgumentException e) { await player.Commands!.Reply(T($"Currency Aura: not saved ({e.Message}).", "通货光环：保存失败（参数无效）。")); return; }
+            catch (ArgumentException e)
+            {
+                await player.Commands!.Reply(zh ? $"通货光环：保存失败（{e.Message}）。" : $"Currency Aura: not saved ({e.Message}).");
+                return;
+            }
             choices = next;
         }
         await player.Commands!.Reply(T(

@@ -57,4 +57,4 @@ version 1.0.2 works with 0.6.0-beta to 0.7.1-beta.
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. This is a server-only mod: other language tags and the client interface stay in English.
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*`. This is a server-only mod; only its chat text is localized. Changing the language in `settings.json` requires `/mod_reload currencyaura` to take effect.
