@@ -30,7 +30,8 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         bool GrantCampaignPassiveBooks = true,
         bool GrantAscendancyTrials = true,
         long StartingGold = SkipCampaignProtocol.DefaultStartingGold,
-        ushort RefundPoints = SkipCampaignProtocol.DefaultRefundPoints);
+        ushort RefundPoints = SkipCampaignProtocol.DefaultRefundPoints,
+        string Language = "en");
 
     readonly NativeBridgeProtocol _bridge;
     SkipCampaignHandler? _handler;
@@ -116,7 +117,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
 
         if (player.Character.Id is { } id && handler.TakeDenial(id) is { } denial)
         {
-            await Client.For(player).SendChat($"[Skip Campaign] Not applied: {denial}").ConfigureAwait(false);
+            await Client.For(player).SendChat(SkipCampaignLang.T($"[Skip Campaign] Not applied: {denial}", $"[跳过剧情] 未应用：{denial}")).ConfigureAwait(false);
             await _bridge.EnsureConfigSyncedAsync(player).ConfigureAwait(false);
             return;
         }
@@ -129,7 +130,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
             if (result.TravelFailure is { } retry)
             {
                 _bridge.QueueNotice(player.Character.Id, player.Character.Name, notice, deferChatSummary: true);
-                await Client.For(player).SendChat($"[Skip Campaign] {retry}").ConfigureAwait(false);
+                await Client.For(player).SendChat(SkipCampaignLang.T($"[Skip Campaign] {retry}", $"[跳过剧情] {retry}")).ConfigureAwait(false);
                 await _bridge.EnsureConfigSyncedAsync(player).ConfigureAwait(false);
                 return;
             }
@@ -148,7 +149,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         else
         {
             if (result.DenialReason is { } reason)
-                await Client.For(player).SendChat($"[Skip Campaign] {reason}").ConfigureAwait(false);
+                await Client.For(player).SendChat(SkipCampaignLang.T($"[Skip Campaign] {reason}", $"[跳过剧情] {reason}")).ConfigureAwait(false);
             if (_bridge.TakeDeferredChatSummary(player) is { } deferredNotice)
             {
                 await Client.For(player).SendChat(FormatChatSummary(deferredNotice)).ConfigureAwait(false);
@@ -183,16 +184,16 @@ public sealed class SkipCampaignMod : IMod, IDisposable
             if (result.TravelRetried)
             {
                 string destName = ResolveAreaDisplayName(result.TravelTargetAreaId ?? handler.Settings.StartingAreaId);
-                await Client.For(player).SendChat($"[Skip Campaign] Retrying travel to {destName}...").ConfigureAwait(false);
+                await Client.For(player).SendChat(SkipCampaignLang.T($"[Skip Campaign] Retrying travel to {destName}...", $"[跳过剧情] 正在重试传送到 {destName}…")).ConfigureAwait(false);
                 return;
             }
 
             if (!result.Applied)
             {
                 string reason = result.TravelFailure ?? result.DenialReason ?? (result.AlreadyFinalized
-                    ? "Campaign skip has already been applied to this character."
-                    : "Campaign skip was not applied.");
-                await Client.For(player).SendChat($"[Skip Campaign] {reason}").ConfigureAwait(false);
+                    ? SkipCampaignLang.T("Campaign skip has already been applied to this character.", "此角色已应用过跳过剧情。")
+                    : SkipCampaignLang.T("Campaign skip was not applied.", "跳过剧情未应用。"));
+                await Client.For(player).SendChat(SkipCampaignLang.T($"[Skip Campaign] {reason}", $"[跳过剧情] {reason}")).ConfigureAwait(false);
                 return;
             }
 
@@ -221,7 +222,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
 
             if (result.TravelFailure is { } travelFailure)
             {
-                await Client.For(player).SendChat($"[Skip Campaign] {travelFailure}").ConfigureAwait(false);
+                await Client.For(player).SendChat(SkipCampaignLang.T($"[Skip Campaign] {travelFailure}", $"[跳过剧情] {travelFailure}")).ConfigureAwait(false);
             }
 
             return;
@@ -230,15 +231,15 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         SkipCampaignSettings cfg = handler.Settings;
         var status = _bridge.StatusOf(player);
         string clientState = status is { HasSkipCampaignPlugin: true }
-            ? "LECE plugin connected"
+            ? SkipCampaignLang.T("LECE plugin connected", "LECE 插件已连接")
             : status is { HasNativeHost: true }
-                ? "LECE host connected (skip-campaign client plugin not loaded)"
-                : "vanilla client (use /skipcampaign apply)";
+                ? SkipCampaignLang.T("LECE host connected (skip-campaign client plugin not loaded)", "LECE 宿主已连接（未加载 skip-campaign 客户端插件）")
+                : SkipCampaignLang.T("vanilla client (use /skipcampaign apply)", "原版客户端（请使用 /skipcampaign apply）");
         var world = new LocalExilePlayerWorldAdapter(player, Program.WorldOf(player));
         string? pendingTravel = SkipCampaignHandler.GetPendingTravelArea(world);
         string charState = SkipCampaignHandler.IsPersistedFinalized(world)
-            ? (pendingTravel is not null ? $"applied (travel pending to {ResolveAreaDisplayName(pendingTravel)})" : "applied")
-            : world.GetCharacterData(SkipCampaignProtocol.PendingCharacterDataKey) is not null ? "pending" : "not applied";
+            ? (pendingTravel is not null ? SkipCampaignLang.T($"applied (travel pending to {ResolveAreaDisplayName(pendingTravel)})", $"已应用（等待传送到 {ResolveAreaDisplayName(pendingTravel)}）") : "applied")
+            : world.GetCharacterData(SkipCampaignProtocol.PendingCharacterDataKey) is not null ? "pending" : SkipCampaignLang.T("not applied", "未应用");
 
         await Client.For(player).SendChat(string.Create(
             CultureInfo.InvariantCulture,
@@ -268,6 +269,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         try
         {
             RawSettings raw = mod.Settings<RawSettings>();
+            SkipCampaignLang.Zh = (raw.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
             return new SkipCampaignSettings
             {
                 Enabled = raw.Enabled,
@@ -410,31 +412,31 @@ public sealed class SkipCampaignMod : IMod, IDisposable
         {
             if (player.Closed)
             {
-                refusalReason = "connection is closed";
+                refusalReason = SkipCampaignLang.T("connection is closed", "连接已关闭");
                 return false;
             }
 
             if (Game.HardcoreProgressBlocked(player))
             {
-                refusalReason = "character has a recorded Hardcore death";
+                refusalReason = SkipCampaignLang.T("character has a recorded Hardcore death", "角色有专家模式死亡记录");
                 return false;
             }
 
             if (player.PlayerLife == 0)
             {
-                refusalReason = "character must be alive";
+                refusalReason = SkipCampaignLang.T("character must be alive", "角色必须存活");
                 return false;
             }
 
             if (player.LeavingArea || player.PendingTransfer is not null)
             {
-                refusalReason = "area change is already in progress";
+                refusalReason = SkipCampaignLang.T("area change is already in progress", "区域切换正在进行中");
                 return false;
             }
 
             if (!Saves.IsOpen || string.IsNullOrWhiteSpace(CharacterName))
             {
-                refusalReason = "character save database is unavailable";
+                refusalReason = SkipCampaignLang.T("character save database is unavailable", "角色存档数据库不可用");
                 return false;
             }
 
@@ -448,7 +450,7 @@ public sealed class SkipCampaignMod : IMod, IDisposable
 
             if (AreaTransitionCatalog.HashOf(areaId) is not { } hash)
             {
-                refusalReason = $"unknown destination area '{areaId}'";
+                refusalReason = SkipCampaignLang.T($"unknown destination area '{areaId}'", $"未知目的地区域 '{areaId}'");
                 return false;
             }
 
