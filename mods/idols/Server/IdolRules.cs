@@ -98,7 +98,7 @@ public static class IdolRules
         int placed = items.Items(Row).Concat(items.Items(BoardRow)).Count(i =>
             (replaced is null || i.Id != replaced.Id)
             && i.Item.Rarity == ItemRarity.Unique && i.Item.NameWords.Contains(idol.NameWords[0]));
-        return placed >= limit ? $"this unique Idol is limited to {limit}" : null;
+        return placed >= limit ? IdolsLang.T($"this unique Idol is limited to {limit}", $"这种传奇神像仅限放置 {limit} 个") : null;
     }
 
     /// <summary>Resolves the real 2D DDS icon path of an Idol from <c>ItemVisualIdentity</c> (handling unique art too).</summary>

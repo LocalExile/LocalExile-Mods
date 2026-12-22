@@ -269,9 +269,9 @@ internal sealed class BoardView : IDisposable
         string color = rarity switch { ItemRarity.Unique => "rgb(175, 96, 37)", ItemRarity.Rare => "rgb(255, 255, 119)", ItemRarity.Magic => Magic, _ => Bone };
         List<TooltipLine> lines = [];
         if (item.Name != item.BaseName) lines.Add(new(item.BaseName, color));
-        lines.Add(new($"{item.Width}x{item.Height}   ·   {(item.Identified ? "Identified" : "Unidentified")}", Muted));
+        lines.Add(new($"{item.Width}x{item.Height}   ·   {IdolsClientLang.T(item.Identified ? "Identified" : "Unidentified", item.Identified ? "已鉴定" : "未鉴定")}", Muted));
         foreach (string line in item.ModLines)
-            lines.Add(new(line, line.StartsWith("Limited to ", StringComparison.Ordinal) ? Bone : item.Identified ? Magic : Red));
+            lines.Add(new(line, line.StartsWith(IdolsClientLang.T("Limited to ", "仅限"), StringComparison.Ordinal) ? Bone : item.Identified ? Magic : Red));
         lines.Add(new(IdolsClientLang.T("Right-click to return to Inventory.", "右键点击放回背包。"), Muted));
         _game.Tooltips.ShowTooltip(TooltipContent.FromLines(item.Name, lines, rarity, color),
             _panel.Rect.X + _panel.Rect.Width + 16, Grid.Y + item.Row * Pitch);

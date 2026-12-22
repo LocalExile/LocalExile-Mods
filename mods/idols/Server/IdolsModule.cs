@@ -46,12 +46,12 @@ public sealed class IdolsModule : IModule, IDisposable
         {
             if (!IdolRules.IsIdolRow(p.Row)) return null;
             if (ItemsFor(p.Player).ByHash(p.Item.TypeHash) is not { } type || !IdolRules.IsIdol(type))
-                return IdolsLang.T("Only Idols go in the Idol inventory.", "只有圣像可以放入圣像物品栏。");
+                return IdolsLang.T("Only Idols go in the Idol inventory.", "只有神像可以放入神像背包。");
             if (p.Row == IdolRules.BoardRow)
             {
                 if (IdolBoardService.MutationRefusal(p.Player) is { } busy) return busy;
                 // Native placement has already resolved overlaps and the possible swap.
-                if (!IdolBoardGeometry.CanPlace(p.X, p.Y, type.Width, type.Height, [], out var reason)) return reason;
+                if (!IdolBoardGeometry.CanPlace(p.X, p.Y, type.Width, type.Height, [], out var reason, chinese: IdolsLang.Zh)) return reason;
             }
             return IdolRules.LimitRefusal(ItemsOf(p.Player), p.Item, p.Replaced);
         });
@@ -106,7 +106,7 @@ public sealed class IdolsModule : IModule, IDisposable
         GameEvents.Command(
             id,
             "idols",
-            IdolsLang.T("/idols [status | migrate | unmigrate | clear] (open the 32-cell Idol Board or inspect/migrate placed Idols)", "/idols [status | migrate | unmigrate | clear]（打开 32 格圣像棋盘，或查看/迁移已放置的圣像）"),
+            IdolsLang.T("/idols [status | migrate | unmigrate | clear] (open the 32-cell Idol Board or inspect/migrate placed Idols)", "/idols [status | migrate | unmigrate | clear]（打开 32 格神像板，或查看/迁移已放置的神像）"),
             HandleIdolsCommand);
     }
 
@@ -148,7 +148,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 if (!NativeBridgeProtocol.TryParsePlaceRequest(payloadJson, out var req))
                 {
-                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "圣像棋盘"), IdolsLang.T("Invalid place request.", "无效的放置请求。"), "Warning")).ConfigureAwait(false);
+                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), IdolsLang.T("Invalid place request.", "无效的放置请求。"), "Warning")).ConfigureAwait(false);
                     return;
                 }
 
@@ -165,7 +165,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 if (!NativeBridgeProtocol.TryParseRepositionRequest(payloadJson, out var req))
                 {
-                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "圣像棋盘"), IdolsLang.T("Invalid move request.", "无效的移动请求。"), "Warning")).ConfigureAwait(false);
+                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), IdolsLang.T("Invalid move request.", "无效的移动请求。"), "Warning")).ConfigureAwait(false);
                     return;
                 }
 
@@ -179,7 +179,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 if (!NativeBridgeProtocol.TryParseRemoveRequest(payloadJson, out var req))
                 {
-                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "圣像棋盘"), IdolsLang.T("Invalid remove request.", "无效的移除请求。"), "Warning")).ConfigureAwait(false);
+                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), IdolsLang.T("Invalid remove request.", "无效的移除请求。"), "Warning")).ConfigureAwait(false);
                     return;
                 }
 
@@ -257,26 +257,26 @@ public sealed class IdolsModule : IModule, IDisposable
 
         var status = _bridge.StatusOf(player);
         string clientText = status is { HasIdolsPlugin: true }
-            ? IdolsLang.T("LECE 32-cell board connected (Alt+I or /idols)", "LECE 32 格棋盘已连接（Alt+I 或 /idols）")
-            : IdolsLang.T("vanilla 4x5 Atlas side panel (install LECE + idols client half for 32-cell board)", "原版 4x5 异界图鉴侧栏（安装 LECE 与 idols 客户端组件即可使用 32 格棋盘）");
+            ? IdolsLang.T("LECE 32-cell board connected (Alt+I or /idols)", "LECE 32 格板已连接（Alt+I 或 /idols）")
+            : IdolsLang.T("vanilla 4x5 Atlas side panel (install LECE + idols client half for 32-cell board)", "原版 4x5 异界图鉴侧栏（安装 LECE 与 idols 客户端组件即可使用 32 格板）");
 
         string summary = IdolsLang.T(
             string.Create(CultureInfo.InvariantCulture, $"[Idols] 32-cell board: {boardCount} Idol(s) ({boardCells}/{IdolBoardGeometry.ActiveCellCount} cells) | 4x5 side panel: {legacyCount} Idol(s) | Active: {active.Count} identified Idol(s), {stats.Count} map stat(s) | {clientText}."),
-            string.Create(CultureInfo.InvariantCulture, $"[圣像] 32 格棋盘：{boardCount} 个圣像（{boardCells}/{IdolBoardGeometry.ActiveCellCount} 格） | 4x5 侧栏：{legacyCount} 个圣像 | 生效：{active.Count} 个已鉴定圣像，{stats.Count} 条地图属性 | {clientText}。"));
+            string.Create(CultureInfo.InvariantCulture, $"[神像] 32 格板：{boardCount} 个神像（{boardCells}/{IdolBoardGeometry.ActiveCellCount} 格） | 4x5 侧栏：{legacyCount} 个神像 | 生效：{active.Count} 个已鉴定神像，{stats.Count} 条地图属性 | {clientText}。"));
         await Client.For(player).SendChat(summary).ConfigureAwait(false);
 
         if (topLines.Length > 0)
         {
             string preview = string.Join("; ", topLines);
             if (stats.Count > topLines.Length) preview += IdolsLang.T($" (+{stats.Count - topLines.Length} more)", $"（另有 {stats.Count - topLines.Length} 条）");
-            await Client.For(player).SendChat(IdolsLang.T($"[Idols] Active mods: {preview}", $"[圣像] 生效词缀：{preview}")).ConfigureAwait(false);
+            await Client.For(player).SendChat(IdolsLang.T($"[Idols] Active mods: {preview}", $"[神像] 生效词缀：{preview}")).ConfigureAwait(false);
         }
 
         if (explainClient && !_bridge.IsPluginReady(player))
         {
             string hint = boardCount > 0
-                ? IdolsLang.T("[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), use /idols unmigrate to move 32-cell board Idols back to 4x5, or enable LECE for the 32-cell Idol Board.", "[圣像] 提示：把圣像放在异界图鉴界面左侧栏（4x5），用 /idols unmigrate 把 32 格棋盘上的圣像移回 4x5，或启用 LECE 使用 32 格圣像棋盘。")
-                : IdolsLang.T("[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), or enable the optional LECE client half for the full 32-cell Idol Board.", "[圣像] 提示：把圣像放在异界图鉴界面左侧栏（4x5），或启用可选的 LECE 客户端组件以使用完整的 32 格圣像棋盘。");
+                ? IdolsLang.T("[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), use /idols unmigrate to move 32-cell board Idols back to 4x5, or enable LECE for the 32-cell Idol Board.", "[神像] 提示：把神像放在异界图鉴界面左侧栏（4x5），用 /idols unmigrate 把 32 格板上的神像移回 4x5，或启用 LECE 使用 32 格神像板。")
+                : IdolsLang.T("[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), or enable the optional LECE client half for the full 32-cell Idol Board.", "[神像] 提示：把神像放在异界图鉴界面左侧栏（4x5），或启用可选的 LECE 客户端组件以使用完整的 32 格神像板。");
             await Client.For(player).SendChat(hint).ConfigureAwait(false);
         }
     }

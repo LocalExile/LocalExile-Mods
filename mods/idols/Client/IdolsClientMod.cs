@@ -25,6 +25,7 @@ public sealed class IdolsClientMod : IClientMod
     float _pendingSeconds, _checkBag;
     bool _pending;
     nint _inventoryHandle;
+    bool _menuZh;
 
     public void Load(IClientContext context)
     {
@@ -39,6 +40,7 @@ public sealed class IdolsClientMod : IClientMod
         Game.Screens.HudChanged += HudChanged;
         Game.Screens.PreGameScreenChanged += ScreenChanged;
         Game.Lifecycle.Frame += Frame;
+        // Language detection can resolve only after DatTables are ready; refresh the HUD menu caption when it does.
         _subscriptions.Add(Game.Input.OnMouse(Mouse));
         _subscriptions.Add(Game.Input.OnKey(Key));
 
@@ -127,8 +129,15 @@ public sealed class IdolsClientMod : IClientMod
         ReleaseHud();
     }
 
-    void ReserveMenu() => _menu ??= Game.Screens.RegisterHudMenuEntry("board", IdolsClientLang.T("Idol Board", "神像板"), Art + "Normal",
-        Toggle, Art + "Hover", Art + "Down");
+    void ReserveMenu()
+    {
+        bool zh = IdolsClientLang.IsZh();
+        if (_menu is not null && _menuZh == zh) return;
+        _menu?.Dispose();
+        _menuZh = zh;
+        _menu = Game.Screens.RegisterHudMenuEntry("board", IdolsClientLang.T("Idol Board", "神像板"), Art + "Normal",
+            Toggle, Art + "Hover", Art + "Down");
+    }
 
     void ReleaseMenu()
     {
