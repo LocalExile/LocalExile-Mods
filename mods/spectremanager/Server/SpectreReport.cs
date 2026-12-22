@@ -25,7 +25,7 @@ static class SpectreReport
     public static SpectreManagerInfo Library(Player player, string varietyId, string name, ushort? raiseSkill, bool item)
     {
         if (Monsters.Find(varietyId) is not { } variety)
-            return new(name, "This monster is not in the game data.", [], [], []);
+            return new(name, SpectreLang.T("This monster is not in the game data.", "该怪物不在游戏数据中。"), [], [], []);
         _ = Descriptions; // the first load parses the whole table: not while holding the player's gate
         using (ProjectileMutation(player, advance: false))
         using (new PlayerStatScope(player, fresh: true))
@@ -51,11 +51,11 @@ static class SpectreReport
                 }
                 summoned = Compute(player, variety, level, golem, playerStats);
             }
-            string note = gem is null ? "Socket a usable Raise Spectre to see the Summoned values."
-                : "Summoned: raised now with your Raise Spectre, supports, passives and gear"
-                  + (player.Summons.Fighters.Count > 0 ? ", and the auras your minions have now." : "; auras show once a minion stands.")
-                  + (item ? " Corpse-item spectres also roll random species modifiers, not counted." : "");
-            return Info(player, variety, name, $"Spectre level {level}" + (gem is null ? "" : $" (Raise Spectre level {gem.Level})"),
+            string note = gem is null ? SpectreLang.T("Socket a usable Raise Spectre to see the Summoned values.", "请镶嵌一颗可用的「召唤幽魂」技能石以查看召唤后的数值。")
+                : SpectreLang.T("Summoned: raised now with your Raise Spectre, supports, passives and gear", "召唤后：以你当前的召唤幽魂、辅助宝石、天赋与装备召唤")
+                  + (player.Summons.Fighters.Count > 0 ? SpectreLang.T(", and the auras your minions have now.", "，以及你的召唤物当前拥有的光环。") : SpectreLang.T("; auras show once a minion stands.", "；有召唤物在场时才显示光环。"))
+                  + (item ? SpectreLang.T(" Corpse-item spectres also roll random species modifiers, not counted.", " 尸体物品幽魂还会随机获得物种词缀，此处未计入。") : "");
+            return Info(player, variety, name, SpectreLang.T($"Spectre level {level}", $"幽魂等级 {level}") + (gem is null ? "" : SpectreLang.T($" (Raise Spectre level {gem.Level})", $"（召唤幽魂等级 {gem.Level}）")),
                 baseFigures, summoned, note);
         }
     }
@@ -70,8 +70,8 @@ static class SpectreReport
             if (!player.Summons.Fighters.TryGetValue(id, out var g) || g.Monster is not { Dead: false, Variety: { } variety } m) return null;
             var live = new Figures(m.Level, m.Effects, m.MaxLife, g.MaximumShield, g.Player, g.Abilities);
             var baseFigures = Compute(player, variety, m.Level, NewGolem(g.Definition.Effect, g.Source, variety.Id), Nothing);
-            return Info(player, variety, name, $"Spectre level {m.Level}, summoned", baseFigures, live,
-                "Summoned: this spectre's values now, with every aura, buff and charge on it.");
+            return Info(player, variety, name, SpectreLang.T($"Spectre level {m.Level}, summoned", $"幽魂等级 {m.Level}（已召唤）"), baseFigures, live,
+                SpectreLang.T("Summoned: this spectre's values now, with every aura, buff and charge on it.", "召唤后：该幽魂当前的数值，已计入它身上的所有光环、增益与充能。"));
         }
     }
 
@@ -90,18 +90,18 @@ static class SpectreReport
     {
         var stats = new List<SpectreInfoRow>();
         void Row(string label, Func<Figures, string> value) => stats.Add(new(label, value(b), s is null ? "-" : value(s)));
-        Row("Life", f => N(f.Life));
-        Row("Energy shield", f => N(f.EnergyShield));
-        Row("Armour", f => N(Armour(f)));
-        Row("Evasion", f => N(Evasion(f)));
+        Row(SpectreLang.T("Life", "生命"), f => N(f.Life));
+        Row(SpectreLang.T("Energy shield", "能量护盾"), f => N(f.EnergyShield));
+        Row(SpectreLang.T("Armour", "护甲"), f => N(Armour(f)));
+        Row(SpectreLang.T("Evasion", "闪避"), f => N(Evasion(f)));
         foreach (var type in Resisted) Row($"{type} resistance", f => Resistance(variety, f, type));
-        Row("Accuracy", f => N(f.Effects.Accuracy(Monsters.BaseAccuracy(f.Level) ?? 0)));
-        Row("Critical strike chance", f => $"{Signed(f.Effects[Stat.CriticalStrikeChancePlusPct])}% increased");
-        Row("Critical strike multiplier", f => $"{CriticalMultiplier(f)}%");
-        Row("Damage", f => $"{Signed(f.Effects[Stat.DamagePlusPct])}% increased");
-        Row("Attack speed", f => $"{Signed(f.Effects[Stat.AttackSpeedPlusPct] + f.Effects[Stat.AttackAndCastSpeedPlusPct])}%");
-        Row("Cast speed", f => $"{Signed(f.Effects[Stat.BaseCastSpeedPlusPct] + f.Effects[Stat.AttackAndCastSpeedPlusPct])}%");
-        Row("Movement speed", f => $"{Signed(f.Effects.MovementPct)}%");
+        Row(SpectreLang.T("Accuracy", "命中"), f => N(f.Effects.Accuracy(Monsters.BaseAccuracy(f.Level) ?? 0)));
+        Row(SpectreLang.T("Critical strike chance", "暴击率"), f => SpectreLang.T($"{Signed(f.Effects[Stat.CriticalStrikeChancePlusPct])}% increased", $"{Signed(f.Effects[Stat.CriticalStrikeChancePlusPct])}% 提高"));
+        Row(SpectreLang.T("Critical strike multiplier", "暴击伤害加成"), f => $"{CriticalMultiplier(f)}%");
+        Row(SpectreLang.T("Damage", "伤害"), f => SpectreLang.T($"{Signed(f.Effects[Stat.DamagePlusPct])}% increased", $"{Signed(f.Effects[Stat.DamagePlusPct])}% 提高"));
+        Row(SpectreLang.T("Attack speed", "攻击速度"), f => $"{Signed(f.Effects[Stat.AttackSpeedPlusPct] + f.Effects[Stat.AttackAndCastSpeedPlusPct])}%");
+        Row(SpectreLang.T("Cast speed", "施法速度"), f => $"{Signed(f.Effects[Stat.BaseCastSpeedPlusPct] + f.Effects[Stat.AttackAndCastSpeedPlusPct])}%");
+        Row(SpectreLang.T("Movement speed", "移动速度"), f => $"{Signed(f.Effects.MovementPct)}%");
 
         var skills = new List<SpectreInfoRow>();
         foreach (var a in b.Abilities)
@@ -116,7 +116,7 @@ static class SpectreReport
         var modifiers = s is null ? [] : StatWording.WordAll(s.Effects.Stats.OrderBy(p => p.Key).Select(p => (Stats.Name(p.Key), p.Value)),
             Descriptions.For, Bookkeeping);
         if (modifiers.Count > MaxModifiers) modifiers = [.. modifiers.Take(MaxModifiers), $"... and {modifiers.Count - MaxModifiers} more."];
-        if (s is not null && modifiers.Count == 0) modifiers.Add("No modifiers.");
+        if (s is not null && modifiers.Count == 0) modifiers.Add(SpectreLang.T("No modifiers.", "无词缀。"));
         return new(name, subtitle, stats, skills, modifiers, note);
     }
 
@@ -125,19 +125,19 @@ static class SpectreReport
     static IEnumerable<SpectreInfoRow> SkillRows(Player player, GolemState.Ability a, Figures? bf, GolemState.Ability? s, Figures? sf)
     {
         var first = bf ?? sf!;
-        yield return new($"{SkillName(a)} ({(a.Attack.Spell ? "spell" : "attack")}{(a.Projectile is not null ? ", projectile" : "")})", Heading: true);
+        yield return new(SpectreLang.T($"{SkillName(a)} ({(a.Attack.Spell ? "spell" : "attack")}{(a.Projectile is not null ? ", projectile" : "")})", $"{SkillName(a)}（{(a.Attack.Spell ? "法术" : "攻击")}{(a.Projectile is not null ? "，投射物" : "")}）"), Heading: true);
         string Of(GolemState.Ability? x, Func<GolemState.Ability, string> value) => x is null ? "-" : value(x);
         foreach (var type in DamageTypes.ConversionOrder)
         {
             if (a.Attack.Damage[type].IsZero && (s is null || s.Attack.Damage[type].IsZero)) continue;
             yield return new($"{type} damage", Range(a.Attack.Damage[type]), Of(s, x => Range(x.Attack.Damage[type])));
         }
-        yield return new("Use time", Seconds(a.Attack.Seconds), Of(s, x => Seconds(x.Attack.Seconds)));
-        yield return new("Critical strike chance", Crit(a, first), Of(s, x => Crit(x, sf!)));
-        yield return new("Hit damage per second", Dps(a, first), Of(s, x => Dps(x, sf!)));
-        if (a.Cooldown > 0 || s?.Cooldown > 0) yield return new("Cooldown", Seconds(a.Cooldown), Of(s, x => Seconds(x.Cooldown)));
-        if (a.Radius > 0 || s?.Radius > 0) yield return new("Area radius", N(a.Radius), Of(s, x => N(x.Radius)));
-        yield return new("Range", N(a.Attack.Range), Of(s, x => N(x.Attack.Range)));
+        yield return new(SpectreLang.T("Use time", "使用时间"), Seconds(a.Attack.Seconds), Of(s, x => Seconds(x.Attack.Seconds)));
+        yield return new(SpectreLang.T("Critical strike chance", "暴击率"), Crit(a, first), Of(s, x => Crit(x, sf!)));
+        yield return new(SpectreLang.T("Hit damage per second", "每秒击中伤害"), Dps(a, first), Of(s, x => Dps(x, sf!)));
+        if (a.Cooldown > 0 || s?.Cooldown > 0) yield return new(SpectreLang.T("Cooldown", "冷却时间"), Seconds(a.Cooldown), Of(s, x => Seconds(x.Cooldown)));
+        if (a.Radius > 0 || s?.Radius > 0) yield return new(SpectreLang.T("Area radius", "范围半径"), N(a.Radius), Of(s, x => N(x.Radius)));
+        yield return new(SpectreLang.T("Range", "射程"), N(a.Attack.Range), Of(s, x => N(x.Attack.Range)));
     }
 
     /// <summary>The Raise Spectre gem's own figures (cast time, cost, the spectre level shown above): not the spectre's modifiers.</summary>

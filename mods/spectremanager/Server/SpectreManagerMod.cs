@@ -8,7 +8,7 @@ namespace LocalExile.Mods.SpectreManager;
 /// spectral corpse of a chosen one at the player's feet (/spectres), to raise again with the player's own gem.</summary>
 public sealed class SpectreManagerMod : IMod, IDisposable
 {
-    sealed record Choices(string Scope);
+    sealed record Choices(string Scope, string Language = "en");
 
     const string LibraryKey = "spectremanager.spectres";
     const string ImportedKey = "spectremanager.imported";
@@ -32,10 +32,12 @@ public sealed class SpectreManagerMod : IMod, IDisposable
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
-        _defaultScope = mod.Settings<Choices>().Scope;
+        var choices = mod.Settings<Choices>();
+        _defaultScope = choices.Scope;
+        SpectreLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, seconds) => Check(player, seconds) ? Push(player) : Task.CompletedTask));
         GameEvents.Command(id, "spectres",
-            "/spectres [filter] lists the library; /spectres <number or name> spawns that spectre's corpse at your feet; /spectres forget <number>; /spectres fav <number> lists it first (again: not); /spectres scope character|account; /spectres panel opens the window (LECE)",
+            SpectreLang.T("/spectres [filter] lists the library; /spectres <number or name> spawns that spectre's corpse at your feet; /spectres forget <number>; /spectres fav <number> lists it first (again: not); /spectres scope character|account; /spectres panel opens the window (LECE)", "/spectres [filter] 列出幽魂库；/spectres <编号或名称> 在脚下生成该幽魂的尸骸；/spectres forget <编号> 遗忘；/spectres fav <编号> 收藏并置顶（再输一次取消）；/spectres scope character|account 设置共享范围；/spectres panel 打开窗口（需 LECE）"),
             (player, args) => Run(player, args));
         // The client half (LECE): its panel talks over the host ruleset channel.
         GameEvents.Packet(InstanceRulesets.ActionId).Add(id, (player, message) => _bridge.TryHandleRulesetActionAsync(player, message, OnRequest));
@@ -78,7 +80,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
             if (!_saves.TryGetValue(player, out save))
             {
                 if (player.Character.Id is not { } id || new SqliteAccountStore(Saves.Db).GetCharacter(id) is not { } record)
-                    throw new InvalidOperationException("No account for spectre library.");
+                    throw new InvalidOperationException(SpectreLang.T("No account for spectre library.", "找不到幽魂库对应的账号。"));
                 string league = player.Character.League ?? "Standard";
                 var file = _saves.Values.FirstOrDefault(v => v.Account == record.AccountId && v.League == league).File
                     ?? new SpectreSave(record.AccountId, league);
@@ -110,10 +112,10 @@ public sealed class SpectreManagerMod : IMod, IDisposable
     /// <summary>The character's choice of library: its own, or the account's in this league. Each keeps its spectres.</summary>
     string SetScope(Player player, string value)
     {
-        if (SpectreBook.ParseScope(value) is not { } scope) return "Usage: /spectres scope character|account";
+        if (SpectreBook.ParseScope(value) is not { } scope) return SpectreLang.T("Usage: /spectres scope character|account", "用法：/spectres scope character|account");
         Edit(player, (character, _, _) => character.Change(ScopeKey, _ => scope));
         Store(player, (_, _, _) => true);
-        return $"The spectre library is now shared by {ScopeText(player)}.";
+        return SpectreLang.T($"The spectre library is now shared by {ScopeText(player)}.", $"幽魂库的共享范围现在是：{ScopeText(player)}。");
     }
 
     static List<string> Read(string? json) => SpectreBook.Read(json);
@@ -320,7 +322,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
     string Forget(Player player, int number)
     {
         var entries = Entries(player);
-        if (number < 1 || number > entries.Count) return $"Usage: /spectres forget <number from 1 to {entries.Count}>";
+        if (number < 1 || number > entries.Count) return SpectreLang.T($"Usage: /spectres forget <number from 1 to {entries.Count}>", $"用法：/spectres forget <编号，1 到 {entries.Count}>");
         var gone = entries[number - 1];
         Store(player, (store, shared, owner) =>
         {
@@ -333,20 +335,20 @@ public sealed class SpectreManagerMod : IMod, IDisposable
             }
             return true;
         });
-        if (!gone.Item || gone.Stored == 0) return $"Forgot {gone.Name}.";
-        return $"Forgot {gone.Name} and its {gone.Stored} stored corpse item(s).";
+        if (!gone.Item || gone.Stored == 0) return SpectreLang.T($"Forgot {gone.Name}.", $"已遗忘 {gone.Name}。");
+        return SpectreLang.T($"Forgot {gone.Name} and its {gone.Stored} stored corpse item(s).", $"已遗忘 {gone.Name} 及其 {gone.Stored} 件存放的尸骸物品。");
     }
 
     string Favorite(Player player, int number)
     {
         var entries = Entries(player);
-        if (number < 1 || number > entries.Count) return $"Usage: /spectres fav <number from 1 to {entries.Count}>";
+        if (number < 1 || number > entries.Count) return SpectreLang.T($"Usage: /spectres fav <number from 1 to {entries.Count}>", $"用法：/spectres fav <编号，1 到 {entries.Count}>");
         var e = entries[number - 1];
         Store(player, (store, _, _) => store.Change(FavoritesKey, json => SpectreBook.ToggleFavorite(json, e.Variety)));
-        return e.Favorite ? $"{e.Name} is no longer a favorite." : $"{e.Name} is a favorite: it is listed first.";
+        return e.Favorite ? SpectreLang.T($"{e.Name} is no longer a favorite.", $"{e.Name} 已取消收藏。") : SpectreLang.T($"{e.Name} is a favorite: it is listed first.", $"{e.Name} 已收藏：会排在最前。");
     }
 
-    string ScopeText(Player player) => Shared(player) ? "this account's characters in this league" : "this character";
+    string ScopeText(Player player) => Shared(player) ? SpectreLang.T("this account's characters in this league", "本账号在本赛季的所有角色") : SpectreLang.T("this character", "本角色");
 
     async Task Run(Player player, string[] args)
     {
@@ -365,14 +367,14 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         if (args.Length >= 1 && args[0].Equals("scope", StringComparison.OrdinalIgnoreCase))
         {
             await player.Commands!.Reply(args.Length == 2 ? SetScope(player, args[1])
-                : $"The spectre library is shared by {ScopeText(player)}. /spectres scope character|account changes it.");
+                : SpectreLang.T($"The spectre library is shared by {ScopeText(player)}. /spectres scope character|account changes it.", $"幽魂库的共享范围：{ScopeText(player)}。/spectres scope character|account 可更改。"));
             await Push(player);
             return;
         }
         if (args.Length == 1 && args[0].Equals("panel", StringComparison.OrdinalIgnoreCase))
         {
             if (_bridge.IsPluginReady(player)) await _bridge.SendStateAsync(player, State(player, "", openPanel: true));
-            else await player.Commands!.Reply("The panel needs the Spectre Manager client half (LECE); /spectres works without it.");
+            else await player.Commands!.Reply(SpectreLang.T("The panel needs the Spectre Manager client half (LECE); /spectres works without it.", "该面板需要 Spectre Manager 客户端组件（LECE）；没有它也能用 /spectres。"));
             return;
         }
 
@@ -380,7 +382,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         string query = string.Join(' ', args).Trim();
         if (int.TryParse(query, out int index))
         {
-            if (index < 1 || index > entries.Count) { await player.Commands!.Reply($"The library has {entries.Count} spectre(s)."); return; }
+            if (index < 1 || index > entries.Count) { await player.Commands!.Reply(SpectreLang.T($"The library has {entries.Count} spectre(s).", $"幽魂库中共有 {entries.Count} 只幽魂。")); return; }
             await player.Commands!.Reply(await Lay(player, entries[index - 1].Variety));
             return;
         }
@@ -388,9 +390,9 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         var shown = entries.Where(e => query.Length == 0 || e.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
             || e.Variety.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
         if (query.Length > 0 && shown.Count == 1) { await player.Commands!.Reply(await Lay(player, shown[0].Variety)); return; }
-        if (entries.Count == 0) { await player.Commands!.Reply("The spectre library is empty: raise a spectre to add it."); return; }
-        if (shown.Count == 0) { await player.Commands!.Reply($"No spectre in the library matches \"{query}\"."); return; }
-        await player.Commands!.Reply(SpectreBook.ListReply($"Spectre library ({ScopeText(player)}), /spectres <number> spawns one: ",
+        if (entries.Count == 0) { await player.Commands!.Reply(SpectreLang.T("The spectre library is empty: raise a spectre to add it.", "幽魂库为空：唤醒一只幽魂即可加入。")); return; }
+        if (shown.Count == 0) { await player.Commands!.Reply(SpectreLang.T($"No spectre in the library matches \"{query}\".", $"幽魂库中没有匹配 \"{query}\" 的幽魂。")); return; }
+        await player.Commands!.Reply(SpectreBook.ListReply(SpectreLang.T($"Spectre library ({ScopeText(player)}), /spectres <number> spawns one: ", $"幽魂库（{ScopeText(player)}），/spectres <编号> 可生成一只："),
             [.. shown.Select(Describe)]));
     }
 
@@ -441,16 +443,16 @@ public sealed class SpectreManagerMod : IMod, IDisposable
     /// <paramref name="replace"/> (a summoned spectre the player chose) goes first; without one the window asks.</summary>
     async Task<string> Raise(Player player, string varietyId, uint replace)
     {
-        if (RaiseSkill(player) is not { } skill) return "Raise Spectre is not socketed in a usable item (or its requirements are not met).";
-        if (InTown(player) || player.PlayerLife <= 0) return "Spectres can be raised only outside town, while alive.";
+        if (RaiseSkill(player) is not { } skill) return SpectreLang.T("Raise Spectre is not socketed in a usable item (or its requirements are not met).", "「唤醒幽魂」未镶嵌在可用的物品上（或未满足其需求）。");
+        if (InTown(player) || player.PlayerLife <= 0) return SpectreLang.T("Spectres can be raised only outside town, while alive.", "只能在城镇外且存活时唤醒幽魂。");
         var summoned = Summoned(player);
         if (SpectreBook.LimitRefusal(summoned.Count, skill.Limit, replace) is { } wait) return wait;
         if (replace != 0 && (summoned.Count < skill.Limit || !summoned.Any(s => s.Id == replace)))
-            return "The summoned spectres changed. Choose a replacement again.";
+            return SpectreLang.T("The summoned spectres changed. Choose a replacement again.", "已召唤的幽魂发生了变化，请重新选择要替换的幽魂。");
         var (message, corpse) = await LayCorpse(player, varietyId);
         if (corpse == 0 || _disposed || player.Closed || player.LeavingArea) return message;
         if (replace != 0 && !Unsummon(player, replace))
-            return "The spectre to replace is gone. The corpse is at your feet.";
+            return SpectreLang.T("The spectre to replace is gone. The corpse is at your feet.", "要替换的幽魂已消失。尸骸已生成在你的脚下。");
         await OnUseObject(player, new InstanceTransfer.UseSkillOnObject(corpse, skill.Id, 0, 0x0408), AreaTime(player));
         return "";
     }
@@ -487,10 +489,10 @@ public sealed class SpectreManagerMod : IMod, IDisposable
         bool known = request.Number >= 1 && request.Number <= entries.Count;
         string message = request.Action switch
         {
-            SpectreManagerProtocol.Unsummon => Unsummon(player, request.Id) ? "" : "That spectre is no longer summoned.",
+            SpectreManagerProtocol.Unsummon => Unsummon(player, request.Id) ? "" : SpectreLang.T("That spectre is no longer summoned.", "那只幽魂已不再被召唤。"),
             SpectreManagerProtocol.Scope => SetScope(player, request.Value),
             SpectreManagerProtocol.Lay or SpectreManagerProtocol.Raise or SpectreManagerProtocol.Forget or SpectreManagerProtocol.Favorite
-                when !known => "That spectre is no longer in the library.",
+                when !known => SpectreLang.T("That spectre is no longer in the library.", "那只幽魂已不在幽魂库中。"),
             SpectreManagerProtocol.Lay => await Lay(player, entries[request.Number - 1].Variety),
             SpectreManagerProtocol.Raise => await Raise(player, entries[request.Number - 1].Variety, request.Replace),
             SpectreManagerProtocol.Forget => Forget(player, request.Number),
@@ -514,18 +516,18 @@ public sealed class SpectreManagerMod : IMod, IDisposable
                 string? variety = Summoned(player).FirstOrDefault(s => s.Id == request.Id).Variety;
                 string name = entries.FirstOrDefault(e => e.Variety == variety).Name ?? (variety is null ? "" : Monsters.Find(variety)?.Name ?? variety);
                 info = (variety is null ? null : SpectreReport.Summoned(player, request.Id, name))
-                    ?? Unavailable("That spectre is no longer summoned.");
+                    ?? Unavailable(SpectreLang.T("That spectre is no longer summoned.", "那只幽魂已不再被召唤。"));
             }
             else if (request.Number >= 1 && request.Number <= entries.Count)
             {
                 var e = entries[request.Number - 1];
                 info = SpectreReport.Library(player, e.Variety, e.Name, RaiseSkill(player)?.Id, e.Item);
             }
-            else info = Unavailable("That spectre is no longer in the library.");
+            else info = Unavailable(SpectreLang.T("That spectre is no longer in the library.", "那只幽魂已不在幽魂库中。"));
         }
         catch (Exception)
         {
-            info = Unavailable("Could not calculate this spectre's stats.");
+            info = Unavailable(SpectreLang.T("Could not calculate this spectre's stats.", "无法计算这只幽魂的属性。"));
         }
         await _bridge.SendInfoAsync(player, info);
 
@@ -542,7 +544,7 @@ public sealed class SpectreManagerMod : IMod, IDisposable
             if (_disposed || player.Closed || player.LeavingArea || !_saves.TryGetValue(player, out var save)
                 || _placing.Any(p => _saves.TryGetValue(p, out var pending) && pending.File == save.File)
                 || !_placing.Add(player))
-                return ("Cannot place another corpse right now.", 0);
+                return (SpectreLang.T("Cannot place another corpse right now.", "现在无法再放置尸骸。"), 0);
         }
         try { return await Place(player, varietyId); }
         finally { lock (Gate) _placing.Remove(player); }
@@ -550,40 +552,40 @@ public sealed class SpectreManagerMod : IMod, IDisposable
 
     async Task<(string Message, uint Id)> Place(Player player, string varietyId)
     {
-        if (Monsters.Find(varietyId) is not { Supported: true } variety) return ($"{varietyId} is not a monster this server can place.", 0);
-        if (InTown(player) || player.PlayerLife <= 0) return ("Spectral corpses can be spawned only outside town, while alive.", 0);
+        if (Monsters.Find(varietyId) is not { Supported: true } variety) return (SpectreLang.T($"{varietyId} is not a monster this server can place.", $"{varietyId} 不是本服务器可以放置的怪物。"), 0);
+        if (InTown(player) || player.PlayerLife <= 0) return (SpectreLang.T("Spectral corpses can be spawned only outside town, while alive.", "只能在城镇外且存活时生成幽魂尸骸。"), 0);
 
         bool item = IsItemSpectre(varietyId);
         if (item)
         {
-            if (!player.Summons.Restored) return ("Wait for your spectres to return.", 0);
+            if (!player.Summons.Restored) return (SpectreLang.T("Wait for your spectres to return.", "请等待你的幽魂返回。"), 0);
             if (SpectreBook.ItemRefusal(variety.Name, Stored(player).GetValueOrDefault(varietyId), InUse(player)?.GetValueOrDefault(varietyId) ?? int.MaxValue) is { } refusal)
                 return (refusal, 0);
         }
 
         lock (Gate)
             if (_laid.TryGetValue(player, out var existing) && existing.Count >= 32)
-                return ("Use an existing corpse before placing more.", 0);
+                return (SpectreLang.T("Use an existing corpse before placing more.", "请先使用已有的尸骸，再放置更多。"), 0);
         var at = NextToPlayer(player, bodySize: 0);
         byte level = (byte)Math.Clamp(InstancePacks(player)?.AreaLevel ?? 1, 1, 100);
         var instance = player.Instance;
         Func<bool> current = () => !_disposed && !player.Closed && !player.LeavingArea && player.PlayerLife > 0 && ReferenceEquals(instance, player.Instance) && player.Layout.WalkableFor(at.X, at.Y, 0);
         var area = player.Area;
         uint id = await PlaceSpectralCorpse(player, variety, at, level, current);
-        if (id == 0) return ($"Could not spawn a {variety.Name} corpse here.", 0);
-        if (!area.Monsters.TryGetValue(id, out var corpse)) return ("The corpse is no longer available.", 0);
+        if (id == 0) return (SpectreLang.T($"Could not spawn a {variety.Name} corpse here.", $"无法在此处生成 {variety.Name} 的尸骸。"), 0);
+        if (!area.Monsters.TryGetValue(id, out var corpse)) return (SpectreLang.T("The corpse is no longer available.", "该尸骸已不可用。"), 0);
         lock (Gate)
         {
             if (_disposed || !_placing.Contains(player) || !ReferenceEquals(instance, player.Instance))
             {
                 corpse.CorpseConsumed = true;
-                return ("The area changed.", 0);
+                return (SpectreLang.T("The area changed.", "区域已切换。"), 0);
             }
             _owners[corpse] = player;
             if (!_laid.TryGetValue(player, out var laid)) _laid[player] = laid = [];
             laid.Add(new(varietyId, instance, corpse));
         }
-        return (item ? $"Spawned a spectral {variety.Name} corpse at your feet (one stored item in use until its spectre is gone)."
-            : $"Spawned a spectral {variety.Name} corpse at your feet.", id);
+        return (item ? SpectreLang.T($"Spawned a spectral {variety.Name} corpse at your feet (one stored item in use until its spectre is gone).", $"已在你的脚下生成幽魂尸骸 {variety.Name}（在其幽魂消失前会占用一件存放的尸骸物品）。")
+            : SpectreLang.T($"Spawned a spectral {variety.Name} corpse at your feet.", $"已在你的脚下生成幽魂尸骸 {variety.Name}。"), id);
     }
 }

@@ -163,7 +163,7 @@ public static class SpectreBook
     /// <summary>The /spectres list: the first <see cref="ListedInChat"/> entries, and how many more there are.</summary>
     public static string ListReply(string head, IReadOnlyList<string> described) =>
         head + string.Join(", ", described.Take(ListedInChat))
-        + (described.Count > ListedInChat ? $" ... and {described.Count - ListedInChat} more: narrow it with /spectres <words>, or use the window." : "");
+        + (described.Count > ListedInChat ? SpectreLang.T($" ... and {described.Count - ListedInChat} more: narrow it with /spectres <words>, or use the window.", $" …… 还有 {described.Count - ListedInChat} 条：用 /spectres <关键词> 缩小范围，或使用窗口。") : "");
 
     // A character can leave the shared library while still using somebody else's item.
     // Charge each character's own items first, then the shared pool, then any returned deposits.
@@ -188,13 +188,13 @@ public static class SpectreBook
     /// <summary>Why a corpse-item spectre cannot be laid now; null when one of its stored items is free.</summary>
     public static string? ItemRefusal(string name, int stored, int inUse) =>
         stored - inUse > 0 ? null
-        : stored == 0 ? $"No {name} corpse item is stored: raise one from its item to store it."
-        : $"All {stored} stored {name} corpse item(s) are in use (raised, or spawned and not raised yet).";
+        : stored == 0 ? SpectreLang.T($"No {name} corpse item is stored: raise one from its item to store it.", $"没有存放 {name} 的尸骸物品：用它的物品唤醒一只即可存放。")
+        : SpectreLang.T($"All {stored} stored {name} corpse item(s) are in use (raised, or spawned and not raised yet).", $"已存放的 {stored} 件 {name} 尸骸物品全部在使用中（已唤醒，或已生成但尚未唤醒）。");
 
     /// <summary>Why a raise without a spectre to replace must wait for the player's choice; null when below the limit.</summary>
     public static string? LimitRefusal(int summoned, int limit, uint replace) =>
         replace == 0 && summoned >= limit
-            ? $"You have {summoned} of {limit} spectres: choose one to replace in the Spectre Manager window." : null;
+            ? SpectreLang.T($"You have {summoned} of {limit} spectres: choose one to replace in the Spectre Manager window.", $"你已有 {summoned}/{limit} 只幽魂：请在 Spectre Manager 窗口中选择一只来替换。") : null;
 
     public const string CharacterScope = "character";
     public const string AccountScope = "account";

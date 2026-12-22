@@ -23,7 +23,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     const string Gold = "rgb( 244, 192, 118 )";
     const string Parchment = "rgb( 224, 188, 146 )";
     // Without the game's decoder (LECE DecompressOodle) new cards get no picture: say so where the chat hint goes.
-    string Hint => _context?.Game.Files.CanDecompressOodle() == false ? "No new previews (see log)" : "/spectres in chat";
+    string Hint => _context?.Game.Files.CanDecompressOodle() == false ? SpectreClientLang.T("No new previews (see log)", "无新预览（见日志）") : SpectreClientLang.T("/spectres in chat", "聊天输入 /spectres");
     const int FilterButtonW = 110;
     const int SettingsButtonW = 130; // in the title bar, left of the close button
     const int SettingsW = 640, SettingsH = 330; // the settings popup, drawn over the cards
@@ -68,7 +68,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     SpectreManagerInfo? _detail; // null while the server works it out
     bool _detailOpen;
     int _detailTab, _detailPage; // Stats, Skills, Modifiers
-    static readonly string[] DetailTabNames = ["Stats", "Skills", "Modifiers"];
+    static string[] DetailTabNames => [SpectreClientLang.T("Stats", "属性"), SpectreClientLang.T("Skills", "技能"), SpectreClientLang.T("Modifiers", "词缀")];
     IUiControl? _detailPanel;
     ILabel? _detailTitle, _detailSubtitle, _detailNote, _detailPageLabel, _detailHead, _detailHeadBase;
     IButton? _detailPrev, _detailNext;
@@ -116,6 +116,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        SpectreClientLang.Init(context);
         _unloading = false;
         IGameServices game = context.Game;
         _previews = new PreviewCache(context, OnGameThread);
@@ -124,7 +125,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         game.Lifecycle.Frame += OnFrame;
         context.TrackDisposable(game.Input.Keybinds.Register(
             SpectreManagerProtocol.ToggleKeybindId,
-            "Toggle Spectre Manager",
+            SpectreClientLang.T("Toggle Spectre Manager", "切换幽魂管理器"),
             KeyChord.FromKey('L', KeyModifiers.Alt),
             () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
             allowWhenTextInputFocused: false,
@@ -490,7 +491,7 @@ public sealed class SpectreManagerClientMod : IClientMod
     string? Bind() => _context?.Game.Input.Keybinds.GetBinding(SpectreManagerProtocol.ToggleKeybindId) is { IsEmpty: false } c ? c.ToString() : null;
 
     /// <summary>The menu row's caption names the current bind like the stock entries ("Inventory (I)").</summary>
-    string MenuCaption() => Bind() is { } bind ? $"Spectre Manager ({bind})" : "Spectre Manager";
+    string MenuCaption() => Bind() is { } bind ? SpectreClientLang.T($"Spectre Manager ({bind})", $"幽魂管理器 ({bind})") : SpectreClientLang.T("Spectre Manager", "幽魂管理器");
 
     /// <summary>Renames the menu row after a rebind (no event for that): checked on mouse input, so before any click on it.</summary>
     void RefreshMenuCaption()
@@ -601,7 +602,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         // At the limit the player picks which summoned spectre goes (the game would take the oldest).
         if (state.Limit > 0 && (state.Summoned?.Count ?? 0) >= state.Limit)
         {
-            string name = state.Entries.FirstOrDefault(e => e.Number == number)?.Name ?? "the spectre";
+            string name = state.Entries.FirstOrDefault(e => e.Number == number)?.Name ?? SpectreClientLang.T("the spectre", "该幽魂");
             _replacing = (number, name, _tab, VarietyOf(number));
             _tab = SummonedTab;
             _page = 0;
@@ -673,8 +674,8 @@ public sealed class SpectreManagerClientMod : IClientMod
         _detailPanel?.Visible = _detailOpen;
         if (!_detailOpen) return;
         var d = _detail;
-        Set(_detailTitle, d?.Title ?? "Spectre");
-        Set(_detailSubtitle, d?.Subtitle ?? "Working it out...");
+        Set(_detailTitle, d?.Title ?? SpectreClientLang.T("Spectre", "幽魂"));
+        Set(_detailSubtitle, d?.Subtitle ?? SpectreClientLang.T("Working it out...", "正在计算…"));
         Set(_detailNote, d?.Note ?? "");
         for (int t = 0; t < _detailTabs.Length; t++)
             if (_detailTabs[t] is { } b) b.Text = _detailTab == t ? $"> {DetailTabNames[t]} <" : DetailTabNames[t];
@@ -682,8 +683,8 @@ public sealed class SpectreManagerClientMod : IClientMod
         List<(string Text, string Base, string Summoned, int Kind)> rows = d is null ? []
             : _detailTab == 2 ? [.. d.Modifiers.Select(m => (m, "", "", 2))]
             : [.. (_detailTab == 0 ? d.Stats : d.Skills).Select(r => (r.Name, r.Base, r.Summoned, r.Heading ? 1 : 0))];
-        Set(_detailHeadBase, d is null || _detailTab == 2 ? "" : "Base");
-        Set(_detailHead, d is null || _detailTab == 2 ? "" : "Summoned");
+        Set(_detailHeadBase, d is null || _detailTab == 2 ? "" : SpectreClientLang.T("Base", "基础"));
+        Set(_detailHead, d is null || _detailTab == 2 ? "" : SpectreClientLang.T("Summoned", "已召唤"));
         int pages = Math.Max(1, (rows.Count + DetailRows - 1) / DetailRows);
         _detailPage = Math.Clamp(_detailPage, 0, pages - 1);
         for (int r = 0; r < DetailRows; r++)
@@ -697,8 +698,8 @@ public sealed class SpectreManagerClientMod : IClientMod
             Set(_rowHeading[r], has && row.Kind == 1 ? row.Text : "");
             Set(_rowLine[r], has && row.Kind == 2 ? row.Text : "");
         }
-        if (d is not null && rows.Count == 0) Set(_rowLine[0], _detailTab == 1 ? "No skill." : "Nothing to show.");
-        Set(_detailPageLabel, pages > 1 ? $"Page {_detailPage + 1} / {pages}" : "");
+        if (d is not null && rows.Count == 0) Set(_rowLine[0], _detailTab == 1 ? SpectreClientLang.T("No skill.", "无技能。") : SpectreClientLang.T("Nothing to show.", "暂无内容。"));
+        Set(_detailPageLabel, pages > 1 ? SpectreClientLang.T($"Page {_detailPage + 1} / {pages}", $"第 {_detailPage + 1} / {pages} 页") : "");
         _detailPrev?.Visible = pages > 1;
         _detailNext?.Visible = pages > 1;
         if (_detailPrev is not null) _detailPrev.IsEnabled = _detailPage > 0;
@@ -758,16 +759,16 @@ public sealed class SpectreManagerClientMod : IClientMod
         // Another page, filter or a newly drawn preview: the window must name other textures.
         _rebuildAt = PagePreviews(page).SequenceEqual(_built) ? 0 : Environment.TickCount64 + rebuildDelayMs;
 
-        Set(_scope, _state is null ? "Loading..." : $"{all.Count} spectre(s), shared by {_state.Scope}");
+        Set(_scope, _state is null ? SpectreClientLang.T("Loading...", "加载中…") : SpectreClientLang.T($"{all.Count} spectre(s), shared by {_state.Scope}", $"共 {all.Count} 种幽魂，共享范围：{_state.Scope}"));
         int items = all.Count(e => e.Item);
         int summoned = _state?.Summoned?.Count ?? 0;
-        if (_normalTab is not null) _normalTab.Text = Tab("Spectres", $"{all.Count - items}", _tab == SpectresTab);
-        if (_itemTab is not null) _itemTab.Text = Tab("Corpse items", $"{items}", _tab == ItemsTab);
-        if (_summonTab is not null) _summonTab.Text = Tab("Summoned", _state is { Limit: > 0 } s ? $"{summoned}/{s.Limit}" : $"{summoned}", _tab == SummonedTab);
+        if (_normalTab is not null) _normalTab.Text = Tab(SpectreClientLang.T("Spectres", "幽魂"), $"{all.Count - items}", _tab == SpectresTab);
+        if (_itemTab is not null) _itemTab.Text = Tab(SpectreClientLang.T("Corpse items", "尸体物品"), $"{items}", _tab == ItemsTab);
+        if (_summonTab is not null) _summonTab.Text = Tab(SpectreClientLang.T("Summoned", "已召唤"), _state is { Limit: > 0 } s ? $"{summoned}/{s.Limit}" : $"{summoned}", _tab == SummonedTab);
         // Choosing the spectre to replace: the prompt and Cancel take the filter row's place.
         bool choosing = _replacing is not null;
         foreach (var c in new IUiControl?[] { _filterCaption, _filterBox, _filterApply, _filterReset }) c?.Visible = !choosing;
-        Set(_prompt, _replacing is { } r ? $"Choose the spectre {r.Name} replaces" : "");
+        Set(_prompt, _replacing is { } r ? SpectreClientLang.T($"Choose the spectre {r.Name} replaces", $"选择要被 {r.Name} 替换的幽魂") : "");
         _cancel?.Visible = choosing;
         bool summonedTab = _tab == SummonedTab;
         bool canRaise = _state is { CanRaise: true };
@@ -785,19 +786,19 @@ public sealed class SpectreManagerClientMod : IClientMod
                 _pictures[i] = [];
             }
             Set(_name[i], entry is null ? "" : $"{entry.Number}. {entry.Name}");
-            Set(_info[i], entry is { Item: true } ? $"{entry.Available}/{entry.Stored} free" : "");
+            Set(_info[i], entry is { Item: true } ? SpectreClientLang.T($"{entry.Available}/{entry.Stored} free", $"{entry.Available}/{entry.Stored} 可用") : "");
             bool free = entry is not null && (!entry.Item || entry.Available > 0);
             if (_lay[i] is { } lay)
             {
                 // Library: Raise (needs a usable Raise Spectre); Summoned: Replace while choosing, else none.
                 lay.Button.Visible = !summonedTab || choosing;
                 lay.Button.Enabled = summonedTab ? choosing : free && canRaise;
-                Set(lay.Text, summonedTab ? "Replace" : free ? "Raise" : "In use");
+                Set(lay.Text, summonedTab ? SpectreClientLang.T("Replace", "替换") : free ? SpectreClientLang.T("Raise", "召唤") : SpectreClientLang.T("In use", "使用中"));
             }
             if (_forget[i] is { } forget)
             {
                 forget.Button.Visible = !summonedTab;
-                Set(forget.Text, entry is not null && entry.Variety == _armedForget ? "Sure?" : "Forget");
+                Set(forget.Text, entry is not null && entry.Variety == _armedForget ? SpectreClientLang.T("Sure?", "确定？") : SpectreClientLang.T("Forget", "遗忘"));
             }
             _unsummon[i]?.Button.Visible = summonedTab && !choosing;
             // A summoned spectre forgotten from the library has no number to make a favorite.
@@ -807,19 +808,19 @@ public sealed class SpectreManagerClientMod : IClientMod
             _favOff[i]?.Visible = starred && !favorite;
         }
         Set(_empty, _state is null || matches.Count > 0 ? ""
-            : tab.Count > 0 ? "No spectre matches the filter."
-            : _tab == SummonedTab ? "No spectre is summoned."
-            : _tab == ItemsTab ? "No corpse item stored: raise a spectre from a corpse item to store it."
-            : "The library is empty: raise a spectre to add it.");
-        Set(_pageLabel, $"Page {_page + 1} / {pages}");
+            : tab.Count > 0 ? SpectreClientLang.T("No spectre matches the filter.", "没有符合筛选条件的幽魂。")
+            : _tab == SummonedTab ? SpectreClientLang.T("No spectre is summoned.", "尚未召唤任何幽魂。")
+            : _tab == ItemsTab ? SpectreClientLang.T("No corpse item stored: raise a spectre from a corpse item to store it.", "未储存尸体物品：从尸体物品召唤幽魂即可储存。")
+            : SpectreClientLang.T("The library is empty: raise a spectre to add it.", "幽魂库为空：召唤幽魂即可加入。"));
+        Set(_pageLabel, SpectreClientLang.T($"Page {_page + 1} / {pages}", $"第 {_page + 1} / {pages} 页"));
         if (_prev is not null) _prev.IsEnabled = _page > 0;
         if (_next is not null) _next.IsEnabled = _page < pages - 1;
         Set(_hint, Hint);
         _settings?.Visible = _settingsOpen;
         RenderDetail();
         bool shared = _state is { Shared: true };
-        if (_scopeCharacter is not null) _scopeCharacter.Text = Choice("This character only", !shared);
-        if (_scopeAccount is not null) _scopeAccount.Text = Choice("All characters (account, this league)", shared);
+        if (_scopeCharacter is not null) _scopeCharacter.Text = Choice(SpectreClientLang.T("This character only", "仅此角色"), !shared);
+        if (_scopeAccount is not null) _scopeAccount.Text = Choice(SpectreClientLang.T("All characters (account, this league)", "所有角色（账号，本联盟）"), shared);
     }
 
     static string Choice(string text, bool selected) => selected ? $"> {text} <" : text;
@@ -868,7 +869,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         sb.AppendLine("\tborder_position = inside;");
 
         int y = Pad - 6;
-        Label(sb, "\t", "title_label", Pad + 50, y, Inner - 100, titleH, "MiddleCentre", "Fonts.NormalSC", Gold, "Spectre Manager");
+        Label(sb, "\t", "title_label", Pad + 50, y, Inner - 100, titleH, "MiddleCentre", "Fonts.NormalSC", Gold, SpectreClientLang.T("Spectre Manager", "幽魂管理器"));
         sb.AppendLine("\tbegin BasicButton");
         sb.AppendLine("\t\tid = close_button;");
         sb.AppendLine($"\t\tlocation = {Width - Pad - titleH}, {y};");
@@ -876,23 +877,23 @@ public sealed class SpectreManagerClientMod : IClientMod
         sb.AppendLine("\t\tmouse_enabled = true;");
         sb.AppendLine("\t\tbackground = \"Art/2DArt/UIImages/Common/ButtonCloseNormal\", stretch;");
         sb.AppendLine("\tend");
-        Button(sb, "\t", "settings_button", Width - Pad - titleH - 8 - SettingsButtonW, y, SettingsButtonW, titleH, "Settings");
+        Button(sb, "\t", "settings_button", Width - Pad - titleH - 8 - SettingsButtonW, y, SettingsButtonW, titleH, SpectreClientLang.T("Settings", "设置"));
         y += titleH;
         // Action results go to chat; this line holds the scope and the chat hint.
         Label(sb, "\t", "scope_label", Pad, y, Inner / 2, lineH, "MiddleLeft", "Fonts.Small", Parchment);
-        Label(sb, "\t", "hint_label", Pad + (Inner / 2), y, Inner / 2, lineH, "MiddleRight", "Fonts.Small", "rgb( 194, 168, 138 )", "/spectres in chat"); // Render sets the real text
+        Label(sb, "\t", "hint_label", Pad + (Inner / 2), y, Inner / 2, lineH, "MiddleRight", "Fonts.Small", "rgb( 194, 168, 138 )", SpectreClientLang.T("/spectres in chat", "聊天输入 /spectres")); // Render sets the real text
         y += lineH + 8;
         const int tabW = (Inner - 20) / 3;
-        Button(sb, "\t", "tab_normal", Pad, y, tabW, tabH, "Spectres");
-        Button(sb, "\t", "tab_items", Pad + tabW + 10, y, tabW, tabH, "Corpse items");
-        Button(sb, "\t", "tab_summoned", Pad + (2 * (tabW + 10)), y, tabW, tabH, "Summoned");
+        Button(sb, "\t", "tab_normal", Pad, y, tabW, tabH, "幽魂");
+        Button(sb, "\t", "tab_items", Pad + tabW + 10, y, tabW, tabH, SpectreClientLang.T("Corpse items", "尸体物品"));
+        Button(sb, "\t", "tab_summoned", Pad + (2 * (tabW + 10)), y, tabW, tabH, SpectreClientLang.T("Summoned", "已召唤"));
         y += tabH + 8;
 
         // Raise at the limit: shown instead of the filter row while the player picks the spectre to replace.
         Label(sb, "\t", "prompt_label", Pad, y, Inner - FilterButtonW - 8, filterH, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
-        Button(sb, "\t", "prompt_cancel", Pad + Inner - FilterButtonW, y, FilterButtonW, filterH, "Cancel");
+        Button(sb, "\t", "prompt_cancel", Pad + Inner - FilterButtonW, y, FilterButtonW, filterH, SpectreClientLang.T("Cancel", "取消"));
 
-        Label(sb, "\t", "filter_caption", Pad, y, 90, filterH, "MiddleLeft", "Fonts.SmallNormalSC", Gold, "Filter");
+        Label(sb, "\t", "filter_caption", Pad, y, 90, filterH, "MiddleLeft", "Fonts.SmallNormalSC", Gold, SpectreClientLang.T("Filter", "筛选"));
         sb.AppendLine("\tbegin TextBox");
         sb.AppendLine("\t\tid = filter_box;");
         sb.AppendLine($"\t\tlocation = {Pad + 90}, {y};");
@@ -914,7 +915,7 @@ public sealed class SpectreManagerClientMod : IClientMod
         sb.AppendLine("\t\thover_image = \"Art/2DArt/UIImages/Common/ButtonClearTextHover\";");
         sb.AppendLine("\t\tpressed_image = \"Art/2DArt/UIImages/Common/ButtonClearTextPressed\";");
         sb.AppendLine("\tend");
-        Button(sb, "\t", "filter_apply", Pad + Inner - FilterButtonW, y, FilterButtonW, filterH, "Apply");
+        Button(sb, "\t", "filter_apply", Pad + Inner - FilterButtonW, y, FilterButtonW, filterH, SpectreClientLang.T("Apply", "应用"));
         y += filterH + 10;
 
         Label(sb, "\t", "empty_label", Pad, y, Inner, 42, "MiddleCentre", "Fonts.Small", Parchment);
@@ -946,9 +947,9 @@ public sealed class SpectreManagerClientMod : IClientMod
             // Two lines for long names ("Perfect Spirit of Fortune"), bottom-aligned so short ones sit on the count.
             Label(sb, "\t\t", $"name_{i}", 4, ty, CardWidth - 8, 48, "BottomCentre", "Fonts.Small", Gold);
             Label(sb, "\t\t", $"info_{i}", 4, ty + 48, CardWidth - 8, 22, "MiddleCentre", "Fonts.Small", Parchment);
-            ArtButtonMarkup(sb, "\t\t", $"lay_{i}", "Green", 4, CardHeight - buttonH - 6, buttonW, buttonH, "Raise");
-            ArtButtonMarkup(sb, "\t\t", $"forget_{i}", "Red", CardWidth - buttonW - 4, CardHeight - buttonH - 6, buttonW, buttonH, "Forget");
-            ArtButtonMarkup(sb, "\t\t", $"unsummon_{i}", "Red", 4, CardHeight - buttonH - 6, CardWidth - 8, buttonH, "Unsummon");
+            ArtButtonMarkup(sb, "\t\t", $"lay_{i}", "Green", 4, CardHeight - buttonH - 6, buttonW, buttonH, SpectreClientLang.T("Raise", "召唤"));
+            ArtButtonMarkup(sb, "\t\t", $"forget_{i}", "Red", CardWidth - buttonW - 4, CardHeight - buttonH - 6, buttonW, buttonH, SpectreClientLang.T("Forget", "遗忘"));
+            ArtButtonMarkup(sb, "\t\t", $"unsummon_{i}", "Red", 4, CardHeight - buttonH - 6, CardWidth - 8, buttonH, SpectreClientLang.T("Unsummon", "取消召唤"));
             // Favorite: a star on favorites; a dark slot showing the star on hover on the others.
             const int star = 24;
             StarMarkup(sb, $"fav_on_{i}", CardWidth - star - 6, 6, star, "FourButtonStarFlat", "FourButtonStarFlat");
@@ -961,9 +962,9 @@ public sealed class SpectreManagerClientMod : IClientMod
         // Previous, page count and Next grouped in the middle of the bottom row.
         const int pageButtonW = 140, pageLabelW = 180, spacing = 10;
         int px = Pad + ((Inner - (2 * pageButtonW) - pageLabelW - (2 * spacing)) / 2);
-        Button(sb, "\t", "prev_button", px, y, pageButtonW, footerH, "Previous");
+        Button(sb, "\t", "prev_button", px, y, pageButtonW, footerH, SpectreClientLang.T("Previous", "上一页"));
         Label(sb, "\t", "page_label", px + pageButtonW + spacing, y, pageLabelW, footerH, "MiddleCentre", "Fonts.SmallNormalSC", Parchment);
-        Button(sb, "\t", "next_button", px + pageButtonW + spacing + pageLabelW + spacing, y, pageButtonW, footerH, "Next");
+        Button(sb, "\t", "next_button", px + pageButtonW + spacing + pageLabelW + spacing, y, pageButtonW, footerH, SpectreClientLang.T("Next", "下一页"));
         SettingsMarkup(sb, (Width - SettingsW) / 2, Pad + titleH + lineH + 8 + tabH + 8);
         int detailY = Pad + titleH + lineH + 8;
         DetailMarkup(sb, Pad, detailY, height - detailY - Pad);
@@ -993,17 +994,17 @@ public sealed class SpectreManagerClientMod : IClientMod
             sb.AppendLine("\t\tend");
         }
         int sy = 14;
-        Label(sb, "\t\t", "settings_title", pad, sy, inner, 34, "MiddleCentre", "Fonts.NormalSC", Gold, "Settings");
+        Label(sb, "\t\t", "settings_title", pad, sy, inner, 34, "MiddleCentre", "Fonts.NormalSC", Gold, SpectreClientLang.T("Settings", "设置"));
         sy += 44;
-        Label(sb, "\t\t", "settings_scope_caption", pad, sy, inner, 28, "MiddleLeft", "Fonts.SmallNormalSC", Gold, "Spectre library");
+        Label(sb, "\t\t", "settings_scope_caption", pad, sy, inner, 28, "MiddleLeft", "Fonts.SmallNormalSC", Gold, SpectreClientLang.T("Spectre library", "幽魂库"));
         sy += 32;
-        Button(sb, "\t\t", "scope_character", pad, sy, inner, optionH, "This character only");
+        Button(sb, "\t\t", "scope_character", pad, sy, inner, optionH, SpectreClientLang.T("This character only", "仅此角色"));
         sy += optionH + 8;
-        Button(sb, "\t\t", "scope_account", pad, sy, inner, optionH, "All characters (account, this league)");
+        Button(sb, "\t\t", "scope_account", pad, sy, inner, optionH, SpectreClientLang.T("All characters (account, this league)", "所有角色（账号，本联盟）"));
         sy += optionH + 8;
         Label(sb, "\t\t", "settings_scope_note", pad, sy, inner, 44, "MiddleLeft", "Fonts.Small", Parchment,
-            "Each library keeps its own spectres; switching back shows the other again.");
-        Button(sb, "\t\t", "settings_done", (SettingsW - doneW) / 2, SettingsH - pad - 40, doneW, 40, "Close");
+            SpectreClientLang.T("Each library keeps its own spectres; switching back shows the other again.", "每个幽魂库各自保存自己的幽魂；切换回来即可看到另一个库。"));
+        Button(sb, "\t\t", "settings_done", (SettingsW - doneW) / 2, SettingsH - pad - 40, doneW, 40, SpectreClientLang.T("Close", "关闭"));
         sb.AppendLine("\tend");
     }
 
@@ -1050,10 +1051,10 @@ public sealed class SpectreManagerClientMod : IClientMod
         int by = h - pad - buttonH;
         Label(sb, "\t\t", "detail_note", pad, by - 50, inner, 46, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
         const int pageW = 180;
-        Button(sb, "\t\t", "detail_prev", pad, by, buttonW, buttonH, "Previous");
+        Button(sb, "\t\t", "detail_prev", pad, by, buttonW, buttonH, SpectreClientLang.T("Previous", "上一页"));
         Label(sb, "\t\t", "detail_page", pad + buttonW + 10, by, pageW, buttonH, "MiddleCentre", "Fonts.SmallNormalSC", Parchment);
-        Button(sb, "\t\t", "detail_next", pad + buttonW + 10 + pageW + 10, by, buttonW, buttonH, "Next");
-        Button(sb, "\t\t", "detail_close", w - pad - buttonW, by, buttonW, buttonH, "Close");
+        Button(sb, "\t\t", "detail_next", pad + buttonW + 10 + pageW + 10, by, buttonW, buttonH, SpectreClientLang.T("Next", "下一页"));
+        Button(sb, "\t\t", "detail_close", w - pad - buttonW, by, buttonW, buttonH, SpectreClientLang.T("Close", "关闭"));
         sb.AppendLine("\tend");
     }
 

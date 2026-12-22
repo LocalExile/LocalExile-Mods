@@ -2,12 +2,36 @@
   "version": 1,
   "settings": {
     "scope": {
-      "type": "choice", "default": "character",
+      "type": "choice",
+      "default": "character",
       "options": [
-        { "value": "character", "label": "Each character" },
-        { "value": "account", "label": "All of the account's characters in the same league" }
+        {
+          "value": "character",
+          "label": "Each character"
+        },
+        {
+          "value": "account",
+          "label": "All of the account's characters in the same league"
+        }
       ],
-      "label": "Library", "description": "Whose spectres one library holds."
+      "label": "Library",
+      "description": "Whose spectres one library holds."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of /spectres replies and the Spectre report (English by default)."
     }
   }
 }

@@ -53,3 +53,7 @@ Requires LocalExile 0.8.0-beta, 0.9.0-beta or 0.9.1-beta (LocalExile#1937). The 
   are adapted from it.
 - Monster previews are rendered on your machine from your own game files; no game
   files are included.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

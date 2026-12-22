@@ -99,7 +99,7 @@ internal sealed class NativeBridgeProtocol
     {
         string json = SpectreInfoWire.Json(info);
         if (Encoding.UTF8.GetByteCount(json) > SpectreStateWire.MaxPartBytes)
-            json = SpectreInfoWire.Json(new("Spectre", "This report is too large to display.", [], [], []));
+            json = SpectreInfoWire.Json(new("Spectre", SpectreLang.T("This report is too large to display.", "报告过大，无法显示。"), [], [], []));
         return SendEnvelopeAsync(player, ModChannel, SpectreManagerProtocol.InfoType, json, "0x02c9 spectremanager info");
     }
 
