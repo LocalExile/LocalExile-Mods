@@ -327,7 +327,7 @@ internal static class SentinelItems
         return SentinelDeploy.Locked(player) ? Locked : null;
     }
 
-    static readonly string Locked = SentinelLang.T("Sentinel Configuration locked in until next area.", "哨兵配置已锁定，进入下一个区域后解锁。");
+    static string Locked => SentinelLang.T("Sentinel Configuration locked in until next area.", "哨兵配置已锁定，进入下一个区域后解锁。");
 
     /// <summary><see cref="GameEvents.CurrencyRefusal"/>: "Sentinels drop as unidentified and are Unmodifiable"
     /// (poewiki.net/wiki/Sentinel), which the 3.29 bases no longer flag: only identifying them takes currency (Power

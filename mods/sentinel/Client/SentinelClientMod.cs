@@ -240,7 +240,11 @@ public sealed class SentinelClientMod : IClientMod
     bool EnsureWindowLoaded()
     {
         if (_unloading || _context is null) return false;
-        if (_window is { IsOpen: true } && HasBoundControls(_window)) return true;
+        if (_window is { IsOpen: true } && HasBoundControls(_window))
+        {
+            ApplyStaticLocalization(_window);
+            return true;
+        }
         ReleaseWindow();
         try
         {

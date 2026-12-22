@@ -313,17 +313,17 @@ internal static class SentinelAssembly
             _ => SentinelItems.DroneOf(catalog, item) is not null,
         };
         if (!fits) return SentinelLang.T("not the right kind of item", "物品类型不符");
-        if (!item.Identified) return "unidentified";
-        if (item.Rarity == ItemRarity.Unique) return "unique";
+        if (!item.Identified) return SentinelLang.T("unidentified", "未鉴定");
+        if (item.Rarity == ItemRarity.Unique) return SentinelLang.T("unique", "传奇物品");
         // 3.18 Recombinators took corrupted and mirrored items (barred in 3.19 and 3.26); Sentinels are never either.
-        if (ForSentinels(kind) && item.Corrupted) return "corrupted";
-        if (ForSentinels(kind) && item.Mirrored) return "mirrored";
-        if (item.MercenaryLocked || item.Reservation is not null) return "reserved";
-        if (item.Stolen) return "contraband";
+        if (ForSentinels(kind) && item.Corrupted) return SentinelLang.T("corrupted", "已腐化");
+        if (ForSentinels(kind) && item.Mirrored) return SentinelLang.T("mirrored", "已复制");
+        if (item.MercenaryLocked || item.Reservation is not null) return SentinelLang.T("reserved", "已被保留或锁定");
+        if (item.Stolen) return SentinelLang.T("contraband", "违禁品");
         if (ItemsOf(player).IsOffered(slot.Id)) return SentinelLang.T("offered in a trade", "正在交易中");
         if (item.Sockets.Any(s => s.Gem is not null)) return SentinelLang.T("has socketed gems", "已镶嵌宝石");
         if (item.Mods.Any(m => m.Section == ModSection.Explicit && catalog.Mods.ByHash(m.Hash) is { } d
-            && d.Stats.Any(s => s.Id == Stat.VeiledModType))) return "veiled";
+            && d.Stats.Any(s => s.Id == Stat.VeiledModType))) return SentinelLang.T("veiled", "带有隐匿词缀");
         return null;
     }
 
@@ -441,7 +441,7 @@ internal static class SentinelAssembly
             || Refusal(player, session.Kind, slotA) is not null || Refusal(player, session.Kind, slotB) is not null || items.IsOffered(core.Id))
         {
             Sessions.Remove(player);
-            await Answer(player, session, false, "Sentinel Assembly: an item moved or changed; use the core again. Nothing was spent.", close: true);
+            await Answer(player, session, false, SentinelLang.T("Sentinel Assembly: an item moved or changed; use the core again. Nothing was spent.", "哨兵合成：物品被移动或更改；请重新使用核心。没有任何消耗。"), close: true);
             return;
         }
 
@@ -451,7 +451,7 @@ internal static class SentinelAssembly
             : CombineItems(player, a.Item, b.Item, rng);
         if (made is null)
         {
-            await Answer(player, session, false, "Sentinel Assembly: these items cannot be combined.", close: false);
+            await Answer(player, session, false, SentinelLang.T("Sentinel Assembly: these items cannot be combined.", "哨兵合成：这些物品无法合并。"), close: false);
             return;
         }
         _ = made.Payload();

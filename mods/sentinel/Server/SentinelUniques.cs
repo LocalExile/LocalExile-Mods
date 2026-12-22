@@ -51,7 +51,7 @@ internal static class SentinelUniques
             ? entry with { Definition = entry.Definition with { RollGroups = [new(1, TagDrops)] } }
             : entry;
 
-    internal static readonly Entry[] All =
+    internal static Entry[] BuildAll() =>
     [
         Unique("Escalation", "Metadata/Items/Sentinel/SentinelA4", 38, "UniqueSentinel7_",
             Flavor("A life without risk is no life at all.", "毫无风险的人生，根本算不上人生。"),
@@ -101,6 +101,8 @@ internal static class SentinelUniques
         Boss("Insomnia", 8, "UniqueSentinel3h_",
             Flavor("He feeds on the nightmares of the Atlas' denizens.\nIf you fall asleep in the Atlas, he'll be waiting...", "他以异界图鉴居民们的噩梦为食。\n若你在异界图鉴中睡去，他会在那里等着你……")),
     ];
+
+    internal static Entry[] All => BuildAll();
 
     /// <summary>Adds the uniques to the catalogue until the mod unloads, out of the general drop pool.</summary>
     internal static void Register(string owner, IModuleContext module)
