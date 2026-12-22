@@ -227,3 +227,7 @@ Apache License 2.0 (`LICENSE`). Built on two official LocalExile mods, both Apac
 (the Orb of Siphoning, the picker window, the siphoning sessions) and Exciting Items by marshmellion (the Orbs of
 Empowerment and Awakening). Where every file and icon comes from: `docs/PROVENANCE.md`; see also `NOTICE`,
 `THIRD_PARTY_NOTICES.md` and `docs/SIPHON_ORIGIN.md`. The icons generated for Forbidden Crafting are free to use.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.

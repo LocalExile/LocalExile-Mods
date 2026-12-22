@@ -97,10 +97,10 @@ public static class UniqueSiphoning
     public static Siphoning.StealPlan PlanSteal(Item item, ItemCatalog catalog, Rules rules)
     {
         var type = catalog.ByHash(item.TypeHash);
-        if (item.Rarity != ItemRarity.Unique) return new([], "only unique items can be siphoned (a Charged Orb implants on magic and rare items)");
-        if (!item.Identified) return new([], "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new([], "the item cannot be modified");
-        if (Family(type?.Class) is null) return new([], "only unique equipment can be siphoned");
+        if (item.Rarity != ItemRarity.Unique) return new([], ForbiddenCraftingLang.T("only unique items can be siphoned (a Charged Orb implants on magic and rare items)", "只有传奇物品可以被汲取（充能汲取石可灌注到魔法和稀有物品上）"));
+        if (!item.Identified) return new([], ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new([], ForbiddenCraftingLang.T("the item cannot be modified", "物品无法被修改"));
+        if (Family(type?.Class) is null) return new([], ForbiddenCraftingLang.T("only unique equipment can be siphoned", "只有传奇装备可以被汲取"));
         var options = new List<Siphoning.Option>();
         int explicitIndex = 0;
         for (int i = 0; i < item.Mods.Count; i++)
@@ -111,7 +111,7 @@ public static class UniqueSiphoning
             if (fractured || catalog.Mods.ByHash(m.Hash) is not { } mod || mod.GenerationType != UniqueGeneration || Excluded(mod, rules)) continue;
             options.Add(OptionAt(item, i, catalog));
         }
-        return options.Count == 0 ? new([], "the item has no unique modifier that can be siphoned") : new(options, null);
+        return options.Count == 0 ? new([], ForbiddenCraftingLang.T("the item has no unique modifier that can be siphoned", "该物品没有可汲取的传奇词缀")) : new(options, null);
     }
 
     static Siphoning.Option OptionAt(Item item, int i, ItemCatalog catalog) =>
@@ -133,30 +133,30 @@ public static class UniqueSiphoning
     public static Siphoning.ImplantPlan PlanImplant(Item target, ItemMod stored, ItemCatalog catalog, UniqueCatalog uniques, Rules rules)
     {
         var type = catalog.ByHash(target.TypeHash);
-        if (target.Rarity is not (ItemRarity.Magic or ItemRarity.Rare)) return new([], false, "only magic and rare items can take a unique modifier", null);
-        if (!target.Identified) return new([], false, "the item is unidentified", null);
-        if (target.Corrupted || target.Mirrored) return new([], false, "the item cannot be modified", null);
-        if (Family(type?.Class) is not { } family) return new([], false, "only equipment can take a unique modifier", null);
-        if (!rules.Kinds.Contains(family, StringComparer.OrdinalIgnoreCase)) return new([], false, $"{Plural(family)} cannot take unique modifiers (settings)", null);
-        if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, "the stored modifier is unknown", null);
-        if (Excluded(mod, rules)) return new([], false, "the stored modifier is turned off (settings)", null);
+        if (target.Rarity is not (ItemRarity.Magic or ItemRarity.Rare)) return new([], false, ForbiddenCraftingLang.T("only magic and rare items can take a unique modifier", "只有魔法和稀有物品可以接受传奇词缀"), null);
+        if (!target.Identified) return new([], false, ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"), null);
+        if (target.Corrupted || target.Mirrored) return new([], false, ForbiddenCraftingLang.T("the item cannot be modified", "物品无法被修改"), null);
+        if (Family(type?.Class) is not { } family) return new([], false, ForbiddenCraftingLang.T("only equipment can take a unique modifier", "只有装备可以接受传奇词缀"), null);
+        if (!rules.Kinds.Contains(family, StringComparer.OrdinalIgnoreCase)) return new([], false, ForbiddenCraftingLang.T($"{Plural(family)} cannot take unique modifiers (settings)", $"{Plural(family)} 无法接受传奇词缀（设置已禁用）"), null);
+        if (catalog.Mods.ByHash(stored.Hash) is not { } mod) return new([], false, ForbiddenCraftingLang.T("the stored modifier is unknown", "已存词缀未知"), null);
+        if (Excluded(mod, rules)) return new([], false, ForbiddenCraftingLang.T("the stored modifier is turned off (settings)", "已存词缀已被关闭（设置）"), null);
         var families = FamiliesFor(mod, catalog, uniques);
         if (!Fits(mod, family, families, rules))
-            return new([], false, $"this modifier goes only on {string.Join(", ", families.Order().Select(Plural))}" +
-                (rules.Mode == "nolimit" ? " (it works only on its own kind of item)" : ""), null);
-        if (target.Mods.Any(m => m.Hash == stored.Hash)) return new([], false, "the item already has this modifier", null);
+            return new([], false, ForbiddenCraftingLang.T($"this modifier goes only on {string.Join(", ", families.Order().Select(Plural))}", $"此词缀只能用于 {string.Join("、", families.Order().Select(Plural))}") +
+                (rules.Mode == "nolimit" ? ForbiddenCraftingLang.T(" (it works only on its own kind of item)", "（它只对自己的物品种类生效）") : ""), null);
+        if (target.Mods.Any(m => m.Hash == stored.Hash)) return new([], false, ForbiddenCraftingLang.T("the item already has this modifier", "物品已有这条词缀"), null);
 
         var implanted = Implanted(target, catalog.Mods);
         var groups = mod.Families.ToHashSet();
         var clashing = target.Mods.Select((m, i) => (m, i)).Where(p => (catalog.Mods.ByHash(p.m.Hash)?.Families ?? []).Any(groups.Contains)).Select(p => p.i).ToList();
         // Two modifiers of one group would be the same line twice: one that clashes must be the one replaced.
         if (clashing.FirstOrDefault(i => !implanted.Contains(i), -1) is int fixedClash and >= 0)
-            return new([], false, $"it clashes with \"{ModText.Of(target.Mods[fixedClash], catalog.Mods)}\"", null);
+            return new([], false, ForbiddenCraftingLang.T($"it clashes with \"{ModText.Of(target.Mods[fixedClash], catalog.Mods)}\"", $"与「{ModText.Of(target.Mods[fixedClash], catalog.Mods)}」冲突"), null);
         if (clashing.Count > 0) return new([.. clashing.Select(i => OptionAt(target, i, catalog))], true, null, null);
         if (implanted.Count >= rules.Max)
         {
             if (!rules.ReplaceAtLimit)
-                return new([], false, $"the item already has {implanted.Count} unique modifier{(implanted.Count == 1 ? "" : "s")} (at most {rules.Max})", null);
+                return new([], false, ForbiddenCraftingLang.T($"the item already has {implanted.Count} unique modifier{(implanted.Count == 1 ? "" : "s")} (at most {rules.Max})", $"物品已有 {implanted.Count} 条传奇词缀（最多 {rules.Max} 条）"), null);
             return new([.. implanted.Select(i => OptionAt(target, i, catalog))], true, null, null);
         }
         return new([], false, null, null);

@@ -32,17 +32,17 @@ public static class Necropolis
 
     public static Awakening.Outcome Apply(Item item, ItemCatalog catalog, ItemRolls rolls, Rules rules, Random rng)
     {
-        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare)) return new(null, "needs a magic or rare item");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new(null, "the item cannot be modified");
+        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare)) return new(null, ForbiddenCraftingLang.T("needs a magic or rare item", "需要魔法或稀有物品"));
+        if (!item.Identified) return new(null, ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new(null, ForbiddenCraftingLang.T("the item cannot be modified", "物品无法被修改"));
         if (catalog.ByHash(item.TypeHash) is not { Unmodifiable: false } type || !TagOf.TryGetValue(type.Class, out string? tag))
-            return new(null, "only helmets, body armours, gloves and boots can be haunted");
+            return new(null, ForbiddenCraftingLang.T("only helmets, body armours, gloves and boots can be haunted", "只有头盔、胸甲、手套和鞋子可以被灵异化"));
 
         var explicits = item.Mods.Where(m => m.Section == ModSection.Explicit).Select(m => catalog.Mods.ByHash(m.Hash)).ToList();
         var (maxPrefix, maxSuffix) = item.Rarity == ItemRarity.Rare ? rolls.RareMaxAffixes(item) : (1, 1);
         bool prefixOpen = explicits.Count(m => m?.GenerationType == ItemRolls.Prefix) < maxPrefix;
         bool suffixOpen = explicits.Count(m => m?.GenerationType == ItemRolls.Suffix) < maxSuffix;
-        if (!prefixOpen && !suffixOpen) return new(null, "the item has no free prefix or suffix");
+        if (!prefixOpen && !suffixOpen) return new(null, ForbiddenCraftingLang.T("the item has no free prefix or suffix", "该物品没有空闲的前缀或后缀"));
 
         var have = item.Mods.Select(m => m.Hash).ToHashSet();
         var families = explicits.SelectMany(m => m?.Families ?? []).ToHashSet();
@@ -52,11 +52,11 @@ public static class Necropolis
             .Where(m => !excluded.Contains(m.Id) && !have.Contains(m.Hash) && !m.Families.Any(families.Contains) && m.Level <= item.ItemLevel
                 && (m.GenerationType == ItemRolls.Prefix ? prefixOpen : suffixOpen))
             .Select(m => (Mod: m, Weight: m.WeightFor(tags))).Where(p => p.Weight > 0).ToList();
-        if (open.Count == 0) return new(null, "no haunted modifier fits this item");
+        if (open.Count == 0) return new(null, ForbiddenCraftingLang.T("no haunted modifier fits this item", "没有适合此物品的灵异词缀"));
 
         int at = rng.Next(open.Sum(p => p.Weight));
         var pick = open.First(p => (at -= p.Weight) < 0).Mod;
         var rolled = pick.Roll(ModSection.Explicit, rng);
-        return new(item with { Mods = [.. item.Mods, rolled] }, $"haunted the item with {ModText.Of(rolled, catalog.Mods)}");
+        return new(item with { Mods = [.. item.Mods, rolled] }, ForbiddenCraftingLang.T($"haunted the item with {ModText.Of(rolled, catalog.Mods)}", $"已为物品附上灵异词缀：{ModText.Of(rolled, catalog.Mods)}"));
     }
 }

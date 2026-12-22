@@ -68,10 +68,10 @@ public static class Scourge
 
     public static Awakening.Outcome Apply(Item item, ItemCatalog catalog, Rules rules, Random rng)
     {
-        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique)) return new(null, "needs a magic, rare or unique item");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new(null, "the item cannot be modified");
-        if (catalog.ByHash(item.TypeHash) is not { } type || type.Unmodifiable || !IsGear(type, catalog.Mods)) return new(null, "only equipment can be scourged");
+        if (item.Rarity is not (ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique)) return new(null, ForbiddenCraftingLang.T("needs a magic, rare or unique item", "需要魔法、稀有或传奇物品"));
+        if (!item.Identified) return new(null, ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new(null, ForbiddenCraftingLang.T("the item cannot be modified", "物品无法被修改"));
+        if (catalog.ByHash(item.TypeHash) is not { } type || type.Unmodifiable || !IsGear(type, catalog.Mods)) return new(null, ForbiddenCraftingLang.T("only equipment can be scourged", "只有装备可以被灾祸化"));
 
         int max = Math.Clamp(rules.MaxMods, 1, 3);
         var mods = item.Mods.ToList();
@@ -79,7 +79,7 @@ public static class Scourge
         int? replaced = null;
         if (ours.Count >= max)
         {
-            if (!rules.Replace) return new(null, $"the item already has {ours.Count} scourge modifier{(ours.Count == 1 ? "" : "s")} (at most {max})");
+            if (!rules.Replace) return new(null, ForbiddenCraftingLang.T($"the item already has {ours.Count} scourge modifier{(ours.Count == 1 ? "" : "s")} (at most {max})", $"物品已有 {ours.Count} 条灾祸词缀（最多 {max} 条）"));
             replaced = ours[rng.Next(ours.Count)].i;
         }
 
@@ -96,12 +96,12 @@ public static class Scourge
                 : !s.Local || s.Kinds.Overlaps(kinds) ? s.AnyWeight : 0;
             if (weight > 0) open.Add((s.Mod, weight));
         }
-        if (open.Count == 0) return new(null, "no scourge modifier fits this item");
+        if (open.Count == 0) return new(null, ForbiddenCraftingLang.T("no scourge modifier fits this item", "没有适合此物品的灾祸词缀"));
 
         int roll = rng.Next(open.Sum(o => o.Weight));
         var pick = open.First(o => (roll -= o.Weight) < 0).Mod;
         var rolled = pick.Roll(ModSection.Scourge, rng);
-        string message = $"scourged the item with {ModText.Of(rolled, catalog.Mods)}";
+        string message = ForbiddenCraftingLang.T($"scourged the item with {ModText.Of(rolled, catalog.Mods)}", $"已为物品附上灾祸词缀：{ModText.Of(rolled, catalog.Mods)}");
         if (replaced is int at)
         {
             message += $", replacing {ModText.Of(mods[at], catalog.Mods)}";

@@ -28,13 +28,13 @@ public static class Awakening
     {
         if (!rules.Rarities.Contains(item.Rarity.ToString(), StringComparer.OrdinalIgnoreCase))
             return new(null, "needs a " + string.Join(", ", rules.Rarities.OfType<string>().Select(r => r.ToLowerInvariant())) + " item");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted) return new(null, "the item is corrupted");
+        if (!item.Identified) return new(null, ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted) return new(null, ForbiddenCraftingLang.T("the item is corrupted", "物品已腐化"));
         if (catalog.ByHash(item.TypeHash) is not { } type || !Target(type))
-            return new(null, "this kind of item cannot be awakened");
+            return new(null, ForbiddenCraftingLang.T("this kind of item cannot be awakened", "此类物品无法被觉醒"));
         bool jewel = JewelClasses.Contains(type.Class);
         if (!rules.Items.Contains(jewel ? "jewels" : "gear", StringComparer.OrdinalIgnoreCase))
-            return new(null, (jewel ? "jewels" : "gear") + " cannot be awakened (settings)");
+            return new(null, (jewel ? ForbiddenCraftingLang.T("jewels", "珠宝") : ForbiddenCraftingLang.T("gear", "装备")) + ForbiddenCraftingLang.T(" cannot be awakened (settings)", " 无法被觉醒（设置已禁用）"));
 
         var pool = Pool(catalog, uniques, drops);
         var extras = ExtraImplicits(item, type, catalog, uniques, pool);
@@ -44,7 +44,7 @@ public static class Awakening
         if (extras.Count >= rules.Max)
         {
             if (!rules.ReplaceAtLimit)
-                return new(null, $"the item already has {extras.Count} extra implicit{(extras.Count == 1 ? "" : "s")} (at most {rules.Max})");
+                return new(null, ForbiddenCraftingLang.T($"the item already has {extras.Count} extra implicit{(extras.Count == 1 ? "" : "s")} (at most {rules.Max})", $"物品已有 {extras.Count} 条额外固定词缀（最多 {rules.Max} 条）"));
             at = extras[rng.Next(extras.Count)];
             replaced = mods[at];
             mods.RemoveAt(at);
@@ -58,7 +58,7 @@ public static class Awakening
         var have = item.Mods.Select(m => m.Hash).ToHashSet();
         var families = new HashSet<int>(mods.SelectMany(m => catalog.Mods.ByHash(m.Hash)?.Families ?? []));
         var open = pool.Where(s => !have.Contains(s.Mod.Hash) && !s.Mod.Families.Any(families.Contains) && Fits(s, type, rules.Mode, catalog)).ToList();
-        if (open.Count == 0) return new(null, "no unique modifier fits this item");
+        if (open.Count == 0) return new(null, ForbiddenCraftingLang.T("no unique modifier fits this item", "没有适合此物品的传奇词缀"));
         var source = Pick(open, rng, rules.RarityWeights);
         var rolled = source.Mod.Roll(ModSection.Implicit, rng, stat => source.Ranges.TryGetValue(stat, out var range) ? range : null);
         mods.Insert(at, rolled);

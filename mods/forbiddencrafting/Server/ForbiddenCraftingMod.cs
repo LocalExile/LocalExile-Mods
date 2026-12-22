@@ -27,12 +27,13 @@ public sealed class ForbiddenCraftingMod : IMod
         int UniqueSiphoningMaxMods, string UniqueSiphoningAtLimit, string[] UniqueSiphoningExcluded, string[] UniqueSiphoningItems,
         bool EnableSiphon = true, bool SiphonDrops = true, double SiphonDropWeight = 25, int SiphonMinAreaLevel = 45, int SiphonMaxAreaLevel = 0,
         string[]? SiphonSources = null, string[]? SiphonMonsterRarity = null, bool SiphonCrossSlot = true, bool SiphonExactValues = true,
-        bool AllowGiveCommand = false, bool EmpowermentReselect = false);
+        bool AllowGiveCommand = false, bool EmpowermentReselect = false, string Language = "en");
 
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
         var choices = mod.Settings<Choices>();
+        ForbiddenCraftingLang.Zh = (choices.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         if (choices.EnableEmpowerment && choices.EmpowermentReroll && choices.EmpowermentReselect)
             mod.Log($"Empowerment: reroll modifier and percent at limit {choices.EmpowermentMaxPerItem}");
         foreach (var c in Currencies.All)
@@ -57,7 +58,7 @@ public sealed class ForbiddenCraftingMod : IMod
         {
             if (Currencies.Of(ctx.Currency.TypeHash) is not { } c) return;
             string? refusal = null;
-            if (!Enabled(c, choices)) refusal = $"{c.Name} is turned off";
+            if (!Enabled(c, choices)) refusal = ForbiddenCraftingLang.T($"{c.Name} is turned off", $"{c.Name}已关闭");
             else if (c == Currencies.Empowerment)
             {
                 var outcome = Empowerment.Apply(ctx.Target, Game.ItemsFor(ctx.Player).Mods, Game.UniquesFor(ctx.Player).RollsOf(ctx.Target),
@@ -116,9 +117,9 @@ public sealed class ForbiddenCraftingMod : IMod
                 }
                 refusal = $"{c.Name}: {outcome.Message}";
             }
-            else refusal = $"{c.Name} could not be used on this item";
+            else refusal = ForbiddenCraftingLang.T($"{c.Name} could not be used on this item", $"{c.Name}无法用于此物品");
             ctx.Refusal = refusal;
-            if (!ctx.Preview) await ctx.ModPlayer.Tell(refusal + ". Nothing was spent.");
+            if (!ctx.Preview) await ctx.ModPlayer.Tell(refusal + ForbiddenCraftingLang.T(". Nothing was spent.", "。未消耗任何物品。"));
         });
 
         // The Orbs of Siphoning, Implicit and Unique Siphoning take their use packets themselves (it waits for a choice); see SiphonSessions.
@@ -135,7 +136,7 @@ public sealed class ForbiddenCraftingMod : IMod
             if (player.Closed) bridge.Remove(player);
         });
 
-        GameEvents.Command(id, "fc", "/fc pick <number> | /fc cancel (Forbidden Crafting: siphoning choices)" + (choices.AllowGiveCommand
+        GameEvents.Command(id, "fc", ForbiddenCraftingLang.T("/fc pick <number> | /fc cancel (Forbidden Crafting: siphoning choices)", "/fc pick <编号> | /fc cancel（禁忌制作：汲取选择）") + (choices.AllowGiveCommand
             ? " | /fc give <empowerment|awakening|siphoning|necropolis|rune|labyrinth|scourge|unique|siphon|all> [count] (test currency)" : ""),
             async (player, args) =>
             {
@@ -152,20 +153,20 @@ public sealed class ForbiddenCraftingMod : IMod
                 }
                 if (args.Length == 0 || !args[0].Equals("give", StringComparison.OrdinalIgnoreCase))
                 {
-                    await modPlayer.Tell("Forbidden Crafting: /fc pick <number>, /fc cancel" + (choices.AllowGiveCommand
+                    await modPlayer.Tell(ForbiddenCraftingLang.T("Forbidden Crafting: /fc pick <number>, /fc cancel", "禁忌制作：/fc pick <编号>，/fc cancel") + (choices.AllowGiveCommand
                         ? ", /fc give <empowerment|awakening|siphoning|necropolis|rune|labyrinth|scourge|unique|siphon|all> [count]" : ""));
                     return;
                 }
                 // Test currency is a dev tool: off unless the player turns it on (gm-commands is the usual way).
                 if (!choices.AllowGiveCommand)
                 {
-                    await modPlayer.Tell("Forbidden Crafting: /fc give is off. Turn on \"Test command /fc give\" in the mod's settings.");
+                    await modPlayer.Tell(ForbiddenCraftingLang.T("Forbidden Crafting: /fc give is off. Turn on \"Test command /fc give\" in the mod's settings.", "禁忌制作：/fc give 已关闭。请在模组设置中开启「Test command /fc give」。"));
                     return;
                 }
                 if (!System.Net.IPEndPoint.TryParse(player.Connection.Remote, out var peer)
                     || !System.Net.IPAddress.IsLoopback(peer.Address))
                 {
-                    await modPlayer.Tell("Forbidden Crafting: test currency is available only on the server computer.");
+                    await modPlayer.Tell(ForbiddenCraftingLang.T("Forbidden Crafting: test currency is available only on the server computer.", "禁忌制作：测试通货只能在服务器本机使用。"));
                     return;
                 }
                 string what = args.Length > 1 ? args[1].ToLowerInvariant() : "all";
@@ -174,7 +175,7 @@ public sealed class ForbiddenCraftingMod : IMod
                 foreach (var c in which)
                 {
                     int got = await Inventory.Grant(player, c, c.HoldsMod ? 1 : count);
-                    await modPlayer.Tell($"Forbidden Crafting: {got}x {c.Name}" + (got == 0 ? " (no room in the inventory)" : ""));
+                    await modPlayer.Tell($"Forbidden Crafting: {got}x {c.Name}" + (got == 0 ? ForbiddenCraftingLang.T(" (no room in the inventory)", "（背包空间不足）") : ""));
                 }
             });
     }

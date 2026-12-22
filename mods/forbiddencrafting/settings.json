@@ -1379,6 +1379,16 @@
       "default": false,
       "label": "Test command /fc give",
       "description": "Lets /fc give put this mod's currency into the inventory, for testing (gm-commands gives items too)."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of Forbidden Crafting chat replies and picker messages (English by default)."
     }
   }
 }

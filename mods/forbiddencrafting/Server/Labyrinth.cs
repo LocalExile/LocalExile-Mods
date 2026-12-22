@@ -56,17 +56,17 @@ public static class Labyrinth
     public static Awakening.Outcome Apply(Item item, ItemCatalog catalog, Rules rules, Random rng)
     {
         if (item.Rarity is not (ItemRarity.Normal or ItemRarity.Magic or ItemRarity.Rare or ItemRarity.Unique))
-            return new(null, "needs a helmet, gloves, boots or belt");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted || item.Mirrored) return new(null, "the item cannot be modified");
+            return new(null, ForbiddenCraftingLang.T("needs a helmet, gloves, boots or belt", "需要头盔、手套、鞋子或腰带"));
+        if (!item.Identified) return new(null, ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted || item.Mirrored) return new(null, ForbiddenCraftingLang.T("the item cannot be modified", "物品无法被修改"));
         if (catalog.ByHash(item.TypeHash) is not { } type || !SlotOfClass.TryGetValue(type.Class, out string? slot))
-            return new(null, "only helmets, gloves, boots and belts can be enchanted from the Labyrinth");
+            return new(null, ForbiddenCraftingLang.T("only helmets, gloves, boots and belts can be enchanted from the Labyrinth", "只有头盔、手套、鞋子和腰带可以获得迷宫附魔"));
 
         var excluded = rules.Excluded.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var old = item.Mods.FirstOrDefault(m => IsLabyrinth(m, catalog.Mods));
         var open = Pool(catalog.Mods).Where(s => s.Slot == slot && !excluded.Contains(s.Mod.Id)
             && s.Mod.Level <= item.ItemLevel && item.ItemLevel <= s.Mod.MaxLevel).ToList();
-        if (open.Count == 0) return new(null, "no Labyrinth enchantment fits this item");
+        if (open.Count == 0) return new(null, ForbiddenCraftingLang.T("no Labyrinth enchantment fits this item", "没有适合此物品的迷宫附魔"));
 
         int roll = rng.Next(open.Sum(s => s.Weight));
         var pick = open.First(s => (roll -= s.Weight) < 0).Mod;

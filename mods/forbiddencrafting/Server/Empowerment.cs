@@ -32,8 +32,8 @@ public static class Empowerment
     {
         if (!rules.Rarities.Contains(item.Rarity.ToString(), StringComparer.OrdinalIgnoreCase))
             return new(null, "needs a " + string.Join(", ", rules.Rarities.OfType<string>().Select(r => r.ToLowerInvariant())) + " item");
-        if (!item.Identified) return new(null, "the item is unidentified");
-        if (item.Corrupted) return new(null, "the item is corrupted");
+        if (!item.Identified) return new(null, ForbiddenCraftingLang.T("the item is unidentified", "物品尚未鉴定"));
+        if (item.Corrupted) return new(null, ForbiddenCraftingLang.T("the item is corrupted", "物品已腐化"));
 
         var marks = MarksOf(item).Where(m => item.Mods.Any(x => Same(x, m))).ToList();
         var explicits = item.Mods.Select((m, i) => (m, i)).Where(p => p.m.Section == ModSection.Explicit || rules.Scourge && p.m.Section == ModSection.Scourge).ToList();
@@ -44,10 +44,10 @@ public static class Empowerment
         bool reselecting = false;
         if (empowered >= rules.MaxPerItem)
         {
-            if (!rules.Reroll) return new(null, $"the item already has {empowered} empowered modifier{(empowered == 1 ? "" : "s")} (at most {rules.MaxPerItem})");
+            if (!rules.Reroll) return new(null, ForbiddenCraftingLang.T($"the item already has {empowered} empowered modifier{(empowered == 1 ? "" : "s")} (at most {rules.MaxPerItem})", $"物品已有 {empowered} 条强化词缀（最多 {rules.MaxPerItem} 条）"));
             // Reroll without stacking: one of this orb's modifiers gets a new percent on its values as they were.
             var ours = explicits.Where(p => marks.Any(k => Same(p.m, k))).ToList();
-            if (ours.Count == 0) return new(null, "no empowered modifier of this orb to reroll");
+            if (ours.Count == 0) return new(null, ForbiddenCraftingLang.T("no empowered modifier of this orb to reroll", "没有可重掷的该通货强化词缀"));
             var (m, i) = ours[rng.Next(ours.Count)];
             var mark = marks.First(k => Same(m, k));
             marks.Remove(mark);
@@ -55,14 +55,14 @@ public static class Empowerment
             {
                 var values = Scaled(mark.O, percent);
                 marks.Add(mark with { V = values });
-                return Done(item, i, m, values, marks, $"rerolled to +{percent}%", mods);
+                return Done(item, i, m, values, marks, ForbiddenCraftingLang.T($"rerolled to +{percent}%", $"重掷为 +{percent}%"), mods);
             }
 
             // Restore only on a candidate copy. A refusal must leave both the item and its mark intact.
             var original = m with { Values = mark.O };
             if (empowered > rules.MaxPerItem || ours.Count(p => Same(p.m, mark)) != 1
                 || marks.Any(k => Same(m, k)) || !Scalable(original, mods, own) || PastItsRange(original, mods, own))
-                return new(null, "cannot safely restore the previous empowered modifier");
+                return new(null, ForbiddenCraftingLang.T("cannot safely restore the previous empowered modifier", "无法安全恢复先前的强化词缀"));
             var restored = item.Mods.ToArray();
             restored[i] = original;
             item = item with { Mods = restored };
@@ -72,11 +72,11 @@ public static class Empowerment
         }
 
         var candidates = explicits.Where(p => !IsEmpowered(p.m) && Scalable(p.m, mods, own)).ToList();
-        if (candidates.Count == 0) return new(null, "the item has no modifier that can be empowered");
+        if (candidates.Count == 0) return new(null, ForbiddenCraftingLang.T("the item has no modifier that can be empowered", "该物品没有可被强化的词缀"));
         var (chosen, index) = candidates[rng.Next(candidates.Count)];
         var scaled = Scaled([.. chosen.Values], percent);
         marks.Add(new Mark(chosen.Hash, [.. chosen.Values], scaled));
-        return Done(item, index, chosen, scaled, marks, reselecting ? $"rerolled to +{percent}%" : $"+{percent}%", mods);
+        return Done(item, index, chosen, scaled, marks, reselecting ? ForbiddenCraftingLang.T($"rerolled to +{percent}%", $"重掷为 +{percent}%") : $"+{percent}%", mods);
     }
 
     static Outcome Done(Item item, int index, ItemMod before, int[] values, List<Mark> marks, string how, ModCatalog mods)
