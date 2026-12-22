@@ -24,9 +24,9 @@ public static class SiphonProtocol
     public const string EmptyOrbIconPath = "Art/2DItems/Currency/Mods/siphon-orb/SiphonOrbEmpty.dds";
     public const string EmptyOrbIconHeaderPath = "Art/2DItems/Currency/Mods/siphon-orb/SiphonOrbEmpty.dds.header";
     public const string EmptyOrbDisplayName = "Orb of Siphoning";
-    /// <summary>中文物品名取本模组既有译名（与静态 datpatch 的 BaseItemTypes.Name 一致）；常量英文名仍供身份/日志使用。</summary>
+    /// Localized display text.</summary>
     public const string EmptyOrbDisplayNameZh = "汲取石";
-    /// <summary>双语开关：false 显示英文（默认），true 显示中文；由所在半边按语言设置写入。</summary>
+    /// Localized display text.</summary>
     public static bool UseChinese { get; set; }
 
     private static string L(string en, string zh) => UseChinese ? zh : en;

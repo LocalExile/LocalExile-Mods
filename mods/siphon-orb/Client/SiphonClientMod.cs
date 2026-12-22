@@ -293,7 +293,6 @@ public sealed class SiphonClientMod : IClientMod
             ["StackSize"] = SiphonProtocol.EmptyOrbMaxStack,
             ["CurrencyUseType"] = 2,
             ["Action"] = SiphonProtocol.MagicOrRareTargetAction,
-            // 原生物品提示框的语言字段：随语言设置覆写，不能让静态 datpatch 的英文说明留在中文端。
             ["Directions"] = SiphonProtocol.EmptyOrbDirections,
             ["XBoxDirections"] = SiphonProtocol.EmptyOrbDirections,
             ["Description"] = SiphonProtocol.EmptyOrbDescription,
@@ -1068,7 +1067,6 @@ public sealed class SiphonClientMod : IClientMod
         return string.IsNullOrWhiteSpace(opt.DisplayName) ? string.Empty : opt.DisplayName;
     }
 
-    // 静态 .ui 标签默认是上游英文；中文客户端在窗口创建后按 id 覆写为中文（动态文字随后由 SetLabel/RefreshRows 覆盖）。
     private static void ApplyStaticLocalization(IUiWindow window)
     {
         SetControlText(window, "subtitle_label", SiphonProtocol.UseChinese ? $"从下方选择一条显式词缀，吸取到{SiphonProtocol.ChargedOrbLocalizedName}中。" : $"Select an explicit modifier below to siphon into a {SiphonProtocol.ChargedOrbLocalizedName}.");
@@ -1102,7 +1100,6 @@ public sealed class SiphonClientMod : IClientMod
             return SiphonClientLang.T("Incompatible", "不兼容");
         if (disabledReason.Contains("Fractured", StringComparison.OrdinalIgnoreCase) || disabledReason.Contains("裂解", StringComparison.Ordinal))
             return SiphonClientLang.T("Fractured", "裂解");
-        // 服务端按自身语言返回原因：英文（already has / duplicate / family / group）或中文（已有 / 同族）都要识别。
         if (disabledReason.Contains("already has", StringComparison.OrdinalIgnoreCase) ||
             disabledReason.Contains("已拥有", StringComparison.OrdinalIgnoreCase) ||
             disabledReason.Contains("已有", StringComparison.OrdinalIgnoreCase) ||
