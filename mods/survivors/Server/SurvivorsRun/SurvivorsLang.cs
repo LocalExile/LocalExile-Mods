@@ -1,6 +1,5 @@
 using GameServer.Modding;
 
-// 双语助手：英文默认，language 以 zh 开头时显示中文。
 namespace GameServer.Modules.Survivors;
 
 internal static class SurvivorsLang
