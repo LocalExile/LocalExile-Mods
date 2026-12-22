@@ -214,7 +214,7 @@ static partial class SurvivorsRunRules
         await player.Commands!.Reply(SurvivorsLang.T(
             $"--- Level {carry.Stage + 1} ---\nThe run resumes: {SurvivorsClock(carry.Run.Elapsed)}, " +
             $"{carry.Run.Kills} kills.",
-            $"--- 等级 {carry.Stage + 1} ---\n对局继续：{SurvivorsClock(carry.Run.Elapsed)}，" +
+            $"--- 阶段 {carry.Stage + 1} ---\n对局继续：{SurvivorsClock(carry.Run.Elapsed)}，" +
             $"击杀 {carry.Run.Kills}。"));
         if (!ownership.Current) return;
         StartRunner(player, token => RunSurvivors(player, carry.Run, roster, catalog, carry.Stage, token));
@@ -627,7 +627,7 @@ static partial class SurvivorsRunRules
                             [.. StateOf(player).SurvivorsItemIds], player.Character.Name);
                         carried = true;
                         string nextName = AreaTransitionCatalog.NameOf(nextArea) ?? SurvivorsLevels[stage + 1];
-                        await player.Commands!.Reply(SurvivorsLang.T($"--- Level {stage + 2} ---\nMoving to {nextName}.", $"--- 等级 {stage + 2} ---\n正在前往 {nextName}。"));
+                        await player.Commands!.Reply(SurvivorsLang.T($"--- Level {stage + 2} ---\nMoving to {nextName}.", $"--- 阶段 {stage + 2} ---\n正在前往 {nextName}。"));
                         await ChangeArea(player, transfer, "survivors level");
                         break;
                     }

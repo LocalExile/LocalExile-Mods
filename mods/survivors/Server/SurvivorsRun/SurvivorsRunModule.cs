@@ -8,7 +8,6 @@ public sealed class SurvivorsRunModule : IModule
     public void Load(IModuleContext module)
     {
         SurvivorsLang.Load(module);
-        SurvivorsLang.Load(module);
         SurvivorsRunRules.Lifetime = module.Lifetime;
         GameEvents.Command(module.Manifest.Id, "survivors", "/survivors [start | stop | pick <1-6> | status] (Survivors league)", SurvivorsRunRules.SurvivorsCommand);
         GameEvents.PlayerEntered.Add(module.Manifest.Id, player => SurvivorsRunRules.EnterArea(player));

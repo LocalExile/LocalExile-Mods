@@ -16,7 +16,6 @@ public sealed class SurvivorsSkillsModule : IModule
     public void Load(IModuleContext module)
     {
         SurvivorsLang.Load(module);
-        SurvivorsLang.Load(module);
         LoadData();
         SurvivorsSkills.SkillsStopping = module.Lifetime.Stopping;
         GameEvents.GrantedSkills.Add(module.Manifest.Id, SurvivorsSkills.GrantedSkills);

@@ -127,8 +127,8 @@ static partial class SurvivorsRewards
             $"--- 传奇 ---\n{uniques.Count} 条定义：{creatable} 条可创建，{unsupported} " +
             $"条基底类型不受支持，{equipment} 条可放入装备栏，{withStats} 条带可识别属性，" +
                 $"{missingRows} 条缺少 Mods.dat 行。"));
-        if (missing.Count > 0) await player.Commands!.Reply($"Missing Mods.dat rows: {string.Join(", ", missing)}");
-        if (empty.Count > 0) await player.Commands!.Reply(SurvivorsLang.T($"No properties found: {string.Join(", ", empty)}", $"未找到属性：{string.Join("、", empty)}"));
+        if (missing.Count > 0) await player.Commands!.Reply(SurvivorsLang.T($"Missing Mods.dat rows: {string.Join(", ", missing)}", $"缺少 Mods.dat 行：{string.Join("、", missing)}"));
+        if (empty.Count > 0) await player.Commands!.Reply(SurvivorsLang.T($"No stat found: {string.Join(", ", empty)}", $"未找到属性：{string.Join("、", empty)}"));
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors uniques: {uniques.Count} definitions, {creatable} create, " +
             $"{equipment} equipment, {withStats} with stats, {missingRows} missing rows, {unsupported} unsupported");
     }
@@ -381,7 +381,7 @@ static partial class SurvivorsRewards
         await player.Commands!.Reply(chosen.Kind switch
         {
             SurvivorsChoiceKind.Blessing => SurvivorsLang.T($"Took {name}, level {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}.", $"已选择 {name}，等级 {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}。"),
-            SurvivorsChoiceKind.Support => $"Linked {name} to {target}.",
+            SurvivorsChoiceKind.Support => SurvivorsLang.T($"Linked {name} to {target}.", $"已将 {name} 连接到 {target}。"),
             SurvivorsChoiceKind.Item => equipped ? $"Equipped {name}." : SurvivorsLang.T($"Took {name}, but no equipment slot or inventory room was free.", $"已选择 {name}，但没有空闲的装备栏位或背包空间。"),
             SurvivorsChoiceKind.Heal => SurvivorsLang.T("The Healthstone restores all your life.", "生命石会恢复你的全部生命。"),
             _ => SurvivorsLang.T($"Learned {name}, rank {run.RankOf(chosen.Index)}.", $"已学会 {name}，等阶 {run.RankOf(chosen.Index)}。"),
