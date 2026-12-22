@@ -52,10 +52,10 @@ internal static class StashQolClientLang
             bool any = false, sawCjk = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
-                any = true;
                 string? id = row.GetString("Id");
                 if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                any = true;
                 string? name = row.GetString("Name");
                 if (name is null) continue;
                 foreach (char ch in name)
