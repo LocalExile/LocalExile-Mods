@@ -22,9 +22,17 @@ public sealed class DepositMod : IMod
     public void Load(IModContext context)
     {
         mod = context;
-        zh = (string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase));
+        var loaded = mod.Settings<Choices>();
+        zh = IsSimplifiedChinese(loaded.Language);
         GameEvents.Command(mod.Manifest.Id, "deposit", T(Usage, UsageZh), Run);
     }
+
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     Choices Current()
     {
@@ -35,6 +43,7 @@ public sealed class DepositMod : IMod
     async Task Run(Player player, string[] args)
     {
         var c = Current();
+        zh = IsSimplifiedChinese(c.Language);
         if (args.Length > 0 && args[0].Equals("keep", StringComparison.OrdinalIgnoreCase))
         {
             if (args.Length > 2 && args[1].ToLowerInvariant() is "add" or "remove")
