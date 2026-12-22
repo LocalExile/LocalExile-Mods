@@ -556,7 +556,7 @@ public static class NecropolisCraftingEngine
         var summary = ComputeSummary(graves, catalog, overrideArchetype, adjacencyEffectMultiplier);
         var weightedBases = BuildWeightedBasePool(summary, catalog, itemCatalog);
         if (weightedBases.Count == 0)
-            throw new InvalidOperationException(NecropolisLang.T($"No eligible base items found for archetype '{summary.TargetCraftItemTypeName}' at iLvl {summary.FinalItemLevel}.", $"在物品等级 {summary.FinalItemLevel} 下，没有找到适合类型「{summary.TargetCraftItemTypeName}」的可用基底。"));
+            throw new InvalidOperationException(NecropolisLang.T($"No eligible base items found for archetype '{summary.TargetCraftItemTypeName}' at iLvl {summary.FinalItemLevel}.", $"在物品等级 {summary.FinalItemLevel} 下，没有找到适合类型「{NecropolisLang.ArchetypeName(summary.TargetCraftItemTypeName)}」的可用基底。"));
 
         int totalToMake = 1 + (int)(summary.AdditionalCopyChancePct / 100.0);
         if (rng.NextDouble() * 100.0 < (summary.AdditionalCopyChancePct % 100.0))

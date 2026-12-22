@@ -2509,7 +2509,10 @@ public sealed class NecropolisClientMod : IClientMod
             if (p.AdditionalCopyChancePct > 0)
                 _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.AdditionalCopyChancePct:0.#}% Additional Copy", $"{p.AdditionalCopyChancePct:0.#}% 额外复制"), null, string.Empty, null, OverlayColors.Accent, OverlayColors.Accent));
             if (p.UniqueCraftChancePct > 0)
-                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.UniqueCraftChancePct:0.#}% Unique Chance{(p.UniqueFamily is not null ? $" ({p.UniqueFamily})" : "")}", $"{p.UniqueCraftChancePct:0.#}% 传奇几率{(p.UniqueFamily is not null ? $"（{p.UniqueFamily}）" : "")}"), null, string.Empty, null, PoeGoldText, PoeGoldText));
+            {
+                string? uniqueFamilyZh = p.UniqueFamily is null ? null : NecropolisClientLang.UniqueFamilyName(p.UniqueFamily);
+                _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T($"{p.UniqueCraftChancePct:0.#}% Unique Chance{(p.UniqueFamily is not null ? $" ({p.UniqueFamily})" : "")}", $"{p.UniqueCraftChancePct:0.#}% 传奇几率{(uniqueFamilyZh is not null ? $"（{uniqueFamilyZh}）" : "")}"), null, string.Empty, null, PoeGoldText, PoeGoldText));
+            }
             if (p.AddShaperOrElderInfluence)
                 _cachedActiveMods.Add(new ActiveModLine(NecropolisClientLang.T("Adds Shaper or Elder Influence", "添加塑界者或裂界者势力"), null, string.Empty, null, OverlayColors.Warn, OverlayColors.Warn));
             if (p.AddConquerorInfluence)

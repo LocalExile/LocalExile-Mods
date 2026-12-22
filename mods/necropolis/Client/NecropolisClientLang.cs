@@ -105,6 +105,18 @@ internal static class NecropolisClientLang
         return T(raw, zh);
     }
 
+    /// <summary>传奇制作家族键的简体显示名（未收录的原样返回）。</summary>
+    internal static string UniqueFamilyName(string raw)
+    {
+        if (!IsZh() || string.IsNullOrWhiteSpace(raw)) return raw;
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "perandus" => "佩兰杜斯", "phrecia" => "弗蕾西亚", "veruso" => "维鲁索",
+            "nevalius" => "内瓦利乌斯", "grattus" => "格拉图斯",
+            _ => raw,
+        };
+    }
+
     // 基底中文名按 Metadata/Items/... 从当前客户端 BaseItemTypes 表查（中文模式只建一次索引）。
     static Dictionary<string, string>? _baseNames;
 
@@ -158,4 +170,3 @@ internal static class NecropolisClientLang
         return fallback;
     }
 }
-

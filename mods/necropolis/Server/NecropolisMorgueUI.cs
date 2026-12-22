@@ -338,8 +338,8 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             var (summary, topBases) = _service.ComputePreview(player);
             if (summary is not null)
             {
-                string topBase = topBases.Count > 0 ? $"{topBases[0].BaseType.Name} ({topBases[0].ProbabilityPct:0.#}%)" : "none";
-                await mp.Tell(NecropolisLang.T($"  Preview: iLvl {summary.FinalItemLevel}, {summary.TargetCraftItemTypeName}, Top Base: {topBase}", $"  预览：物品等级 {summary.FinalItemLevel}，{summary.TargetCraftItemTypeName}，最佳基底：{topBase}"));
+                string topBase = topBases.Count > 0 ? $"{NecropolisLang.BaseName(topBases[0].BaseType.Name)} ({topBases[0].ProbabilityPct:0.#}%)" : NecropolisLang.T("none", "无");
+                await mp.Tell(NecropolisLang.T($"  Preview: iLvl {summary.FinalItemLevel}, {summary.TargetCraftItemTypeName}, Top Base: {topBase}", $"  预览：物品等级 {summary.FinalItemLevel}，{NecropolisLang.ArchetypeName(summary.TargetCraftItemTypeName)}，最佳基底：{topBase}"));
             }
         }
         await mp.Tell(NecropolisLang.T("  Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in your Hideout.", "  打开停尸房与灵柩柜：/necro_morgue，或点击藏身处里的魔影墓场灵柩柜。"));
@@ -396,17 +396,17 @@ public sealed partial class NecropolisMorgueUI : IDisposable
     {
         var mp = Program.PlayerOf(player);
         string topText = topBases.Count > 0
-            ? string.Join(", ", topBases.Select(b => $"{b.BaseType.Name} ({b.ProbabilityPct:0.#}%)"))
-            : "none";
+            ? string.Join(", ", topBases.Select(b => $"{NecropolisLang.BaseName(b.BaseType.Name)} ({b.ProbabilityPct:0.#}%)"))
+            : NecropolisLang.T("none", "无");
 
-        await mp.Tell(NecropolisLang.T($"--- Craft Preview ({s.CorpseCount} coffins, Avg Lv.{s.AverageCorpseLevel} -> iLvl {s.FinalItemLevel}, Type: {s.TargetCraftItemTypeName}) ---", $"--- 制作预览（{s.CorpseCount} 个灵柩，平均等级 {s.AverageCorpseLevel} -> 物品等级 {s.FinalItemLevel}，类型：{s.TargetCraftItemTypeName}）---"));
-        await mp.Tell($"  Top-5 Bases: {topText}");
+        await mp.Tell(NecropolisLang.T($"--- Craft Preview ({s.CorpseCount} coffins, Avg Lv.{s.AverageCorpseLevel} -> iLvl {s.FinalItemLevel}, Type: {s.TargetCraftItemTypeName}) ---", $"--- 制作预览（{s.CorpseCount} 个灵柩，平均等级 {s.AverageCorpseLevel} -> 物品等级 {s.FinalItemLevel}，类型：{NecropolisLang.ArchetypeName(s.TargetCraftItemTypeName)}）---"));
+        await mp.Tell(NecropolisLang.T($"  Top-5 Bases: {topText}", $"  前 5 种可能基底：{topText}"));
 
         var tagEffects = s.TagWeightBonusPct
             .Where(kv => Math.Abs(kv.Value) > 0.01)
             .OrderByDescending(kv => Math.Abs(kv.Value))
             .Take(8)
-            .Select(kv => $"{kv.Key}: {(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
+            .Select(kv => $"{(NecropolisLang.Zh ? NecropolisLang.TagZh(kv.Key) : kv.Key)}: {(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
         string tagsStr = string.Join(", ", tagEffects);
         if (!string.IsNullOrEmpty(tagsStr))
             await mp.Tell(NecropolisLang.T($"  Tag Weights: {tagsStr}", $"  标签权重：{tagsStr}"));

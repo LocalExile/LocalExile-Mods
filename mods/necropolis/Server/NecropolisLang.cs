@@ -6,6 +6,41 @@ internal static class NecropolisLang
     internal static bool Zh;
     internal static string T(string en, string zh) => Zh ? zh : en;
 
+    /// <summary>制作目标/物品类别显示名（英文默认保持服务端原值；中文模式转简体类别名）。</summary>
+    internal static string ArchetypeName(string raw)
+    {
+        if (!Zh || string.IsNullOrWhiteSpace(raw)) return raw;
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "auto" => "自动",
+            "helmet" => "头盔", "body armour" => "胸甲", "gloves" => "手套", "boots" => "鞋子",
+            "shield" => "盾牌", "belt" => "腰带", "amulet" => "护符", "ring" => "戒指",
+            "dagger" => "匕首", "rune dagger" => "符文匕首", "bow" => "弓", "quiver" => "箭袋",
+            "one-handed mace" => "单手锤", "sceptre" => "权杖", "two-handed mace" => "双手锤",
+            "one-handed axe" => "单手斧", "two-handed axe" => "双手斧", "one-handed sword" => "单手剑",
+            "two-handed sword" => "双手剑", "staff" => "长杖", "warstaff" => "战杖",
+            "claw" => "爪", "wand" => "法杖", "talisman" => "护符",
+            "perandus" => "佩兰杜斯", "phrecia" => "弗蕾西亚", "veruso" => "维鲁索",
+            "nevalius" => "内瓦利乌斯", "grattus" => "格拉图斯",
+            _ => raw,
+        };
+    }
+
+    /// <summary>中文模式下把物品基底英文名翻译为客户端官方简体名；查不到时回退原名。</summary>
+    internal static string BaseName(string raw) => Zh ? NecropolisZhBaseNames.Lookup(raw) : raw;
+
+    /// <summary>传奇词缀家族显示名。</summary>
+    internal static string UniqueFamilyName(string raw)
+    {
+        if (!Zh || string.IsNullOrWhiteSpace(raw)) return raw;
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "perandus" => "佩兰杜斯", "phrecia" => "弗蕾西亚", "veruso" => "维鲁索",
+            "nevalius" => "内瓦利乌斯", "grattus" => "格拉图斯",
+            _ => raw,
+        };
+    }
+
     /// <summary>标签英文键/缩写的简体中文名（词缀短语绑定用；未收录原样返回）。</summary>
     internal static string TagZh(string raw)
     {
