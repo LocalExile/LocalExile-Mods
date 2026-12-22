@@ -47,7 +47,7 @@ public sealed class PetLootMod : IMod
     {
         mod = context;
         var loaded = mod.Settings<Choices>();
-        zh = (loaded.Language ?? "en").StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        zh = (string.Equals(loaded.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(loaded.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
         // A hand-edited settings file gets the same 0.25-10 range /petloot speed and Waypoint enforce.
         choices = loaded with { Rules = Normalize(loaded.Rules), MovementSpeed = Speed(loaded.MovementSpeed),
             Profiles = loaded.Profiles.ToDictionary(p => p.Key,
