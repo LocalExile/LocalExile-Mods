@@ -27,13 +27,12 @@ public sealed class TopTierOnlyMod : IMod
         bool ExcludeMaps = true
     );
 
-    sealed record SettingsModel(ModBaseGroup ModBase, MaxRollsGroup MaxRolls, ExcludeGroup Exclude, string Language = "en");
+    sealed record SettingsModel(ModBaseGroup ModBase, MaxRollsGroup MaxRolls, ExcludeGroup Exclude, string? Language = "en");
 
     readonly ConditionalWeakTable<Player, InventoryItem> _bench = new();
     readonly object _settingsLock = new();
-    volatile SettingsModel _settings = null!;
+    volatile SettingsModel _settings = new(new(), new(), new());
     volatile bool _zh;
-    string T(string en, string zh) => _zh ? zh : en;
 
     public void Load(IModContext mod)
     {
@@ -57,16 +56,16 @@ public sealed class TopTierOnlyMod : IMod
         });
         GameEvents.MessagesHandled.Add(id, AfterMessages);
 
-        GameEvents.Command(id, "tto", _zh ? "/tto - 显示[仅顶级]设置" : "/tto - Show Top Tier Only settings",
+        GameEvents.Command(id, "tto", _zh ? "/tto - 显示「仅顶级」设置" : "/tto - Show Top Tier Only settings",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string name, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, name, _zh ? $"/{name} - 切换{labelZh}" : $"/{name} - Toggle {labelEn}", (conn, args) =>
+            GameEvents.Command(id, name, _zh ? $"/{name} - 切换 {labelZh}" : $"/{name} - Toggle {labelEn}", (conn, args) =>
             {
-                if (args.Length != 0) return conn.Commands!.Reply(T($"Usage: /{name}", $"用法：/{name}"));
+                if (args.Length != 0) return conn.Commands!.Reply(_zh ? $"用法：/{name}" : $"Usage: /{name}");
                 if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
-                    return conn.Commands!.Reply(T("Only a local connection can change server settings.", "只有本机连接才能更改服务器设置。"));
+                    return conn.Commands!.Reply(_zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
                 bool next;
                 lock (_settingsLock)
                 {
@@ -76,9 +75,10 @@ public sealed class TopTierOnlyMod : IMod
                     mod.SaveSettings(updated);
                     _settings = updated;
                 }
-                return conn.Commands!.Reply(_zh
-                    ? $"[仅顶级] {labelZh} {State(next)}。"
-                    : $"[Top Tier Only] {labelEn} {State(next)}.");
+                bool zh = _zh;
+                return conn.Commands!.Reply(zh
+                    ? $"[仅顶级] {labelZh}：{State(zh, next)}。"
+                    : $"[Top Tier Only] {labelEn} {State(zh, next)}.");
             });
         }
 
@@ -104,41 +104,39 @@ public sealed class TopTierOnlyMod : IMod
             (s, value) => s with { Exclude = s.Exclude with { ExcludeMaps = value } });
     }
 
-    static bool IsSimplifiedChinese(string? language)
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
+
+    static string State(bool zh, bool value) => zh ? (value ? "开" : "关") : (value ? "ON" : "OFF");
+
+    string RenderStatus(SettingsModel s)
     {
-        string lang = (language ?? string.Empty).Trim();
-        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
-    }
-
-    string State(bool value) => _zh ? (value ? "开" : "关") : (value ? "ON" : "OFF");
-
-    string RenderStatus(SettingsModel s) => _zh ? string.Join('\n',
+        bool zh = _zh;
+        return zh ? string.Join('\n',
         "仅顶级",
-        $"启用状态 {State(s.ModBase.Enabled)} (/tto_toggle)",
-        $"通货品阶 {State(s.ModBase.CraftItems)} (/tto_items)",
-        $"掉落品阶 {State(s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
-        $"通货词缀数值 {State(s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
-        $"掉落词缀数值 {State(s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
-        $"工艺台 {State(s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
-        $"传奇 {State(s.MaxRolls.MaxUniqueRolls)} (/tto_uniques)",
-        $"固定词缀 {State(s.MaxRolls.MaxImplicitRolls)} (/tto_implicits)",
-        $"基底防御百分位 {State(s.MaxRolls.MaxBasePercentile)} (/tto_base)",
-        $"排除地图 {State(s.Exclude.ExcludeMaps)} (/tto_maps)")
+        $"启用状态：{State(zh, s.ModBase.Enabled)} (/tto_toggle)",
+        $"通货品阶：{State(zh, s.ModBase.CraftItems)} (/tto_items)",
+        $"掉落品阶：{State(zh, s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
+        $"通货词缀数值：{State(zh, s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
+        $"掉落词缀数值：{State(zh, s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
+        $"工艺台：{State(zh, s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
+        $"传奇：{State(zh, s.MaxRolls.MaxUniqueRolls)} (/tto_uniques)",
+        $"固定词缀：{State(zh, s.MaxRolls.MaxImplicitRolls)} (/tto_implicits)",
+        $"基底防御百分位：{State(zh, s.MaxRolls.MaxBasePercentile)} (/tto_base)",
+        $"排除地图：{State(zh, s.Exclude.ExcludeMaps)} (/tto_maps)")
         : string.Join('\n',
         "Top Tier Only",
-        $"Status {State(s.ModBase.Enabled)} (/tto_toggle)",
-        $"Currency tiers {State(s.ModBase.CraftItems)} (/tto_items)",
-        $"Ground tiers {State(s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
-        $"Currency rolls {State(s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
-        $"Ground rolls {State(s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
-        $"Crafting bench {State(s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
-        $"Uniques {State(s.MaxRolls.MaxUniqueRolls)} (/tto_uniques)",
-        $"Implicits {State(s.MaxRolls.MaxImplicitRolls)} (/tto_implicits)",
-        $"Base percentile {State(s.MaxRolls.MaxBasePercentile)} (/tto_base)",
-        $"Exclude maps {State(s.Exclude.ExcludeMaps)} (/tto_maps)");
+        $"Status {State(zh, s.ModBase.Enabled)} (/tto_toggle)",
+        $"Currency tiers {State(zh, s.ModBase.CraftItems)} (/tto_items)",
+        $"Ground tiers {State(zh, s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
+        $"Currency rolls {State(zh, s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
+        $"Ground rolls {State(zh, s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
+        $"Crafting bench {State(zh, s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
+        $"Uniques {State(zh, s.MaxRolls.MaxUniqueRolls)} (/tto_uniques)",
+        $"Implicits {State(zh, s.MaxRolls.MaxImplicitRolls)} (/tto_implicits)",
+        $"Base percentile {State(zh, s.MaxRolls.MaxBasePercentile)} (/tto_base)",
+        $"Exclude maps {State(zh, s.Exclude.ExcludeMaps)} (/tto_maps)");
+    }
 
     // CraftId is also reported for refused crafts. Compare against the last observed bench
     // contents and only change newly rolled crafted mods on the same item.
