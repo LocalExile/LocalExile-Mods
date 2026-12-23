@@ -23,7 +23,7 @@ static partial class GmCommandsRules
             string text = string.Join("; ", Charges.Types.Select(t =>
             {
                 var l = session.Limits(t);
-                return GmLang.T($"{Charges.Name(t)}{(session.Converted(t) ? $" (as {Charges.SpecialName(t)})" : "")} {session.Effective(t)}/{l.Maximum} (minimum {l.Minimum}, ", $"{Charges.Name(t)}{(session.Converted(t) ? $"（视为 {Charges.SpecialName(t)}）" : "")} {session.Effective(t)}/{l.Maximum} （下限 {l.Minimum}，") +
+                return GmLang.T($"{Charges.Name(t)}{(session.Converted(t) ? $" (as {Charges.SpecialName(t)})" : "")} {session.Effective(t)}/{l.Maximum} (minimum {l.Minimum}, ", $"{Charges.Name(t)}{(session.Converted(t) ? $"（视为 {Charges.SpecialName(t)}）" : "")} {session.Effective(t)}/{l.Maximum}（下限 {l.Minimum}，") +
                     GmLang.T($"{l.DurationMs / 1000.0:0.###} s, {session.State.Remaining(t, now):0.0} s left)", $"{l.DurationMs / 1000.0:0.###} 秒，剩余 {session.State.Remaining(t, now):0.0} 秒）");
             }));
             await player.Commands!.Reply(GmLang.T($"Charges: {text}.", $"充能：{text}。"));

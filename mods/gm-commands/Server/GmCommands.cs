@@ -130,7 +130,7 @@ static class GmCommands
     internal static (int X, int Y, float Degrees) PlaceArgs(string[] args, string usage) =>
         args.Length == 3 && int.TryParse(args[0], out int x) && int.TryParse(args[1], out int y) && float.TryParse(args[2],
             System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float degrees) && float.IsFinite(degrees)
-            ? (x, y, degrees % 360) : throw new ArgumentException($"{usage} <x> <y> <degrees>");
+            ? (x, y, degrees % 360) : throw new ArgumentException(GmLang.T($"{usage} <x> <y> <degrees>", $"{usage} <x> <y> <角度>"));
 
     /// <summary>Why /npc can't spawn an NPC (NpcCatalog.Npc.Supported is false): only the components the server can't
     /// write, never an empty list.</summary>
@@ -229,7 +229,7 @@ static class GmCommands
         {
             if (args.Length == 0) throw new ArgumentException(GmLang.T("percent or off", "百分比或 off"));
             int? percent = args[0].Equals("off", StringComparison.OrdinalIgnoreCase) ? null : int.Parse(args[0]);
-            if (percent is < 10 or > 1000) throw new ArgumentException("10 to 1000");
+            if (percent is < 10 or > 1000) throw new ArgumentException(GmLang.T("10 to 1000", "10 到 1000"));
             SetBuffStat(player, SpeedBuff, Stat.MovementVelocityPlusPct, percent - 100);
             await player.Commands!.Reply(percent is int p ? GmLang.T($"Movement speed {p - 100:+0;-0}% in this area.", $"本区域移动速度 {p - 100:+0;-0}%。") : GmLang.T("Movement speed: the character's own.", "移动速度：角色自身数值。"));
         })
@@ -278,7 +278,7 @@ static class GmCommands
             if (query.LastIndexOf('@') is int at and > 0)
             {
                 level = byte.Parse(query[(at + 1)..]);
-                if (level is < 1 or > 100) throw new ArgumentException("level 1 to 100");
+                if (level is < 1 or > 100) throw new ArgumentException(GmLang.T("level 1 to 100", "等级 1 到 100"));
                 query = query[..at];
             }
             else if (r < 0 && args.Length > 1 && int.TryParse(args[^1], out int bare) && bare is >= 1 and <= 100)
@@ -327,7 +327,7 @@ static class GmCommands
         }, "monster")
         .Add("item", "/item <BaseItemTypes row, Id, name or unique> [count] [magic|rare] [max] (into the inventory, e.g. /item Small Life Flask 2, /item Iron Ring rare, /item Mageblood max; max: as well rolled as it can be, as /item_max)", async args =>
         {
-            if (args.Length == 0) throw new ArgumentException(GmLang.T("which item?", "请指定物品？"));
+            if (args.Length == 0) throw new ArgumentException(GmLang.T("which item?", "请指定物品。"));
             ItemRarity rolled = ItemRarity.Normal;
             bool max = args.Length > 1 && args[^1].Equals("max", StringComparison.OrdinalIgnoreCase);
             if (max) args = args[..^1];
@@ -406,7 +406,7 @@ static class GmCommands
         }, "item")
         .Add("item_give", "/item_give <item as JSON> (dev: an item the launcher's item crafter composed, with its mods, into the inventory; a JSON array gives each item in it; Agents/docs/dev/item-crafter.md)", async args =>
         {
-            if (args.Length == 0) throw new ArgumentException(GmLang.T("which item?", "请指定物品？"));
+            if (args.Length == 0) throw new ArgumentException(GmLang.T("which item?", "请指定物品。"));
             if (ItemsFor(player).Error is { } error) { await player.Commands!.Reply(error); return; }
             var items = ItemsOf(player);
             var added = new List<InventoryItem>();
@@ -494,7 +494,7 @@ static class GmCommands
         .Add("item_tab", $"/item_tab <stash tab name> <count> (dev: slotted tabs add up to count, at most {ItemTabMax}; Gem, Flask and Unique add one of each available missing variant, e.g. /item_tab Unique 1)", async args =>
         {
             if (args.Length < 2 || !int.TryParse(args[^1], out int requested) || requested < 1)
-                throw new ArgumentException("/item_tab <stash tab name> <count>, e.g. /item_tab Currency 1000");
+                throw new ArgumentException(GmLang.T("/item_tab <stash tab name> <count>, e.g. /item_tab Currency 1000", "/item_tab <仓库页名称> <数量>，例如 /item_tab Currency 1000"));
             if (Items.Error is { } error) { await player.Commands!.Reply(error); return; }
             int amount = Math.Min(requested, ItemTabMax);
             string name = string.Join(' ', args[..^1]);
@@ -539,7 +539,9 @@ static class GmCommands
                     await SendTabChange(player, stash, tab, [], cells.Added,
                         $"0x00bf stash tab {tab}: /item_tab {stash.NameOf(tab)}, {cells.Added.Count} gem(s)");
                 await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\" (GemStash): {cells.Added.Count} gem(s) added, one of each variant", $"页签 \"{stash.NameOf(tab)}\"（GemStash）：已添加 {cells.Added.Count} 颗宝石，每种变体各一颗") +
-                    (cells.Full > 0 ? $"; {cells.Full} already there" : "") + (cells.Skipped > 0 ? $"; {cells.Skipped} found no room" : ""));
+                    (GmLang.Zh
+                        ? (cells.Full > 0 ? $"，已有 {cells.Full} 个" : "") + (cells.Skipped > 0 ? $"，{cells.Skipped} 个没有空位" : "")
+                        : (cells.Full > 0 ? $"; {cells.Full} already there" : "") + (cells.Skipped > 0 ? $"; {cells.Skipped} found no room" : "")));
                 return;
             }
             Item? Create(uint hash) => Items.ByHash(hash) is { Supported: true } type ? ItemCatalog.Create(type) : null;
@@ -552,10 +554,10 @@ static class GmCommands
             if (now.Count > 0)
                 await SendTabChange(player, stash, tab,
                     [.. fill.Changed.Select(i => i.Id)], now, $"0x00bf stash tab {tab}: /item_tab {stash.NameOf(tab)} {amount}, {now.Count} slot(s)");
-            await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\" ({stash.TypeOf(tab)}): up to {amount} more of {now.Count} item type(s)", $"页签 \"{stash.NameOf(tab)}\"（{stash.TypeOf(tab)}）：最多还能放入 {amount} 个，共 {now.Count} 种物品") +
-                (requested > amount ? $" (at most {ItemTabMax} at a time)" : "") +
-                (fill.Full > 0 ? $"; {fill.Full} slot(s) already full" : "") +
-                (fill.Skipped > 0 ? $"; {fill.Skipped} type(s) skipped (the server can't create them or has no cell for their slot)" : ""));
+            await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\" ({stash.TypeOf(tab)}): up to {amount} more of {now.Count} item type(s)", $"页签 \"{stash.NameOf(tab)}\"（{stash.TypeOf(tab)}）：每种最多还能放入 {amount} 个（共 {now.Count} 种物品）") +
+                (requested > amount ? GmLang.T($" (at most {ItemTabMax} at a time)", $"（每次最多 {ItemTabMax} 个）") : "") +
+                (fill.Full > 0 ? GmLang.T($"; {fill.Full} slot(s) already full", $"，已有 {fill.Full} 个栏位已满") : "") +
+                (fill.Skipped > 0 ? GmLang.T($"; {fill.Skipped} type(s) skipped (the server can't create them or has no cell for their slot)", $"，跳过 {fill.Skipped} 种（服务器无法创建或没有对应栏位）") : ""));
         })
         .Add("stash_add", $"/stash_add <{string.Join('|', StashAddTypes.Select(t => t.Word))}> [count] " +
             $"(dev: append 1-{StashAddMax} tabs, at most {StashTabCap} visible per stash. Map, Unique and Breach: one root each. Merchant uses the trade stash.)", async args =>
@@ -669,7 +671,7 @@ static class GmCommands
             bool keystoneAllocated = ImpossibleEscapeCatalogue.Find(query) is { } keystone
                 && player.Character.Passives.Contains(keystone.GraphId);
             await player.Commands!.Reply(GmLang.T($"Impossible Escape ({query}) added to the inventory", $"已将 Impossible Escape（{query}）加入背包") +
-                (keystoneAllocated ? "" : ". Allocate the chosen keystone first; the ring and bypass only apply around an allocated keystone."));
+                (keystoneAllocated ? "" : GmLang.T(". Allocate the chosen keystone first; the ring and bypass only apply around an allocated keystone.", "。请先点亮所选基石；这圈天赋与旁边通路仅在已点亮基石周围生效。")));
         })
         .Add("timeless", "/timeless [<name> [seed] [conqueror] | list] (dev: a Legion timeless jewel into the inventory; Elegant Hubris seeds are the displayed x20 values 2000-160000)", async args =>
         {
@@ -707,7 +709,7 @@ static class GmCommands
                 || entry.DisplayMultiplier > 1 && asked % entry.DisplayMultiplier != 0))
             {
                 await player.Commands!.Reply(GmLang.T($"{entry.Name} seed is {entry.DisplayedMinSeed}-{entry.DisplayedMaxSeed}", $"{entry.Name} 的种子范围为 {entry.DisplayedMinSeed}-{entry.DisplayedMaxSeed}") +
-                    (entry.DisplayMultiplier > 1 ? $" in steps of {entry.DisplayMultiplier}" : ""));
+                    (entry.DisplayMultiplier > 1 ? GmLang.T($" in steps of {entry.DisplayMultiplier}", $"（步长 {entry.DisplayMultiplier}）") : ""));
                 return;
             }
             int? conqueror = null;
@@ -716,7 +718,7 @@ static class GmCommands
                 if (TimelessJewelCatalog.FindConqueror(entry, conquerorText) is not { } chosen)
                 {
                     await player.Commands!.Reply(GmLang.T($"{entry.Name} conqueror is one of ", $"{entry.Name} 的征服者可选：") +
-                        string.Join(", ", entry.Conquerors.Select(c => c.Name)));
+                        string.Join(GmLang.Zh ? "、" : ", ", entry.Conquerors.Select(c => c.Name)));
                     return;
                 }
                 conqueror = chosen.Index;
@@ -801,7 +803,7 @@ static class GmCommands
             // The trailing numbers: the level, then the quality.
             var numbers = new List<int>();
             while (args.Length > 1 && numbers.Count < 2 && int.TryParse(args[^1], out int n)) { numbers.Insert(0, n); args = args[..^1]; }
-            if (args.Length == 0) throw new ArgumentException(GmLang.T("which gem?", "请指定宝石？"));
+            if (args.Length == 0) throw new ArgumentException(GmLang.T("which gem?", "请指定宝石。"));
             if (ItemsFor(player).Error is { } error) { await player.Commands!.Reply(error); return; }
             string query = string.Join(' ', args);
             if (ItemsFor(player).FindGem(query) is not var (type, variant) || ItemsFor(player).Gem(type) is not { } gem) { await player.Commands!.Reply(GmLang.T($"No gem \"{query}\"", $"没有名为 \"{query}\" 的宝石")); return; }
@@ -872,7 +874,7 @@ static class GmCommands
             if (args.Length == 0)
             {
                 await player.Commands!.Reply(GmLang.T($"{Cosmetics.Portals.Count} portal effects. ", $"{Cosmetics.Portals.Count} 个传送门特效。") +
-                    "/cosmetic list <part of a name> lists the ones that have it, /cosmetic portal <number or name> applies one.");
+                    GmLang.T("/cosmetic list <part of a name> lists the ones that have it, /cosmetic portal <number or name> applies one.", "/cosmetic list <名称片段> 列出包含该片段的特效，/cosmetic portal <编号或名称> 应用一个特效。"));
                 return;
             }
             string what = args[0].ToLowerInvariant();
@@ -925,7 +927,7 @@ static class GmCommands
         })
         .Add("portal_rotation", "/portal_rotation <degrees> (dev: turn the map portals around the vertical axis; rebuilds the ones standing)", async args =>
         {
-            if (args.Length != 1) throw new ArgumentException("degrees");
+            if (args.Length != 1) throw new ArgumentException(GmLang.T("degrees", "角度"));
             player.PortalRotationDegrees = FiniteNumber(args[0]) % 360;
             int rebuilt = await RebuildMapPortals(player);
             await player.Commands!.Reply(rebuilt == 0
@@ -934,12 +936,12 @@ static class GmCommands
         })
         .Add("item_mod", "/item_mod [implicit|explicit|enchant|scourge|hidden] <Mods row, Id or part of it> [values…] | /item_mod set [section] <mod> [values…] | /item_mod remove [section] <mod> | /item_mod clear [section] (the held item; missing values are rolled)", async args =>
         {
-            if (args.Length == 0 || args.Length == 1 && ParseSection(args[0]) != null) throw new ArgumentException(GmLang.T("which mod?", "请指定词缀？"));
+            if (args.Length == 0 || args.Length == 1 && ParseSection(args[0]) != null) throw new ArgumentException(GmLang.T("which mod?", "请指定词缀。"));
             ModSection? section = null;
             if (args[0].Equals("set", StringComparison.OrdinalIgnoreCase))
             {
                 args = args[1..];
-                if (args.Length == 0 || args.Length == 1 && ParseSection(args[0]) != null) throw new ArgumentException(GmLang.T("which mod?", "请指定词缀？"));
+                if (args.Length == 0 || args.Length == 1 && ParseSection(args[0]) != null) throw new ArgumentException(GmLang.T("which mod?", "请指定词缀。"));
                 ModSection? setSection = null;
                 if (args.Length > 1 && ParseSection(args[0]) is { } parsed) { setSection = parsed; args = args[1..]; }
                 if (ItemsFor(player).Mods.Find(args[0]) is not { } setMod) { await player.Commands!.Reply(GmLang.T($"No mod \"{args[0]}\" in Mods.dat", $"Mods.dat 中没有词缀 \"{args[0]}\"")); return; }
@@ -964,7 +966,7 @@ static class GmCommands
             if (args[0].Equals("remove", StringComparison.OrdinalIgnoreCase))
             {
                 args = args[1..];
-                if (args.Length == 0 || args.Length == 1 && ParseSection(args[0]) != null) throw new ArgumentException(GmLang.T("which mod?", "请指定词缀？"));
+                if (args.Length == 0 || args.Length == 1 && ParseSection(args[0]) != null) throw new ArgumentException(GmLang.T("which mod?", "请指定词缀。"));
                 ModSection? removeSection = null;
                 if (args.Length > 1 && ParseSection(args[0]) is { } parsed) { removeSection = parsed; args = args[1..]; }
                 if (ItemsFor(player).Mods.Find(args[0]) is not { } removeMod) { await player.Commands!.Reply(GmLang.T($"No mod \"{args[0]}\" in Mods.dat", $"Mods.dat 中没有词缀 \"{args[0]}\"")); return; }
@@ -1004,7 +1006,7 @@ static class GmCommands
         .Add("item_mods", "/item_mods (the held item's rarity and mods)", async args =>
         {
             if (ItemsOf(player).Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
-            await player.Commands!.Reply($"{(held.Item.NameWords.Count > 0 ? RollsFor(player).NameOf(held.Item.NameWords) + ", " : "")}" +
+            await player.Commands!.Reply($"{(held.Item.NameWords.Count > 0 ? RollsFor(player).NameOf(held.Item.NameWords) + (GmLang.Zh ? "，" : ", ") : "")}" +
                 GmLang.T($"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} ilvl {held.Item.ItemLevel}, {held.Item.Rarity}", $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 物品等级 {held.Item.ItemLevel}，{held.Item.Rarity}") +
                 GmLang.T($"{(held.Item.Identified ? "" : ", unidentified")}: ", $"{(held.Item.Identified ? "" : "，未鉴定")}：") +
                 (held.Item.Mods.Count == 0 ? GmLang.T("no mods", "没有词缀") : string.Join(GmLang.T("; ", "；"), held.Item.Mods.Select(ItemsFor(player).Mods.Describe))));
@@ -1050,7 +1052,7 @@ static class GmCommands
         })
         .Add("set_level", "/set_level <1 to 100> (saved to the account; the level's experience and stats are sent at once)", async args =>
         {
-            if (args.Length == 0 || !int.TryParse(args[0], out int level) || level is < 1 or > 100) throw new ArgumentException("level 1 to 100");
+            if (args.Length == 0 || !int.TryParse(args[0], out int level) || level is < 1 or > 100) throw new ArgumentException(GmLang.T("level 1 to 100", "等级 1 到 100"));
             await SetLevel(player, level);
             var r = await SynchronizeAccountLevel(player);
             if (!r.Ok) await player.Commands!.Reply(GmLang.T($"Level saved locally; account update failed: {r.Error}", $"等级已在本地保存；账号更新失败：{r.Error}"));
@@ -1268,7 +1270,7 @@ static class GmCommands
             if (life == 0)
                 await PlayerDied(player, $"0x0055 death screen ({player.Character.League ?? "?"} league, dev hit)");
             await player.Commands!.Reply(GmLang.T($"{type}: {amount} → {dealt} after {mitigation}; life {life}/{player.PlayerMaxLife}", $"{type}：{amount} → {dealt}（经 {mitigation} 减免后）；生命 {life}/{player.PlayerMaxLife}") +
-                $"{(hit.Mana != hit.ManaBefore ? $", mana {hit.Mana} ({(long)hit.Mana - hit.ManaBefore:+0;-0})" : "")}.");
+                (hit.Mana != hit.ManaBefore ? GmLang.T($", mana {hit.Mana} ({(long)hit.Mana - hit.ManaBefore:+0;-0})", $"，魔力 {hit.Mana}（{(long)hit.Mana - hit.ManaBefore:+0;-0}）") : "") + (GmLang.Zh ? "。" : "."));
         })
         .Add("suppression", "/suppression (Spell Suppression chance, roll and damage reduction)", async _ =>
         {
@@ -1333,7 +1335,7 @@ static class GmCommands
             if (args.Length > 0)
             {
                 if (args.Length < 2 || !args[0].Equals("off", StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException("/auras off <name|effectId|all>");
+                    throw new ArgumentException(GmLang.T("/auras off <name|effectId|all>", "/auras off <名称|effectId|all>"));
                 await DisableReservations(player, string.Join(' ', args.Skip(1)));
             }
             List<AuraCatalog.Aura> auras = [.. player.Auras.Values];
@@ -1373,8 +1375,9 @@ static class GmCommands
                 await PlayerDied(player, $"0x0055 death screen ({player.Character.League ?? "?"} league, dev spell hit)");
             double effective = DamageModel.EffectiveSuppressionChance(chance, lucky, unlucky);
             await player.Commands!.Reply(GmLang.T($"{type} spell hit: {amount} → {dealt} after {mitigation}; ", $"{type} 法术命中：{amount} → {dealt}（经 {mitigation} 减免后）；") +
-                $"suppression {(suppressed ? "rolled" : "not rolled")} ({chance}% chance, effective {effective:0.#}%" +
-                $"{(lucky ? ", lucky" : "")}{(unlucky ? ", unlucky" : "")}); life {life}/{player.PlayerMaxLife}.");
+                (GmLang.Zh
+                    ? $"法术压制 {(suppressed ? "已触发" : "未触发")}（几率 {chance}%，实际 {effective:0.#}%{(lucky ? "，幸运" : "")}{(unlucky ? "，不幸" : "")}）；生命 {life}/{player.PlayerMaxLife}。"
+                    : $"suppression {(suppressed ? "rolled" : "not rolled")} ({chance}% chance, effective {effective:0.#}%{(lucky ? ", lucky" : "")}{(unlucky ? ", unlucky" : "")}); life {life}/{player.PlayerMaxLife}."));
         })
         .Add("charges", ChargesUsage, args => ChargesCommand(player, args))
         .Add("crit", "/crit (attack and spell critical strike chance and multiplier)", async _ =>
@@ -1390,7 +1393,9 @@ static class GmCommands
             var p = player.Pools;
             await player.Commands!.Reply(GmLang.T($"Block {p.BlockChance}% (max {p.BlockChanceMax}%, uncapped {p.BlockChanceUncapped}%, effective {DamageModel.EffectiveBlockChance(p.BlockChance, p.AttackBlockLucky, p.AttackBlockUnlucky):0.#}%), ", $"格挡 {p.BlockChance}%（上限 {p.BlockChanceMax}%，未封顶 {p.BlockChanceUncapped}%，实际 {DamageModel.EffectiveBlockChance(p.BlockChance, p.AttackBlockLucky, p.AttackBlockUnlucky):0.#}%），") +
                 GmLang.T($"spell block {p.SpellBlockChance}% (max {p.SpellBlockChanceMax}%, uncapped {p.SpellBlockChanceUncapped}%, effective {DamageModel.EffectiveBlockChance(p.SpellBlockChance, p.SpellBlockLucky, p.SpellBlockUnlucky):0.#}%)", $"法术格挡 {p.SpellBlockChance}%（上限 {p.SpellBlockChanceMax}%，未封顶 {p.SpellBlockChanceUncapped}%，实际 {DamageModel.EffectiveBlockChance(p.SpellBlockChance, p.SpellBlockLucky, p.SpellBlockUnlucky):0.#}%）") +
-                $"{(p.AttackBlockLucky ? "; attack lucky" : "")}{(p.SpellBlockLucky ? "; spell lucky" : "")}{(p.AttackBlockUnlucky ? "; attack unlucky" : "")}{(p.SpellBlockUnlucky ? "; spell unlucky" : "")}.");
+                (GmLang.Zh
+                    ? $"{(p.AttackBlockLucky ? "；攻击幸运" : "")}{(p.SpellBlockLucky ? "；法术幸运" : "")}{(p.AttackBlockUnlucky ? "；攻击不幸" : "")}{(p.SpellBlockUnlucky ? "；法术不幸" : "")}。"
+                    : $"{(p.AttackBlockLucky ? "; attack lucky" : "")}{(p.SpellBlockLucky ? "; spell lucky" : "")}{(p.AttackBlockUnlucky ? "; attack unlucky" : "")}{(p.SpellBlockUnlucky ? "; spell unlucky" : "")}."));
         })
         .Add("block_luck", "/block_luck <attack|spell|both|off> (dev: force lucky block)", async args =>
         {
@@ -1461,8 +1466,8 @@ static class GmCommands
             string? what = args.FirstOrDefault()?.ToLowerInvariant();
             string[] rest = args.Skip(1).ToArray();
             if (what is not (null or "pos" or "rot" or "z" or "model" or "index")) throw new ArgumentException(GmLang.T("pos, rot, z, model or index", "pos、rot、z、model 或 index"));
-            if (what is not null && rest.Length == 0) throw new ArgumentException($"{what} needs a value");
-            if (what == "pos" && rest.Length != (rest[0] == "here" ? 1 : 2)) throw new ArgumentException("pos here | x y | +dx +dy");
+            if (what is not null && rest.Length == 0) throw new ArgumentException(GmLang.T($"{what} needs a value", $"{what} 需要一个值"));
+            if (what == "pos" && rest.Length != (rest[0] == "here" ? 1 : 2)) throw new ArgumentException(GmLang.T("pos here | x y | +dx +dy", "pos 取值 here | x y | +dx +dy"));
             if (what is "rot" or "z" or "index" && rest.Length != 1) throw new ArgumentException(GmLang.T($"{what} needs one value", $"{what} 需要一个值"));
             var (px, py) = player.Walk.Position(player.Clock.Elapsed.TotalSeconds);
             if (player.Layout.AreaTransitions.Length == 0) { await player.Commands!.Reply(GmLang.T("This area has no area transition.", "此区域没有区域切换点。")); return; }
@@ -1639,10 +1644,10 @@ static class GmCommands
             // A last number is the seed: a new instance at it, as the capture tour's stops (towns keep seed 1).
             // Nothing named: an empty target matched the atlas's nameless placeholder areas (InvasionBoss,
             // AnyCorruptedSideArea, AnyUberTabTrial), which have no level, and the client crashed entering one.
-            if (args.Length == 0) throw new ArgumentException(GmLang.T("which area?", "请指定区域？"));
+            if (args.Length == 0) throw new ArgumentException(GmLang.T("which area?", "请指定区域。"));
             uint seed = args.Length > 1 && uint.TryParse(args[^1], out var s) && s != 0 ? s : 0;
             string target = string.Join(' ', seed != 0 ? args[..^1] : args);
-            if (string.IsNullOrWhiteSpace(target)) throw new ArgumentException(GmLang.T("which area?", "请指定区域？"));
+            if (string.IsNullOrWhiteSpace(target)) throw new ArgumentException(GmLang.T("which area?", "请指定区域。"));
             if (AreaTransitionCatalog.HashOf(target) is not { } hash) { await player.Commands!.Reply(GmLang.T($"Unknown area \"{target}\" (needs data/area-transitions.json).", $"未知区域 \"{target}\"（需要 data/area-transitions.json）。")); return; }
             if (string.IsNullOrWhiteSpace(AreaTransitionCatalog.NameOf(hash)))
                 throw new ArgumentException(GmLang.T("a playable area, not an unnamed placeholder", "可游玩区域，而非未命名占位符"));
@@ -1728,7 +1733,7 @@ static class GmCommands
         // Turns an NPC: it is created again with the new facing (0x2bd, then 0x2bb).
         .Add("npc_place", "/npc_place <name> <x> <y> <degrees> (dev: move and turn an NPC here)", async args =>
         {
-            if (args.Length < 4 || !int.TryParse(args[^3], out int x) || !int.TryParse(args[^2], out int y)) throw new ArgumentException("/npc_place <name> <x> <y> <degrees>");
+            if (args.Length < 4 || !int.TryParse(args[^3], out int x) || !int.TryParse(args[^2], out int y)) throw new ArgumentException(GmLang.T("/npc_place <name> <x> <y> <degrees>", "/npc_place <名称> <x> <y> <角度>"));
             float deg = float.Parse(args[^1], System.Globalization.CultureInfo.InvariantCulture);
             if (!float.IsFinite(deg)) throw new ArgumentException(GmLang.T("degrees: a finite number", "角度：有限数值"));
             string name = string.Join(' ', args[..^3]);
@@ -1858,9 +1863,9 @@ static class GmCommands
         {
             string? prefix = args.Length > 0 && args[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? args[0] : null;
             if (prefix is not null) args = args[1..];
-            if (args.Length == 0) throw new ArgumentException(GmLang.T("which action?", "请指定动作？"));
+            if (args.Length == 0) throw new ArgumentException(GmLang.T("which action?", "请指定动作。"));
             string verb = args[0].ToLowerInvariant();
-            if (verb is "skill" or "life" or "anim" && args.Length < 2) throw new ArgumentException($"{verb} needs a value");
+            if (verb is "skill" or "life" or "anim" && args.Length < 2) throw new ArgumentException(GmLang.T($"{verb} needs a value", $"{verb} 需要一个值"));
             double now = player.Clock.Elapsed.TotalSeconds;
             var here = player.Walk.Position(now);
             uint? id = null;
@@ -1944,7 +1949,7 @@ static class GmCommands
                     return;
             }
             await player.Commands!.Reply(GmLang.T($"{who}: verbs: skills, skill <name|0xskill> [id], kill [id], life <pct> [id], ", $"{who}：可用子命令：skills、skill <名称|0x技能> [id]、kill [id]、life <百分比> [id]、")
-                + GmLang.T("anim <index> [speed] [id], list.", "anim <index> [speed] [id]、list。"));
+                + GmLang.T("anim <index> [speed] [id], list.", "anim <索引> [速度] [id]、list。"));
         }, "entity")
         .Add("ai", "/ai [on|off] (monsters chase you when you come near; emerge monsters rise either way)", async args =>
         {
