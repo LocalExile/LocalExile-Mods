@@ -19,6 +19,7 @@ A player's level is their own: it is kept with their account and used in every a
 |---|---|---|
 | `level` | 1.6 | the level for players who have not picked one (1 to 3) |
 | `step` | 0.2 | how much `/zoom out` and `/zoom in` change it |
+| `language` | `en` | the language of `/zoom` chat replies and help text: `en` or `zh-Hans` |
 
 ## How it works, and what to expect
 
@@ -37,4 +38,4 @@ Works with: 1.0.5 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Simplified Chinese accepts `zh-Hans`, `zh-Hans-*`, `zh-CN`, and `zh-SG` (trimmed, case-insensitive). Other language tags keep English; selecting Traditional Chinese does not silently switch this server-only mod to Simplified Chinese.
+Server chat replies and the `/zoom` help text default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-Hant`) is rejected and falls back to `en` before the mod loads. Logs and packet descriptions stay in English.

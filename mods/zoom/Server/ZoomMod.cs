@@ -55,16 +55,11 @@ public sealed class ZoomMod : IMod
 
     sealed record Choices(double Level, double Step, string Language = "en");
 
-    Choices _choices = new(1.6, 0.2);
+    volatile Choices _choices = new(1.6, 0.2);
     volatile bool _zh;
-    string T(string en, string zh) => _zh ? zh : en;
-    static bool IsSimplifiedChinese(string? language) =>
-        (language ?? string.Empty).Trim() is var l
-        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
-    IModContext _mod = null!;
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
+    volatile IModContext _mod = null!;
     int _refused;
 
     public void Load(IModContext mod)
@@ -76,7 +71,7 @@ public sealed class ZoomMod : IMod
         // A tick only runs once the area is ready on the client, and catches every way the level can differ from what the
         // client has: a new area, a /zoom, a changed setting, the mod switched on.
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, _) => Follow(player)));
-        GameEvents.Command(id, "zoom", _zh ? "/zoom [1 to 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
+        GameEvents.Command(id, "zoom", _zh ? "/zoom [1 到 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
         mod.Log($"level {Text(_choices.Level)} for players who have not picked one");
     }
 
@@ -193,18 +188,23 @@ public sealed class ZoomMod : IMod
         {
             // Again, for when a boss's own script cleared every zoom point: the next tick makes a new one.
             lock (state) if (state[1] != 1) state[1] = -1;
-            return player.Commands!.Reply(T($"Zoom {Text(now)}. Change it: /zoom <1 to 3>, /zoom out, /zoom in, /zoom off.", $"缩放 {Text(now)}。调整：/zoom <1 到 3>、/zoom out、/zoom in、/zoom off。"));
+            return player.Commands!.Reply(_zh
+                ? $"缩放 {Text(now)}。调整：/zoom <1 到 3>、/zoom out、/zoom in、/zoom off。"
+                : $"Zoom {Text(now)}. Change it: /zoom <1 to 3>, /zoom out, /zoom in, /zoom off.");
         }
         if (word == "default")
         {
             Save(player, state, null);
-            return player.Commands!.Reply(T($"Zoom {Text(Wanted(player, state))}", $"缩放 {Text(Wanted(player, state))}"));
+            double target = Wanted(player, state);
+            return player.Commands!.Reply(_zh ? $"缩放 {Text(target)}" : $"Zoom {Text(target)}");
         }
         if (level is not { } picked || double.IsNaN(picked))
-            return player.Commands!.Reply(T($"/zoom <1 to 3>, /zoom out, /zoom in, /zoom off or /zoom default. Now: zoom {Text(now)}", $"/zoom <1 到 3>、/zoom out、/zoom in、/zoom off 或 /zoom default。当前缩放：{Text(now)}"));
+            return player.Commands!.Reply(_zh
+                ? $"/zoom <1 到 3>、/zoom out、/zoom in、/zoom off 或 /zoom default。当前缩放：{Text(now)}"
+                : $"/zoom <1 to 3>, /zoom out, /zoom in, /zoom off or /zoom default. Now: zoom {Text(now)}");
         picked = Math.Round(Math.Clamp(picked, Least, Most), 2);
         Save(player, state, picked);
-        return player.Commands!.Reply(T($"Zoom {Text(picked)}", $"缩放 {Text(picked)}"));
+        return player.Commands!.Reply(_zh ? $"缩放 {Text(picked)}" : $"Zoom {Text(picked)}");
     }
 
     /// <summary>The player's own level, for this connection and with the account; null goes back to the setting.</summary>
