@@ -102,7 +102,7 @@ static partial class SurvivorsRunRules
         }
         if (SurvivorsRosterFor(player) is not { } roster)
         {
-            await player.Commands!.Reply(SurvivorsLang.T($"The area {player.Layout.Id} has no monster packs to draw a horde from. Try an area with monsters, such as The Coast.", $"区域 {player.Layout.Id} 没有可供抽取怪群的怪物群。请尝试有怪物的区域，例如海岸。"));
+            await player.Commands!.Reply(SurvivorsLang.T($"The area {player.Layout.Id} has no monster packs to draw a horde from. Try an area with monsters, such as The Coast.", $"区域 {player.Layout.Id} 内没有可用于抽取怪群的怪物。请尝试有怪物的区域，例如暮光海滩。"));
             return;
         }
         if (roster.Varieties.Count == 0)

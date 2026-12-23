@@ -340,7 +340,7 @@ static partial class SurvivorsRewards
         for (int i = 0; i < run.Offer.Count; i++) if (run.Offer[i] == choice) { index = i + 1; break; }
         SurvivorsChoice chosen = null!;
         if (index == 0 || !ownership.Commit(() => run.TryChoose(index, out chosen)) || chosen is null) return false;
-        string name = "a skill";
+        string name = SurvivorsLang.T("a skill", "一个技能");
         Item? unique = null;
         if (StateOf(player).SurvivorsOffer is { } offeredNow)
             foreach (var (id, c) in offeredNow)
