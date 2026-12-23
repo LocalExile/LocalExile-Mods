@@ -9,8 +9,20 @@ internal static class SurvivorsLang
 
     internal static void Load(IModuleContext module)
     {
-        try { Zh = (string.Equals(module.Settings<SurvivorsChoices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(module.Settings<SurvivorsChoices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase)); }
-        catch { Zh = false; }
+        try
+        {
+            string? language = module.Settings<SurvivorsChoices>().Language;
+            string lang = (language ?? "en").Trim();
+            Zh = lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+                || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
+                || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+                || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e)
+        {
+            Zh = false;
+            module.Log($"language setting could not be read: {e.Message}");
+        }
     }
 }
 

@@ -167,7 +167,7 @@ static partial class SurvivorsSkills
             SurvivorsChoiceKind.SkillRank => SurvivorsLang.T($"{name} -> rank {run.RankOf(choice.Index) + 1}", $"{name} -> 等阶 {run.RankOf(choice.Index) + 1}"),
             SurvivorsChoiceKind.Support => $"{name} -> {target}",
             SurvivorsChoiceKind.Blessing => SurvivorsLang.T($"{name} -> level {run.BlessingLevel((SurvivorsBlessing)choice.Index) + 1}", $"{name} -> 等级 {run.BlessingLevel((SurvivorsBlessing)choice.Index) + 1}"),
-            SurvivorsChoiceKind.Item => $"Unique: {name}",
+            SurvivorsChoiceKind.Item => SurvivorsLang.Zh ? $"传奇：{name}" : $"Unique: {name}",
             SurvivorsChoiceKind.Heal => SurvivorsLang.T("Healthstone: restores all life", "生命石：恢复全部生命"),
             _ => name,
         };
@@ -586,7 +586,7 @@ static partial class SurvivorsSkills
             ? (float)Math.Clamp(clip.LengthMs / 1000.0 / interval, 0.1, 10) : 1;
         await global::Game.SendWorldRecord(player, player.Id, InstanceProtocol.AnimationUpdate(player.Id, 0, clip.Index, speed),
             $"0x01b2 survivors cast {clip.Name} ({kind}) for {skill.Name}: index {clip.Index}, " +
-            SurvivorsLang.T($"{clip.LengthMs} ms over {interval:0.00} s (speed {speed:0.##})", $"{clip.LengthMs} 毫秒，间隔 {interval:0.00} 秒（速度 {speed:0.##}）"), still: () => ownership.Current);
+            $"{clip.LengthMs} ms over {interval:0.00} s (speed {speed:0.##})", still: () => ownership.Current);
     }
 
     /// <summary>

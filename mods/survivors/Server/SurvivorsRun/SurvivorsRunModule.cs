@@ -9,7 +9,9 @@ public sealed class SurvivorsRunModule : IModule
     {
         SurvivorsLang.Load(module);
         SurvivorsRunRules.Lifetime = module.Lifetime;
-        GameEvents.Command(module.Manifest.Id, "survivors", "/survivors [start | stop | pick <1-6> | status] (Survivors league)", SurvivorsRunRules.SurvivorsCommand);
+            GameEvents.Command(module.Manifest.Id, "survivors", SurvivorsLang.T(
+                "/survivors [start | stop | pick <1-6> | status] (Survivors league)",
+                "/survivors [start | stop | pick <1-6> | status]（幸存者联赛）"), SurvivorsRunRules.SurvivorsCommand);
         GameEvents.PlayerEntered.Add(module.Manifest.Id, player => SurvivorsRunRules.EnterArea(player));
         GameEvents.PlayerLeaving.Add(module.Manifest.Id, (player, reason) =>
         {
@@ -55,6 +57,10 @@ public sealed class SurvivorsRunModule : IModule
 
     sealed class OnUnload(Action release) : IDisposable
     {
-        public void Dispose() => release();
+        public void Dispose()
+        {
+            SurvivorsLang.Zh = false;
+            release();
+        }
     }
 }

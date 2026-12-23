@@ -315,7 +315,7 @@ static partial class SurvivorsRewards
         // The window only shows gem icons; the chat line names the skill each upgrade is for and the supports a skill
         // is missing, so a pick is never a guess.
         if (player.Commands is { } commands)
-            await commands.Reply("--- Upgrades ---:\n" + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
+            await commands.Reply(SurvivorsLang.T("--- Upgrades ---:\n", "--- 升级 ---：\n") + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
     }
 
     /// <summary>A click in the level-up window (C→S 0x88/0x8a). False when the id is not one of its choices.</summary>
@@ -382,7 +382,9 @@ static partial class SurvivorsRewards
         {
             SurvivorsChoiceKind.Blessing => SurvivorsLang.T($"Took {name}, level {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}.", $"已选择 {name}，等级 {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}。"),
             SurvivorsChoiceKind.Support => SurvivorsLang.T($"Linked {name} to {target}.", $"已将 {name} 连接到 {target}。"),
-            SurvivorsChoiceKind.Item => equipped ? $"Equipped {name}." : SurvivorsLang.T($"Took {name}, but no equipment slot or inventory room was free.", $"已选择 {name}，但没有空闲的装备栏位或背包空间。"),
+            SurvivorsChoiceKind.Item => equipped
+                ? (SurvivorsLang.Zh ? $"已装备 {name}。" : $"Equipped {name}.")
+                : SurvivorsLang.T($"Took {name}, but no equipment slot or inventory room was free.", $"已选择 {name}，但没有空闲的装备栏位或背包空间。"),
             SurvivorsChoiceKind.Heal => SurvivorsLang.T("The Healthstone restores all your life.", "生命石会恢复你的全部生命。"),
             _ => SurvivorsLang.T($"Learned {name}, rank {run.RankOf(chosen.Index)}.", $"已学会 {name}，等阶 {run.RankOf(chosen.Index)}。"),
         });

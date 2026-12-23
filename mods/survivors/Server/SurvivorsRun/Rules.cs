@@ -145,13 +145,13 @@ static partial class SurvivorsRunRules
             "the supports a skill is missing); /survivors stop ends the run. /survivors curve prints the difficulty and " +
             "power curve.",
             "--- 幸存者 ---：\n" +
-            $"在七个阶段中存活。你的技能会自动对最近的怪物施放。" +
+            "在七个阶段中存活。你的技能会自动对最近的怪物施放。" +
             $"每 {SurvivorsRules.StageSeconds / 60:0.#} 分钟，本阶段的守关首领会出现：击败它才能继续，" +
-            $"击败第七个守关首领即可赢得对局。\n" +
+            "击败第七个守关首领即可赢得对局。\n" +
             (only is int chosenZh
                 ? $"起始：{catalog[chosenZh].Name}。"
                 : "请在开场窗口中选择你的第一个技能；当前技能拥有 " +
-                  "全部辅助宝石后，才会提供下一个技能。") +
+                  "全部辅助后，才会提供下一个技能。") +
             "每次升级都会打开奖励窗口（六个选项，标明每项升级对应的技能，并始终列出 " +
             "技能尚缺的辅助）；/survivors stop 可结束对局。/survivors curve 可打印难度与 " +
             "强度曲线。"));
@@ -341,7 +341,7 @@ static partial class SurvivorsRunRules
             int index = heraldCatalog.ToList().FindIndex(s => s.Kind == SurvivorsSkillKind.Herald);
             if (index < 0) { await player.Commands!.Reply(SurvivorsLang.T("No Herald skill gem in the catalogue.", "目录中没有捷类技能宝石。")); return; }
             heraldRun.Learn(index);
-            await player.Commands!.Reply($"Learned {heraldCatalog[index].Name} (herald, dev).");
+            await player.Commands!.Reply(SurvivorsLang.T($"Learned {heraldCatalog[index].Name} (herald, dev).", $"已学会 {heraldCatalog[index].Name}（捷类，开发）。"));
             await SendSkills(player);
             await SendSkillBar(player);
             await SurvivorsPublishHeralds(player, heraldRun, heraldCatalog);
@@ -371,7 +371,7 @@ static partial class SurvivorsRunRules
                 return;
             }
             await player.Commands!.Reply(linked.Link(target, support)
-                ? $"Linked {linkCatalog[support].Name} to {linkSkills[target].Name} (dev)."
+                ? SurvivorsLang.T($"Linked {linkCatalog[support].Name} to {linkSkills[target].Name} (dev).", $"已将 {linkCatalog[support].Name} 连接到 {linkSkills[target].Name}（开发）。")
                 : SurvivorsLang.T($"Could not link {linkCatalog[support].Name}: the skill already has five supports.", $"无法连接 {linkCatalog[support].Name}：该技能已有五个辅助。"));
             return;
         }
@@ -386,7 +386,7 @@ static partial class SurvivorsRunRules
             }
             bool equipped = await SurvivorsEquip(player, unique);
             await player.Commands!.Reply(equipped
-                ? $"Equipped {wanted} (dev)." : SurvivorsLang.T($"{wanted} could not be equipped.", $"{wanted} 无法装备。"));
+                ? SurvivorsLang.T($"Equipped {wanted} (dev).", $"已装备 {wanted}（开发）。") : SurvivorsLang.T($"{wanted} could not be equipped.", $"{wanted} 无法装备。"));
             return;
         }
         // Dev: the full gem x support matrix through the same computation the live cast uses, so every support's
