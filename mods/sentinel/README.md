@@ -132,23 +132,29 @@ Self-Found versions too:
 }
 ```
 
-The client shows the Sentinel slots only in an area of the Sentinel league's own category, and an area has one category.
-In a league whose content already uses it (Allflame), the mod replaces it, so there:
+The client shows the Sentinel slots only in an area of the Sentinel league's own category (51), and an area has one
+category. If the league's content or another mod has already set one, this mod replaces it, except in areas that have
+their own levels of that category. The client then leaves out what it shows only for the replaced category, and the
+Gateway's log names that category once. A mod that sets a category after this one hides the Sentinel slots instead, so
+two mods that each need their own category do not work together in one league.
 
-- The Coast, The Ship Graveyard and its Cave keep Allflame's category, as Allflame has its own levels of them. The
-  Sentinel slots are hidden in these three areas: equip Sentinels before entering. The ones you have equipped still
-  deploy.
-- The client leaves out what it shows only for Allflame's category: the three Allflame quests in the quest log, The
-  Sovereign's pin on the world map (use the rowboat on The Coast, or `/boat` once it is unlocked) and the travel
-  button of a party member who is in an Allflame area. The server does not use the category for Allflame's encounters,
-  voyages and rewards.
+In an Allflame league (category 59) this means:
+
+- In Act 1, The Coast, The Ship Graveyard and its Cave keep Allflame's category, as Allflame has its own levels of
+  them. The Sentinel slots are hidden in these three areas: equip Sentinels before entering. The ones you have equipped
+  still deploy.
+- Outside those three areas, the client leaves out what it shows only for Allflame's category: the three Allflame
+  quests in the quest log, The Sovereign's pin on the world map (use the rowboat on The Coast, or `/boat` once it is
+  unlocked) and the travel button of a party member who is in an Allflame area. The server does not use the category
+  for Allflame's encounters, voyages and rewards.
 
 ## Compatibility
 
 Requires a LocalExile build whose item serializer sends the SentinelDrone item component
 ([LocalExile#2347](https://github.com/LocalExile/LocalExile/pull/2347)), whose charge grants can name their own
 duration ([LocalExile#2417](https://github.com/LocalExile/LocalExile/pull/2417)), and where a mod can replace a league's
-category (`AreaStatsRequest.LeagueCategory`). LocalExile 0.9.1-beta does not have the last one yet: use a newer build.
+category ([LocalExile#2572](https://github.com/LocalExile/LocalExile/pull/2572)). LocalExile 0.9.1-beta does not have
+the last one yet: use a newer build.
 
 Because this mod adds the `Sentinel` league, installing, enabling, or disabling it requires restarting the LocalExile
 servers.

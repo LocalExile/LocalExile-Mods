@@ -20,17 +20,24 @@ public sealed class SentinelModule : IModule
     const int SentinelLake = 51;
 
     /// <summary>51, also in a league whose own content has a category (Allflame's Deepwater, 59), except in the areas that
-    /// have levels of that category: those are only built with it, and there the Sentinel slots stay as they are.</summary>
-    static int? Category(AreaStatsRequest request) =>
-        request.LeagueCategory is { } other && HasLevelsOf(other, request.Area) ? null : SentinelLake;
+    /// have levels of that category: those are only built with it, and there the client keeps the Sentinel slots hidden.
+    /// <paramref name="replaced"/> gets each other category that 51 takes the place of.</summary>
+    static int? Category(AreaStatsRequest request, Action<int> replaced)
+    {
+        if (request.LeagueCategory is not { } other || other is SentinelLake or Core.World.LeagueCategory.None) return SentinelLake;
+        if (HasLevelsOf(other, request.Area)) return null;
+        replaced(other);
+        return SentinelLake;
+    }
 
-    /// <summary>Whether the area lists Topologies rows of the league category (<c>__col6</c>, unnamed in the schema). 60 is
-    /// every area's ordinary level.</summary>
+    /// <summary>Whether the area lists Topologies rows of the league category (<c>__col6</c>, unnamed in the schema).
+    /// Throws without the tables or their columns: the Gateway then logs it and keeps the other category.</summary>
     static bool HasLevelsOf(int category, ushort area)
     {
-        if (category == Core.World.LeagueCategory.None) return false;
-        var topologies = ClientTables.TableOrEmpty("Topologies");
-        foreach (var row in ClientTables.TableOrEmpty("WorldAreas"))
+        var topologies = ClientTables.Table("Topologies");
+        var areas = ClientTables.Table("WorldAreas");
+        if (!areas.HasColumn("TopologiesKeys")) throw new KeyNotFoundException("the client table WorldAreas has no column TopologiesKeys");
+        foreach (var row in areas)
             if (row.Int("HASH16") == area)
                 return row.Ints("TopologiesKeys").Any(t => t >= 0 && t < topologies.Count && topologies[t].Int("__col6") == category);
         return false;
@@ -56,7 +63,12 @@ public sealed class SentinelModule : IModule
             SentinelModText.Clear();
         }));
 
-        InstanceEvents.LeagueCategory.Add(id, Category);
+        var replaced = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
+        InstanceEvents.LeagueCategory.Add(id, request => Category(request, other =>
+        {
+            if (replaced.TryAdd(other, true))
+                module.Log($"Sentinel: league category {SentinelLake} replaces {other} for the Sentinel slots; the client leaves out what it shows only for {other}");
+        }));
 
         // Items: drops, and the Sentinel slots (inventory row 72) taking only Sentinels, each type in its own slot.
         GameEvents.InventoryRefusal.Add(id, SentinelItems.Refusal);
