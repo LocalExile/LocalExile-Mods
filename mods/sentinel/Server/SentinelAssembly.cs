@@ -179,7 +179,7 @@ internal static class SentinelAssembly
             Candidates = candidates, Window = SentinelBridge.HasWindow(player), Opened = Environment.TickCount64,
         };
         Sessions.AddOrUpdate(player, session);
-        var (description, directions) = Texts(type.Row);
+        var (description, _) = Texts(type.Row);
         if (session.Window)
         {
             bool sent = await SentinelBridge.Send(player, nameof(SentinelAssemblyOpen), w =>
@@ -317,7 +317,7 @@ internal static class SentinelAssembly
         if (item.Rarity == ItemRarity.Unique) return SentinelLang.T("unique", "传奇物品");
         // 3.18 Recombinators took corrupted and mirrored items (barred in 3.19 and 3.26); Sentinels are never either.
         if (ForSentinels(kind) && item.Corrupted) return SentinelLang.T("corrupted", "已腐化");
-        if (ForSentinels(kind) && item.Mirrored) return SentinelLang.T("mirrored", "已复制");
+        if (ForSentinels(kind) && item.Mirrored) return SentinelLang.T("mirrored", "镜像");
         if (item.MercenaryLocked || item.Reservation is not null) return SentinelLang.T("reserved", "已被保留或锁定");
         if (item.Stolen) return SentinelLang.T("contraband", "违禁品");
         if (ItemsOf(player).IsOffered(slot.Id)) return SentinelLang.T("offered in a trade", "正在交易中");
@@ -475,7 +475,7 @@ internal static class SentinelAssembly
         if (!done || changed is null || used is null)
         {
             Sessions.Remove(player);
-            await Answer(player, session, false, "Sentinel Assembly: the inventory changed during the assembly.", close: true);
+            await Answer(player, session, false, SentinelLang.T("Sentinel Assembly: the inventory changed during the assembly.", "哨兵合成：合成期间物品栏发生了变化。"), close: true);
             return;
         }
         Sessions.Remove(player);
@@ -489,7 +489,10 @@ internal static class SentinelAssembly
         string name = NameOf(player, made);
         string? baseName = catalog.ByHash(made.TypeHash)?.Name;
         string named = baseName is null || baseName == name ? name : $"{name} ({baseName})";
-        string text = $"Sentinel Assembly: created {named}{(note is null ? "" : " — " + note)}.";
+        string? shownNote = LocalizeNote(note);
+        string text = SentinelLang.Zh
+            ? $"哨兵合成：已制造 {named}{(shownNote is null ? "" : "——" + shownNote)}。"
+            : $"Sentinel Assembly: created {named}{(shownNote is null ? "" : " — " + shownNote)}.";
         await Answer(player, session, true, text, close: true);
     }
 
@@ -603,6 +606,18 @@ internal static class SentinelAssembly
         int max = SentinelItems.MaxCharges(made, catalog.Mods, drone);
         return (SentinelItems.WithCharges(made, max, max), keepA, note);
     }
+
+    static string? LocalizeNote(string? note) => note switch
+    {
+        null => null,
+        "a special base" => SentinelLang.T(note, "特殊基底"),
+        "a modifier's tier was upgraded" => SentinelLang.T(note, "一条词缀的等阶已提升"),
+        "a modifier was added" => SentinelLang.T(note, "新增了一条词缀"),
+        "a modifier's tier went up" => SentinelLang.T(note, "一条词缀的等阶升高"),
+        "a modifier's tier went down" => SentinelLang.T(note, "一条词缀的等阶降低"),
+        "a recombinator-only modifier was added" => SentinelLang.T(note, "新增了一条仅重组器可得的词缀"),
+        _ => note,
+    };
 
     static int Special(SentinelTables318.Affix affix)
     {

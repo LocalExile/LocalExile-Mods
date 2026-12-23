@@ -12,7 +12,7 @@ namespace GameServer.Mods.Sentinel;
 /// </summary>
 internal static partial class SentinelModText
 {
-    static StatDescriptions? sentinel, other;
+    static volatile StatDescriptions? sentinel, other;
 
     internal static void Clear() => (sentinel, other) = (null, null);
 

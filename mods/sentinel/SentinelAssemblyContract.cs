@@ -16,8 +16,7 @@ public static class SentinelAssemblyProtocol
     public const int ModLines = 6;
 }
 
-/// Localized display text.
-/// Localized display text.</summary>
+/// <summary>Localized display text.</summary>
 public static class SentinelAffixNames
 {
     public static readonly IReadOnlyDictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)

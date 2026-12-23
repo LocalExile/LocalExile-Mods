@@ -102,7 +102,8 @@ internal static class SentinelUniques
             Flavor("He feeds on the nightmares of the Atlas' denizens.\nIf you fall asleep in the Atlas, he'll be waiting...", "他以异界图鉴居民们的噩梦为食。\n若你在异界图鉴中睡去，他会在那里等着你……")),
     ];
 
-    internal static Entry[] All => BuildAll();
+    static Entry[]? all;
+    internal static Entry[] All => all ??= BuildAll();
 
     /// <summary>Adds the uniques to the catalogue until the mod unloads, out of the general drop pool.</summary>
     internal static void Register(string owner, IModuleContext module)

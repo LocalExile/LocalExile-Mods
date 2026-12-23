@@ -31,6 +31,7 @@ public sealed class SentinelClientMod : IClientMod
     int _loadCount;
     bool _busy;
     bool _unloading;
+    bool _affixNamesRegistered;
 
     public void Load(IClientContext context)
     {
@@ -38,15 +39,22 @@ public sealed class SentinelClientMod : IClientMod
         _unloading = false;
         _context = context;
         SentinelClientLang.Init(context);
-        if (SentinelClientLang.IsZh()) RegisterLocalizedAffixNames(context);
+        _affixNamesRegistered = false;
+        EnsureLocalizedAffixNames(context);
         context.TrackDisposable(context.Net.On<SentinelAssemblyOpen>(o => DispatchOnGameThread(() => HandleOpen(o))));
         context.TrackDisposable(context.Net.On<SentinelAssemblyResult>(r => DispatchOnGameThread(() => HandleResult(r))));
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
         context.Game.Lifecycle.Disconnected += OnDisconnected;
     }
 
-    /// Localized display text.</summary>
-    static void RegisterLocalizedAffixNames(IClientContext context)
+    void EnsureLocalizedAffixNames(IClientContext context)
+    {
+        if (_affixNamesRegistered || !SentinelClientLang.IsZh()) return;
+        _affixNamesRegistered = RegisterLocalizedAffixNames(context);
+    }
+
+    /// <summary>Localized display text.</summary>
+    static bool RegisterLocalizedAffixNames(IClientContext context)
     {
         try
         {
@@ -59,10 +67,12 @@ public sealed class SentinelClientMod : IClientMod
                 applied++;
             }
             if (applied > 0) context.Logger.Info($"[sentinel] localized {applied} of {SentinelAffixNames.Chinese.Count} Sentinel affix names for Chinese");
+            return applied == SentinelAffixNames.Chinese.Count;
         }
         catch (Exception ex)
         {
             context.Logger.Warn($"[sentinel] localized affix names could not be applied: {ex.Message}");
+            return false;
         }
     }
 
@@ -90,6 +100,7 @@ public sealed class SentinelClientMod : IClientMod
         void Run()
         {
             if (_unloading || _context is null) return;
+            EnsureLocalizedAffixNames(context);
             try { action(); }
             catch (Exception ex) { context.Logger.Warn($"[sentinel] assembly handler failed: {ex.Message}"); }
         }
