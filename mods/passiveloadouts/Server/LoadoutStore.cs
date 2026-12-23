@@ -50,7 +50,7 @@ sealed class LoadoutStore
         var store = new LoadoutStore { Active = root.GetProperty("active").GetInt32() };
         var trees = root.GetProperty("trees");
         if (trees.GetArrayLength() != PassiveLoadoutsProtocol.Count || (uint)store.Active >= PassiveLoadoutsProtocol.Count)
-            throw new InvalidDataException(LoadoutLang.T("Invalid loadout slots.", "配置槽位无效。"));
+            throw new InvalidDataException("Invalid loadout slots.");
         foreach (var t in trees.EnumerateArray())
         {
             var tree = new Loadout
@@ -65,7 +65,7 @@ sealed class LoadoutStore
             };
             if (!PassiveLoadoutsProtocol.ValidName(tree.Name)
                 || store.Trees.Any(other => other.Name.Equals(tree.Name, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException(LoadoutLang.T("Invalid loadout name.", "配置名称无效。"));
+                throw new InvalidDataException("Invalid loadout name.");
             foreach (var p in t.GetProperty("masteries").EnumerateObject())
                 tree.Masteries.Add(ushort.Parse(p.Name), p.Value.GetUInt16());
             foreach (var j in t.GetProperty("jewels").EnumerateArray())
@@ -89,7 +89,7 @@ sealed class LoadoutStore
     static List<ushort> Nodes(JsonElement tree, string name)
     {
         var nodes = tree.GetProperty(name).EnumerateArray().Select(e => e.GetUInt16()).ToList();
-        if (nodes.Distinct().Count() != nodes.Count) throw new InvalidDataException(LoadoutLang.T("Duplicate passive.", "天赋点重复。"));
+        if (nodes.Distinct().Count() != nodes.Count) throw new InvalidDataException("Duplicate passive.");
         return nodes;
     }
 

@@ -5,7 +5,7 @@ using GameServer.Modding;
 using LocalExile.Mods.PassiveLoadouts;
 
 /// <summary>Only the active tree is live. A switch exchanges it and its items with an inactive slot.</summary>
-public sealed partial class PassiveLoadoutsMod : IMod
+public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
 {
     const int FixedTrees = PassiveLoadoutsProtocol.Count;
 
@@ -505,4 +505,13 @@ public sealed partial class PassiveLoadoutsMod : IMod
             await RestoreSkillBarAfterActorUpdate(player, force: true);
         return null;
     }
+
+    bool _disposed;
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        LoadoutLang.Zh = false;
+    }
+
 }

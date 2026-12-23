@@ -1,4 +1,5 @@
 using GameServer.Core.Protocol.Instance;
+using LocalExile.Mods.PassiveLoadouts;
 
 public sealed partial class PassiveLoadoutsMod
 {

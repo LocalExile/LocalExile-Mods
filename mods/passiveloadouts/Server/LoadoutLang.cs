@@ -1,3 +1,5 @@
+namespace LocalExile.Mods.PassiveLoadouts;
+
 internal static class LoadoutLang
 {
     internal static volatile bool Zh;
