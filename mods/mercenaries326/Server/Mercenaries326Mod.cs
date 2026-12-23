@@ -71,7 +71,7 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
     {
         _log = mod.Log;
         _settings = mod.Settings<Settings>();
-        MercenaryLang.Zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        MercenaryLang.Zh = IsSimplifiedChinese(_settings.Language);
         _areas = LoadAreas();
 
         string id = mod.Manifest.Id;
@@ -107,7 +107,15 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         bool reloading = ModHost.AnyReloading;
         NotifyOnlinePlayers(enabled: false, reloading);
         _bridge.Clear(reloading);
+        MercenaryLang.Zh = false;
     }
+
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     // ---- Player Stats (always-on 3.26 core + configurable Luminary toggles) ----------------------------------------------------
 

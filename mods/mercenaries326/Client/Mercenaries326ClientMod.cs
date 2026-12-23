@@ -312,6 +312,7 @@ public sealed class Mercenaries326ClientMod : IClientMod, IDisposable
         }
         _panel?.Dispose();
         _panel = null;
+        Mercenaries326ClientLang.Reset();
         foreach (var subscription in _subscriptions) subscription.Dispose();
         _subscriptions.Clear();
     }

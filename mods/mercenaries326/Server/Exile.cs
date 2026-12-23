@@ -15,7 +15,9 @@ public sealed partial class Mercenaries326Mod
             .Select(e => new ExileEntry(e.AttributeMask, e.RemainingEncounters))];
 
     static string Describe(ExileEntry[] entries) =>
-        entries.Length == 0 ? "none" : string.Join(", ", entries.Select(e => e.ToString()));
+        entries.Length == 0
+            ? MercenaryLang.T("none", "无")
+            : string.Join(MercenaryLang.Zh ? "、" : ", ", entries.Select(e => e.ToString()));
 
     static string Refusal(Result result) => result switch
     {

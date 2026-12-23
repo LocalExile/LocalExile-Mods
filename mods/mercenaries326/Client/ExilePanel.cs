@@ -14,6 +14,7 @@ internal sealed class ExilePanel : IDisposable
     readonly IDisposable _escape;
     ISlotAttachment? _slot;
     IButton? _button;
+    IUiControl? _caption;
     IDisposable? _tooltip;
     IUiControl[] _faces = [];
     IUiWindow? _dialog;
@@ -67,8 +68,11 @@ internal sealed class ExilePanel : IDisposable
         {
             if (root is not IUiWindow { IsOpen: true } || root.NativeHandle == 0)
                 throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing native action frame.", "缺少原生动作框架。"));
-            if (root is IUiWindow exileWindow && exileWindow.Find<IUiControl>("caption") is { } caption)
-                caption.Text = Mercenaries326ClientLang.T("EXILE", "放逐");
+            if (root is IUiWindow exileWindow)
+            {
+                _caption = exileWindow.Find<IUiControl>("caption") is { NativeHandle: not 0 } caption ? caption : null;
+                if (_caption is not null) _caption.Text = Mercenaries326ClientLang.T("EXILE", "放逐");
+            }
             _button = root.Require<IButton>("exile");
             if (_button.NativeHandle == 0) throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing native Exile button.", "缺少原生放逐按钮。"));
             _button.SetSize(Width, Height);
@@ -83,6 +87,8 @@ internal sealed class ExilePanel : IDisposable
 
     public void Tick()
     {
+        if (_caption is { NativeHandle: not 0 } caption)
+            caption.Text = Mercenaries326ClientLang.T("EXILE", "放逐");
         if (_button is null || _slot?.Control is not { } root || _snapshot?.Offer is null) return;
         var game = _context.Game;
         if (!game.Screens.IsPanelOpen(GamePanel.MercenaryEncounter))
@@ -167,13 +173,10 @@ internal sealed class ExilePanel : IDisposable
     {
         void Set(string id, string en, string zh)
         {
-            if (dialog.Find<IUiControl>(id) is { } control) control.Text = Mercenaries326ClientLang.T(en, zh);
+            if (dialog.Find<IUiControl>(id) is { NativeHandle: not 0 } control) control.Text = Mercenaries326ClientLang.T(en, zh);
         }
         Set("title", "Exile Duel", "放逐决斗");
         Set("recruit", "This duel grants no recruit, item or Warrant.", "此决斗不会给予招募、物品或令状。");
-        Set("slot0", "Choose", "选择");
-        Set("slot1", "Choose", "选择");
-        Set("slot2", "Choose", "选择");
         Set("cancel", "Cancel", "取消");
         Set("confirm", "Start Duel", "开始决斗");
     }
@@ -188,7 +191,6 @@ internal sealed class ExilePanel : IDisposable
             var hud = game.Screens.GetPanelControl(GamePanel.Hud) ?? throw new InvalidOperationException(Mercenaries326ClientLang.T("HUD unavailable.", "HUD 不可用。"));
             var dialog = _dialog = game.Ui.CreateWindowInto(hud, Path + "ConfirmExile.ui", "mercenaries326.confirm");
             if (!dialog.IsOpen || dialog.NativeHandle == 0) throw new InvalidOperationException(Mercenaries326ClientLang.T("Missing confirmation frame.", "缺少确认框架。"));
-            ApplyStaticDialogText(dialog);
             dialog.Closed += () => { if (_dialog == dialog) _dialog = null; };
             var confirm = dialog.Require<IButton>("confirm");
             var cancel = dialog.Require<IButton>("cancel");
@@ -236,6 +238,7 @@ internal sealed class ExilePanel : IDisposable
                 throw new InvalidOperationException(Mercenaries326ClientLang.T("Could not center the confirmation.", "无法将确认框居中。"));
             if (dialog.Rect is not { Width: > 0, Height: > 0 } || confirm.NativeHandle == 0 || cancel.NativeHandle == 0
                 || slots.Any(s => s.NativeHandle == 0)) throw new InvalidOperationException(Mercenaries326ClientLang.T("Incomplete confirmation layout.", "确认布局不完整。"));
+            ApplyStaticDialogText(dialog);
         }
         catch (Exception ex) { Fail(ex.Message); }
     }
@@ -278,7 +281,7 @@ internal sealed class ExilePanel : IDisposable
     void Fail(string reason)
     {
         _failed = true;
-        _context.Logger.Warn(Mercenaries326ClientLang.T($"Exile controls unavailable. Use /merc326 exile. {reason}", $"放逐控件不可用。请使用 /merc326 exile。{reason}"));
+        _context.Logger.Warn($"Exile controls unavailable. Use /merc326 exile. {reason}");
         Hide();
     }
 
