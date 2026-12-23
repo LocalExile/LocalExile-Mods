@@ -32,11 +32,12 @@ Configured via Waypoint or `data/mods/vaalgemmax.json`:
 | `forceLevel21` | `bool` | `true` | Sets corrupted gem to `MaxLevel + 1` (e.g., Level 21). |
 | `forceQuality23` | `bool` | `true` | Sets corrupted gem quality to `23%`. |
 | `forceVaalVariant` | `bool` | `true` | Converts supported gems to their Vaal variant. |
+| `language` | `choice` | `en` | Language of `/vgm` and `/vgm_*` replies, usage and loopback errors, and command help lines: `en` or `zh-Hans`. |
 
 ## Compatibility
 
-- Tested with LocalExile `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta`, `0.9.1-beta`.
+- Compatible with LocalExile `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`; live smoke-tested on `1.0.0-e328a88`.
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*` locale tags. This is a server-only mod; only its server chat replies are localized.
+Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-hans`) is rejected and falls back to `en` before the mod loads. This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in English.

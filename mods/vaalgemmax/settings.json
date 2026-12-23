@@ -26,12 +26,14 @@
       "description": "Converts the skill gem into its creatable Vaal variant when one exists in the game (/vgm_vaal)."
     },
     "language": {
-      "type": "choice", "default": "en",
+      "type": "choice",
+      "default": "en",
       "options": [
         { "value": "en", "label": "English" },
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
-      "label": "Language", "description": "The language of /vgm chat replies (English by default)."
+      "label": "Language",
+      "description": "The language of /vgm and /vgm_* replies, usage and loopback errors, and the command help lines (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema."
     }
   }
 }
