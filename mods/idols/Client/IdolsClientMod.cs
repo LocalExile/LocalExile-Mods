@@ -340,10 +340,12 @@ public sealed class IdolsClientMod : IClientMod
     {
         bool zh = IdolsClientLang.IsZh();
         if (_toggle is not null && _toggleZh == zh) return;
+        var entry = Game.Input.Keybinds.Entries.FirstOrDefault(k => k.Id == IdolBoardProtocol.TogglePanelKeybindId);
+        KeyChord chord = entry is null ? KeyChord.FromKey('I', KeyModifiers.Alt) : entry.CurrentChord;
         _toggle?.Dispose();
         _toggleZh = zh;
         _toggle = Game.Input.Keybinds.Register(IdolBoardProtocol.TogglePanelKeybindId, IdolsClientLang.T("Toggle Phrecia Idol Board", "切换费西亚神像板"),
-            KeyChord.FromKey('I', KeyModifiers.Alt), Toggle, allowWhenTextInputFocused: false, suppressGameInput: true);
+            chord, Toggle, allowWhenTextInputFocused: false, suppressGameInput: true);
     }
 
     void Frame(float seconds)

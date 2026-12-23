@@ -224,7 +224,7 @@ public sealed class IdolsModule : IModule, IDisposable
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
                 await _bridge.SendToastAsync(player, toast).ConfigureAwait(false);
             }
-            await Client.For(player).SendChat($"[Idols] {sync.StatusMessage}").ConfigureAwait(false);
+            await Client.For(player).SendChat((IdolsLang.Zh ? "[神像] " : "[Idols] ") + sync.StatusMessage).ConfigureAwait(false);
             return;
         }
 
@@ -236,7 +236,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
             }
-            await Client.For(player).SendChat($"[Idols] {sync.StatusMessage}").ConfigureAwait(false);
+            await Client.For(player).SendChat((IdolsLang.Zh ? "[神像] " : "[Idols] ") + sync.StatusMessage).ConfigureAwait(false);
             return;
         }
 
@@ -270,16 +270,16 @@ public sealed class IdolsModule : IModule, IDisposable
             ? IdolsLang.T("LECE 32-cell board connected (Alt+I or /idols)", "LECE 32 格板已连接（Alt+I 或 /idols）")
             : IdolsLang.T("vanilla 4x5 Atlas side panel (install LECE + idols client half for 32-cell board)", "原版 4x5 异界图鉴侧栏（安装 LECE 与 idols 客户端组件即可使用 32 格板）");
 
-        string summary = IdolsLang.T(
-            string.Create(CultureInfo.InvariantCulture, $"[Idols] 32-cell board: {boardCount} Idol(s) ({boardCells}/{IdolBoardGeometry.ActiveCellCount} cells) | 4x5 side panel: {legacyCount} Idol(s) | Active: {active.Count} identified Idol(s), {stats.Count} map stat(s) | {clientText}."),
-            string.Create(CultureInfo.InvariantCulture, $"[神像] 32 格板：{boardCount} 个神像（{boardCells}/{IdolBoardGeometry.ActiveCellCount} 格） | 4x5 侧栏：{legacyCount} 个神像 | 生效：{active.Count} 个已鉴定神像，{stats.Count} 条地图属性 | {clientText}。"));
+        string summary = IdolsLang.Zh
+            ? string.Create(CultureInfo.InvariantCulture, $"[神像] 32 格板：{boardCount} 个神像（{boardCells}/{IdolBoardGeometry.ActiveCellCount} 格） | 4x5 侧栏：{legacyCount} 个神像 | 生效：{active.Count} 个已鉴定神像，{stats.Count} 条地图属性 | {clientText}。")
+            : string.Create(CultureInfo.InvariantCulture, $"[Idols] 32-cell board: {boardCount} Idol(s) ({boardCells}/{IdolBoardGeometry.ActiveCellCount} cells) | 4x5 side panel: {legacyCount} Idol(s) | Active: {active.Count} identified Idol(s), {stats.Count} map stat(s) | {clientText}.");
         await Client.For(player).SendChat(summary).ConfigureAwait(false);
 
         if (topLines.Length > 0)
         {
             string preview = string.Join("; ", topLines);
             if (stats.Count > topLines.Length) preview += IdolsLang.T($" (+{stats.Count - topLines.Length} more)", $"（另有 {stats.Count - topLines.Length} 条）");
-            await Client.For(player).SendChat(IdolsLang.T($"[Idols] Active mods: {preview}", $"[神像] 生效词缀：{preview}")).ConfigureAwait(false);
+            await Client.For(player).SendChat((IdolsLang.Zh ? $"[神像] 生效词缀：{preview}" : $"[Idols] Active mods: {preview}")).ConfigureAwait(false);
         }
 
         if (explainClient && !_bridge.IsPluginReady(player))

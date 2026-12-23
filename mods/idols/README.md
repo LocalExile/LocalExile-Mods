@@ -81,4 +81,4 @@ for Path of Exile 3.29.3c or 3.29.3d. If LocalExile still has the Legacy module,
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English (Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*`). When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
