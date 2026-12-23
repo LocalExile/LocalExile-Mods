@@ -315,7 +315,7 @@ static partial class SurvivorsRewards
         // The window only shows gem icons; the chat line names the skill each upgrade is for and the supports a skill
         // is missing, so a pick is never a guess.
         if (player.Commands is { } commands)
-            await commands.Reply(SurvivorsLang.T("--- Upgrades ---:\n", "--- 升级 ---：\n") + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
+            await commands.Reply(SurvivorsLang.T("--- Upgrades ---:\n", "--- 升级 ---\n") + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
     }
 
     /// <summary>A click in the level-up window (C→S 0x88/0x8a). False when the id is not one of its choices.</summary>

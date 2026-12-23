@@ -144,16 +144,16 @@ static partial class SurvivorsRunRules
             "Each level opens the reward window (six choices, says which skill each upgrade is for, and always lists " +
             "the supports a skill is missing); /survivors stop ends the run. /survivors curve prints the difficulty and " +
             "power curve.",
-            "--- 幸存者 ---：\n" +
+            "--- 幸存者 ---\n" +
             "在七个阶段中存活。你的技能会自动对最近的怪物施放。" +
             $"每 {SurvivorsRules.StageSeconds / 60:0.#} 分钟，本阶段的守关首领会出现：击败它才能继续，" +
             "击败第七个守关首领即可赢得对局。\n" +
             (only is int chosenZh
                 ? $"起始：{catalog[chosenZh].Name}。"
-                : "请在开场窗口中选择你的第一个技能；当前技能拥有 " +
+                : "请在开场窗口中选择你的第一个技能；当前技能拥有" +
                   "全部辅助后，才会提供下一个技能。") +
-            "每次升级都会打开奖励窗口（六个选项，标明每项升级对应的技能，并始终列出 " +
-            "技能尚缺的辅助）；/survivors stop 可结束对局。/survivors curve 可打印难度与 " +
+            "每次升级都会打开奖励窗口（六个选项，标明每项升级对应的技能，并始终列出" +
+            "技能尚缺的辅助）；/survivors stop 可结束对局。/survivors curve 可打印难度与" +
             "强度曲线。"));
         if (!ownership.Current) return;
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors run started in {player.Layout.Id} at level {roster.Level}: " +
@@ -442,7 +442,7 @@ static partial class SurvivorsRunRules
                 linkedRun.Link(index, support);
                 if (SurvivorsComputeCast(player, linkedRun, skill, 1, index, roster) is not { } with) continue;
                 await player.Commands!.Reply(SurvivorsLang.T(
-                    $"{matrixSupports[support].Name}: " +
+                    $"{matrixSupports[support].Name}：" +
                     $"interval {bare.Interval:0.00}->{with.Interval:0.00}, " +
                     $"radius {bare.Profile?.Radius:0.#}->{with.Profile?.Radius:0.#}, " +
                     $"speed {bare.Profile?.Speed:0.#}->{with.Profile?.Speed:0.#}, " +
