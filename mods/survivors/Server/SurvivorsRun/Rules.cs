@@ -506,7 +506,16 @@ static partial class SurvivorsRunRules
             {
                 uint id = shown.FirstOrDefault(e => e.Value == choice).Key;
                 string name = id != 0 && StateOf(player).SurvivorsOfferNames?.GetValueOrDefault(id) is { } named
-                    ? named : choice.Kind.ToString();
+                    ? named : choice.Kind switch
+                    {
+                        SurvivorsChoiceKind.NewSkill => SurvivorsLang.T("New skill", "新技能"),
+                        SurvivorsChoiceKind.SkillRank => SurvivorsLang.T("Skill rank", "技能等阶"),
+                        SurvivorsChoiceKind.Blessing => SurvivorsLang.T("Blessing", "祝福"),
+                        SurvivorsChoiceKind.Support => SurvivorsLang.T("Support", "辅助"),
+                        SurvivorsChoiceKind.Item => SurvivorsLang.T("Item", "物品"),
+                        SurvivorsChoiceKind.Heal => SurvivorsLang.T("Heal", "治疗"),
+                        _ => choice.Kind.ToString(),
+                    };
                 lines.Add($"{lines.Count + 1}: {SurvivorsChoiceLabel(run, choice, name, catalog)} (0x{id:x8})");
             }
             offer = "\n" + string.Join("\n", lines);
