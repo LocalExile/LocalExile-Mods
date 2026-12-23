@@ -35,7 +35,6 @@ public sealed class CrucibleModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
-        CrucibleLang.Zh = IsSimplifiedChinese(choices.Language);
         string id = module.Manifest.Id;
         module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##})");
 
@@ -50,6 +49,8 @@ public sealed class CrucibleModule : IModule
             CrucibleMonsters.Clear();
             CrucibleLang.Zh = false;
         }));
+        // Set after the cleanup is owned: a throw above must not leave the language flag on.
+        CrucibleLang.Zh = IsSimplifiedChinese(choices.Language);
         (CrucibleEncounter.ExperienceMultiplier, CrucibleDrops.GeodeDropRate) = (choices.ExperienceMultiplier, choices.GeodeDropRate);
 
         // 1. Generic item hooks (#1718): bit-7 Mods wire record, allocated hidden mods, and granted passives.
@@ -217,12 +218,6 @@ public sealed class CrucibleModule : IModule
         });
     }
 
-    static bool IsSimplifiedChinese(string? language)
-    {
-        string lang = (language ?? string.Empty).Trim();
-        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
-    }
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 }
