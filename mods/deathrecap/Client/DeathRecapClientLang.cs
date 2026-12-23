@@ -35,6 +35,8 @@ internal static class DeathRecapClientLang
             || string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
             || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
+    internal static bool Decided => Volatile.Read(ref _state) != 0;
+
     internal static bool IsZh()
     {
         int state = Volatile.Read(ref _state);

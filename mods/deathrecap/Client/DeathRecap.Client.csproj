@@ -38,6 +38,7 @@
   <ItemGroup Condition="'$(_ClientSdk)' != ''">
     <!-- Compile shared contract directly into deathrecap.Client.dll so ClientModLoader loads it cleanly in a collectible ALC. -->
     <Compile Include="..\DeathRecapContract.cs" Link="Shared\DeathRecapContract.cs" />
+    <Compile Include="..\DeathRecapText.cs" Link="Shared\DeathRecapText.cs" />
 
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />

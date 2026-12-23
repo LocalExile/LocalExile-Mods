@@ -27,7 +27,7 @@ internal static class DeathRecapT2S
         return map;
     }
 
-    /// Localized display text.</summary>
+    /// <summary>Localized display text.</summary>
     internal static string Convert(string? text)
     {
         if (string.IsNullOrEmpty(text)) return text ?? string.Empty;

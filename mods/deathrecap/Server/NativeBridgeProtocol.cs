@@ -104,7 +104,13 @@ internal sealed class NativeBridgeProtocol
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            w.WriteString("killingBlow", recap.KillingBlow);
+            w.WriteStartObject("killingBlow");
+            w.WriteString("kind", recap.KillingBlow.Kind);
+            w.WriteString("attacker", recap.KillingBlow.Attacker);
+            w.WriteNumber("damage", recap.KillingBlow.Damage);
+            w.WriteNumber("type", recap.KillingBlow.Type);
+            w.WriteNumber("amount", recap.KillingBlow.Amount);
+            w.WriteEndObject();
             w.WriteStartArray("debuffs");
             foreach (var d in recap.Debuffs)
             {

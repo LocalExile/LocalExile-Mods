@@ -213,11 +213,14 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         if (_bridge.IsPluginReady(player)) await _bridge.SendRecapAsync(player, recap);
         if (player.Commands is { } chat)
+        {
+            string killing = DeathRecapText.FormatKillingBlow(recap.KillingBlow, DeathRecapLang.Zh);
             await chat.Reply(recap.TotalDamage == 0 && recap.Hits == 0
                 ? DeathRecapLang.T("Death Recap: no damage recorded in your last 10 seconds.", "死亡回顾：你最近 10 秒内没有受到伤害记录。")
                 : DeathRecapLang.T(
-                    string.Create(CultureInfo.InvariantCulture, $"Death Recap: took {recap.TotalDamage:N0} damage in {recap.Seconds:0.0} seconds from {recap.Hits} hit{(recap.Hits == 1 ? "" : "s")} and damage over time. {recap.KillingBlow}. /recap for details."),
-                    string.Create(CultureInfo.InvariantCulture, $"死亡回顾：在 {recap.Seconds:0.0} 秒内承受 {recap.TotalDamage:N0} 点伤害，来自 {recap.Hits} 次命中与持续伤害。{recap.KillingBlow}。输入 /recap 查看详情。")));
+                    string.Create(CultureInfo.InvariantCulture, $"Death Recap: took {recap.TotalDamage:N0} damage in {recap.Seconds:0.0} seconds from {recap.Hits} hit{(recap.Hits == 1 ? "" : "s")} and damage over time. {killing}. /recap for details."),
+                    string.Create(CultureInfo.InvariantCulture, $"死亡回顾：在 {recap.Seconds:0.0} 秒内承受 {recap.TotalDamage:N0} 点伤害，来自 {recap.Hits} 次命中与持续伤害。{killing}。输入 /recap 查看详情。")));
+        }
     }
 
     sealed class AttackerAcc(string name)
@@ -228,9 +231,10 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
     internal static DeathRecapNotification Build(IReadOnlyList<Hit> hits, IReadOnlyList<Tick> ticks, IReadOnlyList<DeathRecapDebuff> debuffs)
     {
+        using var canonical = DeathRecapLang.AsCanonical();
         var c = CultureInfo.InvariantCulture;
         if (hits.Count == 0 && ticks.Count == 0)
-            return new(0, 0, 0, [.. DeathRecapProtocol.Types.Select(t => new DeathRecapType(t, 0, 0))], [], DeathRecapLang.T("No damage recorded", "没有伤害记录"), debuffs);
+            return new(0, 0, 0, [.. DeathRecapProtocol.Types.Select(t => new DeathRecapType(t, 0, 0))], [], new DeathRecapKillingBlow("none"), debuffs);
 
         Span<int> taken = stackalloc int[5];
         Span<int> mitigated = stackalloc int[5];
@@ -272,14 +276,12 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         double first = Math.Min(hits.Count > 0 ? hits[0].Now : double.MaxValue, ticks.Count > 0 ? ticks[0].Now : double.MaxValue);
         double lastHitAt = hits.Count > 0 ? hits[^1].Now : double.MinValue;
-        string killing;
+        DeathRecapKillingBlow killing;
         double end;
         if (ticks.Count > 0 && (hits.Count == 0 || !hits[^1].Lethal && lastTick.Now >= lastHitAt))
         {
             // Over-time callbacks precede the shared resource payment. They cannot identify a lethal contributor.
-            killing = DeathRecapLang.T(
-                string.Create(c, $"Killing blow not recorded. Last damage over time: {lastTick.Amount:N0} {DeathRecapProtocol.Types[lastTick.Type]}"),
-                string.Create(c, $"未记录到致命一击。最后一次持续伤害：{lastTick.Amount:N0} {DeathRecapLang.TypeName(lastTick.Type)}"));
+            killing = new DeathRecapKillingBlow("dot", Type: lastTick.Type, Amount: lastTick.Amount);
             end = lastTick.Now;
         }
         else
@@ -291,9 +293,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 int v = last.TakenAt(i);
                 if (v > topVal) { topVal = v; top = i; }
             }
-            string label = last.Lethal ? DeathRecapLang.T("Killing blow", "致命一击") : DeathRecapLang.T("Killing blow not recorded. Last hit", "未记录到致命一击。最后一次命中");
-            string type = topVal > 0 ? $" ({DeathRecapLang.TypeName(top)})" : "";
-            killing = string.Create(c, $"{label}: {last.Attacker}, {last.Damage:N0}{type}");
+            killing = new DeathRecapKillingBlow(last.Lethal ? "hit" : "last_hit", last.Attacker, last.Damage, topVal > 0 ? top : -1);
             end = last.Now;
         }
         return new(totalDamage, end - first, hits.Count, types, attackers, killing, debuffs);
@@ -304,6 +304,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
     /// Curses, Marks, Grounds, and boss/hazard debuffs).</summary>
     static DeathRecapDebuff[] Debuffs(Player player, double now, (int Less, double Until) blind, bool includePlayerDebuffs)
     {
+        using var canonical = DeathRecapLang.AsCanonical();
         var c = CultureInfo.InvariantCulture;
         List<DeathRecapDebuff>? list = null;
         void Add(DeathRecapDebuff d) => (list ??= new List<DeathRecapDebuff>(8)).Add(d);
@@ -586,8 +587,12 @@ public sealed class DeathRecapMod : IMod, IDisposable
             yield return DeathRecapLang.T(
                 string.Create(c, $"  {a.Name}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)"),
                 string.Create(c, $"  {a.Name}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次"));
-        foreach (var d in r.Debuffs) yield return $"  {d.Name}: {string.Join(", ", d.Lines)}";
-        yield return r.KillingBlow;
+        foreach (var d in r.Debuffs)
+        {
+            var (name, lines) = DeathRecapText.LocalizeDebuff(d, DeathRecapLang.Zh);
+            yield return $"  {name}: {string.Join(", ", lines)}";
+        }
+        yield return DeathRecapText.FormatKillingBlow(r.KillingBlow, DeathRecapLang.Zh);
     }
 
     internal static int Pct(int part, int whole) => whole <= 0 ? 0 : (int)Math.Round(100.0 * part / whole);

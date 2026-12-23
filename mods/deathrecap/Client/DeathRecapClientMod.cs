@@ -131,6 +131,8 @@ public sealed class DeathRecapClientMod : IClientMod
 
     IClientContext? _context;
     bool _unloading;
+    IDisposable? _panelFile, _buttonFile, _toggleKeybind, _debugKeybind;
+    bool _localizationSynced;
     DeathRecapNotification? _recap;
 
     IUiWindow? _window;
@@ -188,16 +190,42 @@ public sealed class DeathRecapClientMod : IClientMod
         _unloading = false;
         IGameServices game = context.Game;
 
-        context.TrackDisposable(game.Files.RegisterVirtualTextFile(DeathRecapProtocol.PanelUiPath, PanelMarkup, priority: 60));
-        context.TrackDisposable(game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60));
-        context.TrackDisposable(game.Input.Keybinds.Register(
+        RegisterLocalizedChrome(context);
+        context.TrackDisposable(context.Net.On<DeathRecapNotification>(recap => OnGameThread(() =>
+        {
+            _recap = recap;
+            _attackerScroll = 0;
+            _debuffScroll = 0;
+            if (recap.OpenPanel && !IsOpen) Open(requestLatest: false);
+            else Render();
+        })));
+        context.TrackDisposable(game.Input.OnMouse(OnMouse, priority: 10, allowWhenTextInputFocused: false));
+        game.Lifecycle.AreaLeft += OnAreaLeft;
+        game.Lifecycle.Disconnected += OnDisconnected;
+        game.Lifecycle.Frame += OnFrame;
+
+        context.Logger.Info("DeathRecap client plugin loaded (Alt+D, /recap fallback).");
+    }
+
+    void RegisterLocalizedChrome(IClientContext context)
+    {
+        IGameServices game = context.Game;
+        _panelFile?.Dispose();
+        _buttonFile?.Dispose();
+        _toggleKeybind?.Dispose();
+        _debugKeybind?.Dispose();
+        _panelFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.PanelUiPath, PanelMarkup, priority: 60);
+        _buttonFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60);
+        context.TrackDisposable(_panelFile);
+        context.TrackDisposable(_buttonFile);
+        _toggleKeybind = game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId,
             DeathRecapClientLang.T("Toggle Death Recap", "切换死亡回顾"),
             KeyChord.FromKey('D', KeyModifiers.Alt),
             () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
             allowWhenTextInputFocused: false,
-            suppressGameInput: true));
-        context.TrackDisposable(game.Input.Keybinds.Register(
+            suppressGameInput: true);
+        _debugKeybind = game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId + ".debug",
             DeathRecapClientLang.T("Death Recap: show cursor position", "死亡回顾：显示光标位置"),
             KeyChord.FromKey('D', KeyModifiers.Alt | KeyModifiers.Shift),
@@ -208,21 +236,10 @@ public sealed class DeathRecapClientMod : IClientMod
                 if (!_debug) Set(_footer, FooterText);
             }),
             allowWhenTextInputFocused: false,
-            suppressGameInput: true));
-        context.TrackDisposable(game.Input.OnMouse(OnMouse, priority: 10, allowWhenTextInputFocused: false));
-        context.TrackDisposable(context.Net.On<DeathRecapNotification>(recap => OnGameThread(() =>
-        {
-            _recap = recap;
-            _attackerScroll = 0;
-            _debuffScroll = 0;
-            if (recap.OpenPanel && !IsOpen) Open(requestLatest: false);
-            else Render();
-        })));
-        game.Lifecycle.AreaLeft += OnAreaLeft;
-        game.Lifecycle.Disconnected += OnDisconnected;
-        game.Lifecycle.Frame += OnFrame;
-
-        context.Logger.Info("DeathRecap client plugin loaded (Alt+D, /recap fallback).");
+            suppressGameInput: true);
+        context.TrackDisposable(_toggleKeybind);
+        context.TrackDisposable(_debugKeybind);
+        _localizationSynced = DeathRecapClientLang.Decided;
     }
 
     public void Unload()
@@ -237,6 +254,8 @@ public sealed class DeathRecapClientMod : IClientMod
         Close();
         CloseButton();
         _context = null;
+        _panelFile = _buttonFile = _toggleKeybind = _debugKeybind = null;
+        _localizationSynced = false;
         DeathRecapClientLang.Reset();
     }
 
@@ -338,6 +357,11 @@ public sealed class DeathRecapClientMod : IClientMod
     void OnFrame(float deltaSeconds)
     {
         if (_unloading || _context is not { } ctx) return;
+        if (!_localizationSynced)
+        {
+            DeathRecapClientLang.IsZh();
+            if (DeathRecapClientLang.Decided) RegisterLocalizedChrome(ctx);
+        }
         // Fallback clicks act a frame later, never while the native button is still handling its mouse-down.
         if (_pendingClose) { _pendingClose = false; CloseFromX(); }
         if (_pendingToggle) { _pendingToggle = false; ToggleFromClick(); }
@@ -572,7 +596,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
         RenderAttackers();
         RenderDebuffs();
-        Set(_killingBlow, Clip(LocalizeKillingBlow(r?.KillingBlow ?? "", r?.Attackers), KillingBlowMaxChars));
+        Set(_killingBlow, Clip(DeathRecapText.FormatKillingBlow(r?.KillingBlow, DeathRecapClientLang.IsZh(), DeathRecapClientLang.MonsterName), KillingBlowMaxChars));
     }
 
     int MaxAttackerScroll() => Math.Max(0, (_recap?.Attackers.Count ?? 0) - Rows);
@@ -636,8 +660,8 @@ public sealed class DeathRecapClientMod : IClientMod
             for (int i = 0; i < SlotsPerRow && start + i < debuffs.Count; i++)
             {
                 if (_debuffSlots[i] is not { } slot) continue;
-                var debuff = debuffs[start + i];
-                RegisterHoverCell(new HoverCell(slot, $"debuff {start + i + 1}", () => (debuff.Name, debuff.Lines), IsDebuff: true));
+                var (name, lines) = DeathRecapText.LocalizeDebuff(debuffs[start + i], DeathRecapClientLang.IsZh());
+                RegisterHoverCell(new HoverCell(slot, $"debuff {start + i + 1}", () => (name, lines), IsDebuff: true));
             }
         }
         PopulateStaticHoverCells();
@@ -766,8 +790,9 @@ public sealed class DeathRecapClientMod : IClientMod
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
             RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage)), IsDebuff: false));
         }
-        if (_killingZone is { } zone && r.KillingBlow.Length > KillingBlowMaxChars)
-            RegisterHoverCell(new HoverCell(zone, "killing blow", () => (DeathRecapClientLang.T("Killing blow", "致命一击"), [LocalizeKillingBlow(r.KillingBlow, r.Attackers)]), IsDebuff: false));
+        string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, DeathRecapClientLang.IsZh(), DeathRecapClientLang.MonsterName);
+        if (_killingZone is { } zone && killingText.Length > KillingBlowMaxChars)
+            RegisterHoverCell(new HoverCell(zone, "killing blow", () => (DeathRecapClientLang.T("Killing blow", "致命一击"), [killingText]), IsDebuff: false));
     }
 
     /// <summary>Every frame while open: O(1) native hit-test lookup against cached hover cells (zero allocations).</summary>
@@ -940,23 +965,6 @@ public sealed class DeathRecapClientMod : IClientMod
         var parts = v.Select((n, i) => (n, i)).Where(x => x.n > 0).OrderByDescending(x => x.n).Take(2)
             .Select(x => string.Create(CultureInfo.InvariantCulture, $"{DeathRecapClientLang.TypeName(x.i)} {x.n:N0}"));
         return string.Join("  ", parts);
-    }
-
-    /// Localized display text.</summary>
-    static string LocalizeKillingBlow(string text, IReadOnlyList<DeathRecapAttacker>? attackers)
-    {
-        if (string.IsNullOrEmpty(text) || !DeathRecapClientLang.IsZh()) return text;
-        if (attackers is not null)
-        {
-            foreach (string name in attackers.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n))
-                .Distinct(StringComparer.Ordinal).OrderByDescending(n => n.Length))
-            {
-                string translated = DeathRecapClientLang.MonsterName(name);
-                if (!string.Equals(translated, name, StringComparison.Ordinal))
-                    text = text.Replace(name, translated, StringComparison.Ordinal);
-            }
-        }
-        return text;
     }
 
     static void Set(ILabel? label, string text)

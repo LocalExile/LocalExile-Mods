@@ -15,7 +15,7 @@ public static class DeathRecapProtocol
     /// <summary>Damage types in the order the panel lists them (as PoE2's Death Summary does).</summary>
     public static readonly string[] Types = ["Physical", "Fire", "Cold", "Lightning", "Chaos"];
 
-    /// Localized display text.</summary>
+    /// <summary>Localized display text.</summary>
     public static readonly string[] ChineseTypes = ["物理", "火焰", "冰霜", "闪电", "混沌"];
 
     public const int AttackerRows = 4;
@@ -42,10 +42,14 @@ public sealed record DeathRecapNotification(
     int Hits,
     IReadOnlyList<DeathRecapType> Types,
     IReadOnlyList<DeathRecapAttacker> Attackers,
-    string KillingBlow,
+    DeathRecapKillingBlow KillingBlow,
     IReadOnlyList<DeathRecapDebuff> Debuffs,
     bool OpenPanel = false);
 
 /// <summary>An ailment the player had at the last hit: its <see cref="Kind"/> (an icon key: Ignited, Chilled, Frozen,
 /// Shocked, Bleeding, Poisoned), a display name, and the tooltip's lines (damage, stacks, time left).</summary>
 public sealed record DeathRecapDebuff(string Kind, string Name, IReadOnlyList<string> Lines);
+
+/// <summary>Structured killing-blow data. Kind: none, hit, last_hit, dot. Attacker/Damage/Type are set for hits;
+/// Amount/Type are set for damage over time.</summary>
+public sealed record DeathRecapKillingBlow(string Kind, string Attacker = "", int Damage = 0, int Type = -1, int Amount = 0);
