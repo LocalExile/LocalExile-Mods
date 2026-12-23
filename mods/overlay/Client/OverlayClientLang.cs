@@ -20,8 +20,6 @@ internal static class OverlayClientLang
         _state = 0;
     }
 
-    internal static bool Decided => Volatile.Read(ref _state) != 0;
-
     internal static bool IsSimplifiedLanguage(string? lang) =>
         (lang ?? string.Empty).Trim() is var l
         && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)

@@ -70,7 +70,7 @@ public sealed class OverlayMod : IMod, IDisposable
     {
         string id = mod.Manifest.Id;
         _settings = mod.Settings<OverlaySettings>();
-        OverlayLang.Zh = (string.Equals(_settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(_settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+            OverlayLang.Zh = IsSimplifiedChinese(_settings.Language);
         _settings.SyncIntervalMs = Math.Clamp(_settings.SyncIntervalMs, 50, 5000);
         _allowedAccounts = ParseAllowedAccounts(_settings.AllowedAccounts);
         _serverGeneration = Random.Shared.Next(1, int.MaxValue);
@@ -124,6 +124,16 @@ public sealed class OverlayMod : IMod, IDisposable
             _minimapCache.Clear();
             _minimapCacheOrder.Clear();
         }
+        OverlayLang.Zh = false;
+    }
+
+    static bool IsSimplifiedChinese(string? language)
+    {
+        string lang = (language ?? string.Empty).Trim();
+        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase);
     }
 
     (int LiveInstances, int OnlinePlayers) GetCachedPopulationCounts()

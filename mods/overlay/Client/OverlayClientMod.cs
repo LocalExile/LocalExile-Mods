@@ -170,8 +170,8 @@ public sealed partial class OverlayClientMod : IClientMod
     string _entityFilter = "";
     int _entityKindFilter; // 0=All, 1=Monster, 2=WorldItem, 3=Npc, 4=Chest, 5=Transition/Portal, 6=Player
     bool _entityAliveOnly;
-    static string[]? _entityKindLabels;
-    static bool _entityKindLabelsZh;
+    static volatile string[]? _entityKindLabels;
+    static volatile bool _entityKindLabelsZh;
     static string[] EntityKindLabels
     {
         get
@@ -179,10 +179,10 @@ public sealed partial class OverlayClientMod : IClientMod
             bool zh = OverlayClientLang.IsZh();
             if (_entityKindLabels is null || _entityKindLabelsZh != zh)
             {
-                _entityKindLabelsZh = zh;
                 _entityKindLabels = zh
                     ? ["全部", "怪物", "战利品", "NPC", "宝箱", "出口/传送门", "玩家"]
                     : ["All", "Monsters", "Loot", "NPC", "Chests", "Exits/Portals", "Players"];
+                _entityKindLabelsZh = zh;
             }
             return _entityKindLabels;
         }
@@ -228,8 +228,8 @@ public sealed partial class OverlayClientMod : IClientMod
     string _logFilter = "";
     int _logSourceFilter; // 0=All, 1=native, 2=managed
     bool _logAutoScroll = true;
-    static string[]? _logSourceLabels;
-    static bool _logSourceLabelsZh;
+    static volatile string[]? _logSourceLabels;
+    static volatile bool _logSourceLabelsZh;
     static string[] LogSourceLabels
     {
         get
@@ -237,8 +237,8 @@ public sealed partial class OverlayClientMod : IClientMod
             bool zh = OverlayClientLang.IsZh();
             if (_logSourceLabels is null || _logSourceLabelsZh != zh)
             {
-                _logSourceLabelsZh = zh;
                 _logSourceLabels = zh ? ["全部", "原生", "托管"] : ["All", "Native", "Managed"];
+                _logSourceLabelsZh = zh;
             }
             return _logSourceLabels;
         }
@@ -323,6 +323,7 @@ public sealed partial class OverlayClientMod : IClientMod
     public void Unload()
     {
         OverlayClientLang.Reset();
+        ResetStaticCaches();
         if (_settingsDirty && SaveClientSettingsNow())
             _settingsDirty = false;
         _unloading = true;
@@ -347,6 +348,16 @@ public sealed partial class OverlayClientMod : IClientMod
         _cjkFont = default;
         _cjkFontScale = 0f;
         _ctx = null;
+    }
+
+    static void ResetStaticCaches()
+    {
+        _builtinPages = null;
+        _builtinPagesZh = false;
+        _entityKindLabels = null;
+        _entityKindLabelsZh = false;
+        _logSourceLabels = null;
+        _logSourceLabelsZh = false;
     }
 
     void OnGameThread(Action action)

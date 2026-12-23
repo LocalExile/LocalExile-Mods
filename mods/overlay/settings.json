@@ -63,7 +63,7 @@
       ],
       "label": "Language",
       "description": "The language of /overlay chat replies and server notices (English by default).",
-      "applies": "restart"
+      "applies": "now"
     }
   }
 }
