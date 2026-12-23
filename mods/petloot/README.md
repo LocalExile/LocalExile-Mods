@@ -57,4 +57,4 @@ switch to another drop. Once no eligible drop remains, it returns to ordinary pe
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. This is a server-only mod: other language tags and the client interface stay in English.
+The `/petloot` replies, usage and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected with a warning and falls back to `en` before the mod loads. This is a server-only mod: logs, raw item names and metadata ids in `/petloot nearby` and `Overrides` stay in English.

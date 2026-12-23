@@ -13,8 +13,9 @@ public sealed class PetLootMod : IMod
         public bool MapFragments { get; init; }
     }
     public sealed record Choices(bool Enabled, bool Gold, int Range, bool CommonCurrency,
-        Dictionary<string, int> Rules, Dictionary<string, Profile> Profiles, string Language = "en")
+        Dictionary<string, int> Rules, Dictionary<string, Profile> Profiles)
     {
+        public string Language { get; init; } = "en";
         public double MovementSpeed { get; init; } = 2;
         public bool AllCurrency { get; init; }
         public bool DivinationCards { get; init; }
@@ -47,9 +48,11 @@ public sealed class PetLootMod : IMod
     {
         mod = context;
         var loaded = mod.Settings<Choices>();
-        zh = IsSimplifiedChinese(loaded.Language);
+        bool isZh = IsSimplifiedChinese(loaded.Language);
+        zh = isZh;
         // A hand-edited settings file gets the same 0.25-10 range /petloot speed and Waypoint enforce.
-        choices = loaded with { Rules = Normalize(loaded.Rules), MovementSpeed = Speed(loaded.MovementSpeed),
+        // SaveSettings writes this record back: normalize Language to the exact value the choice schema accepts.
+        choices = loaded with { Language = isZh ? "zh-Hans" : "en", Rules = Normalize(loaded.Rules), MovementSpeed = Speed(loaded.MovementSpeed),
             Profiles = loaded.Profiles.ToDictionary(p => p.Key,
                 p => p.Value with { Rules = Normalize(p.Value.Rules), MovementSpeed = Speed(p.Value.MovementSpeed) }) };
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
@@ -68,14 +71,8 @@ public sealed class PetLootMod : IMod
 
     static double Speed(double value) => double.IsFinite(value) ? Math.Clamp(value, .25, 10) : 2;
 
-    static bool IsSimplifiedChinese(string? language)
-    {
-        string lang = (language ?? string.Empty).Trim();
-        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
-    }
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     static Dictionary<string, int> Normalize(Dictionary<string, int> rules)
     {
@@ -255,9 +252,9 @@ public sealed class PetLootMod : IMod
                     string rulesZh = string.Join("、", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}：{(r.Value == 0 ? "禁止" : "最低 " + r.Value)}"));
                     static string OnOff(bool value) => value ? "是" : "否";
                     await player.Commands!.Reply(
-                        $"宠物拾取：{(profile.Enabled ? "开" : "已暂停")}；金币 {OnOff(profile.Gold)}；常用通货 {OnOff(profile.CommonCurrency)}；所有通货 {OnOff(profile.AllCurrency)}；命运卡 {OnOff(profile.DivinationCards)}；碎片 {OnOff(profile.MapFragments)}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
+                        $"宠物拾取：{(profile.Enabled ? "已开启" : "已暂停")}；金币 {OnOff(profile.Gold)}；常用通货 {OnOff(profile.CommonCurrency)}；所有通货 {OnOff(profile.AllCurrency)}；命运卡 {OnOff(profile.DivinationCards)}；地图碎片 {OnOff(profile.MapFragments)}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
                         + $"单项规则：{(rulesZh.Length == 0 ? "无" : rulesZh)}\n"
-                        + "/petloot on|off|toggle|list; gold|common on|off; range 5-100; speed 0.25-10; allow <item> [minimum]; block|remove <item>; nearby; reset");
+                        + "/petloot on|off|toggle|list；gold|common on|off；range 5-100；speed 0.25-10；allow <物品名> [最低数量]；block|remove <物品名>；nearby；reset");
                 }
                 else
                 {
@@ -294,7 +291,7 @@ public sealed class PetLootMod : IMod
                 if (action == "allow" && args.Length > 2 && int.TryParse(args[^1], out int parsed)) { minimum = parsed; end--; }
                 string name = string.Join(" ", args.Skip(1).Take(end - 1)).Trim().Trim('"');
                 if (name.Length == 0 || minimum is < 1 or > 65535)
-                { await player.Commands!.Reply(T("Use /petloot allow <item name or metadata> [1-65535].", "用法：/petloot allow <物品名或 metadata> [1-65535]。")); return; }
+                { await player.Commands!.Reply(T("Use /petloot allow <item name or metadata> [1-65535].", "用法：/petloot allow <物品名或元数据 ID> [1-65535]。")); return; }
                 var rules = new Dictionary<string, int>(profile.Rules, StringComparer.OrdinalIgnoreCase);
                 if (action == "remove") rules.Remove(name);
                 else rules[name] = action == "block" ? 0 : minimum;
@@ -314,7 +311,7 @@ public sealed class PetLootMod : IMod
             }
             await player.Commands!.Reply(zh
                 ? (action == "reset" ? "宠物拾取：该角色已恢复使用服务器默认设置。"
-                    : $"宠物拾取已为 {Program.CharacterName(player)} 保存：{(profile.Enabled ? "开" : "已暂停")}。/petloot list 查看。")
+                    : $"宠物拾取已为 {Program.CharacterName(player)} 保存：{(profile.Enabled ? "已开启" : "已暂停")}。使用 /petloot list 查看。")
                 : (action == "reset" ? "Pet Loot: this character now uses the server defaults."
                     : $"Pet Loot saved for {Program.CharacterName(player)}: {(profile.Enabled ? "on" : "paused")}. /petloot list"));
         }
