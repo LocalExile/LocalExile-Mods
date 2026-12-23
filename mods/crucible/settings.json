@@ -27,7 +27,7 @@
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
       "label": "Language",
-      "description": "The language of /crucible chat replies and notices (English by default)."
+      "description": "The language of /crucible chat replies, usage lines, notices and the Magmatic Ore refusal message (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema. Raw client.db item names and ids stay in English."
     }
   }
 }

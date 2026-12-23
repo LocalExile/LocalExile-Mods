@@ -44,9 +44,9 @@ public static class CrucibleRemnants
         string remnantId = uber ? CrucibleTables.PrimordialRemnantId : CrucibleTables.PrimevalRemnantId;
         if (catalog.Find(remnantId) is not { Supported: true } remnantBase)
         {
-        await PlayerOf(player).Tell(CrucibleLang.Zh
-            ? $"无法打开 {type.Name}：{remnantId} 不可用。"
-            : $"Cannot open {type.Name}: {remnantId} is unavailable.");
+            await PlayerOf(player).Tell(CrucibleLang.Zh
+                ? $"无法打开晶簇：{remnantId} 不可用。"
+                : $"Cannot open {type.Name}: {remnantId} is unavailable.");
             return true;
         }
 
@@ -326,9 +326,11 @@ public static class CrucibleRemnants
             $"0x00bf inventory {foundRow}: consumed {foundType.Name} for Forge of the Titans");
 
         Console.WriteLine($"[crucible] {CharacterName(player)} opened {forgeArea.Id} (lvl {forgeArea.Level}) from {foundType.Name} via /crucible open");
-        string forgeName = forgeArea.Name == "Forge of the Titans" ? CrucibleLang.T(forgeArea.Name, "泰坦之炉") : forgeArea.Name;
-        await PlayerOf(player).Tell(CrucibleLang.Zh
-            ? $"熔炉：已通过 {foundType.Name} 打开 {forgeName}（区域等级 {forgeArea.Level}）。"
+        bool zh = CrucibleLang.Zh;
+        string remnantName = zh ? (uber ? "太古残迹" : "原始残迹") : foundType.Name;
+        string forgeName = CrucibleTables.IsForgeArea(forgeArea.Id) ? (zh ? "泰坦之炉" : forgeArea.Name) : forgeArea.Name;
+        await PlayerOf(player).Tell(zh
+            ? $"熔炉：已通过 {remnantName} 打开 {forgeName}（区域等级 {forgeArea.Level}）。"
             : $"Crucible: opened {forgeName} (Area Level {forgeArea.Level}) from {foundType.Name}.");
     }
 
@@ -382,6 +384,6 @@ public static class CrucibleRemnants
             CrucibleLang.T("Crucible: 3.29's Atlas Map Device greys out Activate for standalone Remnants — type /crucible open, " +
             "use /crucible device for the classic Map Device, or put any map in the center slot and click Activate (only the Remnant is consumed).",
             "熔炉：3.29 的异界地图装置会让独立残迹的「激活」变灰——请输入 /crucible open，" +
-            "使用 /crucible device 打开经典地图装置，或在中央槽放入任意地图后点击激活（只消耗残迹）。"));
+            "使用 /crucible device 打开经典地图装置，或在中央槽放入任意地图后点击「激活」（只消耗残迹）。"));
     }
 }

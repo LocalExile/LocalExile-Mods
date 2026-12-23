@@ -71,6 +71,7 @@ Configured via `settings.json`:
 
 - `experienceMultiplier` (default `1`, range `0.1–100`): Multiplier applied to Crucible weapon tree experience awarded on Forge completion.
 - `geodeDropRate` (default `1`, range `0–100`): Multiplier on each Crucible monster's Igneous and Crystalline Geode drop chance in maps. Zero disables these rolls without changing vendor rewards.
+- `language` (default `en`, values `en` or `zh-Hans`): language of `/crucible` chat replies, usage lines, notices and the Magmatic Ore refusal message.
 
 ## Compatibility
 
@@ -80,4 +81,4 @@ Because this mod adds the `Crucible` league, installing, enabling, or disabling 
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The server replies follow this setting. The client interface strings are not part of this change and remain English.
+The `/crucible` chat replies, usage lines, notices and the Magmatic Ore refusal message default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected and falls back to `en` before the mod loads. Raw `client.db` names and ids (for example remnant metadata ids and base-type names in logs) stay in English. The client interface is not changed by this mod and defines no custom UI strings; it follows the game client's own language.
