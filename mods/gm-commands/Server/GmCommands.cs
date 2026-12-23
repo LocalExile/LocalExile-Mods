@@ -795,7 +795,7 @@ static class GmCommands
             if (items.Change(PlayerInventories.Cursor, held.Id, it => it with { Corrupted = true }) is not { } changed) return;
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.Cursor),
                 items.NextRevision(PlayerInventories.Cursor), [held.Id], [changed]), "0x00bf cursor: corrupted");
-            await player.Commands!.Reply("Corrupted");
+            await player.Commands!.Reply(GmLang.T("Corrupted", "已腐化"));
         })
         .Add("gem", "/gem <name> [level] [quality] (a gem into the inventory at that level and quality, e.g. /gem Fireball 20 20, /gem Ice Nova of Frostbolts, /gem Vaal Fireball 5)", async args =>        {
             // The trailing numbers: the level, then the quality.
@@ -1116,7 +1116,7 @@ static class GmCommands
             if (args.Length == 0)
             {
                 var current = Game.Descendancies.Rows.FirstOrDefault(r => r.Index == player.Character.DescendancyRow);
-                await player.Commands!.Reply(GmLang.T($"Descendancy - {(current is { Index: > 0 } ? current.Name : "none")}.\n", $"Descendancy - {(current is { Index: > 0 } ? current.Name : "无")}。\n") +
+            await player.Commands!.Reply(GmLang.T($"Descendancy - {(current is { Index: > 0 } ? current.Name : "none")}.\n", $"升华职业 - {(current is { Index: > 0 } ? current.Name : "无")}。\n") +
                     string.Join("\n", Game.Descendancies.Rows.Where(r => r.Index != 0).Select(r => $"/descendancy {r.Id}")));
                 return;
             }
@@ -1208,7 +1208,7 @@ static class GmCommands
             player.Character.RefundPoints = total;
             player.Character.SavedPassiveProgress = new(player.Character.MainAscendancy, player.Character.Passives, player.Character.MasteryEffects, total);
             await SendPassives(player);
-            await player.Commands!.Reply(GmLang.T($"{add} refund point(s) added; {total} total.", $"已返还 {add} 点天赋点；总计 {total}。"));
+            await player.Commands!.Reply(GmLang.T($"{add} refund point(s) added; {total} total.", $"已增加 {add} 点洗点额度；总计 {total}。"));
         })
         .Add("add_passive", "/add_passive <PassiveSkillGraphId> [...] (dev: allocate a connected set of passive nodes)", async args =>
         {
@@ -1903,7 +1903,7 @@ static class GmCommands
                     var actions = MonsterActions.Names(player, id.Value);
                     await player.Commands!.Reply(actions is { Count: > 0 }
                         ? GmLang.T($"{who}: {string.Join(", ", actions)}", $"{who}：{string.Join("、", actions)}")
-                        : GmLang.T($"{who}: the server knows no skill of its actor.", $"{who}：服务器不知道其施法者的任何技能。"));
+            : GmLang.T($"{who}: the server knows no skill of its actor.", $"{who}：服务器不知道其行动者的任何技能。"));
                     return;
                 case "skill":
                     if (!args[1].StartsWith("0x", StringComparison.OrdinalIgnoreCase))

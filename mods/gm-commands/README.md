@@ -460,4 +460,4 @@ v0.3.0-beta or earlier.
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. This is a server-only mod: other language tags and the client interface stay in English.
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*`. This is a server-only mod; command help text remains English in all modes.

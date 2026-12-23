@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of GM command chat replies and help text (English by default)."
+      "description": "The language of GM command chat replies and notices (English by default). Command help text remains English."
     }
   }
 }

@@ -44,7 +44,7 @@ static class CampaignState
         (int X, int Y) player, double now, IReadOnlyList<string> args, out string? error)
     {
         error = null;
-        if (args.Count == 0) { error = "Usage: /kill <id> | <name> [n] | boss | near [radius] | all"; return []; }
+        if (args.Count == 0) { error = GmLang.T("Usage: /kill <id> | <name> [n] | boss | near [radius] | all", "用法：/kill <id> | <name> [n] | boss | near [radius] | all"); return []; }
         double Distance(SpawnedMonster m) { var (x, y) = m.Walk.Position(now); return Math.Sqrt((double)(x - player.X) * (x - player.X) + (double)(y - player.Y) * (y - player.Y)); }
         var living = monsters.Where(kv => kv.Value.Hostile && !kv.Value.Dead && kv.Value.Life > 0)
             .OrderBy(kv => Distance(kv.Value)).Select(kv => (kv.Key, kv.Value)).ToList();

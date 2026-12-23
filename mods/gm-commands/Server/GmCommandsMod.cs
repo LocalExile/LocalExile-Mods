@@ -17,15 +17,23 @@ public sealed class GmCommandsMod : IMod, IDisposable
     {
         foreach (var e in _events) e.Dispose();
         _god.Dispose();
+        GmLang.Zh = false;
     }
 
     /// <inheritdoc/>
     public void Load(IModContext mod)
     {
         var choices = mod.Settings<Choices>();
-        GmLang.Zh = (string.Equals(choices.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(choices.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        GmLang.Zh = IsSimplifiedChinese(choices.Language);
         _events.Add(GameEvents.CommandsBuilding.Add(mod.Manifest.Id, (commands, player) => global::GmCommands.Register(commands, player, _god)));
         // The campaign driver's /state, /kill and /quest_preset (Rules.Campaign.cs).
         _events.Add(GameEvents.CommandsBuilding.Add(mod.Manifest.Id, AddCampaignCommands));
     }
+
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 }
