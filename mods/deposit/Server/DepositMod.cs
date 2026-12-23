@@ -3,7 +3,7 @@
 // full tab stops only what doesn't fit. Gear, items no chosen special tab holds and the keep list stay.
 public sealed class DepositMod : IMod
 {
-    public sealed record Choices(List<string> Keep, List<string> Tabs, string Language = "en");
+    public sealed record Choices(List<string> Keep, List<string> Tabs, string? Language = "en");
     const int Reach = 30;    // cells from the stash
     const string Usage = "/deposit [keep|keep add <item>|keep remove <item>] (at your stash: currency, cards, essences ... go to their special tabs)";
     const string UsageZh = "/deposit [keep|keep add <item>|keep remove <item>]（站在仓库旁：通货、命运卡、精华等会自动存入对应的特殊页签）";
@@ -16,34 +16,29 @@ public sealed class DepositMod : IMod
         ["league"] = [StashRules.Delve, StashRules.Blight, StashRules.Delirium, StashRules.Ultimatum],
     };
     IModContext mod = null!;
-    volatile bool zh;
-    string T(string en, string zh) => this.zh ? zh : en;
 
     public void Load(IModContext context)
     {
         mod = context;
         var loaded = mod.Settings<Choices>();
-        zh = IsSimplifiedChinese(loaded.Language);
-        GameEvents.Command(mod.Manifest.Id, "deposit", T(Usage, UsageZh), Run);
+        // The usage line is registered once at load; chat replies read the current language on every call.
+        GameEvents.Command(mod.Manifest.Id, "deposit", IsSimplifiedChinese(loaded?.Language) ? UsageZh : Usage, Run);
     }
 
-    static bool IsSimplifiedChinese(string? language) =>
-        (language ?? string.Empty).Trim() is var l
-        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     Choices Current()
     {
         var c = mod.Settings<Choices>();
-        return c with { Keep = c.Keep ?? [], Tabs = c.Tabs ?? [] };
+        // SaveSettings writes this record back: normalize Language to the exact value the choice schema accepts.
+        return c with { Keep = c.Keep ?? [], Tabs = c.Tabs ?? [], Language = IsSimplifiedChinese(c.Language) ? "zh-Hans" : "en" };
     }
 
     async Task Run(Player player, string[] args)
     {
         var c = Current();
-        zh = IsSimplifiedChinese(c.Language);
+        bool isZh = IsSimplifiedChinese(c.Language);
         if (args.Length > 0 && args[0].Equals("keep", StringComparison.OrdinalIgnoreCase))
         {
             if (args.Length > 2 && args[1].ToLowerInvariant() is "add" or "remove")
@@ -54,22 +49,24 @@ public sealed class DepositMod : IMod
                 c = c with { Keep = keep };
                 mod.SaveSettings(c);
             }
-            await player.Commands!.Reply(T(c.Keep.Count == 0 ? "/deposit keeps nothing." : "/deposit keeps: " + string.Join(", ", c.Keep) + ".", c.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit 保留：" + string.Join("、", c.Keep) + "。"));
+            await player.Commands!.Reply(isZh
+                ? (c.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit：保留 " + string.Join("、", c.Keep) + "。")
+                : (c.Keep.Count == 0 ? "/deposit keeps nothing." : "/deposit keeps: " + string.Join(", ", c.Keep) + "."));
             return;
         }
-        if (args.Length > 0) { await player.Commands!.Reply(T("Use " + Usage + ".", "用法：" + UsageZh + "。")); return; }
+        if (args.Length > 0) { await player.Commands!.Reply(isZh ? "用法：" + UsageZh + "。" : "Use " + Usage + "."); return; }
         if (!mod.Lifetime.IsActive || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
-        if (!Program.ModulesFor(player).Contains("Game")) { await player.Commands!.Reply(T("/deposit needs the Game module.", "/deposit 需要 Game 模块。")); return; }
+        if (!Program.ModulesFor(player).Contains("Game")) { await player.Commands!.Reply(isZh ? "/deposit 需要 Game 模块。" : "/deposit needs the Game module."); return; }
         var (x, y) = player.Walk.Position(Game.AreaTime(player));
         if (player.StashObject == 0 || player.GuildStashOpen
             || Math.Abs(x - player.StashAt.X) > Reach || Math.Abs(y - player.StashAt.Y) > Reach)
         {
-            await player.Commands!.Reply(T("Stand at your stash to use /deposit.", "请站在仓库旁使用 /deposit。"));
+            await player.Commands!.Reply(isZh ? "请站在仓库旁使用 /deposit。" : "Stand at your stash to use /deposit.");
             return;
         }
         var catalog = Game.ItemsFor(player);
         var rules = catalog.Stash;
-        if (!rules.Loaded) { await player.Commands!.Reply(T("/deposit: the stash rules are not loaded.", "/deposit：仓库规则尚未加载。")); return; }
+        if (!rules.Loaded) { await player.Commands!.Reply(isZh ? "/deposit：仓库规则尚未加载。" : "/deposit: the stash rules are not loaded."); return; }
         var types = c.Tabs.SelectMany(k => Kinds.GetValueOrDefault(k) ?? []).ToHashSet();
         var keepSet = c.Keep.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var stash = Game.PersonalStashOf(player);
@@ -91,10 +88,10 @@ public sealed class DepositMod : IMod
             if (done.LeftInInventory is null) moved++; else stayed++;
         }
         Console.WriteLine($"[gateway] {player.Connection.Remote} /deposit: {moved} deposited, {stayed} didn't fit");
-        await player.Commands!.Reply(T(
-            moved + stayed == 0 ? "Nothing to deposit."
-            : $"Deposited {moved} stack(s)" + (stayed > 0 ? $", {stayed} didn't fit." : "."),
-            moved + stayed == 0 ? "没有可存入的物品。"
-            : $"已存入 {moved} 组" + (stayed > 0 ? $"，{stayed} 组放不下。" : "。")));
+        await player.Commands!.Reply(isZh
+            ? (moved + stayed == 0 ? "没有可存入的物品。"
+                : $"已存入 {moved} 组" + (stayed > 0 ? $"，{stayed} 组放不下。" : "。"))
+            : (moved + stayed == 0 ? "Nothing to deposit."
+                : $"Deposited {moved} stack(s)" + (stayed > 0 ? $", {stayed} didn't fit." : ".")));
     }
 }
