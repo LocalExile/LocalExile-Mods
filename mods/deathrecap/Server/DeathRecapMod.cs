@@ -579,7 +579,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         var c = CultureInfo.InvariantCulture;
         yield return DeathRecapLang.T(string.Create(c, $"Death Summary: taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds ({r.Hits} hit{(r.Hits == 1 ? "" : "s")})"), string.Create(c, $"死亡摘要：在 {r.Seconds:0.0} 秒内承受 {r.TotalDamage:N0} 点伤害（{r.Hits} 次命中）"));
         if (r.TotalDamage == 0 && r.Hits == 0) { yield return DeathRecapLang.T("No damage recorded in the last 10 seconds.", "最近 10 秒内没有伤害记录。"); yield break; }
-        yield return DeathRecapLang.T("Damage taken: ", "承受伤害：") + string.Join(", ", r.Types.Select((t, i) => (t, i)).Where(x => x.t.Taken > 0 || x.t.Mitigated > 0).Select(x =>
+        yield return DeathRecapLang.T("Damage taken: ", "承受伤害：") + string.Join(DeathRecapLang.Zh ? "、" : ", ", r.Types.Select((t, i) => (t, i)).Where(x => x.t.Taken > 0 || x.t.Mitigated > 0).Select(x =>
             DeathRecapLang.T(
                 string.Create(c, $"{x.t.Type} {x.t.Taken:N0} ({x.t.Mitigated:N0} mitigated{(x.t.OverTime > 0 ? $", {x.t.OverTime:N0} over time" : "")})"),
                 string.Create(c, $"{DeathRecapLang.TypeName(x.i)} {x.t.Taken:N0}（减免 {x.t.Mitigated:N0}{(x.t.OverTime > 0 ? $"，其中 {x.t.OverTime:N0} 为持续伤害" : "")}）"))));
@@ -590,7 +590,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         foreach (var d in r.Debuffs)
         {
             var (name, lines) = DeathRecapText.LocalizeDebuff(d, DeathRecapLang.Zh);
-            yield return $"  {name}: {string.Join(", ", lines)}";
+            yield return $"  {name}{(DeathRecapLang.Zh ? "：" : ": ")}{string.Join(DeathRecapLang.Zh ? "、" : ", ", lines)}";
         }
         yield return DeathRecapText.FormatKillingBlow(r.KillingBlow, DeathRecapLang.Zh);
     }

@@ -25,6 +25,7 @@ internal static class DeathRecapClientLang
     static void ResetCaches()
     {
         _monsterNames = null;
+        _monsterNamesUnavailable = false;
     }
 
     internal static bool IsSimplifiedLanguage(string? lang) =>
@@ -82,6 +83,7 @@ internal static class DeathRecapClientLang
         : DeathRecapProtocol.Types[index];
 
     static volatile Dictionary<string, string>? _monsterNames;
+    static volatile bool _monsterNamesUnavailable;
     static readonly object MonsterGate = new();
 
     /// <summary>Localized display text.</summary>
@@ -92,34 +94,43 @@ internal static class DeathRecapClientLang
         {
             if (_monsterNames is null)
             {
-                var tables = _context?.Game.DatTables;
-                IDatTable? simplified = tables?.GetTable("MonsterVarieties", "Simplified Chinese");
-                IDatTable? zh = simplified ?? tables?.GetTable("MonsterVarieties", "Traditional Chinese");
-                IDatTable? en = tables?.GetTable("MonsterVarieties", "English");
-                if (zh is null || en is null) return englishName;
-                var zhById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (IDatRow row in zh.Rows)
+                if (_monsterNamesUnavailable) return englishName;
+                lock (MonsterGate)
                 {
-                    string? id = row.GetString("Id");
-                    string? name = row.GetString("Name");
-                    if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name)) zhById[id] = name;
+                    if (_monsterNames is { } cached)
+                        return cached.TryGetValue(englishName.Trim(), out string? hit) ? hit : englishName;
+                    if (_monsterNamesUnavailable) return englishName;
+                    var tables = _context?.Game.DatTables;
+                    IDatTable? simplified = tables?.GetTable("MonsterVarieties", "Simplified Chinese");
+                    IDatTable? zh = simplified ?? tables?.GetTable("MonsterVarieties", "Traditional Chinese");
+                    IDatTable? en = tables?.GetTable("MonsterVarieties", "English");
+                    if (zh is null || en is null) { _monsterNamesUnavailable = true; return englishName; }
+                    var zhById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (IDatRow row in zh.Rows)
+                    {
+                        string? id = row.GetString("Id");
+                        string? name = row.GetString("Name");
+                        if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name)) zhById[id] = name;
+                    }
+                    var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (IDatRow row in en.Rows)
+                    {
+                        string? id = row.GetString("Id");
+                        string? name = row.GetString("Name");
+                        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
+                        if (zhById.TryGetValue(id, out string? localized) && !string.IsNullOrWhiteSpace(localized))
+                            map.TryAdd(name.Trim(), simplified is not null ? localized.Trim() : DeathRecapT2S.Convert(localized.Trim()));
+                    }
+                    if (map.Count == 0) { _monsterNamesUnavailable = true; return englishName; }
+                    _monsterNames = map;
+                    _context?.Logger.Info($"[deathrecap] Chinese monster display names mapped: {map.Count}");
+                    return map.TryGetValue(englishName.Trim(), out string? localizedName) ? localizedName : englishName;
                 }
-                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (IDatRow row in en.Rows)
-                {
-                    string? id = row.GetString("Id");
-                    string? name = row.GetString("Name");
-                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
-                    if (zhById.TryGetValue(id, out string? localized) && !string.IsNullOrWhiteSpace(localized))
-                        map.TryAdd(name.Trim(), simplified is not null ? localized.Trim() : DeathRecapT2S.Convert(localized.Trim()));
-                }
-                if (map.Count == 0) return englishName;
-                _monsterNames = map;
-                _context?.Logger.Info($"[deathrecap] Chinese monster display names mapped: {map.Count}");
             }
+            if (_monsterNames is null) return englishName;
             return _monsterNames.TryGetValue(englishName.Trim(), out string? translated) ? translated : englishName;
         }
-        catch { return englishName; }
+        catch { _monsterNamesUnavailable = true; return englishName; }
     }
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
