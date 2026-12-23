@@ -381,7 +381,7 @@ static partial class SurvivorsRunRules
             string wanted = string.Join(' ', args.Skip(1)).Trim();
             if (wanted.Length == 0 || UniquesFor(player).Create(wanted, AreaRng(player)) is not { } unique)
             {
-                await player.Commands!.Reply(SurvivorsLang.T($"Usage: /survivors unique <name>, e.g. /survivors unique The Searing Touch.", $"用法：/survivors unique <名称>，例如 /survivors unique The Searing Touch。"));
+                await player.Commands!.Reply(SurvivorsLang.T($"Usage: /survivors unique <name>, e.g. /survivors unique The Searing Touch.", "用法：/survivors unique <名称>，例如 /survivors unique The Searing Touch。"));
                 return;
             }
             bool equipped = await SurvivorsEquip(player, unique);
