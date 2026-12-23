@@ -227,7 +227,6 @@ public sealed class DeathRecapClientMod : IClientMod
 
     public void Unload()
     {
-        DeathRecapClientLang.Reset();
         _unloading = true;
         if (_context is { } ctx)
         {
@@ -238,6 +237,7 @@ public sealed class DeathRecapClientMod : IClientMod
         Close();
         CloseButton();
         _context = null;
+        DeathRecapClientLang.Reset();
     }
 
     // The window belongs to the area's HUD: close it with the area (Alt+D reopens the kept recap).

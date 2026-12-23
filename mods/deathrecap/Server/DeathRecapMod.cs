@@ -51,7 +51,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
     public void Load(IModContext mod)
     {
-        DeathRecapLang.Zh = (string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.Settings<Choices>().Language ?? "en", "zh-CN", StringComparison.OrdinalIgnoreCase));
+        DeathRecapLang.Zh = IsSimplifiedChinese(mod.Settings<Choices>().Language);
         string id = mod.Manifest.Id;
         _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnHit));
         _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnDamageOverTime));
@@ -86,7 +86,16 @@ public sealed class DeathRecapMod : IMod, IDisposable
         _bridge.Clear();
         _states.Clear();
         _lastRecaps.Clear();
+        DeathRecapLang.Zh = false;
     }
+
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("Simplified Chinese", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     static int TypeIndex(DamageType type) => type switch
     {
@@ -269,7 +278,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         {
             // Over-time callbacks precede the shared resource payment. They cannot identify a lethal contributor.
             killing = DeathRecapLang.T(
-                string.Create(c, $"Killing blow not recorded. Last damage over time: {lastTick.Amount:N0} {DeathRecapLang.TypeName(lastTick.Type)}"),
+                string.Create(c, $"Killing blow not recorded. Last damage over time: {lastTick.Amount:N0} {DeathRecapProtocol.Types[lastTick.Type]}"),
                 string.Create(c, $"未记录到致命一击。最后一次持续伤害：{lastTick.Amount:N0} {DeathRecapLang.TypeName(lastTick.Type)}"));
             end = lastTick.Now;
         }
@@ -551,7 +560,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         // Fallback for any other visible PlayerDebuff row
         if (row == 0 || info is { Invisible: true }) return null;
-        string name = id.Length > 0 ? PrettyId(id) : $"减益 #{row}";
+        string name = id.Length > 0 ? PrettyId(id) : DeathRecapLang.T($"Debuff #{row}", $"减益 #{row}");
         return new("Other", stacks > 1 ? string.Create(c, $"{name} x{stacks}") : name, WithRem(DeathRecapLang.T("Active debuff", "生效中的减益")));
     }
 
