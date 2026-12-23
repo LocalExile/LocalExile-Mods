@@ -24,12 +24,14 @@
       ]
     },
     "language": {
-      "type": "choice", "default": "en",
+      "type": "choice",
+      "default": "en",
       "options": [
         { "value": "en", "label": "English" },
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
-      "label": "Language", "description": "The language of /deposit's chat replies (English by default)."
+      "label": "Language",
+      "description": "The language of /deposit chat replies, usage and error messages, and the command help text (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema. The command help text refreshes on the next mod load or reload."
     }
   }
 }
