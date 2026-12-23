@@ -37,8 +37,22 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
         }
     }
 
-    static byte[,] FoilPhases { get { EnsureCaptionData(); return _foilPhases!; } }
-    static string[] Prefixes { get { EnsureCaptionData(); return _prefixes!; } }
+    static (byte[,] Phases, string[] Prefixes) CaptionSnapshot()
+    {
+        EnsureCaptionData();
+        return (_foilPhases!, _prefixes!);
+    }
+
+    internal static void ResetLocalization()
+    {
+        lock (CaptionGate)
+        {
+            _foilPhases = null;
+            _prefixes = null;
+            _captionDataReady = false;
+            _captionDataZh = false;
+        }
+    }
 
     static (string, string, float)[] BuildLayers()
     {
@@ -274,6 +288,8 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
                 {
                     _captionLabel.Text = wantedCaption;
                     Array.Clear(displayed);
+                    if (layers is not null)
+                        foreach (var layer in layers) layer.Text = "";
                     phase = SweepFrames;
                     elapsed = 0;
                     untilSample = 0;
@@ -329,11 +345,12 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
         void SetPhase(int next)
         {
             if (layers is null) return;
+            var (phases, prefixes) = CaptionSnapshot();
             for (int i = 0; i < layers.Length; i++)
             {
-                byte length = FoilPhases[next, i];
+                byte length = phases[next, i];
                 if (displayed[i] == length) continue;
-                layers[i].Text = Prefixes[length];
+                layers[i].Text = prefixes[length];
                 displayed[i] = length;
             }
             phase = next;

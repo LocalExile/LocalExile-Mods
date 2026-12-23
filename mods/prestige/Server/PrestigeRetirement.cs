@@ -149,7 +149,7 @@ public static class PrestigeRetirement
             {
                 var item = entry.Item;
                 var type = catalog.ByHash(item.Type);
-                if (type is null) return PrestigeMod.T($"Store the unrecognized item in inventory {row} before retiring.", $"转生前请先将背包第 {row} 格中无法识别的物品存入仓库。");
+                if (type is null) return PrestigeMod.T($"Store the unrecognized item in inventory {row} before retiring.", $"转生前请先将物品栏 {row} 中无法识别的物品存入仓库。");
                 if (type.Class == "QuestItem" && type.Quest is { LeagueFlag: null } quest &&
                     type.Id.StartsWith("Metadata/Items/QuestItems/", StringComparison.Ordinal) &&
                     new[] { quest.Grant, quest.Extra, quest.Remove, quest.Use }.Any(flag =>
@@ -158,7 +158,7 @@ public static class PrestigeRetirement
                 int match = allowance.FindIndex(candidate => item.Type == candidate.Type &&
                     item.StackSize <= candidate.StackSize && SameStarter(item, candidate, type.Class));
                 if (match < 0)
-                    return PrestigeMod.T($"Store or remove {type.Name} (inventory {row}) before retiring. Check your gear, weapon swap, flasks, jewels, gems, bags and cursor.", $"转生前请先存放或移除 {type.Name}（背包第 {row} 格）。请检查装备、武器切换栏、药剂、珠宝、宝石、背包与鼠标光标。");
+                    return PrestigeMod.T($"Store or remove {type.Name} (inventory {row}) before retiring. Check your gear, weapon swap, flasks, jewels, gems, bags and cursor.", $"转生前请先存放或移除 {type.Name}（物品栏 {row}）。请检查装备、武器切换栏、药剂、珠宝、宝石、背包与鼠标光标。");
                 int left = allowance[match].StackSize - item.StackSize;
                 if (left == 0) allowance.RemoveAt(match);
                 else allowance[match] = allowance[match] with { StackSize = (ushort)left };

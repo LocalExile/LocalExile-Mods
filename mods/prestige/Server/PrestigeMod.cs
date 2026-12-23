@@ -21,7 +21,7 @@ public sealed class PrestigeMod : IMod
     public void Load(IModContext mod)
     {
         settings = mod.Settings<PrestigeSettings>();
-        Zh = (string.Equals(settings.Language, "zh-Hans", StringComparison.OrdinalIgnoreCase) || string.Equals(settings.Language, "zh-CN", StringComparison.OrdinalIgnoreCase));
+        Zh = IsSimplifiedChinese(settings.Language);
         PrestigeRules.ValidateSettings(settings);
         log = mod.Log;
         var owner = mod.Manifest.Id;
@@ -131,7 +131,7 @@ public sealed class PrestigeMod : IMod
         if (page < 1 || page > pages) { await Reply(player, T($"Choose a page from 1 to {pages}.", $"请选择页码，范围 1 到 {pages}。")); return; }
         await Reply(player, T($"Book of Lives — {name}, rank {history.Rank}. Page {page}/{pages}.", $"生命之书 —— {name}，等阶 {history.Rank}。第 {page}/{pages} 页。"));
         foreach (var life in history.Lives.Reverse().Skip((page - 1) * 5).Take(5))
-            await Reply(player, T($"Rank {life.Rank}: level {life.ActualLevel} {life.Ascendancy} (required {life.RequiredLevel}), {Describe(life.Reward, life.Value)}.", $"等阶 {life.Rank}：等级 {life.ActualLevel}（要求 {life.RequiredLevel}），{Describe(life.Reward, life.Value)}。")
+            await Reply(player, T($"Rank {life.Rank}: level {life.ActualLevel} {life.Ascendancy} (required {life.RequiredLevel}), {Describe(life.Reward, life.Value)}.", $"等阶 {life.Rank}：等级 {life.ActualLevel} {life.Ascendancy}（要求 {life.RequiredLevel}），{Describe(life.Reward, life.Value)}。")
                 + (life.HeirloomMilestone ? T(" Heirloom milestone recorded.", " 已记录传家宝里程碑。") : "")
                 + (life.LevelHundredMilestone ? T(" First level-100 prestige recorded.", " 已记录首次 100 级转生。") : ""));
     }
@@ -142,6 +142,13 @@ public sealed class PrestigeMod : IMod
         "life" => PrestigeReward.Life, "mana" => PrestigeReward.Mana,
         "speed" => PrestigeReward.MovementSpeed, "gold" => PrestigeReward.Gold, _ => null
     };
+
+    static bool IsSimplifiedChinese(string? language) =>
+        (language ?? string.Empty).Trim() is var l
+        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
+            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
     static string Describe(PrestigeReward reward, int value) => reward switch
     {
         PrestigeReward.Life => T($"+{value} maximum life", $"+{value} 最大生命"), PrestigeReward.Mana => T($"+{value} maximum mana", $"+{value} 最大魔力"),

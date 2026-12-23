@@ -49,6 +49,7 @@ public sealed class PrestigeClientMod : IClientMod
     public void Unload()
     {
         PrestigeClientLang.Reset();
+        PrestigePanel.ResetLocalization();
         if (context is null) return;
         var lifecycle = context.Game.Lifecycle;
         lifecycle.AreaEntered -= Entered;
