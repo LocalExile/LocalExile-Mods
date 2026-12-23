@@ -49,6 +49,7 @@ Editable in Waypoint's Mods panel, or in `data/mods/currencyaura.json`:
 | Scarabs (`scarabs`) | on | Also picks up scarabs |
 | Fragments and keys (`fragments`) | on | Also picks up the other fragments, Breachstones, emblems, invitations, keys, Allflame Embers and Echoes |
 | Never pick up (`skip`) | empty | Exact item names or metadata ids left on the ground |
+| Language (`language`) | `en` | Language of `/currencyaura` chat replies, usage and save-error messages, and the command usage string: `en` or `zh-Hans` |
 
 ## LocalExile versions
 
@@ -57,4 +58,4 @@ version 1.0.2 works with 0.6.0-beta to 0.7.1-beta.
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*`. This is a server-only mod; only its chat text is localized. Changing the language in `settings.json` requires `/mod_reload currencyaura` to take effect.
+The `/currencyaura` chat replies, usage and save-error messages, and the command usage string default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected with a warning and falls back to `en` before the mod loads. This is a server-only mod: logs stay in English. Edit the setting in `data/mods/currencyaura.json` (not the schema `settings.json`); LocalExile watches that file and reloads the mod when it changes, and `/mod_reload currencyaura` does the same. The command usage string is read at load, while chat replies pick up the new language immediately after the reload.
