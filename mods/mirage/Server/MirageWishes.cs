@@ -300,13 +300,14 @@ static class MirageWishes
                     afarud += await MirageSource.SpawnPack(player, MirageAfarud.Packs[rng.Next(MirageAfarud.Packs.Length)], at, level, rng);
                     break;
                 case "ridan":
+                    // Kept before he spawns: a reload meanwhile builds the rest of the plan and must not bring him again.
+                    instance.ContentState[KeySpawned] = (index + 1).ToString(CultureInfo.InvariantCulture);
                     if (await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, at, level, rng) is > 0 and var came)
                     {
-                        // Kept at once, even when interrupted below: he is his pack's first monster and must not come twice.
-                        instance.ContentState[KeySpawned] = (index + 1).ToString(CultureInfo.InvariantCulture);
                         MirageSource.RidanCame(mirage);
                         MirageMod.Log($"{CharacterName(player)}: Ridan and {came - 1} of his guard roam the Mirage at ({at.X}, {at.Y})");
                     }
+                    else if (MirageMod.IsCurrent(generation)) instance.ContentState[KeySpawned] = index.ToString(CultureInfo.InvariantCulture);
                     break;
                 case "titans":
                     // Wish for Titans: one or three additional packs of Atlas bosses.
@@ -534,7 +535,11 @@ static class MirageWishes
             byte level = (byte)Math.Clamp(roll.Monster.Level + bonus, 1, 100);
             item = uniques.Create(definition with { ItemLevel = level }, rng) is { } made ? made with { Identified = false } : null;
         }
-        if (item is null) return;
+        if (item is null)
+        {
+            Once("pinnacle" + index, $"{roll.Monster.Name} has no unique to drop in LocalExile's data");
+            return;
+        }
         roll.Made.Add(item);
         MirageMod.Log($"Mirage: {roll.Monster.Name} drops {uniques.NameOf(item) ?? "a unique"}");
     }
@@ -661,14 +666,12 @@ static class MirageWishes
                 if (Monsters.Find(Ridan) is { Supported: true })
                 {
                     // Ridan is his pack's own boss (MonsterPacks 3145: always one, unique) and its first monster.
+                    // Kept before he spawns, and given back if nobody came: a reload meanwhile must not bring him again.
+                    instance.ContentState[KeyRustBoss] = "1";
                     int came = await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng);
-                    // Kept before anything else: a reload during the spawn must not bring him again.
-                    if (came > 0) instance.ContentState[KeyRustBoss] = "1";
+                    if (came == 0) instance.ContentState.TryRemove(KeyRustBoss, out _);
                     if (!MirageMod.IsCurrent(generation)) return;
-                    if (came > 0)
-                    {
-                        MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came - 1} of his guard");
-                    }
+                    if (came > 0) MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came - 1} of his guard");
                 }
                 else
                 {
@@ -683,13 +686,12 @@ static class MirageWishes
                 {
                     var boss = supported[rng.Next(supported.Count)]!;
                     var cell = MirageObjects.Walkable(player, (at.X - 14, at.Y));
-                    if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
-                            placement: MonsterPlacement.Established, instanceOwned: true) != 0)
-                    {
-                        instance.ContentState[KeyTerrorBoss] = "1";
-                        if (!MirageMod.IsCurrent(generation)) return;
-                        MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
-                    }
+                    instance.ContentState[KeyTerrorBoss] = "1";
+                    bool came = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
+                        placement: MonsterPlacement.Established, instanceOwned: true) != 0;
+                    if (!came) instance.ContentState.TryRemove(KeyTerrorBoss, out _);
+                    if (!MirageMod.IsCurrent(generation)) return;
+                    if (came) MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
                 }
                 else
                 {

@@ -39,7 +39,8 @@ static class MirageSource
     const int RollSalt = 0x4d697261;     // "Mira"
     const int SpotSalt = 0x67650001;
     const int OfferSalt = 0x67650002;
-    const int RidanSalt = 0x67650003;
+    // Unlike the others: seeds a bit apart give first rolls that go together, and Ridan's maps offered one Jewels card only.
+    const int RidanSalt = 0x52696461;    // "Rida"
 
     /// <summary>A captive stays this far from a map boss's place (3.28.0g keeps Mirage entrances out of boss arenas).</summary>
     const double BossClearance = 60;
