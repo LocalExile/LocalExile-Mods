@@ -174,8 +174,8 @@ static class MirageCoins
 
     /// <summary>A Coin of Restoration turns an Afarud unique into its Restored Maraketh pair; a Coin of Desecration turns
     /// a Restored Maraketh unique into its Afarud pair, corrupted, with a corrupted implicit added. New rolls; the
-    /// sockets, links, quality, item level, enchantments, influences, split state, content data, note and a Foulborn's
-    /// mutations carry over.</summary>
+    /// sockets, links, quality, item level, enchantments, influences, split state, Memory Strands, Intangibility, content
+    /// data, note and a Foulborn's number of mutations carry over.</summary>
     static void Convert(CurrencyUseContext context, bool desecrate)
     {
         string coin = desecrate ? "Coin of Desecration" : "Coin of Restoration";
@@ -235,6 +235,7 @@ static class MirageCoins
             ItemLevel = target.ItemLevel, Quality = target.Quality, AlternateQualityType = target.AlternateQualityType,
             Identified = target.Identified, SkinTransferSource = target.SkinTransferSource, Sockets = target.Sockets, Links = target.Links,
             Influences = target.Influences | created.Influences, Split = target.Split || created.Split,
+            MemoryStrands = target.MemoryStrands, Intangibility = target.Intangibility,
             ContentData = MergeContentData(target.ContentData, created.ContentData), Note = target.Note,
             Mods = [.. target.Mods.Where(m => m.Section == ModSection.Enchant), .. created.Mods.Where(m => m.Section != ModSection.Enchant)],
         };

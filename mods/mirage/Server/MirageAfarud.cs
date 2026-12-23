@@ -55,7 +55,7 @@ static class MirageAfarud
     /// <summary>
     /// An Afarud's kill (anywhere: the mod brings them, around a captive djinn and in a Mirage) may drop an Afarud unique;
     /// in a Mirage, an Astral monster's (an anomaly's, an Astral Warden's) a Restored Maraketh unique. Ridan, in the map or
-    /// its Mirage, always drops The Black Barya and may drop Fleshrender or Skysunder.
+    /// its Mirage, always drops The Black Barya and may drop Fleshrender or, in a Mirage only, Skysunder.
     /// </summary>
     /// <param name="astral">The monster came from one of the Mirage's anomalies.</param>
     public static void Drops(DropRoll roll, bool mirage, bool astral)
@@ -66,7 +66,7 @@ static class MirageAfarud
         if (ridanId is not null && variety == ridanId)
         {
             roll.Items.Add(BlackBarya);
-            if (rng.NextDouble() < RidanUnique) Add(roll, rng.Next(2) == 0 ? Afarud[RidanPair] : Restored[RidanPair]);
+            if (rng.NextDouble() < RidanUnique) Add(roll, mirage && rng.Next(2) == 0 ? Restored[RidanPair] : Afarud[RidanPair]);
             return;
         }
         if (variety == shieldId || variety == bladeId)
