@@ -2,7 +2,7 @@
 
 Implements the core corpse-crafting mechanic from the Necropolis league for LocalExile.
 
-Instead of visiting a separate graveyard instance, all coffin management and crafting take place inside a clean, PoE-styled 2D interface featuring a 64-plot Morgue Graveyard (with adjacency chains and live base/modifier previews) and an adaptive Coffin Locker grid with multi-layer tag filters. You can open the interface via `/necro_morgue`, by talking to **Undertaker Arimor** or clicking the **Necropolis Locker** in your Hideout, or through the compact coffin icon next to your Skill Bar in the Hideout.
+Instead of visiting a separate graveyard instance, all coffin management and crafting take place inside a clean, PoE-styled 2D interface featuring a 64-plot Morgue Graveyard (with adjacency chains and live base/modifier previews) and an adaptive Coffin Locker grid with multi-layer tag filters. You can open the interface via `/necro_morgue`, by talking to **Undertaker Arimor**, by clicking the **Necropolis Locker** in your Hideout, or through the native HUD quick button in any area.
 
 With magnetic Auto-Collect enabled in the settings, Filled Coffins are automatically picked up within a configurable radius and deposited straight into your Coffin Locker with a brief HUD notification—so they never clutter your inventory like in the original league. *(Lantern of Arimoor and Allflame Embers are intentionally omitted to keep the focus on deterministic crafting.)*
 
@@ -34,6 +34,7 @@ Waypoint sets the server defaults. The in-game auto-collect and toast duration c
 
 | Setting | Default | Description |
 |---|---|---|
+| `language` | `en` | Display and reply language: `en` (English, default) or `zh-CN` (Simplified Chinese). |
 | `coffin_drop_rate_multiplier` | `1.0` | Multiplier for the base Filled Coffin drop chance from monsters (`0.1–5.0`, step `0.1`). |
 | `boss_guaranteed_coffin` | `true` | Guarantee at least one Filled Coffin drops when slaying a map or act boss. |
 | `auto_collect_coffins` | `true` | Automatically pick up dropped Filled Coffins within radius directly into the Coffin Locker. |
@@ -52,29 +53,29 @@ The mod locker is separate from the game’s native locker. Move native coffins 
 The `language` setting picks the mod's display and reply language. English is the default:
 
 - `en` (default) — the original English wording.
-- `zh-CN` — Simplified Chinese: server chat replies, toasts, reward-tray item names and crafting-modifier wording, and every window, tooltip and notification drawn by the LECE client plugin.
+- `zh-CN` — Simplified Chinese: server chat replies, toasts, Necropolis crafting-stat wording, and every window, tooltip and notification drawn by the LECE client plugin. Reward-tray item names/base names and game affix-description lines fall back to the game's English wording; there is no embedded retail game-data dump.
 
-The server sends the chosen language with every Morgue state; the LECE client plugin switches its wording and loads the game's own Chinese font (`Art/2DArt/Fonts/hkyt.ttf`) when Chinese is active. If that font is unavailable, the client display falls back to English and logs the reason. LECE stays optional: without the client plugin the chat and command replies still follow the setting, while the 2D UI does not open. Monster variety identifiers shown in a few tooltips remain game ids.
+The server sends the chosen language with every Morgue state; the LECE client plugin switches its wording and loads the game's own Chinese font (`Art/2DArt/Fonts/hkyt.ttf`) when Chinese is active. If that font is unavailable, the client display falls back to English and tells the server to send English display fields too (it retries only after the setting is switched back to English and then to Chinese). LECE stays optional: without the client plugin the chat and command replies still follow the setting, while the 2D UI does not open. Monster variety identifiers shown in a few tooltips remain game ids. The native HUD button labels and the LECE host tab descriptor stay English because their host fonts cannot receive the mod's ImGui font; the tab content and mod-drawn status toasts use Chinese.
 
-All Chinese wording ships inside the mod itself: the server composition table is embedded in `necropolis.dll`, the client table in `necropolis.Client.dll`, and the Chinese stat-description, affix-name, base-name and item-class memory is compiled into the server assembly. No file from a localization workspace or another mod is read at runtime. See [docs/LOCALIZATION.md](docs/LOCALIZATION.md) for the layers, sources and fallback rules.
+All Chinese wording ships inside the mod itself: the reviewed server composition table is embedded in `necropolis.dll` and the client table in `necropolis.Client.dll`. No game-data dump, file from a localization workspace or another mod is read at runtime. See [docs/LOCALIZATION.md](docs/LOCALIZATION.md) for the layers, sources and fallback rules.
 
 ## Installation
 
 > **Server restart required:** Because this mod ships world database migrations in `sql/updates/world/`, **installing, enabling, or disabling `necropolis` requires a server restart** so the database updater runs cleanly at startup.
 
 ### Via Waypoint
-1. Add the mod repository URL in Waypoint's **Browse** panel (or install `necropolis-1.2.8.zip` from disk).
+1. Add the mod repository URL in Waypoint's **Browse** panel (or install `necropolis-1.2.9.zip` from disk).
 2. Enable **Necropolis Craft & Coffins** on the **Mods** page.
 3. **Restart the server** so the `sql/updates/world/` migrations are applied at startup.
 
 ### Manual Installation
-1. Extract `necropolis-1.2.8.zip` into `Mods/Binaries/necropolis/` in your LocalExile directory (so `mod.json`, `necropolis.dll`, `necropolis.Client.dll`, `settings.json`, `icon.png`, `README.md`, and `sql/` sit inside `Mods/Binaries/necropolis/`).
+1. Extract `necropolis-1.2.9.zip` into `Mods/Binaries/necropolis/` in your LocalExile directory (so `mod.json`, `necropolis.dll`, `necropolis.Client.dll`, `settings.json`, `icon.png`, `README.md`, and `sql/` sit inside `Mods/Binaries/necropolis/`).
 2. **Restart LocalExile (`LocalExile.exe`)** so the Gateway loads the mod and applies `sql/updates/world/` migrations.
 3. For the 2D in-game UI, ensure **LECE (NativeMods)** is enabled in Waypoint (`sdkVersionRange: >=1.6.0 <2.0.0`, client builds `3.29.3c` / `3.29.3d`).
 
 ### Troubleshooting Client UI (Manual Client Setup)
 Waypoint occasionally installs only the server files and skips the client folder. If the 2D Morgue/Locker interface does not open in-game:
-- **From Release / Binaries:** Copy `necropolis.Client.dll` from `LocalExile/Mods/Binaries/necropolis/` (or from `necropolis-1.2.8.zip`) into `LocalExile/Client/Mods/necropolis/` so the final path is `LocalExile/Client/Mods/necropolis/necropolis.Client.dll`.
+- **From Release / Binaries:** Copy `necropolis.Client.dll` from `LocalExile/Mods/Binaries/necropolis/` (or from `necropolis-1.2.9.zip`) into `LocalExile/Client/Mods/necropolis/` so the final path is `LocalExile/Client/Mods/necropolis/necropolis.Client.dll`.
 - **From Source:** Run `dotnet build mods/necropolis/Client/necropolis.Client.csproj -c Release -p:NativeModsRoot=<path-to-LECE> -p:LocalExileRoot=<path-to-LocalExile>` (or copy the compiled `necropolis.Client.dll` into `LocalExile/Client/Mods/necropolis/`).
 
 ## Compatibility

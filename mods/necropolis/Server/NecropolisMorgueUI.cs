@@ -25,6 +25,10 @@ public sealed partial class NecropolisMorgueUI : IDisposable
     readonly ConcurrentDictionary<Player, byte> _autoLootInFlight = new();
     readonly ConcurrentDictionary<Player, double> _nextAutoLootAt = new();
     readonly ConcurrentDictionary<Player, int> _lastInventoryCoffinCount = new();
+    // 1 = this client can draw Chinese, 0 = it fell back to English (missing font). Missing = older client, optimistic.
+    readonly ConcurrentDictionary<Player, byte> _clientCanRenderChinese = new();
+    bool UseChinese(Player player) =>
+        NecropolisText.On && (!_clientCanRenderChinese.TryGetValue(player, out byte can) || can != 0);
     ServerBridgeLite<Player>? _bridge;
     IModContext? _mod;
 
@@ -72,6 +76,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             _autoLootInFlight.TryRemove(player, out _);
             _nextAutoLootAt.TryRemove(player, out _);
             _lastInventoryCoffinCount.TryRemove(player, out _);
+            _clientCanRenderChinese.TryRemove(player, out _);
             _bridge?.Remove(player);
             return Task.CompletedTask;
         }));
@@ -132,6 +137,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         _autoLootInFlight.Clear();
         _nextAutoLootAt.Clear();
         _lastInventoryCoffinCount.Clear();
+        _clientCanRenderChinese.Clear();
     }
 
     // -------------------------------------------------------------------------
@@ -339,7 +345,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             if (summary is not null)
             {
                 string topBase = topBases.Count > 0
-                    ? $"{NecropolisZh.BaseName(topBases[0].BaseType, topBases[0].BaseType.Name)} ({topBases[0].ProbabilityPct:0.#}%)"
+                    ? $"{topBases[0].BaseType.Name} ({topBases[0].ProbabilityPct:0.#}%)"
                     : NecropolisText.T("none");
                 string archName = NecropolisText.On ? NecropolisZh.ArchetypeName(summary.TargetCraftItemTypeName) : summary.TargetCraftItemTypeName;
                 await mp.Tell(NecropolisText.T($"  Preview: iLvl {summary.FinalItemLevel}, {archName}, Top Base: {topBase}"));
@@ -399,7 +405,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
     {
         var mp = Program.PlayerOf(player);
         string topText = topBases.Count > 0
-            ? string.Join(", ", topBases.Select(b => $"{NecropolisZh.BaseName(b.BaseType, b.BaseType.Name)} ({b.ProbabilityPct:0.#}%)"))
+            ? string.Join(", ", topBases.Select(b => $"{b.BaseType.Name} ({b.ProbabilityPct:0.#}%)"))
             : NecropolisText.T("none");
         string archName = NecropolisText.On ? NecropolisZh.ArchetypeName(s.TargetCraftItemTypeName) : s.TargetCraftItemTypeName;
 

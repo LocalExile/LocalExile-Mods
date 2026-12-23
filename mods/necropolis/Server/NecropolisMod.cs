@@ -54,6 +54,7 @@ public sealed class NecropolisMod : IMod, IDisposable
     public void Dispose()
     {
         _morgueUi?.Dispose();
+        NecropolisText.Set(NecropolisText.English);
         NecropolisText.Log = null;
         _context = null;
     }
