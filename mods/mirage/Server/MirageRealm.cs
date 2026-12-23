@@ -110,7 +110,7 @@ static class MirageRealm
         var player = area.Player;
         if (player.Instance is not { } instance || !MirageSource.IsMirage(player) || instance.ContentState.ContainsKey(KeyChain)) return;
         if (MirageSource.TakeLink(player.InstanceNumber) is { } link) instance.ContentState[KeyReturn] = link.ToString();
-        var rng = new Random(area.Seed ^ RealmSalt);
+        var rng = MirageRandom.Of(area.Seed, RealmSalt);
         var taken = new List<(int X, int Y)>(area.Taken);
         // Made again after its instance closed, its chain broken before: the map's layout and monsters, the chain's anchors
         // standing broken, and nothing more to win (no wardens, anomalies or caches).
@@ -667,7 +667,7 @@ static class MirageRealm
         if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea || !ReferenceEquals(player.Instance, instance)) return;
         var tuning = MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats),
             MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : []);
-        var rng = new Random(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed) ^ RealmSalt ^ (0x100 + anomaly.Index));
+        var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), RealmSalt, 1 + anomaly.Index);
         int spawned = await MirageSource.SpawnPack(player, MirageData.ZarokhPacks[rng.Next(MirageData.ZarokhPacks.Length)], anomaly.At,
             MirageSource.Level(player), rng, tuning.AnomalyRarity, MirageWishes.AnomalyIds(instance));
         if (!MirageMod.IsCurrent(generation)) return;

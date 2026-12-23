@@ -38,9 +38,9 @@ static class MirageSource
 {
     const int RollSalt = 0x4d697261;     // "Mira"
     const int SpotSalt = 0x67650001;
+    const int GuardSalt = 0x67650004;
     const int OfferSalt = 0x67650002;
-    // Unlike the others: seeds a bit apart give first rolls that go together, and Ridan's maps offered one Jewels card only.
-    const int RidanSalt = 0x52696461;    // "Rida"
+    const int RidanSalt = 0x67650003;
 
     /// <summary>A captive stays this far from a map boss's place (3.28.0g keeps Mirage entrances out of boss arenas).</summary>
     const double BossClearance = 60;
@@ -176,7 +176,7 @@ static class MirageSource
     /// Atlas's).
     /// </summary>
     static bool Rolls(Player player, int populationSeed, MirageTuning tuning) =>
-        new Random(populationSeed ^ RollSalt).Next(100) < tuning.ChanceIn(MirageChance.Of(player.Layout.Id, LeagueFor(player).HardMode));
+        MirageRandom.Of(populationSeed, RollSalt).Next(100) < tuning.ChanceIn(MirageChance.Of(player.Layout.Id, LeagueFor(player).HardMode));
 
     // ── The area's ruleset: FaridunRules where a captive is (or will be) and in every mirage ─────────────────────
 
@@ -211,7 +211,7 @@ static class MirageSource
             MirageMod.Log($"{CharacterName(player)}: no spot for a captive djinn in {player.Layout.Id}");
             return;
         }
-        int seed = area.Seed ^ OfferSalt;
+        int seed = MirageRandom.Seed(area.Seed, OfferSalt);
         var offer = MirageData.Offer(seed, tuning.WishChoices, [], [], Level(player));
         instance.ContentState[KeyAt] = $"{at.X},{at.Y}";
         instance.ContentState[KeyGuards] = MirageData.CaptiveGuards.ToString();
@@ -220,7 +220,7 @@ static class MirageSource
         instance.ContentState[KeyChoices] = tuning.WishChoices.ToString();
         instance.ContentState[KeyOffer] = instance.ContentState[KeyShown] = string.Join(',', offer.Select(w => w.Row));
         // Ridan rarely comes with a Mirage in tier 14+ maps, to the map or to the Mirage (poewiki Ridan, Afarud Commander).
-        var ridan = new Random(area.Seed ^ RidanSalt);
+        var ridan = MirageRandom.Of(area.Seed, RidanSalt);
         if (Level(player) >= MirageData.HighLevel && ridan.Next(100) < MirageMod.Settings.ridan_chance)
         {
             var here = ridan.Next(2) == 0 ? AreaPopulation.EncounterSpot(area, [.. area.Taken, at], ridan) : null;
@@ -240,7 +240,7 @@ static class MirageSource
     /// <summary>The captive's spot: an encounter's, away from the map bosses' places when the map has such a spot.</summary>
     static (int X, int Y)? CaptiveSpot(AreaPopulated area)
     {
-        var rng = new Random(area.Seed ^ SpotSalt);
+        var rng = MirageRandom.Of(area.Seed, SpotSalt);
         var bosses = AreaPopulation.LoadPoints(area.Player.Layout.Id, area.Player.Seed, [])
             .Where(p => AreaPopulation.BossPoint(p.Name) is not null).Select(p => (p.X, p.Y)).ToList();
         (int X, int Y)? first = null;
@@ -342,7 +342,7 @@ static class MirageSource
     static async Task SpawnGuards(Player player, InstanceState instance, State state, (int X, int Y) at)
     {
         byte level = Level(player);
-        var rng = new Random(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed) ^ SpotSalt);
+        var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), GuardSalt);
         try
         {
             if (Monsters.Find(MirageData.CaptiveGuard) is { Supported: true } guard)
@@ -793,7 +793,7 @@ static class MirageSource
             {
                 // Another wish: a new window without the wishes chosen, new cards first.
                 int choices = Math.Clamp(GetInt(instance, KeyChoices), 1, MirageTuning.MaxChoices);
-                var next = MirageData.Offer(GetInt(instance, KeySeed) + chosen.Length, choices, chosen, Rows(instance, KeyShown),
+                var next = MirageData.Offer(MirageRandom.Seed(GetInt(instance, KeySeed), OfferSalt, chosen.Length), choices, chosen, Rows(instance, KeyShown),
                     Level(player));
                 instance.ContentState[KeyOffer] = string.Join(',', next.Select(w => w.Row));
                 instance.ContentState[KeyShown] = string.Join(',', Rows(instance, KeyShown).Concat(next.Select(w => w.Row)).Distinct());
