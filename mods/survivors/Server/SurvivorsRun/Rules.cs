@@ -269,7 +269,7 @@ static partial class SurvivorsRunRules
             }
             if (StateOf(player).Survivors is not null) await EndSurvivors(player, "stopped");
             await StartSurvivors(player, index);
-            await player.Commands!.Reply(SurvivorsLang.T($"Test run: {known[index].Name} only (dev).", $"测试对局：仅 {known[index].Name}（dev）。"));
+            await player.Commands!.Reply(SurvivorsLang.T($"Test run: {known[index].Name} only (dev).", $"测试对局：仅 {known[index].Name}（开发）。"));
             return;
         }
         // Dev: print the reference's difficulty and power curve, for eyeballing a run's pacing without waiting 15 min.
@@ -317,7 +317,7 @@ static partial class SurvivorsRunRules
             foreach (int index in devRun.Skills.Keys.ToList()) devRun.SetRank(index, rank);
             await SendSkills(player);
             await SendSkillBar(player);
-            await player.Commands!.Reply(SurvivorsLang.T($"Every learned skill is at rank {rank} (dev).", $"所有已学技能均为等阶 {rank}（dev）。"));
+            await player.Commands!.Reply(SurvivorsLang.T($"Every learned skill is at rank {rank} (dev).", $"所有已学技能均为等阶 {rank}（开发）。"));
             return;
         }
         // Dev: bank a level without waiting for the horde to die, so the choice window can be tested at once.
@@ -330,7 +330,7 @@ static partial class SurvivorsRunRules
                 levelling.RecordKill(MonsterRarity.Unique);
                 levelling.RecordExperience(SurvivorsRules.LevelRequirement(levelling.Level));
             }
-            await player.Commands!.Reply(SurvivorsLang.T($"Run level {before} -> {levelling.Level} (dev).", $"对局等级 {before} -> {levelling.Level}（dev）。"));
+            await player.Commands!.Reply(SurvivorsLang.T($"Run level {before} -> {levelling.Level} (dev).", $"对局等级 {before} -> {levelling.Level}（开发）。"));
             return;
         }
         // Dev: learn the first Herald skill at once, so its aura pulse can be watched without hunting the offer list.
