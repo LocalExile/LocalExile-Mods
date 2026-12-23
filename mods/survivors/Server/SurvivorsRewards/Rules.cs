@@ -126,7 +126,7 @@ static partial class SurvivorsRewards
             $"{missingRows} with a missing Mods.dat row.",
             $"--- 传奇 ---\n{uniques.Count} 条定义：{creatable} 条可创建，{unsupported} " +
             $"条基底类型不受支持，{equipment} 条可放入装备栏，{withStats} 条带可识别属性，" +
-                $"{missingRows} 条缺少 Mods.dat 行。"));
+            $"{missingRows} 条缺少 Mods.dat 行。"));
         if (missing.Count > 0) await player.Commands!.Reply(SurvivorsLang.T($"Missing Mods.dat rows: {string.Join(", ", missing)}", $"缺少 Mods.dat 行：{string.Join("、", missing)}"));
         if (empty.Count > 0) await player.Commands!.Reply(SurvivorsLang.T($"No stat found: {string.Join(", ", empty)}", $"未找到属性：{string.Join("、", empty)}"));
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors uniques: {uniques.Count} definitions, {creatable} create, " +
