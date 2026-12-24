@@ -1392,43 +1392,24 @@ public sealed class NecropolisClientMod : IClientMod
         if (e.Button == MouseButton.Left)
         {
             if (e.Kind == InputEventKind.Down)
+            {
                 _isLmbDown = true;
-            else if (e.Kind == InputEventKind.Up) _isLmbDown = false;
+                _hudPressedButton = 0;
+            }
+            else if (e.Kind == InputEventKind.Up)
+            {
+                _isLmbDown = false;
+            }
         }
 
-        if (e.Kind == InputEventKind.Down && e.Button == MouseButton.Left)
+        if (e.Kind == InputEventKind.Up && e.Button == MouseButton.Left && _hudPressedButton != 0)
         {
+            // LECE suppresses the matching Up after a handled Down before it reaches mod
+            // mouse handlers, so the HUD button has to fire on the press itself. If the Up
+            // is delivered anyway, swallow it here instead of treating it as a click.
             _hudPressedButton = 0;
-            if (!_unloading && !e.Handled && _ctx is { } dctx && dctx.Game.Screens.IsInGame
-                && (dctx.Game.Screens.ActivePanels & HudBlockers) == 0
-                && !dctx.Game.Overlay.GetState().WantCaptureMouse
-                && TryHitHudQuickButton(e.X, e.Y, out bool claimDown))
-            {
-                _hudPressedButton = claimDown ? 2 : 1;
-                e.Handled = true;
-                return;
-            }
-        }
-        else if (e.Kind == InputEventKind.Up && e.Button == MouseButton.Left)
-        {
-            int pressed = _hudPressedButton;
-            _hudPressedButton = 0;
-            if (pressed != 0)
-            {
-                e.Handled = true;
-                // Fire on Up only when the pointer is still on the pressed button; dragging
-                // off cancels the click. The Down and its matching Up are both ours.
-                if (!_unloading && _ctx is { } uctx && uctx.Game.Screens.IsInGame
-                    && (uctx.Game.Screens.ActivePanels & HudBlockers) == 0
-                    && !uctx.Game.Overlay.GetState().WantCaptureMouse
-                    && TryHitHudQuickButton(e.X, e.Y, out bool claimUp)
-                    && (claimUp ? 2 : 1) == pressed)
-                {
-                    if (claimUp) OnHudClaimClicked();
-                    else OnHudOpenClicked();
-                }
-                return;
-            }
+            e.Handled = true;
+            return;
         }
 
         if (_unloading || e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
@@ -1436,6 +1417,20 @@ public sealed class NecropolisClientMod : IClientMod
 
         if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
             return;
+
+        if (e.Kind == InputEventKind.Down && e.Button == MouseButton.Left)
+        {
+            if ((_ctx.Game.Screens.ActivePanels & HudBlockers) == 0
+                && !_ctx.Game.Overlay.GetState().WantCaptureMouse
+                && TryHitHudQuickButton(e.X, e.Y, out bool claimDown))
+            {
+                _hudPressedButton = claimDown ? 2 : 1;
+                e.Handled = true;
+                if (claimDown) OnHudClaimClicked();
+                else OnHudOpenClicked();
+                return;
+            }
+        }
 
         // Right-click, middle-click and wheel over our buttons belong to the button, not to
         // the world behind it.
