@@ -660,12 +660,15 @@ public sealed class NecropolisClientMod : IClientMod
                 }
                 catch (Exception e)
                 {
-                    lock (_fontLock) _zhFont = default;
                     wantChinese = false;
                     fontFailed = true;
-                    _zhFontUnavailable = true;
-                    _clientCanRenderChinese = false;
-                    _fontLang = NecropolisText.Chinese;
+                    lock (_fontLock)
+                    {
+                        _zhFont = default;
+                        _zhFontUnavailable = true;
+                        _clientCanRenderChinese = false;
+                        _fontLang = NecropolisText.Chinese;
+                    }
                     fontLog = $"Necropolis Chinese font failed; client display fell back to English: {e.Message}";
                     fontLogWarn = true;
                 }
@@ -1344,8 +1347,9 @@ public sealed class NecropolisClientMod : IClientMod
         claim = false;
         try
         {
-            // MouseEventArgs coordinates are client-window pixels. LECE's camera helper maps
-            // them to the 1600-high virtual UI space, including viewport/letterbox origins.
+            // MouseEventArgs coordinates are client-window pixels. LECE's camera helper scales
+            // them by VirtualUiHeight / ViewportHeight into the 1600-high virtual UI space
+            // (CameraState has no viewport origin fields). Button.Rect uses that same space.
             if (_ctx is null) return false;
             if (!_ctx.Game.Camera.TryClientPixelsToVirtualUi(x, y, out float uiX, out float uiY))
                 return false;
@@ -3878,6 +3882,7 @@ public sealed class NecropolisClientMod : IClientMod
 
     static string SignedPct(double value)
     {
+        if (!double.IsFinite(value)) return "0%";
         double rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero);
         if (rounded == 0) return "+0%";
         return (rounded > 0 ? "+" : "-") + Math.Abs(rounded).ToString("0.#", CultureInfo.InvariantCulture) + "%";

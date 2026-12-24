@@ -1069,6 +1069,7 @@ public sealed partial class NecropolisMorgueUI
 
     static string HumanizeStat(string statId, int value)
     {
+        string iv = value.ToString(CultureInfo.InvariantCulture);
         if (statId.Equals("necropolis_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
             return $"{Signed(value)} to Modifier Tier Rating";
 
@@ -1087,8 +1088,8 @@ public sealed partial class NecropolisMorgueUI
             string tag = statId["necropolis_".Length..^"_mod_condensing_%".Length];
             string tagName = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '));
             return value >= 0
-                ? $"{value}% Scarcer {tagName} Modifiers"
-                : $"{Math.Abs((long)value)}% More {tagName} Modifiers";
+                ? $"{iv}% Scarcer {tagName} Modifiers"
+                : $"{Math.Abs((long)value).ToString(CultureInfo.InvariantCulture)}% More {tagName} Modifiers";
         }
 
         switch (statId)
@@ -1098,23 +1099,23 @@ public sealed partial class NecropolisMorgueUI
             case "necropolis_random_craft_rare_crafts_more_common":
                 return "Replaces a crafted explicit modifier with a random modifier";
             case "necropolis_minimum_linked_sockets_+_up_to_4":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 4)";
+                return $"{(value >= 0 ? "+" : "")}{iv} Minimum Linked Sockets (up to 4)";
             case "necropolis_minimum_linked_sockets_+_up_to_5":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 5)";
+                return $"{(value >= 0 ? "+" : "")}{iv} Minimum Linked Sockets (up to 5)";
             case "necropolis_minimum_linked_sockets_+_up_to_6":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 6)";
+                return $"{(value >= 0 ? "+" : "")}{iv} Minimum Linked Sockets (up to 6)";
             case "necropolis_reroll_links_x_times":
-                return $"Reroll Links {value} Times";
+                return $"Reroll Links {iv} Times";
             case "necropolis_reroll_sockets_x_times":
-                return $"Reroll Sockets {value} Times";
+                return $"Reroll Sockets {iv} Times";
             case "necropolis_reroll_base_defences_x_times":
-                return $"Reroll Base Defences {value} Times";
+                return $"Reroll Base Defences {iv} Times";
             case "necropolis_reroll_implicits_x_times":
-                return $"Reroll Implicits {value} Times";
+                return $"Reroll Implicits {iv} Times";
             case "necropolis_roll_base_x_times_for_highest_level":
-                return $"Roll Base {value} Times for Highest Level";
+                return $"Roll Base {iv} Times for Highest Level";
             case "necropolis_num_lucky_explicit_values_rerolls":
-                return $"Reroll Explicit Values {value} Times (Keep Best)";
+                return $"Reroll Explicit Values {iv} Times (Keep Best)";
         }
 
         string clean = statId;
@@ -1129,7 +1130,7 @@ public sealed partial class NecropolisMorgueUI
             clean = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(clean);
 
         string sign = value >= 0 ? "+" : "";
-        return isPct ? $"{sign}{value}% {clean}" : $"{sign}{value} {clean}";
+        return isPct ? $"{sign}{iv}% {clean}" : $"{sign}{iv} {clean}";
     }
 
     static string Signed(int value) => value >= 0
