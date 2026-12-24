@@ -12,11 +12,8 @@ internal static class SurvivorsLang
         try
         {
             string? language = module.Settings<SurvivorsChoices>().Language;
-            string lang = (language ?? "en").Trim();
-            Zh = lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-                || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
-                || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-                || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
+            // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+            Zh = string.Equals(language, "zh-Hans", StringComparison.Ordinal);
         }
         catch (Exception e)
         {
