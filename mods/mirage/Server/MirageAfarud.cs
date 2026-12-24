@@ -15,7 +15,8 @@ static class MirageAfarud
     /// <summary>MonsterPacks 3141 and 3142: Afarud Shieldbearers and Bladedancers.</summary>
     public static readonly string[] Packs = ["FaridunOverworldHumanShieldPack", "FaridunOverworldHumanDaggerPack"];
 
-    const int Shieldbearer = 10548, Bladedancer = 10543, AstralWarden = 10507, Ridan = 10489;
+    const int Shieldbearer = 10548, Bladedancer = 10543, AstralWarden = 10507;
+    public const int Ridan = 10489;      // Metadata/Monsters/FaridunLeague/FaridunWildBoss/FaridunWildBoss
 
     /// <summary>The tainted uniques the Afarud carry.</summary>
     public static readonly string[] Afarud = ["Fleshrender", "Khatal's Weeping", "Saresh's Darkness", "The Bane of Hope", "The Desecrated Chalice"];
@@ -60,6 +61,7 @@ static class MirageAfarud
     /// <param name="astral">The monster came from one of the Mirage's anomalies.</param>
     public static void Drops(DropRoll roll, bool mirage, bool astral)
     {
+        if (roll.Cancel) return;
         Know();
         string variety = roll.Monster.VarietyId;
         var rng = Random.Shared;

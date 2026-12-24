@@ -364,15 +364,20 @@ static class MirageSource
         else if (state.Initiator is { } initiator && state.Guards.Count != MirageData.CaptiveGuards)
             await MirageObjects.SetStates(player, initiator, ("warlock", state.Guards.Count));
         await SpawnPack(player, MirageData.CaptivePack, at, level, rng);
-        if (Get(instance, KeyRidan).Split(',') is [var rx, var ry] && int.TryParse(rx, out int x) && int.TryParse(ry, out int y)
-            && await SpawnPack(player, MirageAfarud.RidanPack, (x, y), level, rng) is > 0 and var came)
-            MirageMod.Log($"{CharacterName(player)}: Ridan and {came - 1} of his guard roam the map at ({x}, {y})");
+        if (Get(instance, KeyRidan).Split(',') is [var rx, var ry] && int.TryParse(rx, out int x) && int.TryParse(ry, out int y))
+        {
+            var rows = new List<int>();
+            await SpawnPack(player, MirageAfarud.RidanPack, (x, y), level, rng, rows: rows);
+            if (rows.Contains(MirageAfarud.Ridan))
+                MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the map at ({x}, {y})");
+        }
     }
 
     /// <summary>A MonsterPacks row around a cell, monsters of the area level and at least <paramref name="atLeast"/>.</summary>
     /// <param name="ids">Gets the object ids of the monsters spawned, when given.</param>
+    /// <param name="rows">Gets their MonsterVarieties rows, when given.</param>
     public static async Task<int> SpawnPack(Player player, string packId, (int X, int Y) at, byte level, Random rng,
-        MonsterRarity atLeast = MonsterRarity.Normal, ICollection<uint>? ids = null)
+        MonsterRarity atLeast = MonsterRarity.Normal, ICollection<uint>? ids = null, ICollection<int>? rows = null)
     {
         if (Packs.Find(packId) is not { } pack) return 0;
         var layout = player.Layout;
@@ -391,6 +396,7 @@ static class MirageSource
             if (id == 0) continue;
             spawned++;
             if (ids is not null) lock (ids) ids.Add(id);
+            rows?.Add(variety.Row);
         }
         return spawned;
     }

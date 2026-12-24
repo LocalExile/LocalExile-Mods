@@ -45,7 +45,7 @@ static class MirageWishes
     const int Salt = 0x67650020;
 
     // Monsters and items.
-    const int Ridan = 10489;             // Metadata/Monsters/FaridunLeague/FaridunWildBoss/FaridunWildBoss
+    const int Ridan = MirageAfarud.Ridan;
     const int Volatile = 10542;          // Metadata/Monsters/FaridunLeague/GoldenVolatile (Opulent Volatile)
     static readonly int[] Pinnacles = [5278, 6380, 7605, 8386, 10388];   // the *StandaloneMirage varieties
 
@@ -81,6 +81,7 @@ static class MirageWishes
     // Where the wishes' additions go in a new mirage: "kind:x,y;...", and how many of them are made already.
     const string KeySpawns = "mirage.wishspawns";
     const string KeySpawned = "mirage.wishspawned";
+    const string KeyRidanSpawned = "mirage.ridanspawned";   // "1" once Ridan roams this mirage (kept apart from the plan's count)
     const string KeyFountainUsed = "mirage.fountain";
     // Rust's and Terror's bosses came to the broken chain (each kept once it stands).
     const string KeyRustBoss = "mirage.boss.rust", KeyTerrorBoss = "mirage.boss.terror";
@@ -277,7 +278,6 @@ static class MirageWishes
         long generation = MirageMod.Generation;
         int start = int.TryParse(instance.ContentState.GetValueOrDefault(KeySpawned), NumberStyles.Integer, CultureInfo.InvariantCulture,
             out int made) ? Math.Max(0, made) : 0;
-        if (start >= plan.Count) return;
         byte level = MirageSource.Level(player);
         ulong mirage = player.InstanceNumber;   // read now: the player may leave while a pack spawns
         int seed = AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed);
@@ -299,19 +299,6 @@ static class MirageWishes
                 case "afarud":
                     afarud += await MirageSource.SpawnPack(player, MirageAfarud.Packs[rng.Next(MirageAfarud.Packs.Length)], at, level, rng);
                     break;
-                case "ridan":
-                    // Kept before he spawns: a reload meanwhile builds the rest of the plan and must not bring him again.
-                    instance.ContentState[KeySpawned] = (index + 1).ToString(CultureInfo.InvariantCulture);
-                    var ridans = new List<uint>();   // he is the first of them
-                    try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, at, level, rng, ids: ridans); }
-                    finally
-                    {
-                        if (ridans.Count > 0) MirageSource.RidanCame(mirage);
-                        else if (MirageMod.IsCurrent(generation)) instance.ContentState[KeySpawned] = index.ToString(CultureInfo.InvariantCulture);
-                    }
-                    if (ridans.Count > 0)
-                        MirageMod.Log($"{CharacterName(player)}: Ridan and {ridans.Count - 1} of his guard roam the Mirage at ({at.X}, {at.Y})");
-                    break;
                 case "titans":
                     // Wish for Titans: one or three additional packs of Atlas bosses.
                     var bosses = MapScarabBosses.Bosses;
@@ -319,8 +306,8 @@ static class MirageWishes
                     foreach (int pick in Enumerable.Range(0, bosses.Count).OrderBy(_ => rng.Next()).Take(TitanBosses))
                     {
                         var boss = bosses[pick];
-                        var cell = MirageObjects.Walkable(player, (at.X + rng.Next(-6, 7), at.Y + rng.Next(-6, 7)));
-                        if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
+                        var place = MirageObjects.Walkable(player, (at.X + rng.Next(-6, 7), at.Y + rng.Next(-6, 7)));
+                        if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, place.X, place.Y, log: false, alone: false,
                                 placement: MonsterPlacement.Established, instanceOwned: true) != 0)
                             titans++;
                     }
@@ -333,6 +320,24 @@ static class MirageWishes
         if (risk + croaks + titans > 0)
             MirageMod.Log($"{CharacterName(player)}: the wishes' monsters: {risk} of risk, {croaks} toads, {titans} Atlas bosses");
         if (afarud > 0) MirageMod.Log($"{CharacterName(player)}: the Mirage's Afarud: {afarud} monster(s)");
+
+        // Ridan has his own mark and comes last: if he does not come, the next build tries again and the rest is not held back.
+        int roaming = plan.FindIndex(p => p.Kind == "ridan");
+        if (roaming < 0 || !MirageMod.IsCurrent(generation) || !StillIn(player, instance)
+            || !instance.ContentState.TryAdd(KeyRidanSpawned, "1")) return;
+        var cell = plan[roaming].At;
+        var rows = new List<int>();
+        try
+        {
+            await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), rows: rows);
+        }
+        finally
+        {
+            if (rows.Contains(Ridan)) MirageSource.RidanCame(mirage);
+            else instance.ContentState.TryRemove(KeyRidanSpawned, out _);
+        }
+        if (rows.Contains(Ridan))
+            MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the Mirage at ({cell.X}, {cell.Y})");
     }
 
     // ── Each arrival and the area's clock: the players' ground and buffs ───────────────────────────────────────
@@ -477,11 +482,13 @@ static class MirageWishes
     // ── Drops ──────────────────────────────────────────────────────────────────────────────────────────────────
 
     static string? volatileId;
+    static readonly string?[] pinnacleIds = new string?[Pinnacles.Length];
 
     /// <summary>A mirage's kills: Horizons' maps, a Kelari sigil's gold, an Opulent Volatile's gold, the Afarud's and
     /// Ridan's own items, and the changes of Glittering, Glyphs and Trinkets.</summary>
     public static void Drops(DropRoll roll)
     {
+        if (roll.Cancel) return;
         var player = roll.Player;
         if (!In(player, out var instance))
         {
@@ -500,8 +507,10 @@ static class MirageWishes
         {
             // Kept only once the map is found: a miss must not cost the whole Mirage its coins.
             if (MirageSource.SourceOf(player.InstanceNumber) is { } source) state.Wishes = wishes = MirageSource.SelectionOf(source);
-            else wishes = MirageSource.WishSelection.Empty;
         }
+        // By this kill's own lookup, not state.Wishes: another kill may have found the map meanwhile.
+        bool known = wishes is not null;
+        wishes ??= MirageSource.WishSelection.Empty;
         MirageCoins.Drops(roll, wishes.Rows.Length > 0, wishes.Djinns, anomalous);
         if (anomalous)
         {
@@ -509,7 +518,7 @@ static class MirageWishes
             if (gold == int.MinValue)
             {
                 gold = MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats), wishes.Rows).AnomalyGoldIncreased;
-                if (state.Wishes is not null) state.AnomalyGold = gold;
+                if (known) state.AnomalyGold = gold;
             }
             if (gold != 0) roll.Gold *= Math.Max(0, 1 + gold / 100.0);
         }
@@ -523,8 +532,10 @@ static class MirageWishes
     /// <summary>Terror's boss may drop one unique of its ordinary fight's pool (never the Uber one's).</summary>
     static void PinnacleDrops(DropRoll roll)
     {
-        if (roll.Monster.Rarity != MonsterRarity.Unique) return;
-        int index = Array.FindIndex(Pinnacles, row => Monsters.Find(row)?.Id == roll.Monster.VarietyId);
+        if (roll.Cancel || roll.Monster.Rarity != MonsterRarity.Unique) return;
+        // Looked up again until found: the monster catalog may not be ready at the first kill.
+        for (int i = 0; i < Pinnacles.Length; i++) pinnacleIds[i] ??= Monsters.Find(Pinnacles[i])?.Id;
+        int index = Array.IndexOf(pinnacleIds, roll.Monster.VarietyId);
         var rng = Random.Shared;
         if (index < 0 || rng.NextDouble() >= PinnacleUnique) return;
         var uniques = UniquesFor(roll.Player);
@@ -550,6 +561,7 @@ static class MirageWishes
     /// <summary>One of a boss's drop_boss_items uniques noted "guaranteed unique", by their shares; null without any.</summary>
     static string? SharedUnique(DropDataProvider.Snapshot data, string bossId, Random rng)
     {
+        if (data.Bosses.TryGetValue(bossId, out var boss) && !boss.Enabled) return null;   // as BossDrops
         var shares = data.BossItems.Values
             .Where(r => r.BossId == bossId && r.ItemKind == "unique" && (r.OverrideChance ?? r.Chance) > 0
                 && r.Notes?.StartsWith("guaranteed unique", StringComparison.Ordinal) == true)
@@ -669,13 +681,14 @@ static class MirageWishes
                 if (Monsters.Find(Ridan) is { Supported: true })
                 {
                     // Ridan is his pack's own boss (MonsterPacks 3145: always one, unique) and its first monster.
-                    // Kept before he spawns, and given back if nobody came: a reload meanwhile must not bring him again.
+                    // Kept before he spawns, and given back if he did not come: a reload meanwhile must not bring him again.
                     instance.ContentState[KeyRustBoss] = "1";
-                    var came = new List<uint>();
-                    try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, ids: came); }
-                    finally { if (came.Count == 0) instance.ContentState.TryRemove(KeyRustBoss, out _); }
+                    var came = new List<int>();
+                    try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, rows: came); }
+                    finally { if (!came.Contains(Ridan)) instance.ContentState.TryRemove(KeyRustBoss, out _); }
                     if (!MirageMod.IsCurrent(generation)) return;
-                    if (came.Count > 0) MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came.Count - 1} of his guard");
+                    if (came.Contains(Ridan))
+                        MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came.Count - 1} of his guard");
                 }
                 else
                 {

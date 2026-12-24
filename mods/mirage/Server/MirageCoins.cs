@@ -35,12 +35,16 @@ static class MirageCoins
     const ushort ItemNotSkillGem = 1221, NotActiveSkillGem = 7079, GemNotLevel20 = 5209, GemAlreadyImbued = 8304;
     const ushort TargetNotUnique = 2427, WrongUnique = 2428, TargetVestigial = 4561, Unusable = 1203;
 
-    /// <summary>The supports a coin never gives (poewiki Imbued gem: the hybrid ones), and Cast when Damage Taken.</summary>
+    /// <summary>The supports a coin never gives, by BaseItemTypes Id: the hybrid ones (poewiki Imbued gem) and Cast when
+    /// Damage Taken.</summary>
     static readonly HashSet<string> Excluded = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Flamewood Support", "Shockwave Support", "Impending Doom Support", "Kinetic Instability Support",
-        "Living Lightning Support", "Predator Support", "Prismatic Burst Support", "Sacred Wisps Support",
-        "Windburst Support", "Cast when Damage Taken Support",
+        "Metadata/Items/Gems/SupportGemFlamewood", "Metadata/Items/Gems/SupportGemShockwave",
+        "Metadata/Items/Gems/SupportGemImpendingDoom", "Metadata/Items/Gems/SupportGemImpendingDoomRoyale",
+        "Metadata/Items/Gems/SupportGemKineticInstability", "Metadata/Items/Gems/SupportGemLivingLightning",
+        "Metadata/Items/Gems/SupportGemDeathmark",   // Predator
+        "Metadata/Items/Gems/SupportGemPrismaticBurst", "Metadata/Items/Gems/SupportGemSacredWisps",
+        "Metadata/Items/Gems/SupportGemWindburst", "Metadata/Items/Gems/SupportGemCastOnDamageTaken",
     };
 
     // ── Drops ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -134,7 +138,7 @@ static class MirageCoins
             Refuse(context, $"{coin} cannot change a corrupted gem", InstanceItems.ItemErrorTargetCorrupted);
             return;
         }
-        if (items.GemLevel(target) < 20)
+        if (items.GemLevel(target) != 20)
         {
             Refuse(context, $"{coin} needs a level 20 gem", GemNotLevel20);
             return;
@@ -162,9 +166,11 @@ static class MirageCoins
         foreach (var (id, index) in GemSources.ImbuedSupports(items))
         {
             if (items.ById(id) is not { } type || items.Gem(type) is not { IsSupport: true, IsVaalOrAwakened: false } gem
-                || gem.Colour != colour || Excluded.Contains(type.Name) || !rules.AllowsGemBase(type.Id)) continue;
+                || gem.Colour != colour || Excluded.Contains(type.Id) || !rules.AllowsGemBase(type.Id)) continue;
             var effects = Supports.RandomSupportEffects(index);
-            if (effects.Count == 0 || effects.Any(e => !rules.AllowsGemEffect(skills.EffectId(e)))) continue;
+            // LocalExile applies an imbue only when all of its effects are supports (GemSupports, AddImbuedSupport).
+            if (effects.Count == 0 || effects.Any(e => Supports.Of(e) is not { Support: true }
+                    || !rules.AllowsGemEffect(skills.EffectId(e)))) continue;
             // The game's own rule for a linked support (skill types, weapons), at the imbue's level.
             if (Supports.Resolve(active, effects.Select(e => new GemSupports.Candidate(e, 1, 0, 0)), skills).Count > 0)
                 pool.Add((index, type.Name));
@@ -174,8 +180,9 @@ static class MirageCoins
 
     /// <summary>A Coin of Restoration turns an Afarud unique into its Restored Maraketh pair; a Coin of Desecration turns
     /// a Restored Maraketh unique into its Afarud pair, corrupted, with a corrupted implicit added. New rolls; the
-    /// sockets, links, quality, item level, enchantments, influences, split state, Memory Strands, Intangibility, content
-    /// data, note and a Foulborn's number of mutations carry over.</summary>
+    /// sockets, links, quality and its type, item level, enchantments, influences, split state, Memory Strands,
+    /// Intangibility, identified state, skin transfer, note, content data and (up to) a Foulborn's number of mutations
+    /// carry over; a foil's style (RelicStyle) does not.</summary>
     static void Convert(CurrencyUseContext context, bool desecrate)
     {
         string coin = desecrate ? "Coin of Desecration" : "Coin of Restoration";
@@ -183,6 +190,16 @@ static class MirageCoins
         var target = context.Target;
         var items = ItemsFor(player);
         var uniques = UniquesFor(player);
+        if (target.Vestigial)
+        {
+            Refuse(context, $"{coin} cannot change a Vestigial item", TargetVestigial);
+            return;
+        }
+        if (target.Corrupted)
+        {
+            Refuse(context, $"{coin} cannot change a corrupted item", InstanceItems.ItemErrorTargetCorrupted);
+            return;
+        }
         if (target.Rarity != ItemRarity.Unique || uniques.NameOf(target) is not { } name)
         {
             Refuse(context, $"{coin} needs a unique", TargetNotUnique);
@@ -195,32 +212,16 @@ static class MirageCoins
             Refuse(context, $"{coin} needs {(desecrate ? "a Restored Maraketh" : "an Afarud")} unique", WrongUnique);
             return;
         }
-        if (target.Vestigial)
-        {
-            Refuse(context, $"{coin} cannot change a Vestigial item", TargetVestigial);
-            return;
-        }
-        if (target.Corrupted)
-        {
-            Refuse(context, $"{coin} cannot change a corrupted item", InstanceItems.ItemErrorTargetCorrupted);
-            return;
-        }
         string other = to[pair];
         if (uniques.Create(other, context.Random) is not { } created)
         {
             Refuse(context, $"{other} is not in the unique catalog", null);
             return;
         }
-        if (items.ByHash(target.TypeHash) is not { } oldBase || items.ByHash(created.TypeHash) is not { } newBase
-            || newBase.Width != oldBase.Width || newBase.Height != oldBase.Height
-            || target.Sockets.Count > CurrencyEffects.LocalSocketCapacity(created, newBase, items.Mods))
-        {
-            Refuse(context, $"{other} cannot take this item's size or sockets", null);
-            return;
-        }
         if (target.Foulborn)
         {
-            // The pair's Foulborn form: the same number of mutations, or no conversion (the coin is kept).
+            // The pair's Foulborn form: up to the same number of mutations (it may have fewer to give), or no conversion
+            // (the coin is kept).
             int mutations = target.Mods.Count(m => items.Mods.ByHash(m.Hash)?.Id.StartsWith("MutatedUnique", StringComparison.Ordinal) == true);
             if (MutatedUniqueCatalog.Mutate(created, other, Math.Max(1, mutations), items.Mods, context.Random) is not { } foulborn)
             {
@@ -228,6 +229,14 @@ static class MirageCoins
                 return;
             }
             created = foulborn;
+        }
+        // After the mutation, whose modifiers can change how many sockets the item takes.
+        if (items.ByHash(target.TypeHash) is not { } oldBase || items.ByHash(created.TypeHash) is not { } newBase
+            || newBase.Width != oldBase.Width || newBase.Height != oldBase.Height
+            || target.Sockets.Count > CurrencyEffects.LocalSocketCapacity(created, newBase, items.Mods))
+        {
+            Refuse(context, $"{other} cannot take this item's size or sockets", null);
+            return;
         }
         // The target's enchantments first, as an item lists them: a corrupted implicit goes after them and the implicits.
         var result = created with

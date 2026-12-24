@@ -46,12 +46,13 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
   Skysunder. Both drop from no other monster.
 - **Djinn coins.** In a Mirage, the monsters of Zarokh's anomalies can drop the coin of each chosen wish's djinn: a Coin
   of Power (Ruzhan), of Knowledge (Navira) or of Skill (Kelari). A coin corrupts a level 20 skill gem and imbues it with
-  a random Strength, Intelligence or Dexterity support that can support it (not the hybrid supports such as Flamewood
-  or Prismatic Burst). Any monster of a Mirage can drop a Coin of Restoration, which turns an Afarud unique into its
+  a random Strength, Intelligence or Dexterity support that can support it (not the hybrid supports such as Flamewood or
+  Prismatic Burst). Any monster of a Mirage can drop a Coin of Restoration, which turns an Afarud unique into its
   Restored Maraketh form; a Beyond demon there can drop a Coin of Desecration, which turns a Restored Maraketh unique
-  into its Afarud form, corrupted, with a corrupted implicit added. Both keep the item's sockets, links, quality, item
-  level, enchantments, influences, split state, Memory Strands, Intangibility and content data, and roll the rest anew;
-  a Foulborn item stays Foulborn, with as many Foulborn modifiers of the new unique. Corrupted and Vestigial targets are
+  into its Afarud form, corrupted, with a corrupted implicit added. Both keep the item's sockets, links, quality and
+  quality type, item level, enchantments, influences, split state, Memory Strands, Intangibility, identified state, skin
+  transfer, note and content data, and roll the rest anew; a foil's style is not kept. A Foulborn item stays Foulborn,
+  with up to as many Foulborn modifiers of the new unique (fewer when it has fewer). Corrupted and Vestigial targets are
   refused. The game published no drop rates: the settings' defaults are estimates. LocalExile applies the imbued support
   to the gem and to the other skills linked to it, as in 3.28.
 - **The Mirage's league encounters.** The Mirage carries 3.30's Faridun area stats. With the LocalExile change that
