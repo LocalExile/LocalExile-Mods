@@ -944,9 +944,9 @@ public sealed class NecropolisClientMod : IClientMod
         {
             if (_hudOpenButtonText != openText)
             {
-                if (_hudOpenLabel is not null) _hudOpenLabel.Text = openText;
                 if (_hudOpenButton is not null) _hudOpenButton.Text = openText;
                 _hudOpenButtonText = openText;
+                // Button.Text owns the visible caption; the empty Label is only a metric handle.
                 float openWidth = MeasureHudButtonWidth(_hudOpenLabel, openText);
                 if (MathF.Abs(openWidth - _hudOpenWidth) > 0.5f)
                 {
@@ -959,7 +959,6 @@ public sealed class NecropolisClientMod : IClientMod
             if (claimVisible && _hudClaimCount != claimCount)
             {
                 string claimText = $"Claim All ({claimCount})";
-                if (_hudClaimLabel is not null) _hudClaimLabel.Text = claimText;
                 if (_hudClaimButton is not null) _hudClaimButton.Text = claimText;
                 _hudClaimCount = claimCount;
                 float claimWidth = MeasureHudButtonWidth(_hudClaimLabel, claimText);
