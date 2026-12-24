@@ -1255,11 +1255,11 @@ static class GmCommands
             int fire = p.FireResistance + penalty, cold = p.ColdResistance + penalty;
             int lightning = p.LightningResistance + penalty, chaos = p.ChaosResistance + penalty;
             await player.Commands!.Reply(
-                GmLang.T($"Kitava penalty {penalty}%. ", $"奇塔弗惩罚 {penalty}%。") +
-                GmLang.T($"Fire {fire}% (passives {p.FireResistance}%, max {p.FireMaxResistance}%, capped {DamageModel.Capped(fire, p.FireMaxResistance)}%), ", $"火焰 {fire}%（天赋 {p.FireResistance}%，上限 {p.FireMaxResistance}%，封顶后 {DamageModel.Capped(fire, p.FireMaxResistance)}%），") +
-                GmLang.T($"Cold {cold}% (passives {p.ColdResistance}%, max {p.ColdMaxResistance}%, capped {DamageModel.Capped(cold, p.ColdMaxResistance)}%), ", $"冰霜 {cold}%（天赋 {p.ColdResistance}%，上限 {p.ColdMaxResistance}%，封顶后 {DamageModel.Capped(cold, p.ColdMaxResistance)}%），") +
-                GmLang.T($"Lightning {lightning}% (passives {p.LightningResistance}%, max {p.LightningMaxResistance}%, capped {DamageModel.Capped(lightning, p.LightningMaxResistance)}%), ", $"闪电 {lightning}%（天赋 {p.LightningResistance}%，上限 {p.LightningMaxResistance}%，封顶后 {DamageModel.Capped(lightning, p.LightningMaxResistance)}%），") +
-                GmLang.T($"Chaos {chaos}% (passives {p.ChaosResistance}%, max {p.ChaosMaxResistance}%, capped {DamageModel.Capped(chaos, p.ChaosMaxResistance)}%).", $"混沌 {chaos}%（天赋 {p.ChaosResistance}%，上限 {p.ChaosMaxResistance}%，封顶后 {DamageModel.Capped(chaos, p.ChaosMaxResistance)}%）。"));
+                (GmLang.Zh ? $"奇塔弗惩罚 {penalty}%。" : $"Kitava penalty {penalty}%. ") +
+                (GmLang.Zh ? $"火焰 {fire}%（天赋 {p.FireResistance}%，上限 {p.FireMaxResistance}%，封顶后 {DamageModel.Capped(fire, p.FireMaxResistance)}%），" : $"Fire {fire}% (passives {p.FireResistance}%, max {p.FireMaxResistance}%, capped {DamageModel.Capped(fire, p.FireMaxResistance)}%), ") +
+                (GmLang.Zh ? $"冰霜 {cold}%（天赋 {p.ColdResistance}%，上限 {p.ColdMaxResistance}%，封顶后 {DamageModel.Capped(cold, p.ColdMaxResistance)}%），" : $"Cold {cold}% (passives {p.ColdResistance}%, max {p.ColdMaxResistance}%, capped {DamageModel.Capped(cold, p.ColdMaxResistance)}%), ") +
+                (GmLang.Zh ? $"闪电 {lightning}%（天赋 {p.LightningResistance}%，上限 {p.LightningMaxResistance}%，封顶后 {DamageModel.Capped(lightning, p.LightningMaxResistance)}%），" : $"Lightning {lightning}% (passives {p.LightningResistance}%, max {p.LightningMaxResistance}%, capped {DamageModel.Capped(lightning, p.LightningMaxResistance)}%), ") +
+                (GmLang.Zh ? $"混沌 {chaos}%（天赋 {p.ChaosResistance}%，上限 {p.ChaosMaxResistance}%，封顶后 {DamageModel.Capped(chaos, p.ChaosMaxResistance)}%）。" : $"Chaos {chaos}% (passives {p.ChaosResistance}%, max {p.ChaosMaxResistance}%, capped {DamageModel.Capped(chaos, p.ChaosMaxResistance)}%)."));
         })
         .Add("hit", "/hit <fire|cold|lightning|chaos|physical> <damage> [ranged] [freeze] (dev: incoming enemy test contact through resistances or armour)", async args =>
         {
@@ -1418,8 +1418,8 @@ static class GmCommands
         .Add("block", "/block (attack and spell block chance and caps)", async _ =>
         {
             var p = player.Pools;
-            await player.Commands!.Reply(GmLang.T($"Block {p.BlockChance}% (max {p.BlockChanceMax}%, uncapped {p.BlockChanceUncapped}%, effective {DamageModel.EffectiveBlockChance(p.BlockChance, p.AttackBlockLucky, p.AttackBlockUnlucky):0.#}%), ", $"格挡 {p.BlockChance}%（上限 {p.BlockChanceMax}%，未封顶 {p.BlockChanceUncapped}%，实际 {DamageModel.EffectiveBlockChance(p.BlockChance, p.AttackBlockLucky, p.AttackBlockUnlucky):0.#}%），") +
-                GmLang.T($"spell block {p.SpellBlockChance}% (max {p.SpellBlockChanceMax}%, uncapped {p.SpellBlockChanceUncapped}%, effective {DamageModel.EffectiveBlockChance(p.SpellBlockChance, p.SpellBlockLucky, p.SpellBlockUnlucky):0.#}%)", $"法术格挡 {p.SpellBlockChance}%（上限 {p.SpellBlockChanceMax}%，未封顶 {p.SpellBlockChanceUncapped}%，实际 {DamageModel.EffectiveBlockChance(p.SpellBlockChance, p.SpellBlockLucky, p.SpellBlockUnlucky):0.#}%）") +
+            await player.Commands!.Reply((GmLang.Zh ? $"格挡 {p.BlockChance}%（上限 {p.BlockChanceMax}%，未封顶 {p.BlockChanceUncapped}%，实际 {DamageModel.EffectiveBlockChance(p.BlockChance, p.AttackBlockLucky, p.AttackBlockUnlucky):0.#}%），" : $"Block {p.BlockChance}% (max {p.BlockChanceMax}%, uncapped {p.BlockChanceUncapped}%, effective {DamageModel.EffectiveBlockChance(p.BlockChance, p.AttackBlockLucky, p.AttackBlockUnlucky):0.#}%), ") +
+                (GmLang.Zh ? $"法术格挡 {p.SpellBlockChance}%（上限 {p.SpellBlockChanceMax}%，未封顶 {p.SpellBlockChanceUncapped}%，实际 {DamageModel.EffectiveBlockChance(p.SpellBlockChance, p.SpellBlockLucky, p.SpellBlockUnlucky):0.#}%）" : $"spell block {p.SpellBlockChance}% (max {p.SpellBlockChanceMax}%, uncapped {p.SpellBlockChanceUncapped}%, effective {DamageModel.EffectiveBlockChance(p.SpellBlockChance, p.SpellBlockLucky, p.SpellBlockUnlucky):0.#}%)") +
                 (GmLang.Zh
                     ? $"{(p.AttackBlockLucky ? "；攻击幸运" : "")}{(p.SpellBlockLucky ? "；法术幸运" : "")}{(p.AttackBlockUnlucky ? "；攻击不幸" : "")}{(p.SpellBlockUnlucky ? "；法术不幸" : "")}。"
                     : $"{(p.AttackBlockLucky ? "; attack lucky" : "")}{(p.SpellBlockLucky ? "; spell lucky" : "")}{(p.AttackBlockUnlucky ? "; attack unlucky" : "")}{(p.SpellBlockUnlucky ? "; spell unlucky" : "")}."));
@@ -1660,7 +1660,7 @@ static class GmCommands
             if (args.Length == 0)
             {
                 await player.Commands!.Reply(GmLang.T($"Atlas passive points: {player.Character.AtlasPassivePoints}; ", $"异界图鉴天赋点：{player.Character.AtlasPassivePoints}；") +
-                    GmLang.T($"preset allocations: {string.Join(", ", player.Character.AtlasPassives.Select((p, i) => $"{i}={p.Count}"))}.", $"预设分配：{string.Join("、", player.Character.AtlasPassives.Select((p, i) => $"{i}={p.Count}"))}。"));
+                    (GmLang.Zh ? $"预设分配：{string.Join("、", player.Character.AtlasPassives.Select((p, i) => $"{i}={p.Count}"))}。" : $"preset allocations: {string.Join(", ", player.Character.AtlasPassives.Select((p, i) => $"{i}={p.Count}"))}."));
                 return;
             }
             if (!int.TryParse(args[0], out int points) || points is < 0 or > ushort.MaxValue)
@@ -1703,7 +1703,7 @@ static class GmCommands
         {
             if (args.Length < 1 || !int.TryParse(args[0], out int flag))
             {
-                await Send(player, InstanceChat.ChatLine(GmLang.T($"League quest flags: {string.Join(", ", player.Character.LeagueQuestFlags.Order())}", $"联盟任务旗标：{string.Join("、", player.Character.LeagueQuestFlags.Order())}")), "0x0017 chat line: league quest flags");
+                await Send(player, InstanceChat.ChatLine((GmLang.Zh ? $"联盟任务旗标：{string.Join("、", player.Character.LeagueQuestFlags.Order())}" : $"League quest flags: {string.Join(", ", player.Character.LeagueQuestFlags.Order())}")), "0x0017 chat line: league quest flags");
                 return;
             }
             bool off = args.Length > 1 && args[1].Equals("off", StringComparison.OrdinalIgnoreCase);
@@ -1941,7 +1941,7 @@ static class GmCommands
                 case "skills":
                     var actions = MonsterActions.Names(player, id.Value);
                     await player.Commands!.Reply(actions is { Count: > 0 }
-                        ? GmLang.T($"{who}: {string.Join(", ", actions)}", $"{who}：{string.Join("、", actions)}")
+                        ? (GmLang.Zh ? $"{who}：{string.Join("、", actions)}" : $"{who}: {string.Join(", ", actions)}")
                         : GmLang.T($"{who}: the server knows no skill of its actor.", $"{who}：服务器不知道其行动者的任何技能。"));
                     return;
                 case "skill":
