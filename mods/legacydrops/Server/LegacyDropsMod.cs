@@ -15,7 +15,6 @@ public sealed class LegacyDropsMod : IMod
 
     static readonly BossDrop[] BossDrops =
     [
-        new("Metadata/Monsters/Atziri/Atziri", "Atziri's Mirror", 0.020000, true),
         new("Metadata/Monsters/Atziri/Atziri2", "Atziri's Mirror", 0.020000, true),
         new("Metadata/Monsters/LeagueDelve/ProtoVaalCityBoss", "Primordial Might", 0.000605, false),
         new("Metadata/Monsters/LeagueDelve/ProtoVaalCityBoss", "Primordial Harmony", 0.000605, false),
@@ -111,7 +110,7 @@ public sealed class LegacyDropsMod : IMod
             OnDrops(roll);
             ApplyQualityWeights(global::Game.ItemsFor(roll.Player), roll.Weights);
         }));
-        mod.Lifetime.Own(GameEvents.RewardPool.Add(id, roll => AddShippingRewards(roll, Random.Shared)));
+        mod.Lifetime.Own(GameEvents.RewardPool.Add(id, roll => AddShippingRewards(roll, global::Game.AreaRng(roll.Player))));
         mod.Lifetime.Own(GameEvents.ChestDrops.Add(id, OnChestDrops));
         mod.Log($"Legacy Drops: {BossDrops.Length} boss rules, {ShippingDrops.Length} shipping rules, Rotting Legion Blighted chest rule, quality currency x0.5");
     }
@@ -138,13 +137,14 @@ public sealed class LegacyDropsMod : IMod
         roll.AddTransform(items =>
         {
             if (roll.Cancel) return;
-            AddBossDrops(roll.Player, roll.Monster, area, rules, items, Random.Shared);
+            AddBossDrops(roll.Player, roll.Monster, area, rules, items, global::Game.AreaRng(roll.Player));
         });
     }
 
     public static void AddBossDrops(Player player, MonsterInfo monster, string area, List<ItemDrops.Drop> items, Random rng)
     {
-        if (monster.VarietyId is not { Length: > 0 } variety
+        if (monster.Rarity != MonsterRarity.Unique
+            || monster.VarietyId is not { Length: > 0 } variety
             || !BossDropsByBoss.TryGetValue(variety, out var rules)) return;
         AddBossDrops(player, monster, area, rules, items, rng);
     }
@@ -195,7 +195,7 @@ public sealed class LegacyDropsMod : IMod
         if (!BlightedChestArea(player) || rng.NextDouble() >= RottingLegionChance) return null;
         var uniques = global::Game.UniquesFor(player);
         if (uniques.Find("Rotting Legion") is not { } definition) return null;
-        int level = Math.Clamp((int)BlightEncounter.LevelOf(player), 68, 100);
+        int level = Math.Clamp((int)BlightEncounter.LevelOf(player), 1, 100);
         if (uniques.Create(definition with { ItemLevel = (byte)level }, rng) is not { } item
             || global::Game.ItemsFor(player).ByHash(item.TypeHash) is not { Supported: true }) return null;
         return item with { ItemLevel = (byte)level, Identified = false };
@@ -204,7 +204,7 @@ public sealed class LegacyDropsMod : IMod
     public static void OnChestDrops(Player player, string kind, string chestType, List<ItemDrops.Drop> drops)
     {
         if (kind != "chest" || !chestType.StartsWith("Metadata/Chests/Blight", StringComparison.OrdinalIgnoreCase)) return;
-        if (RollRottingLegion(player, Random.Shared) is not { } item) return;
+        if (RollRottingLegion(player, global::Game.AreaRng(player)) is not { } item) return;
         if (global::Game.ItemsFor(player).ByHash(item.TypeHash) is { Supported: true } type)
             drops.Add(new ItemDrops.Drop(item, type));
     }
