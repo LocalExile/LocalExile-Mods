@@ -154,7 +154,8 @@ Requires a LocalExile build whose item serializer sends the SentinelDrone item c
 ([LocalExile#2347](https://github.com/LocalExile/LocalExile/pull/2347)), whose charge grants can name their own
 duration ([LocalExile#2417](https://github.com/LocalExile/LocalExile/pull/2417)), and where a mod can replace a league's
 category ([LocalExile#2572](https://github.com/LocalExile/LocalExile/pull/2572)). LocalExile 0.9.1-beta does not have
-the last one yet: use a newer build.
+the last one: on it the Sentinel slots stay hidden in every league, the Sentinel league too. Use a newer build.
+`mod.json` names 0.9.1-beta only until a release has that change.
 
 Because this mod adds the `Sentinel` league, installing, enabling, or disabling it requires restarting the LocalExile
 servers.
