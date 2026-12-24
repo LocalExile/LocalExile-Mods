@@ -117,12 +117,12 @@ monsters 500% increased gold, Navira's makes them at least magic, Ruzhan's doubl
 3.30's fixed Mirage modifiers.
 
 The numbers are the wishes' 3.28 values where known (some are estimates: Wisps, Croaks, the Allflame packs, Oases'
-strength, Uncertainty, the Seer's offer count of 8-13 observed in retail clips, and the Empowered Mirage map chance). The campaign wishes and the Ruthless and hard-mode ones are not
-offered. A Mirage with the Wish for Reflection loads the Lake of Kalandra's ruleset beside its own, as the Mist's window
-lives in it. The wish caches come in an inner ring around the broken
-chain. Wishes that act through the map's modifiers (Wealth, Foreknowledge, Scarabs, Gold, Treasures, and the
-modifier-based wishes such as Foes, Hordes, Knowledge, Souls, Power and Troves) need a map opened in the Map Device (a
-map entered by a dev teleport has no map run); Horizons is also applied by the mod itself and works there too.
+strength, Uncertainty, the Seer's offer count of 8-13 observed in retail clips, and the Empowered Mirage map chance).
+The campaign wishes and the Ruthless and hard-mode ones are not offered. A Mirage with the Wish for Reflection loads
+the Lake of Kalandra's ruleset beside its own, as the Mist's window lives in it. The wish caches come in an inner ring
+around the broken chain. Wishes that act through the map's modifiers (Wealth, Foreknowledge, Scarabs, Gold, Treasures,
+and the modifier-based wishes such as Foes, Hordes, Knowledge, Souls, Power and Troves) need a map opened in the Map
+Device (a map entered by a dev teleport has no map run); Horizons is also applied by the mod itself and works there too.
 
 ## Not yet
 
@@ -163,7 +163,7 @@ them.
 
 ## Works with
 
-LocalExile 0.9.0-beta (the instance copy and hold hand-overs) with the LocalExile change that acts on the Faridun area
+LocalExile 0.10.0-beta (the instance copy and hold hand-overs) with the LocalExile change that acts on the Faridun area
 stats (LocalExile#2440) for the Mirage's league encounters listed above; without it those play as in an ordinary map.
 Path of Exile 3.29.3c and 3.29.3d. The 3.29 client already has Faridun's objects, monsters, chests and wish window,
 so the rest of the mod needs no client mod.

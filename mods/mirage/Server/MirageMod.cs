@@ -12,6 +12,7 @@ public sealed class MirageMod : IMod, IDisposable
     internal static MirageSettings Settings { get; private set; } = new();
     static Action<string>? _log;
     static volatile IModuleLifetime? _lifetime;
+    Action<string>? _logSink;
 
     internal static void Log(string message) => _log?.Invoke(message);
 
@@ -27,7 +28,8 @@ public sealed class MirageMod : IMod, IDisposable
         var lifetime = mod.Lifetime;
         _lifetime = lifetime;
         Settings = MirageSettings.Clamp(mod.Settings<MirageSettings>());
-        _log = mod.Log;
+        _logSink = mod.Log;
+        _log = _logSink;
 
         mod.Lifetime.Own(GameEvents.AreaRuleset.Add(id, MirageSource.Ruleset));
         mod.Lifetime.Own(GameEvents.AreaPopulated.Add(id, area =>
@@ -107,6 +109,11 @@ public sealed class MirageMod : IMod, IDisposable
         mod.Lifetime.Own(new Cleanup(() =>
         {
             if (ReferenceEquals(_lifetime, lifetime)) _lifetime = null;
+            var inMirage = global::Program.Instances.Snapshot()
+                .SelectMany(i => i.InGamePlayers())
+                .Where(p => !p.Closed && !p.LeavingArea && MirageSource.IsMirage(p))
+                .Distinct()
+                .ToList();
             MirageSource.Clear();
             MirageRealm.Clear();
             MirageRegion.Clear();
@@ -115,6 +122,7 @@ public sealed class MirageMod : IMod, IDisposable
             MirageProvidence.Clear();
             MirageReflection.Clear();
             MirageVolatiles.Clear();
+            foreach (var player in inMirage) _ = RestoreSkillBarAfterActorUpdate(player, force: true);
         }));
 
         mod.Log($"Mirage: a captive djinn in {(Settings.mirage_chance == MirageTuning.GameChance
@@ -122,7 +130,11 @@ public sealed class MirageMod : IMod, IDisposable
             + $"{Settings.empowered_chance}% of maps dropped by Astral-touched Mirage map bosses are Empowered Mirage maps");
     }
 
-    public void Dispose() => _log = null;
+    public void Dispose()
+    {
+        if (ReferenceEquals(_log, _logSink)) _log = null;
+        _logSink = null;
+    }
 
     static async Task Killed(MonsterKill kill)
     {

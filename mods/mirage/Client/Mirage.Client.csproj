@@ -2,7 +2,7 @@
   <!-- Optional LECE client half of the mirage mod: builds mirage.Client.dll. It lets the 3.29 client open
        MapEnchantmentFaridunOverrun maps in any league without changing the current area's league category.
        Needs the client SDK, one of: NativeModsRoot (a LocalExile-ClientExtender checkout), ClientSdkFeed (a folder
-       holding LocalExile.Client.Sdk.1.8.0.nupkg) or ClientSdkDll (an installed LocalExile.Client.Sdk.dll, e.g.
+       holding a LocalExile.Client.Sdk 1.8.x .nupkg) or ClientSdkDll (an installed LocalExile.Client.Sdk.dll, e.g.
        <LocalExile>/Client/nativemods-host/). With none, restore and build do nothing. -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
@@ -33,7 +33,7 @@
 
   <ItemGroup Condition="'$(_ClientSdk)' != ''">
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.8.0" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="[1.8.0,2.0.0)" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
     <Reference Include="LocalExile.Client.Sdk" Condition="'$(_ClientSdk)' == 'dll'"><HintPath>$(ClientSdkDll)</HintPath><Private>false</Private></Reference>
 
     <None Include="../mod.json" Link="mod.json" Condition="Exists('../mod.json')" CopyToOutputDirectory="PreserveNewest" />

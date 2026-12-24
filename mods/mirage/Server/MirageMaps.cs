@@ -14,6 +14,7 @@ namespace LocalExile.Mods.Mirage;
 static class MirageMaps
 {
     const string AstralTouchedMod = "MonsterModAstralDaemon";
+    const string BreachVruunVariety = "Metadata/Monsters/Breach/WildBreachBoss";
 
     public static bool Empowered(IReadOnlyDictionary<uint, int>? stats) => stats?.GetValueOrDefault(MirageData.StatOverrun) > 0;
 
@@ -27,7 +28,8 @@ static class MirageMaps
         var player = roll.Player;
         int chance = MirageMod.Settings.empowered_chance;
         if (chance <= 0 || !MirageSource.IsMirage(player) || player.Instance is not { } instance
-            || Empowered(instance.KeptAreaStats) || roll.Monster.Rarity != MonsterRarity.Unique) return;
+            || Empowered(instance.KeptAreaStats) || roll.Monster.Rarity != MonsterRarity.Unique
+            || roll.Monster.VarietyId == BreachVruunVariety) return;   // Vruun is Astral-touched too, but is no map boss
 
         bool astral;
         var area = player.Area;
@@ -38,15 +40,14 @@ static class MirageMaps
             astral = MonsterModRolls.Mods.ById(AstralTouchedMod) is { } mod
                 && monster.Mods.Mods.Any(m => m.Hash == mod.Hash);
         }
-        if (!astral) return;
+        if (!astral || ItemsFor(player).Mods.ById(MirageData.EmpoweredEnchant) is not { } enchant) return;
         roll.Changes.Add((drop, rng) =>
         {
             var item = drop.Item;
             if (item.Rarity == ItemRarity.Unique
                 || item.Mods.Any(m => m.Section is ModSection.Implicit or ModSection.Enchant)
                 || drop.Type is not { Quest: null, Class: MapDevice.MapClass or MapDevice.MapKeyClass }
-                || rng.Next(100) >= chance
-                || ItemsFor(player).Mods.ById(MirageData.EmpoweredEnchant) is not { } enchant)
+                || rng.Next(100) >= chance)
                 return [drop];
             MirageMod.Log($"{CharacterName(player)}: {drop.Type.Id} dropped as an Empowered Mirage map from an Astral-touched map boss");
             return [drop with { Item = item with { Mods = [.. item.Mods, enchant.Roll(ModSection.Enchant, rng)] } }];

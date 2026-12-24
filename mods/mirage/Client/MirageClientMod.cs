@@ -30,7 +30,11 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     public const string FaridunOverrunEnchantBytes =
         "40534883ec20488b591880bbe20200000075";
 
-    private int _validationDepth;
+    static long _nextInstance;
+    readonly long _instance = Interlocked.Increment(ref _nextInstance);
+    [ThreadStatic] private static int _validationDepth;
+    [ThreadStatic] private static long _validationOwner;
+
     private volatile bool _disposed;
     private IDisposable? _validatePre;
     private IDisposable? _validatePost;
@@ -39,8 +43,8 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        Cleanup();
         _disposed = false;
-        Volatile.Write(ref _validationDepth, 0);
         try
         {
             InstallHooks(context);
@@ -88,22 +92,23 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     private void OnValidatePre(HookContext ctx)
     {
         if (_disposed) return;
-        Interlocked.Increment(ref _validationDepth);
+        if (_validationOwner != _instance)
+        {
+            _validationOwner = _instance;
+            _validationDepth = 0;
+        }
+        _validationDepth++;
     }
 
     private void OnValidatePost(HookContext ctx)
     {
-        while (true)
-        {
-            int depth = Volatile.Read(ref _validationDepth);
-            if (depth <= 0) return;
-            if (Interlocked.CompareExchange(ref _validationDepth, depth - 1, depth) == depth) return;
-        }
+        if (_disposed || _validationOwner != _instance) return;
+        if (_validationDepth > 0) _validationDepth--;
     }
 
     private void OnEnchantProbePre(HookContext ctx)
     {
-        if (_disposed || Volatile.Read(ref _validationDepth) <= 0) return;
+        if (_disposed || _validationOwner != _instance || _validationDepth <= 0) return;
         ctx.SkipOriginal = true;
         ctx.ReturnValue = 0;
     }
@@ -114,6 +119,10 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         Interlocked.Exchange(ref _enchantPre, null)?.Dispose();
         Interlocked.Exchange(ref _validatePost, null)?.Dispose();
         Interlocked.Exchange(ref _validatePre, null)?.Dispose();
-        Volatile.Write(ref _validationDepth, 0);
+        if (_validationOwner == _instance)
+        {
+            _validationOwner = 0;
+            _validationDepth = 0;
+        }
     }
 }
