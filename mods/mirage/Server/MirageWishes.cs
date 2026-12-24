@@ -324,18 +324,26 @@ static class MirageWishes
         // Ridan has his own mark and comes last: if he does not come, the next build tries again and the rest is not held back.
         int roaming = plan.FindIndex(p => p.Kind == "ridan");
         if (roaming < 0 || !MirageMod.IsCurrent(generation) || !StillIn(player, instance)
-            || !instance.ContentState.TryAdd(KeyRidanSpawned, "1")) return;
+            || MirageSource.SourceOf(mirage) is not { } source || !MirageSource.RidanInMirage(source)) return;
+        if (Monsters.Find(Ridan) is not { Supported: true })
+        {
+            instance.ContentState.TryAdd(KeyRidanSpawned, "1");
+            Once("ridan", "Ridan is not supported");
+            return;
+        }
+        if (!instance.ContentState.TryAdd(KeyRidanSpawned, "1")) return;
         var cell = plan[roaming].At;
         var rows = new List<int>();
         try
         {
-            await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), rows: rows);
+            await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), rows: rows, generation: generation);
         }
         finally
         {
             if (rows.Contains(Ridan)) MirageSource.RidanCame(mirage);
-            else instance.ContentState.TryRemove(KeyRidanSpawned, out _);
+            else if (MirageMod.IsCurrent(generation)) instance.ContentState.TryRemove(KeyRidanSpawned, out _);
         }
+        if (!MirageMod.IsCurrent(generation)) return;
         if (rows.Contains(Ridan))
             MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the Mirage at ({cell.X}, {cell.Y})");
     }
@@ -684,8 +692,8 @@ static class MirageWishes
                     // Kept before he spawns, and given back if he did not come: a reload meanwhile must not bring him again.
                     instance.ContentState[KeyRustBoss] = "1";
                     var came = new List<int>();
-                    try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, rows: came); }
-                    finally { if (!came.Contains(Ridan)) instance.ContentState.TryRemove(KeyRustBoss, out _); }
+                    try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, rows: came, generation: generation); }
+                    finally { if (!came.Contains(Ridan) && MirageMod.IsCurrent(generation)) instance.ContentState.TryRemove(KeyRustBoss, out _); }
                     if (!MirageMod.IsCurrent(generation)) return;
                     if (came.Contains(Ridan))
                         MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came.Count - 1} of his guard");

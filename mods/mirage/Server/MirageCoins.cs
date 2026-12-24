@@ -230,12 +230,10 @@ static class MirageCoins
             }
             created = foulborn;
         }
-        // After the mutation, whose modifiers can change how many sockets the item takes.
         if (items.ByHash(target.TypeHash) is not { } oldBase || items.ByHash(created.TypeHash) is not { } newBase
-            || newBase.Width != oldBase.Width || newBase.Height != oldBase.Height
-            || target.Sockets.Count > CurrencyEffects.LocalSocketCapacity(created, newBase, items.Mods))
+            || newBase.Width != oldBase.Width || newBase.Height != oldBase.Height)
         {
-            Refuse(context, $"{other} cannot take this item's size or sockets", null);
+            Refuse(context, $"{other} cannot take this item's size", null);
             return;
         }
         // The target's enchantments first, as an item lists them: a corrupted implicit goes after them and the implicits.
@@ -248,6 +246,12 @@ static class MirageCoins
             ContentData = MergeContentData(target.ContentData, created.ContentData), Note = target.Note,
             Mods = [.. target.Mods.Where(m => m.Section == ModSection.Enchant), .. created.Mods.Where(m => m.Section != ModSection.Enchant)],
         };
+        // After the mutation and the target's enchantments, whose modifiers can change how many sockets the item takes.
+        if (target.Sockets.Count > CurrencyEffects.LocalSocketCapacity(result, newBase, items.Mods))
+        {
+            Refuse(context, $"{other} cannot take this item's sockets", null);
+            return;
+        }
         if (desecrate)
         {
             if (RollCorruptedImplicit(player, newBase, result, context.Random) is not { } implicitMod)

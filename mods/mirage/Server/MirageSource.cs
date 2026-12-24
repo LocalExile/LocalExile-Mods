@@ -377,16 +377,18 @@ static class MirageSource
     /// <param name="ids">Gets the object ids of the monsters spawned, when given.</param>
     /// <param name="rows">Gets their MonsterVarieties rows, when given.</param>
     public static async Task<int> SpawnPack(Player player, string packId, (int X, int Y) at, byte level, Random rng,
-        MonsterRarity atLeast = MonsterRarity.Normal, ICollection<uint>? ids = null, ICollection<int>? rows = null)
+        MonsterRarity atLeast = MonsterRarity.Normal, ICollection<uint>? ids = null, ICollection<int>? rows = null,
+        long? generation = null)
     {
         if (Packs.Find(packId) is not { } pack) return 0;
+        long gen = generation ?? MirageMod.Generation;
         var layout = player.Layout;
         var members = AreaPopulation.AtPacks([(pack, at.X, at.Y, MonsterRarity.Normal)], (x, y) => layout.WalkableFor(x, y, 1),
             v => Monsters.Find(v.ToString()) is { Supported: true }, rng.Next());
         int spawned = 0;
         foreach (var m in members)
         {
-            if (player.Closed || player.LeavingArea) break;
+            if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(gen)) break;
             if (Monsters.Find(m.Variety.ToString()) is not { Supported: true } variety) continue;
             // An Opulent Volatile runs from the player instead of fighting (MirageVolatiles).
             uint id = MirageVolatiles.Is(variety)
