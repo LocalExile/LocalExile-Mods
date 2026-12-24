@@ -214,7 +214,6 @@ public sealed class NecropolisClientMod : IClientMod
     // Quick Deposit (Paint) & Drag-and-Drop state
     MorgueLockerItemDto? _draggingLockerItem;
     bool _isPaintingGraves;
-    bool _isLmbDown;
     bool _wasLmbDown;
     bool _suppressDragDropUntilLmbUp;
     long _suppressEscapeUntilTicks;
@@ -1250,6 +1249,53 @@ public sealed class NecropolisClientMod : IClientMod
         try { label?.SetWidth(width); } catch { }
     }
 
+    static bool IsCentredWidescreenHudEnabled()
+    {
+        try
+        {
+            // LocalExile's client reads config.json from its working folder; the live.ps1
+            // session path names the real Path of Exile settings file in Documents.
+            string cwd = Directory.GetCurrentDirectory();
+            string configJson = Path.Combine(cwd, "config.json");
+            if (!File.Exists(configJson)) return false;
+            string fileName;
+            using (System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configJson)))
+            {
+                if (!doc.RootElement.TryGetProperty("GGG_CONFIG_FILE_NAME", out System.Text.Json.JsonElement name) ||
+                    name.ValueKind != System.Text.Json.JsonValueKind.String)
+                    return false;
+                fileName = Path.GetFileName(name.GetString() ?? string.Empty);
+            }
+            if (string.IsNullOrEmpty(fileName)) return false;
+            string settings = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (string.IsNullOrEmpty(settings)) return false;
+            string ini = Path.Combine(settings, "My Games", "Path of Exile", fileName);
+            if (!File.Exists(ini)) return false;
+            bool inUi = false;
+            foreach (string raw in File.ReadLines(ini))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith('[') && line.EndsWith(']'))
+                {
+                    inUi = line.Equals("[UI]", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+                if (!inUi) continue;
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                if (!line[..eq].Trim().Equals("centre_widescreen_hud", StringComparison.OrdinalIgnoreCase)) continue;
+                string value = line[(eq + 1)..].Trim();
+                return value.Equals("true", StringComparison.OrdinalIgnoreCase) || value == "1";
+            }
+        }
+        catch
+        {
+            // A non-standard install or unreadable settings file keeps the historical
+            // left-anchored layout.
+        }
+        return false;
+    }
+
     bool LayoutHudQuickButtons(IUiControl hud, bool claimVisible)
     {
         if (_hudOpenFrame is null || _hudClaimFrame is null) return false;
@@ -1257,7 +1303,22 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             UiRect screen = hud.Rect;
-            float left = screen.X + HudQuickLeft;
+            float centeredOffsetX = 0f;
+            if (IsCentredWidescreenHudEnabled())
+            {
+                // CameraState.ViewportWidth/Height read 1x1 in this frame callback.
+                // The HUD's full-width children carry the aspect-correct virtual
+                // viewport width (3822 at 3440x1440) instead.
+                float viewportVirtualWidth = screen.Width;
+                foreach (IUiControl child in hud.GetChildren())
+                {
+                    float width = child.Rect.Width;
+                    if (width > viewportVirtualWidth && width < 16384f)
+                        viewportVirtualWidth = width;
+                }
+                centeredOffsetX = MathF.Max(0f, (viewportVirtualWidth - screen.Width) * 0.5f);
+            }
+            float left = screen.X + HudQuickLeft + centeredOffsetX;
             float cy = screen.Y + screen.Height * HudQuickCentreY;
             float top = cy - HudQuickButtonHeight * 0.5f;
             float claimLeft = left + _hudOpenWidth + HudQuickButtonGap;
@@ -1387,20 +1448,6 @@ public sealed class NecropolisClientMod : IClientMod
         if (_unloading) return;
         _mouseX = e.X;
         _mouseY = e.Y;
-        if (e.Button == MouseButton.Left)
-        {
-            if (e.Kind == InputEventKind.Down)
-            {
-                // A Down that is already handled will not get a matching Up in this handler.
-                // LECE suppresses that Up too, so tracking it as held would leave drag state
-                // stuck. Only an unhandled Down is a real held-button state for our UI.
-                _isLmbDown = !e.Handled;
-            }
-            else if (e.Kind == InputEventKind.Up)
-            {
-                _isLmbDown = false;
-            }
-        }
 
         if (e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
@@ -1415,8 +1462,7 @@ public sealed class NecropolisClientMod : IClientMod
                 && TryHitHudQuickButton(e.X, e.Y, out bool claimDown))
             {
                 // LECE suppresses the matching Up after this handled Down. Fire the button
-                // immediately and keep the held state false: no Up will ever clear it.
-                _isLmbDown = false;
+                // immediately; held-button state is polled from LECE, not tracked by events.
                 e.Handled = true;
                 if (claimDown) OnHudClaimClicked();
                 else OnHudOpenClicked();
@@ -1470,7 +1516,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (!anyOpen)
             return false;
 
-        if (_draggingLockerItem is not null || _isPaintingGraves || _isLmbDown)
+        if (_draggingLockerItem is not null || _isPaintingGraves
+            || _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true)
             _suppressDragDropUntilLmbUp = true;
 
         _open = false;
@@ -1803,7 +1850,7 @@ public sealed class NecropolisClientMod : IClientMod
             return;
         }
 
-        if (_suppressDragDropUntilLmbUp && !_isLmbDown && !_ctx.Game.Input.IsMouseButtonDown(MouseButton.Left))
+        if (_suppressDragDropUntilLmbUp && !_ctx.Game.Input.IsMouseButtonDown(MouseButton.Left))
             _suppressDragDropUntilLmbUp = false;
 
         MorgueStateSyncMsg snap;
@@ -2449,7 +2496,7 @@ public sealed class NecropolisClientMod : IClientMod
                     }
                 }
 
-                bool sbLmbDown = !_suppressDragDropUntilLmbUp && (_isLmbDown || (_ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true));
+                bool sbLmbDown = !_suppressDragDropUntilLmbUp && _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true;
                 if (sbLmbDown && _draggingLockerItem is null && (ui.IsItemActive() || ui.IsItemHovered()))
                     _draggingLockerItem = c;
 
@@ -2980,7 +3027,8 @@ public sealed class NecropolisClientMod : IClientMod
 
         var canvas = ui.BeginCanvas("necro_graveyard_canvas", canvasW, canvasH, OverlayColors.Rgba(10, 10, 14));
 
-        bool lmbDown = !_suppressDragDropUntilLmbUp && (_isLmbDown || canvas.IsDragging || (_ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true));
+        bool lmbDown = !_suppressDragDropUntilLmbUp
+            && _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true;
         if (!lmbDown)
         {
             _isPaintingGraves = false;
@@ -2995,7 +3043,7 @@ public sealed class NecropolisClientMod : IClientMod
         float boxH = MathF.Max(14f, cellH - 5f);
 
         bool isDragging = _draggingLockerItem is not null;
-        bool useCanvasCoords = canvas.IsHovered || canvas.IsDragging;
+        bool useCanvasCoords = canvas.IsHovered;
         float hitX = useCanvasCoords ? canvas.MouseX : localMouseX;
         float hitY = useCanvasCoords ? canvas.MouseY : localMouseY;
         bool canHitTest = useCanvasCoords || pointerInCanvas;
@@ -3102,9 +3150,9 @@ public sealed class NecropolisClientMod : IClientMod
         }
 
         // Start Paint / Quick Deposit on LMB press or canvas drag anywhere inside the graveyard canvas, and keep active until LMB release
-        bool inGraveyard = pointerInCanvas || canvas.IsHovered || canvas.IsDragging;
+        bool inGraveyard = pointerInCanvas || canvas.IsHovered;
         bool hasSelection = _selectedLockerIds.Count > 0 || _selectedLockerId > 0 || _selectedStackKey is not null;
-        if (!isDragging && hasSelection && inGraveyard && ((lmbDown && !_wasLmbDown) || canvas.IsDragging))
+        if (!isDragging && hasSelection && inGraveyard && lmbDown && !_wasLmbDown)
             _isPaintingGraves = true;
 
         // Unified single-click and Paint / Quick Deposit for empty graves (uses 20%-inset hit-box during active Paint)
@@ -3903,7 +3951,6 @@ public sealed class NecropolisClientMod : IClientMod
     {
         _draggingLockerItem = null;
         _isPaintingGraves = false;
-        _isLmbDown = false;
         _wasLmbDown = false;
         _hoveredSlotId = -1;
         _paintedSlotsThisDrag.Clear();
