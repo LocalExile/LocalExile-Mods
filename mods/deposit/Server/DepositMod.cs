@@ -6,7 +6,7 @@ public sealed class DepositMod : IMod
     public sealed record Choices(List<string> Keep, List<string> Tabs, string? Language = "en");
     const int Reach = 30;    // cells from the stash
     const string Usage = "/deposit [keep|keep add <item>|keep remove <item>] (at your stash: currency, cards, essences ... go to their special tabs)";
-    const string UsageZh = "/deposit [keep|keep add <item>|keep remove <item>]（站在仓库旁：通货、命运卡、精华等会自动存入对应的特殊页签）";
+    const string UsageZh = "/deposit [keep|keep add <item>|keep remove <item>] (站在仓库旁：通货、命运卡、精华等会自动存入对应的特殊仓库页)";
 
     // Settings' tab kinds → StashRules tab types.
     static readonly Dictionary<string, byte[]> Kinds = new(StringComparer.OrdinalIgnoreCase)
@@ -22,10 +22,12 @@ public sealed class DepositMod : IMod
         mod = context;
         var loaded = mod.Settings<Choices>();
         // The usage line is registered once at load; chat replies read the current language on every call.
-        GameEvents.Command(mod.Manifest.Id, "deposit", IsSimplifiedChinese(loaded?.Language) ? UsageZh : Usage, Run);
+        bool zh = IsSimplifiedChinese(loaded.Language);
+        GameEvents.Command(mod.Manifest.Id, "deposit", zh ? UsageZh : Usage, Run);
     }
 
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value while
+    // mod.Settings<Choices>() merges the settings during Load()/Current().
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     Choices Current()
