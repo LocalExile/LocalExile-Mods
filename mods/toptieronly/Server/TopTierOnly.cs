@@ -32,12 +32,12 @@ public sealed class TopTierOnlyMod : IMod
     readonly ConditionalWeakTable<Player, InventoryItem> _bench = new();
     readonly object _settingsLock = new();
     volatile SettingsModel _settings = new(new(), new(), new());
-    volatile bool _zh;
 
     public void Load(IModContext mod)
     {
-        _settings = mod.Settings<SettingsModel>();
-        _zh = IsSimplifiedChinese(_settings.Language);
+        var loaded = mod.Settings<SettingsModel>();
+        _settings = loaded;
+        bool zh = IsSimplifiedChinese(loaded.Language);
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
@@ -56,26 +56,25 @@ public sealed class TopTierOnlyMod : IMod
         });
         GameEvents.MessagesHandled.Add(id, AfterMessages);
 
-        GameEvents.Command(id, "tto", _zh ? "/tto - 显示「仅顶级」设置" : "/tto - Show Top Tier Only settings",
+        GameEvents.Command(id, "tto", zh ? "/tto - 显示[仅顶级]设置" : "/tto - Show Top Tier Only settings",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string name, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, name, _zh ? $"/{name} - 切换 {labelZh}" : $"/{name} - Toggle {labelEn}", (conn, args) =>
+            GameEvents.Command(id, name, zh ? $"/{name} - 切换{labelZh}" : $"/{name} - Toggle {labelEn}", (conn, args) =>
             {
-                if (args.Length != 0) return conn.Commands!.Reply(_zh ? $"用法：/{name}" : $"Usage: /{name}");
+                if (args.Length != 0) return conn.Commands!.Reply(zh ? $"用法：/{name}" : $"Usage: /{name}");
                 if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
-                    return conn.Commands!.Reply(_zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
+                    return conn.Commands!.Reply(zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
                 bool next;
                 lock (_settingsLock)
                 {
                     if (!mod.Lifetime.IsActive) return Task.CompletedTask;
                     next = !get(_settings);
-                    var updated = set(_settings, next);
+                    var updated = set(_settings, next) with { Language = IsSimplifiedChinese(_settings.Language) ? "zh-Hans" : "en" };
                     mod.SaveSettings(updated);
                     _settings = updated;
                 }
-                bool zh = _zh;
                 return conn.Commands!.Reply(zh
                     ? $"[仅顶级] {labelZh}：{State(zh, next)}。"
                     : $"[Top Tier Only] {labelEn} {State(zh, next)}.");
@@ -111,7 +110,7 @@ public sealed class TopTierOnlyMod : IMod
 
     string RenderStatus(SettingsModel s)
     {
-        bool zh = _zh;
+        bool zh = IsSimplifiedChinese(s.Language);
         return zh ? string.Join('\n',
         "仅顶级",
         $"启用状态：{State(zh, s.ModBase.Enabled)} (/tto_toggle)",
