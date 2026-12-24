@@ -669,10 +669,10 @@ static class MirageRealm
             MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : []);
         var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), RealmSalt, 1 + anomaly.Index);
         int spawned = await MirageSource.SpawnPack(player, MirageData.ZarokhPacks[rng.Next(MirageData.ZarokhPacks.Length)], anomaly.At,
-            MirageSource.Level(player), rng, tuning.AnomalyRarity, MirageWishes.AnomalyIds(instance));
-        if (!MirageMod.IsCurrent(generation)) return;
+            MirageSource.Level(player), rng, generation, tuning.AnomalyRarity, MirageWishes.AnomalyIds(instance));
         // Kept: a Kelari sigil's gold and the Restored Maraketh uniques know the Astral monsters by their ids.
         if (spawned > 0) MirageWishes.KeepAnomalies(instance);
+        if (!MirageMod.IsCurrent(generation)) return;
         string? chest = null;
         if (rng.Next(100) < tuning.CacheChance)
         {

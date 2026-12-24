@@ -248,7 +248,7 @@ static class MirageWishes
         try
         {
             if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
-            if (!complete) await SpawnAll(player, instance, plan);
+            if (!complete) await SpawnAll(player, instance, plan, generation);
             if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
             if (state.Fountain is null && instance.ContentState.GetValueOrDefault(KeyFountainUsed) != "1"
                 && plan.FirstOrDefault(p => p.Kind == "fountain") is { Kind: not null } fountain)
@@ -273,9 +273,8 @@ static class MirageWishes
     /// The plan's monsters, from the first entry not made yet: each entry is kept made once it is spawned with the player
     /// still here, so a mirage left midway (everyone gone, a restart, a reload) makes the rest when it is built again.
     /// </summary>
-    static async Task SpawnAll(Player player, InstanceState instance, List<(string Kind, (int X, int Y) At)> plan)
+    static async Task SpawnAll(Player player, InstanceState instance, List<(string Kind, (int X, int Y) At)> plan, long generation)
     {
-        long generation = MirageMod.Generation;
         int start = int.TryParse(instance.ContentState.GetValueOrDefault(KeySpawned), NumberStyles.Integer, CultureInfo.InvariantCulture,
             out int made) ? Math.Max(0, made) : 0;
         byte level = MirageSource.Level(player);
@@ -291,13 +290,13 @@ static class MirageWishes
             {
                 case "risk":
                     // Wish for Risk: packs of the Atlas's hardest monsters, at least magic.
-                    risk += await MirageSource.SpawnPack(player, RiskPacks[rng.Next(RiskPacks.Length)], at, level, rng, MonsterRarity.Magic);
+                    risk += await MirageSource.SpawnPack(player, RiskPacks[rng.Next(RiskPacks.Length)], at, level, rng, generation, MonsterRarity.Magic);
                     break;
                 case "croaks":
-                    croaks += await MirageSource.SpawnPack(player, FrogPack, at, level, rng);
+                    croaks += await MirageSource.SpawnPack(player, FrogPack, at, level, rng, generation);
                     break;
                 case "afarud":
-                    afarud += await MirageSource.SpawnPack(player, MirageAfarud.Packs[rng.Next(MirageAfarud.Packs.Length)], at, level, rng);
+                    afarud += await MirageSource.SpawnPack(player, MirageAfarud.Packs[rng.Next(MirageAfarud.Packs.Length)], at, level, rng, generation);
                     break;
                 case "titans":
                     // Wish for Titans: one or three additional packs of Atlas bosses.
@@ -327,25 +326,29 @@ static class MirageWishes
             || MirageSource.SourceOf(mirage) is not { } source || !MirageSource.RidanInMirage(source)) return;
         if (Monsters.Find(Ridan) is not { Supported: true })
         {
-            instance.ContentState.TryAdd(KeyRidanSpawned, "1");
             Once("ridan", "Ridan is not supported");
             return;
         }
         if (!instance.ContentState.TryAdd(KeyRidanSpawned, "1")) return;
         var cell = plan[roaming].At;
         var rows = new List<int>();
+        var attempted = new List<int>();
         try
         {
-            await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), rows: rows, generation: generation);
+            await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), generation,
+                rows: rows, attempted: attempted);
         }
         finally
         {
             if (rows.Contains(Ridan)) MirageSource.RidanCame(mirage);
-            else if (MirageMod.IsCurrent(generation)) instance.ContentState.TryRemove(KeyRidanSpawned, out _);
+            else if (rows.Count == 0 && (!attempted.Contains(Ridan) || MirageMod.IsCurrent(generation)))
+                instance.ContentState.TryRemove(KeyRidanSpawned, out _);
         }
         if (!MirageMod.IsCurrent(generation)) return;
         if (rows.Contains(Ridan))
             MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the Mirage at ({cell.X}, {cell.Y})");
+        else if (rows.Count > 0)
+            MirageMod.Log($"{CharacterName(player)}: {rows.Count} of Ridan's guard roam the Mirage at ({cell.X}, {cell.Y}), but Ridan could not be spawned");
     }
 
     // ── Each arrival and the area's clock: the players' ground and buffs ───────────────────────────────────────
@@ -540,10 +543,23 @@ static class MirageWishes
     /// <summary>Terror's boss may drop one unique of its ordinary fight's pool (never the Uber one's).</summary>
     static void PinnacleDrops(DropRoll roll)
     {
-        if (roll.Cancel || roll.Monster.Rarity != MonsterRarity.Unique) return;
+        if (roll.Cancel || roll.Monster.Rarity != MonsterRarity.Unique || string.IsNullOrEmpty(roll.Monster.VarietyId)) return;
         // Looked up again until found: the monster catalog may not be ready at the first kill.
-        for (int i = 0; i < Pinnacles.Length; i++) pinnacleIds[i] ??= Monsters.Find(Pinnacles[i])?.Id;
-        int index = Array.IndexOf(pinnacleIds, roll.Monster.VarietyId);
+        int index = -1;
+        for (int i = 0; i < Pinnacles.Length; i++)
+        {
+            var id = System.Threading.Volatile.Read(ref pinnacleIds[i]);
+            if (id is null && Monsters.Find(Pinnacles[i])?.Id is { } found)
+            {
+                id = found;
+                System.Threading.Volatile.Write(ref pinnacleIds[i], id);
+            }
+            if (id == roll.Monster.VarietyId)
+            {
+                index = i;
+                break;
+            }
+        }
         var rng = Random.Shared;
         if (index < 0 || rng.NextDouble() >= PinnacleUnique) return;
         var uniques = UniquesFor(roll.Player);
@@ -690,17 +706,25 @@ static class MirageWishes
                 {
                     // Ridan is his pack's own boss (MonsterPacks 3145: always one, unique) and its first monster.
                     // Kept before he spawns, and given back if he did not come: a reload meanwhile must not bring him again.
-                    instance.ContentState[KeyRustBoss] = "1";
-                    var came = new List<int>();
-                    try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, rows: came, generation: generation); }
-                    finally { if (!came.Contains(Ridan) && MirageMod.IsCurrent(generation)) instance.ContentState.TryRemove(KeyRustBoss, out _); }
-                    if (!MirageMod.IsCurrent(generation)) return;
-                    if (came.Contains(Ridan))
-                        MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came.Count - 1} of his guard");
+                    if (instance.ContentState.TryAdd(KeyRustBoss, "1"))
+                    {
+                        var came = new List<int>();
+                        var attempted = new List<int>();
+                        try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, generation, rows: came, attempted: attempted); }
+                        finally
+                        {
+                            if (!came.Contains(Ridan) && came.Count == 0 && (!attempted.Contains(Ridan) || MirageMod.IsCurrent(generation)))
+                                instance.ContentState.TryRemove(KeyRustBoss, out _);
+                        }
+                        if (!MirageMod.IsCurrent(generation)) return;
+                        if (came.Contains(Ridan))
+                            MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came.Count - 1} of his guard");
+                        else if (came.Count > 0)
+                            MirageMod.Log($"{CharacterName(player)}: the Wish for Rust spawned {came.Count} guard(s) but Ridan could not be spawned");
+                    }
                 }
                 else
                 {
-                    instance.ContentState[KeyRustBoss] = "1";
                     Once("ridan", "Ridan is not supported");
                 }
             }
@@ -711,20 +735,21 @@ static class MirageWishes
                 {
                     var boss = supported[rng.Next(supported.Count)]!;
                     var cell = MirageObjects.Walkable(player, (at.X - 14, at.Y));
-                    instance.ContentState[KeyTerrorBoss] = "1";
-                    uint id = 0;
-                    try
+                    if (instance.ContentState.TryAdd(KeyTerrorBoss, "1"))
                     {
-                        id = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
-                            placement: MonsterPlacement.Established, instanceOwned: true);
+                        uint id = 0;
+                        try
+                        {
+                            id = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
+                                placement: MonsterPlacement.Established, instanceOwned: true);
+                        }
+                        finally { if (id == 0 && MirageMod.IsCurrent(generation)) instance.ContentState.TryRemove(KeyTerrorBoss, out _); }
+                        if (!MirageMod.IsCurrent(generation)) return;
+                        if (id != 0) MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
                     }
-                    finally { if (id == 0) instance.ContentState.TryRemove(KeyTerrorBoss, out _); }
-                    if (!MirageMod.IsCurrent(generation)) return;
-                    if (id != 0) MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
                 }
                 else
                 {
-                    instance.ContentState[KeyTerrorBoss] = "1";
                     Once("terror", "no pinnacle boss is supported");
                 }
             }
@@ -846,7 +871,8 @@ static class MirageWishes
         instance.ContentState[KeyFountainUsed] = "1";
         await MirageObjects.SetStates(player, fountain, ("activated", 1));
         await PresentDrops(player, placed, 0.3);
-        int volatiles = await MirageSource.SpawnPack(player, FountainPack, (fountain.X, fountain.Y), level, rng);
+        if (!MirageMod.IsCurrent(generation)) return true;
+        int volatiles = await MirageSource.SpawnPack(player, FountainPack, (fountain.X, fountain.Y), level, rng, generation);
         MirageMod.Log($"{CharacterName(player)}: the fountain of wealth gives {placed.Count} gold pile(s) and {volatiles} volatile(s)");
         return true;
     }

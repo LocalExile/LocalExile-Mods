@@ -324,7 +324,7 @@ static class MirageSource
             if (Get(instance, KeySpawned) != "1")
             {
                 instance.ContentState[KeySpawned] = "1";
-                await SpawnGuards(player, instance, state, at);
+                await SpawnGuards(player, instance, state, at, generation);
             }
             if (MirageMod.IsCurrent(generation) && state.Initiator is not null && state.Portal is not null)
                 state.Built = true;
@@ -339,7 +339,7 @@ static class MirageSource
         finally { state.Gate.Release(); }
     }
 
-    static async Task SpawnGuards(Player player, InstanceState instance, State state, (int X, int Y) at)
+    static async Task SpawnGuards(Player player, InstanceState instance, State state, (int X, int Y) at, long generation)
     {
         byte level = Level(player);
         var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), GuardSalt);
@@ -363,11 +363,11 @@ static class MirageSource
         if (state.Guards.Count == 0) MirageMod.Log($"{CharacterName(player)}: the captive's guards could not be spawned; she is free");
         else if (state.Initiator is { } initiator && state.Guards.Count != MirageData.CaptiveGuards)
             await MirageObjects.SetStates(player, initiator, ("warlock", state.Guards.Count));
-        await SpawnPack(player, MirageData.CaptivePack, at, level, rng);
+        await SpawnPack(player, MirageData.CaptivePack, at, level, rng, generation);
         if (Get(instance, KeyRidan).Split(',') is [var rx, var ry] && int.TryParse(rx, out int x) && int.TryParse(ry, out int y))
         {
             var rows = new List<int>();
-            await SpawnPack(player, MirageAfarud.RidanPack, (x, y), level, rng, rows: rows);
+            await SpawnPack(player, MirageAfarud.RidanPack, (x, y), level, rng, generation, rows: rows);
             if (rows.Contains(MirageAfarud.Ridan))
                 MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the map at ({x}, {y})");
         }
@@ -376,20 +376,21 @@ static class MirageSource
     /// <summary>A MonsterPacks row around a cell, monsters of the area level and at least <paramref name="atLeast"/>.</summary>
     /// <param name="ids">Gets the object ids of the monsters spawned, when given.</param>
     /// <param name="rows">Gets their MonsterVarieties rows, when given.</param>
-    public static async Task<int> SpawnPack(Player player, string packId, (int X, int Y) at, byte level, Random rng,
+    /// <param name="attempted">Gets the MonsterVarieties rows for which spawning was invoked, when given.</param>
+    public static async Task<int> SpawnPack(Player player, string packId, (int X, int Y) at, byte level, Random rng, long generation,
         MonsterRarity atLeast = MonsterRarity.Normal, ICollection<uint>? ids = null, ICollection<int>? rows = null,
-        long? generation = null)
+        ICollection<int>? attempted = null)
     {
         if (Packs.Find(packId) is not { } pack) return 0;
-        long gen = generation ?? MirageMod.Generation;
         var layout = player.Layout;
         var members = AreaPopulation.AtPacks([(pack, at.X, at.Y, MonsterRarity.Normal)], (x, y) => layout.WalkableFor(x, y, 1),
             v => Monsters.Find(v.ToString()) is { Supported: true }, rng.Next());
         int spawned = 0;
         foreach (var m in members)
         {
-            if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(gen)) break;
+            if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) break;
             if (Monsters.Find(m.Variety.ToString()) is not { Supported: true } variety) continue;
+            if (attempted is not null) lock (attempted) attempted.Add(variety.Row);
             // An Opulent Volatile runs from the player instead of fighting (MirageVolatiles).
             uint id = MirageVolatiles.Is(variety)
                 ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y))
@@ -398,7 +399,7 @@ static class MirageSource
             if (id == 0) continue;
             spawned++;
             if (ids is not null) lock (ids) ids.Add(id);
-            rows?.Add(variety.Row);
+            if (rows is not null) lock (rows) rows.Add(variety.Row);
         }
         return spawned;
     }
