@@ -34,6 +34,7 @@ settings below move with it, from `data/modules/Idols.json` to `data/mods/idols.
 |---|---|---|
 | `enableAtlasTree` | off | off, as in Legacy of Phrecia: Idols replace the Atlas passive tree, which the client hides; on, the tree stays usable beside them |
 | `dropRate` | 1 | how many times as often monsters in maps drop Idols; 0 stops them |
+| `language` | `en` | `en` for English or `zh-Hans` for Simplified Chinese (case-insensitive, trimmed) |
 
 ## Chat commands & controls
 
@@ -72,7 +73,7 @@ Unique Idol limits (`UniqueMapRelicLimits`) are enforced across both row 62 and 
 
 ## LocalExile versions
 
-Idols 1.3.4 targets LocalExile `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`. Its map modifier handling uses
+Idols 1.3.8 targets LocalExile `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`. Its map modifier handling uses
 `MapMods.ExplicitModKinds`, added in `0.7.3-beta`. For `0.7.0-beta`, `0.7.1-beta` or `0.7.2-beta`, use Idols 1.2.0.
 The optional board requires matching Idols 1.3.0 client and server halves and LECE `>=1.7.0 <2.0.0`
 for Path of Exile 3.29.3c or 3.29.3d. If LocalExile still has the Legacy module, that module takes precedence.
@@ -81,4 +82,10 @@ for Path of Exile 3.29.3c or 3.29.3d. If LocalExile still has the Legacy module,
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English (Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*`). When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies, status messages, board toasts, placement refusals, and `/idols` help text default to English. Set
+`language` in `data/mods/idols.json` (or in Waypoint's Mods panel) to `zh-Hans` for Simplified Chinese, or `en` for
+English. `ModSettings` accepts `zh-CN`, `zh-SG`, and `zh-Hans-*` too, but only `zh-Hans` enables Simplified Chinese.
+A language change is picked up on the next mod reload (`/mod_reload idols`); command help text keeps the language it
+had when the mod loaded. Diagnostic logs stay English.
+When the optional LECE client half is present, its panel chrome, tooltips, and hints follow the game client's detected
+language, while server-sent status messages, toasts, placement refusals, and item names follow `language`.

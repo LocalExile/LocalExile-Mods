@@ -34,7 +34,31 @@ internal sealed class BoardView : IDisposable
 
     public void RefreshLocalization()
     {
-        Label("title").Text = IdolsClientLang.T("Phrecia Idols", "费西亚神像");
+        bool zh = IdolsClientLang.IsZh();
+        Label("title").Text = zh ? "费西亚神像" : "Phrecia Idols";
+        Label("cells").Text = zh
+            ? $"{_state?.OccupiedCells ?? 0} / {_state?.ActiveCellsTotal ?? IdolBoardGeometry.ActiveCellCount} 格"
+            : $"{_state?.OccupiedCells ?? 0} / {_state?.ActiveCellsTotal ?? IdolBoardGeometry.ActiveCellCount} cells";
+        int placedCount = _state?.Placed.Length ?? 0;
+        Label("count").Text = placedCount == 1
+            ? (zh ? "1 个神像" : "1 Idol")
+            : (zh ? $"{placedCount} 个神像" : $"{placedCount} Idols");
+        Label("migrate_label").Text = zh
+            ? $"从异界图鉴面板迁移（{_state?.LegacyPanelCount ?? 0}）"
+            : $"Migrate from Atlas panel ({_state?.LegacyPanelCount ?? 0})";
+        if (_state is not null)
+        {
+            SetEffects(_state.ActiveModSummary);
+            Status(_state.StatusMessage, !_state.Succeeded);
+        }
+        if (_hover is not null)
+        {
+            var hover = _hover;
+            _hover = null;
+            if (_tip) _game.Tooltips.HideTooltip();
+            _tip = false;
+            Hover(hover);
+        }
     }
 
     public BoardView(IGameServices game, IUiControl hud, Action close, Action migrate)
@@ -112,8 +136,9 @@ internal sealed class BoardView : IDisposable
     {
         Hover(null);
         _state = state;
-        Label("cells").Text = IdolsClientLang.T($"{state.OccupiedCells} / {state.ActiveCellsTotal} cells", $"{state.OccupiedCells} / {state.ActiveCellsTotal} 格");
-        Label("count").Text = state.Placed.Length == 1 ? IdolsClientLang.T("1 Idol", "1 个神像") : IdolsClientLang.T($"{state.Placed.Length} Idols", $"{state.Placed.Length} 个神像");
+        bool zh = IdolsClientLang.IsZh();
+        Label("cells").Text = zh ? $"{state.OccupiedCells} / {state.ActiveCellsTotal} 格" : $"{state.OccupiedCells} / {state.ActiveCellsTotal} cells";
+        Label("count").Text = state.Placed.Length == 1 ? (zh ? "1 个神像" : "1 Idol") : (zh ? $"{state.Placed.Length} 个神像" : $"{state.Placed.Length} Idols");
         foreach (var (id, art) in _placed.ToArray())
         {
             if (state.Placed.Any(p => p.ItemId == id && p.IconPath == art.Path
@@ -218,7 +243,8 @@ internal sealed class BoardView : IDisposable
             tint.SetSize(r.Width, r.Height);
             Position(tint, r.X, r.Y);
         }
-        Guidance(message, error ?? (target.HasValue ? IdolsClientLang.T("Fits here", "可放在这里") : IdolsClientLang.T("Drop on the board or in Inventory.", "放到神像板或背包中。")), error is not null ? Red : Green);
+        bool zh = IdolsClientLang.IsZh();
+        Guidance(message, error ?? (target.HasValue ? (zh ? "可放在这里" : "Fits here") : (zh ? "放到神像板或背包中。" : "Drop on the board or in Inventory.")), error is not null ? Red : Green);
     }
 
     public void Cancel()
@@ -251,7 +277,13 @@ internal sealed class BoardView : IDisposable
         bool offer = string.IsNullOrEmpty(text) && _state is { LegacyPanelCount: > 0 };
         status.Visible = !offer;
         _migrate.Visible = offer;
-        if (offer) Label("migrate_label").Text = IdolsClientLang.T($"Migrate from Atlas panel ({_state!.LegacyPanelCount})", $"从异界图鉴面板迁移（{_state!.LegacyPanelCount}）");
+        if (offer)
+        {
+            bool zh = IdolsClientLang.IsZh();
+            Label("migrate_label").Text = zh
+                ? $"从异界图鉴面板迁移（{_state!.LegacyPanelCount}）"
+                : $"Migrate from Atlas panel ({_state!.LegacyPanelCount})";
+        }
     }
 
     public void Hover(PlacedIdolItem? item)
@@ -265,6 +297,7 @@ internal sealed class BoardView : IDisposable
 
         // LECE caches a 580 VU tooltip window, which may have been mounted before the panel.
         // Keep the entire card in the clear space beside it, even with that older z-order.
+        bool zh = IdolsClientLang.IsZh();
         if (_screenWidth < 1580)
         {
             SetEffects(item.ModLines, item.Name);
@@ -274,18 +307,29 @@ internal sealed class BoardView : IDisposable
         string color = rarity switch { ItemRarity.Unique => "rgb(175, 96, 37)", ItemRarity.Rare => "rgb(255, 255, 119)", ItemRarity.Magic => Magic, _ => Bone };
         List<TooltipLine> lines = [];
         if (item.Name != item.BaseName) lines.Add(new(item.BaseName, color));
-        lines.Add(new($"{item.Width}x{item.Height}   ·   {IdolsClientLang.T(item.Identified ? "Identified" : "Unidentified", item.Identified ? "已鉴定" : "未鉴定")}", Muted));
-        const string limitPrefix = "Limited to ";
+        string statusLabel = item.Identified ? (zh ? "已鉴定" : "Identified") : (zh ? "未鉴定" : "Unidentified");
+        lines.Add(new($"{item.Width}x{item.Height}   ·   {statusLabel}", Muted));
+        bool isLimit = false;
         foreach (string line in item.ModLines)
         {
             string display = line;
-            if (line.StartsWith(limitPrefix, StringComparison.Ordinal))
-                display = IdolsClientLang.T(limitPrefix, "仅限") + line[limitPrefix.Length..];
-            else if (line == "Unidentified — identify to activate modifiers on maps.")
-                display = IdolsClientLang.T(line, "未鉴定——鉴定后其词缀才能在开启的地图上生效。");
-            lines.Add(new(display, display.StartsWith(IdolsClientLang.T(limitPrefix, "仅限"), StringComparison.Ordinal) ? Bone : item.Identified ? Magic : Red));
+            if (line.StartsWith("Limited to ", StringComparison.Ordinal))
+            {
+                isLimit = true;
+                display = (zh ? "仅限：" : "Limited to ") + line["Limited to ".Length..];
+            }
+            else if (line.StartsWith("仅限", StringComparison.Ordinal))
+            {
+                isLimit = true;
+                display = (zh ? "仅限：" : "Limited to ") + line[2..];
+            }
+            else if (line.StartsWith("Unidentified — identify to activate modifiers on maps.", StringComparison.Ordinal))
+            {
+                display = zh ? "未鉴定——鉴定后其词缀才能在开启的地图上生效。" : "Unidentified — identify to activate modifiers on maps.";
+            }
+            lines.Add(new(display, isLimit ? Bone : item.Identified ? Magic : Red));
         }
-        lines.Add(new(IdolsClientLang.T("Right-click to return to Inventory.", "右键点击放回背包。"), Muted));
+        lines.Add(new(zh ? "右键点击放回背包。" : "Right-click to return to Inventory.", Muted));
         _game.Tooltips.ShowTooltip(TooltipContent.FromLines(item.Name, lines, rarity, color),
             _panel.Rect.X + _panel.Rect.Width + 16, Grid.Y + item.Row * Pitch);
         _tip = true;
@@ -294,10 +338,11 @@ internal sealed class BoardView : IDisposable
     string _heading = "";
     void SetEffects(string[] effects, string? title = null)
     {
-        _heading = title ?? IdolsClientLang.T($"Active Modifiers ({effects.Length})", $"生效词缀（{effects.Length}）");
+        bool zh = IdolsClientLang.IsZh();
+        _heading = title ?? (zh ? $"生效词缀（{effects.Length}）" : $"Active Modifiers ({effects.Length})");
         _lines.Clear();
         foreach (string effect in effects) Wrap(effect);
-        if (_lines.Count == 0) _lines.Add(IdolsClientLang.T("Identified Idols apply their modifiers to maps you open.", "已鉴定的神像会将其词缀应用于你开启的地图。"));
+        if (_lines.Count == 0) _lines.Add(zh ? "已鉴定的神像会将其词缀应用于你开启的地图。" : "Identified Idols apply their modifiers to maps you open.");
         Scroll(0);
     }
 
@@ -331,8 +376,10 @@ internal sealed class BoardView : IDisposable
     public void Scroll(int delta)
     {
         _offset = Math.Clamp(_offset + delta, 0, Math.Max(0, _lines.Count - VisibleLines));
+        bool zh = IdolsClientLang.IsZh();
         Label("effects").Text = _lines.Count <= VisibleLines ? _heading
-            : IdolsClientLang.T($"{_heading}    ·    {_offset + 1}–{_offset + VisibleLines} of {_lines.Count}    ·    Scroll", $"{_heading}    ·    第 {_offset + 1}–{_offset + VisibleLines} 条，共 {_lines.Count} 条    ·    滚动");
+            : (zh ? $"{_heading}    ·    第 {_offset + 1}–{_offset + VisibleLines} 条，共 {_lines.Count} 条    ·    滚动"
+                  : $"{_heading}    ·    {_offset + 1}–{_offset + VisibleLines} of {_lines.Count}    ·    Scroll");
         for (int i = 0; i < VisibleLines; i++)
             _effects[i].Text = _offset + i < _lines.Count ? _lines[_offset + i] : "";
     }

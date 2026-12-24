@@ -45,12 +45,12 @@ internal static class IdolBoardService
     }
 
     public static string? MutationRefusal(Player player) =>
-        player.Closed || player.LeavingArea ? IdolsLang.T("Wait until you finish changing areas.", "请等待区域切换完成。")
-        : player.Trade is not null || player.Sale is not null ? IdolsLang.T("Finish trading or selling before moving Idols.", "移动神像前请先完成交易或出售。")
+        player.Closed || player.LeavingArea ? (IdolsLang.Zh ? "请等待区域切换完成。" : "Wait until you finish changing areas.")
+        : player.Trade is not null || player.Sale is not null ? (IdolsLang.Zh ? "移动神像前请先完成交易或出售。" : "Finish trading or selling before moving Idols.")
         : null;
 
     static (IdolBoardStateSync, IdolBoardToast) Reject(Player player, string reason) =>
-        (BuildSync(player, reason, succeeded: false), new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), reason, "Warning"));
+        (BuildSync(player, reason, succeeded: false), new IdolBoardToast(IdolsLang.Zh ? "神像板" : "Idol Board", reason, "Warning"));
 
     public static Task<(IdolBoardStateSync Sync, IdolBoardToast? Toast)> PlaceIdolAsync(Player player, PlaceIdolRequest request) =>
         MoveAsync(player, request.ItemId, PlayerInventories.Row(request.SourceInventoryId), IdolRules.BoardRow,
@@ -67,34 +67,35 @@ internal static class IdolBoardService
     static async Task<(IdolBoardStateSync Sync, IdolBoardToast? Toast)> MoveAsync(
         Player player, uint itemId, byte? source, byte? destination, int? col, int? row, bool reposition)
     {
+        bool zh = IdolsLang.Zh;
         if (source is not byte from || destination is not byte to
             || from is not (PlayerInventories.MainInventory or PlayerInventories.ExpandedInventory or IdolRules.Row or IdolRules.BoardRow)
             || to is not (PlayerInventories.MainInventory or PlayerInventories.ExpandedInventory or IdolRules.BoardRow)
             || (from == to) != reposition
             || ((from == PlayerInventories.ExpandedInventory || to == PlayerInventories.ExpandedInventory) && player.ExpandedInventoryMode != 1))
-            return Reject(player, IdolsLang.T("Invalid Idol inventory.", "无效的神像背包。"));
+            return Reject(player, zh ? "无效的神像背包。" : "Invalid Idol inventory.");
 
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
         PlayerInventories.Shape? ShapeOf(Item item) => IdolRules.ShapeOf(item, catalog);
         InventoryItem? moved = null;
-        string name = IdolsLang.T("Idol", "神像");
+        string name = zh ? "神像" : "Idol";
 
         // A normal return commits. Complete every check before removing the single source item.
         string? error = Saves.Atomically<string?>(() =>
         {
             if (MutationRefusal(player) is { } busy) return busy;
             if (items.RowOf(itemId) != from || items.Items(from).FirstOrDefault(i => i.Id == itemId) is not { } found)
-                return IdolsLang.T("That Idol is no longer in its original inventory.", "该神像已不在它原来的背包中。");
+                return zh ? "该神像已不在它原来的背包中。" : "That Idol is no longer in its original inventory.";
             if (catalog.ByHash(found.Item.TypeHash) is not { } type || !IdolRules.IsIdol(type))
-                return IdolsLang.T("Only Idols can be moved here.", "只有神像可以移动到这里。");
+                return zh ? "只有神像可以移动到这里。" : "Only Idols can be moved here.";
 
             int x, y;
             if (to == IdolRules.BoardRow)
             {
-                if (col is not int c || row is not int r) return IdolsLang.T("Choose a board cell.", "请选择一个板格。");
+                if (col is not int c || row is not int r) return zh ? "请选择一个板格。" : "Choose a board cell.";
                 if (!IdolBoardGeometry.CanPlace(c, r, type.Width, type.Height, SnapshotBoard(items, catalog),
-                        out string reason, reposition ? itemId : null, chinese: IdolsLang.Zh)) return reason;
+                        out string reason, reposition ? itemId : null, chinese: zh)) return reason;
                 if (IdolRules.LimitRefusal(items, found.Item, IdolRules.IsIdolRow(from) ? found : null) is { } limit)
                     return limit;
                 (x, y) = (c, r);
@@ -107,32 +108,32 @@ internal static class IdolBoardService
                     to = PlayerInventories.ExpandedInventory;
                     free = items.FreeCell(to, type.Width, type.Height, ShapeOf);
                 }
-                if (free is not { } cell) return IdolsLang.T($"No room in Inventory for {type.Name}.", $"背包中没有足够空间放置 {type.Name}。");
+                if (free is not { } cell) return zh ? $"背包中没有足够空间放置 {type.Name}。" : $"No room in Inventory for {type.Name}.";
                 (x, y) = cell;
             }
             else
             {
                 var bag = InstanceInventories.PlayerDefaults[to];
                 if (col is not int c || row is not int r || c < 0 || r < 0 || c > bag.Width - type.Width || r > bag.Height - type.Height)
-                    return IdolsLang.T("The whole Idol must fit inside Inventory.", "整个神像必须能完整放入背包。");
+                    return zh ? "整个神像必须能完整放入背包。" : "The whole Idol must fit inside Inventory.";
                 foreach (var other in items.Items(to))
                     if (ShapeOf(other.Item) is not { } shape || (c < other.X + shape.Width && c + type.Width > other.X
                         && r < other.Y + shape.Height && r + type.Height > other.Y))
-                        return IdolsLang.T("That space in Inventory is occupied.", "背包中的该位置已被占用。");
+                        return zh ? "背包中的该位置已被占用。" : "That space in Inventory is occupied.";
                 (x, y) = (c, r);
             }
 
             name = IdolRules.DisplayNameOf(found.Item, type, catalog.Mods);
-            if (items.Remove(from, itemId) is not { } taken) return IdolsLang.T("That Idol is no longer available.", "该神像已不可用。");
+            if (items.Remove(from, itemId) is not { } taken) return zh ? "该神像已不可用。" : "That Idol is no longer available.";
             moved = items.Put(to, taken with { X = checked((byte)x), Y = checked((byte)y) });
             return null;
         });
 
-        if (error is not null || moved is null) return Reject(player, error ?? IdolsLang.T("Could not move that Idol.", "无法移动该神像。"));
+        if (error is not null || moved is null) return Reject(player, error ?? (zh ? "无法移动该神像。" : "Could not move that Idol."));
         await PublishMove(player, from, to, [moved]).ConfigureAwait(false);
-        string status = to != IdolRules.BoardRow ? IdolsLang.T($"Returned {name} to Inventory.", $"已将{name}放回背包。")
-            : !moved.Item.Identified ? IdolsLang.T("Identify this Idol to activate its map modifiers.", "请鉴定此神像以激活它的地图词缀。")
-            : reposition ? IdolsLang.T($"Moved {name}.", $"已移动{name}。") : IdolsLang.T($"Placed {name}.", $"已放置{name}。");
+        string status = to != IdolRules.BoardRow ? (zh ? $"已将{name}放回背包。" : $"Returned {name} to Inventory.")
+            : !moved.Item.Identified ? (zh ? "请鉴定此神像以激活它的地图词缀。" : "Identify this Idol to activate its map modifiers.")
+            : reposition ? (zh ? $"已移动{name}。" : $"Moved {name}.") : (zh ? $"已放置{name}。" : $"Placed {name}.");
         return (BuildSync(player, status), null);
     }
 
@@ -166,7 +167,10 @@ internal static class IdolBoardService
         int remaining = 0;
 
         if (MutationRefusal(player) is { } busy)
-            return (0, 0, BuildSync(player, busy, succeeded: false), new IdolBoardToast(IdolsLang.T("Idol Migration", "神像迁移"), busy, "Warning"));
+        {
+            bool busyZh = IdolsLang.Zh;
+            return (0, 0, BuildSync(player, busy, succeeded: false), new IdolBoardToast(busyZh ? "神像迁移" : "Idol Migration", busy, "Warning"));
+        }
         Saves.Atomically(() =>
         {
             var legacy = items.Items(IdolRules.Row)
@@ -217,23 +221,28 @@ internal static class IdolBoardService
 
         string message;
         string severity;
+        bool zh = IdolsLang.Zh;
         if (addedToBoard.Count == 0 && remaining == 0)
         {
-            message = IdolsLang.T("No Idols found in the 4x5 Atlas side panel to migrate.", "4x5 异界图鉴侧栏中没有可迁移的神像。");
+            message = zh ? "4x5 异界图鉴侧栏中没有可迁移的神像。" : "No Idols found in the 4x5 Atlas side panel to migrate.";
             severity = "Info";
         }
         else if (remaining == 0)
         {
-            message = IdolsLang.T(string.Create(CultureInfo.InvariantCulture, $"Migrated {addedToBoard.Count} Idol(s) from the 4x5 side panel to the 32-cell board."), string.Create(CultureInfo.InvariantCulture, $"已将 {addedToBoard.Count} 个神像从 4x5 侧栏迁移到 32 格板。"));
+            message = zh
+                ? string.Create(CultureInfo.InvariantCulture, $"已将 {addedToBoard.Count} 个神像从 4x5 侧栏迁移到 32 格板。")
+                : string.Create(CultureInfo.InvariantCulture, $"Migrated {addedToBoard.Count} Idol(s) from the 4x5 side panel to the 32-cell board.");
             severity = "Success";
         }
         else
         {
-            message = IdolsLang.T(string.Create(CultureInfo.InvariantCulture, $"Migrated {addedToBoard.Count} Idol(s). {remaining} stayed in the Atlas side panel."), string.Create(CultureInfo.InvariantCulture, $"已迁移 {addedToBoard.Count} 个神像，{remaining} 个留在异界图鉴侧栏。"));
+            message = zh
+                ? string.Create(CultureInfo.InvariantCulture, $"已迁移 {addedToBoard.Count} 个神像，{remaining} 个留在异界图鉴侧栏。")
+                : string.Create(CultureInfo.InvariantCulture, $"Migrated {addedToBoard.Count} Idol(s). {remaining} stayed in the Atlas side panel.");
             severity = "Warning";
         }
 
-        return (addedToBoard.Count, remaining, BuildSync(player, message, succeeded: addedToBoard.Count > 0 || remaining == 0), new IdolBoardToast(IdolsLang.T("Idol Migration", "神像迁移"), message, severity));
+        return (addedToBoard.Count, remaining, BuildSync(player, message, succeeded: addedToBoard.Count > 0 || remaining == 0), new IdolBoardToast(zh ? "神像迁移" : "Idol Migration", message, severity));
     }
 
     public static async Task<IdolBoardStateSync> ClearBoardAsync(Player player, bool toLegacy)
@@ -287,10 +296,12 @@ internal static class IdolBoardService
         if (returned.Count > 0)
             await PublishMove(player, IdolRules.BoardRow, destination, returned).ConfigureAwait(false);
 
-        string target = toLegacy ? IdolsLang.T("the Atlas side panel", "异界图鉴侧栏") : IdolsLang.T("Inventory", "背包");
+        bool zh = IdolsLang.Zh;
+        string target = toLegacy ? (zh ? "异界图鉴侧栏" : "the Atlas side panel") : (zh ? "背包" : "Inventory");
         string status = returned.Count == 0 && remaining == 0
-            ? IdolsLang.T("There are no Idols on the board.", "板上没有神像。")
-            : IdolsLang.T($"Moved {returned.Count} Idol(s) to {target}.", $"已将 {returned.Count} 个神像移到{target}。") + (remaining > 0 ? IdolsLang.T($" {remaining} stayed on the board.", $" 另有 {remaining} 个留在板上。") : "");
+            ? (zh ? "板上没有神像。" : "There are no Idols on the board.")
+            : (zh ? $"已将 {returned.Count} 个神像移到{target}。" : $"Moved {returned.Count} Idol(s) to {target}.")
+              + (remaining > 0 ? (zh ? $"另有 {remaining} 个留在板上。" : $" {remaining} stayed on the board.") : "");
         return BuildSync(player, status, succeeded: returned.Count > 0 || remaining == 0);
     }
 

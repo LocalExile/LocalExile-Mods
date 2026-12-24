@@ -5,27 +5,23 @@ namespace GameServer.Modules.Idols.Client;
 
 internal static class IdolsClientLang
 {
-    static IClientContext? _context;
+    static volatile IClientContext? _context;
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
+    static int _generation;
 
     internal static void Init(IClientContext context)
     {
+        Interlocked.Increment(ref _generation);
         _context = context;
-        _state = 0;
+        Volatile.Write(ref _state, 0);
     }
 
     internal static void Reset()
     {
+        Interlocked.Increment(ref _generation);
         _context = null;
-        _state = 0;
+        Volatile.Write(ref _state, 0);
     }
-
-    internal static bool IsSimplifiedLanguage(string? lang) =>
-        (lang ?? string.Empty).Trim() is var l
-        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsZh()
     {
@@ -33,12 +29,14 @@ internal static class IdolsClientLang
         if (state != 0) return state == 2;
         try
         {
+            int generation = Volatile.Read(ref _generation);
             var tables = _context?.Game.DatTables;
             if (tables is null) return false;
             string lang = tables.ActiveLanguage ?? "";
-            if (IsSimplifiedLanguage(lang)) { Volatile.Write(ref _state, 2); return true; }
-            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { Volatile.Write(ref _state, 1); return false; }
+            if (lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)) { Publish(generation, 2); return true; }
+            string trimmed = lang.Trim();
+            if (!(trimmed.Length == 0 || trimmed.Equals("English", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
+            { Publish(generation, 1); return false; }
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
             bool any = false, sawSimplified = false, sawTraditional = false;
@@ -47,9 +45,9 @@ internal static class IdolsClientLang
                 string? id = row.GetString("Id");
                 if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
-                any = true;
                 string? name = row.GetString("Name");
-                if (name is null) continue;
+                if (string.IsNullOrEmpty(name)) continue;
+                any = true;
                 foreach (char ch in name)
                 {
                     if (IsTraditionalOnly(ch)) sawTraditional = true;
@@ -58,10 +56,15 @@ internal static class IdolsClientLang
             }
             if (!any) return false;
             bool result = sawSimplified && !sawTraditional;
-            Volatile.Write(ref _state, result ? 2 : 1);
+            Publish(generation, result ? 2 : 1);
             return result;
         }
         catch { return false; }
+    }
+
+    static void Publish(int generation, int state)
+    {
+        if (Volatile.Read(ref _generation) == generation) Volatile.Write(ref _state, state);
     }
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;

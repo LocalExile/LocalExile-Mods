@@ -46,12 +46,13 @@ public sealed class IdolsModule : IModule, IDisposable
         {
             if (!IdolRules.IsIdolRow(p.Row)) return null;
             if (ItemsFor(p.Player).ByHash(p.Item.TypeHash) is not { } type || !IdolRules.IsIdol(type))
-                return IdolsLang.T("Only Idols go in the Idol inventory.", "只有神像可以放入神像背包。");
+                return IdolsLang.Zh ? "只有神像可以放入神像背包。" : "Only Idols go in the Idol inventory.";
             if (p.Row == IdolRules.BoardRow)
             {
                 if (IdolBoardService.MutationRefusal(p.Player) is { } busy) return busy;
                 // Native placement has already resolved overlaps and the possible swap.
-                if (!IdolBoardGeometry.CanPlace(p.X, p.Y, type.Width, type.Height, [], out var reason, chinese: IdolsLang.Zh)) return reason;
+                if (!IdolBoardGeometry.CanPlace(p.X, p.Y, type.Width, type.Height, [], out var reason, chinese: IdolsLang.Zh))
+                    return reason;
             }
             return IdolRules.LimitRefusal(ItemsOf(p.Player), p.Item, p.Replaced);
         });
@@ -106,7 +107,9 @@ public sealed class IdolsModule : IModule, IDisposable
         GameEvents.Command(
             id,
             "idols",
-            IdolsLang.T("/idols [status | migrate | unmigrate | clear] (open the 32-cell Idol Board or inspect/migrate placed Idols)", "/idols [status | migrate | unmigrate | clear]（打开 32 格神像板，或查看/迁移已放置的神像）"),
+            IdolsLang.Zh
+                ? "/idols [status | migrate | unmigrate | clear]（打开 32 格神像板，或查看/迁移已放置的神像）"
+                : "/idols [status | migrate | unmigrate | clear] (open the 32-cell Idol Board or inspect/migrate placed Idols)",
             HandleIdolsCommand);
     }
 
@@ -115,17 +118,11 @@ public sealed class IdolsModule : IModule, IDisposable
         if (_disposed) return;
         _disposed = true;
         _bridge.Clear();
-        IdolsLang.Zh = false;
+        if (IdolsLang.Zh) IdolsLang.Zh = false;
     }
 
-    static bool IsSimplifiedChinese(string? language)
-    {
-        string lang = (language ?? string.Empty).Trim();
-        return lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || lang.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || lang.Equals("zh-SG", StringComparison.OrdinalIgnoreCase);
-    }
+    static bool IsSimplifiedChinese(string? language) =>
+        string.Equals((language ?? string.Empty).Trim(), "zh-Hans", StringComparison.OrdinalIgnoreCase);
 
     Task OnPlayerLeaving(Player player, string _)
     {
@@ -145,6 +142,7 @@ public sealed class IdolsModule : IModule, IDisposable
 
     async Task HandleBridgeMessageAsync(Player player, string messageType, string payloadJson)
     {
+        bool zh = IdolsLang.Zh;
         switch (messageType)
         {
             case IdolBoardProtocol.SyncRequestType:
@@ -158,7 +156,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 if (!NativeBridgeProtocol.TryParsePlaceRequest(payloadJson, out var req))
                 {
-                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), IdolsLang.T("Invalid place request.", "无效的放置请求。"), "Warning")).ConfigureAwait(false);
+                    await _bridge.SendToastAsync(player, new IdolBoardToast(zh ? "神像板" : "Idol Board", zh ? "无效的放置请求。" : "Invalid place request.", "Warning")).ConfigureAwait(false);
                     return;
                 }
 
@@ -175,7 +173,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 if (!NativeBridgeProtocol.TryParseRepositionRequest(payloadJson, out var req))
                 {
-                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), IdolsLang.T("Invalid move request.", "无效的移动请求。"), "Warning")).ConfigureAwait(false);
+                    await _bridge.SendToastAsync(player, new IdolBoardToast(zh ? "神像板" : "Idol Board", zh ? "无效的移动请求。" : "Invalid move request.", "Warning")).ConfigureAwait(false);
                     return;
                 }
 
@@ -189,7 +187,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 if (!NativeBridgeProtocol.TryParseRemoveRequest(payloadJson, out var req))
                 {
-                    await _bridge.SendToastAsync(player, new IdolBoardToast(IdolsLang.T("Idol Board", "神像板"), IdolsLang.T("Invalid remove request.", "无效的移除请求。"), "Warning")).ConfigureAwait(false);
+                    await _bridge.SendToastAsync(player, new IdolBoardToast(zh ? "神像板" : "Idol Board", zh ? "无效的移除请求。" : "Invalid remove request.", "Warning")).ConfigureAwait(false);
                     return;
                 }
 
@@ -214,6 +212,7 @@ public sealed class IdolsModule : IModule, IDisposable
 
     async Task HandleIdolsCommand(Player player, string[] args)
     {
+        bool zh = IdolsLang.Zh;
         string sub = args.Length > 0 ? args[0].Trim() : string.Empty;
 
         if (string.Equals(sub, "migrate", StringComparison.OrdinalIgnoreCase))
@@ -224,7 +223,7 @@ public sealed class IdolsModule : IModule, IDisposable
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
                 await _bridge.SendToastAsync(player, toast).ConfigureAwait(false);
             }
-            await Client.For(player).SendChat((IdolsLang.Zh ? "[神像] " : "[Idols] ") + sync.StatusMessage).ConfigureAwait(false);
+            await Client.For(player).SendChat((zh ? "[神像] " : "[Idols] ") + sync.StatusMessage).ConfigureAwait(false);
             return;
         }
 
@@ -236,7 +235,7 @@ public sealed class IdolsModule : IModule, IDisposable
             {
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
             }
-            await Client.For(player).SendChat((IdolsLang.Zh ? "[神像] " : "[Idols] ") + sync.StatusMessage).ConfigureAwait(false);
+            await Client.For(player).SendChat((zh ? "[神像] " : "[Idols] ") + sync.StatusMessage).ConfigureAwait(false);
             return;
         }
 
@@ -252,6 +251,7 @@ public sealed class IdolsModule : IModule, IDisposable
 
     async Task SendStatusChatAsync(Player player, bool explainClient)
     {
+        bool zh = IdolsLang.Zh;
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
         int boardCount = items.Items(IdolRules.BoardRow).Count(i => IdolRules.IsIdol(catalog.ByHash(i.Item.TypeHash)));
@@ -267,10 +267,10 @@ public sealed class IdolsModule : IModule, IDisposable
 
         var status = _bridge.StatusOf(player);
         string clientText = status is { HasIdolsPlugin: true }
-            ? IdolsLang.T("LECE 32-cell board connected (Alt+I or /idols)", "LECE 32 格板已连接（Alt+I 或 /idols）")
-            : IdolsLang.T("vanilla 4x5 Atlas side panel (install LECE + idols client half for 32-cell board)", "原版 4x5 异界图鉴侧栏（安装 LECE 与 idols 客户端组件即可使用 32 格板）");
+            ? (zh ? "LECE 32 格板已连接（Alt+I 或 /idols）" : "LECE 32-cell board connected (Alt+I or /idols)")
+            : (zh ? "原版 4x5 异界图鉴侧栏（安装 LECE 与 idols 客户端组件即可使用 32 格板）" : "vanilla 4x5 Atlas side panel (install LECE + idols client half for 32-cell board)");
 
-        string summary = IdolsLang.Zh
+        string summary = zh
             ? string.Create(CultureInfo.InvariantCulture, $"[神像] 32 格板：{boardCount} 个神像（{boardCells}/{IdolBoardGeometry.ActiveCellCount} 格） | 4x5 侧栏：{legacyCount} 个神像 | 生效：{active.Count} 个已鉴定神像，{stats.Count} 条地图属性 | {clientText}。")
             : string.Create(CultureInfo.InvariantCulture, $"[Idols] 32-cell board: {boardCount} Idol(s) ({boardCells}/{IdolBoardGeometry.ActiveCellCount} cells) | 4x5 side panel: {legacyCount} Idol(s) | Active: {active.Count} identified Idol(s), {stats.Count} map stat(s) | {clientText}.");
         await Client.For(player).SendChat(summary).ConfigureAwait(false);
@@ -278,15 +278,15 @@ public sealed class IdolsModule : IModule, IDisposable
         if (topLines.Length > 0)
         {
             string preview = string.Join("; ", topLines);
-            if (stats.Count > topLines.Length) preview += IdolsLang.T($" (+{stats.Count - topLines.Length} more)", $"（另有 {stats.Count - topLines.Length} 条）");
-            await Client.For(player).SendChat((IdolsLang.Zh ? $"[神像] 生效词缀：{preview}" : $"[Idols] Active mods: {preview}")).ConfigureAwait(false);
+            if (stats.Count > topLines.Length) preview += zh ? $"（另有 {stats.Count - topLines.Length} 条）" : $" (+{stats.Count - topLines.Length} more)";
+            await Client.For(player).SendChat((zh ? $"[神像] 生效词缀：{preview}" : $"[Idols] Active mods: {preview}")).ConfigureAwait(false);
         }
 
         if (explainClient && !_bridge.IsPluginReady(player))
         {
             string hint = boardCount > 0
-                ? IdolsLang.T("[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), use /idols unmigrate to move 32-cell board Idols back to 4x5, or enable LECE for the 32-cell Idol Board.", "[神像] 提示：把神像放在异界图鉴界面左侧栏（4x5），用 /idols unmigrate 把 32 格板上的神像移回 4x5，或启用 LECE 使用 32 格神像板。")
-                : IdolsLang.T("[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), or enable the optional LECE client half for the full 32-cell Idol Board.", "[神像] 提示：把神像放在异界图鉴界面左侧栏（4x5），或启用可选的 LECE 客户端组件以使用完整的 32 格神像板。");
+                ? (zh ? "[神像] 提示：使用异界图鉴界面左侧栏（4x5）放置神像，使用 /idols unmigrate 把 32 格板上的神像移回 4x5，或启用 LECE 使用 32 格神像板。" : "[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), use /idols unmigrate to move 32-cell board Idols back to 4x5, or enable LECE for the 32-cell Idol Board.")
+                : (zh ? "[神像] 提示：使用异界图鉴界面左侧栏（4x5）放置神像，或启用可选的 LECE 客户端组件以使用完整的 32 格神像板。" : "[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), or enable the optional LECE client half for the full 32-cell Idol Board.");
             await Client.For(player).SendChat(hint).ConfigureAwait(false);
         }
     }

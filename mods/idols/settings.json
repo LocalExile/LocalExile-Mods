@@ -26,7 +26,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of [Idols] chat replies and board toasts (English by default). Simplified Chinese also accepts zh-CN, zh-SG and zh-Hans-* locale tags."
+      "description": "The language of [Idols] chat replies, /idols help text, StatusMessage, board toasts, placement refusals and Idol names (English by default)."
     }
   }
 }

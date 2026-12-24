@@ -98,7 +98,8 @@ public static class IdolRules
         int placed = items.Items(Row).Concat(items.Items(BoardRow)).Count(i =>
             (replaced is null || i.Id != replaced.Id)
             && i.Item.Rarity == ItemRarity.Unique && i.Item.NameWords.Contains(idol.NameWords[0]));
-        return placed >= limit ? IdolsLang.T($"this unique Idol is limited to {limit}", $"这种传奇神像仅限放置 {limit} 个") : null;
+        if (placed < limit) return null;
+        return IdolsLang.Zh ? $"这种传奇神像仅限放置 {limit} 个" : $"this unique Idol is limited to {limit}";
     }
 
     /// <summary>Resolves the real 2D DDS icon path of an Idol from <c>ItemVisualIdentity</c> (handling unique art too).</summary>
@@ -114,7 +115,7 @@ public static class IdolRules
     /// <summary>Resolves the display name of an Idol (unique name, rare words, magic affixes, or base name).</summary>
     public static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods)
     {
-        if (!item.Identified) return $"{baseType.Name} (Unidentified)";
+        if (!item.Identified) return IdolsLang.Zh ? $"{baseType.Name}（未鉴定）" : $"{baseType.Name} (Unidentified)";
 
         if (item.Rarity is ItemRarity.Unique or ItemRarity.Rare && item.NameWords.Count > 0)
         {
