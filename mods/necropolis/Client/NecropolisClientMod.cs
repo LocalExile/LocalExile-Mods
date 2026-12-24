@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -141,6 +142,9 @@ public sealed class NecropolisClientMod : IClientMod
     const float HudQuickCentreY = 0.8541f;
     const int HudLayoutLogEvery = 120;
     const string HudQuickTextColour = "rgb( 253, 192, 118 )";
+
+    [DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int vKey);
     const string HudOpenFrameId = "necropolis_hud_open";
     const string HudOpenPath = "Metadata/UI/Mods/Necropolis/QuickOpen.ui";
     const string HudClaimFrameId = "necropolis_hud_claim";
@@ -177,6 +181,11 @@ public sealed class NecropolisClientMod : IClientMod
     float _hudLayoutHeight = -1f;
     float _hudLayoutX = -1f;
     float _hudLayoutY = -1f;
+    bool _hudLayoutCentered;
+    float _hudLayoutCenteredOffsetX = -1f;
+    float _hudLayoutViewportWidth = -1f;
+    bool _lastCanvasDragging;
+    bool _escWasDown;
     int _hudLayoutAttempts;
     GamePanel _hudTopmostPanels = (GamePanel)(-1);
     long _hudOpenClickTicks;
@@ -870,6 +879,21 @@ public sealed class NecropolisClientMod : IClientMod
             HideHudQuickButtons();
             return;
         }
+        // While ImGui has an active drag it owns Escape and the normal key/shortcut
+        // handlers may never see the press. Poll LECE's raw held-key state so the
+        // pressed edge still closes the window (and latches drag suppression).
+        bool escDown;
+        if (OperatingSystem.IsWindows())
+        {
+            try { escDown = (GetAsyncKeyState(0x1B) & 0x8000) != 0; }
+            catch { escDown = ctx.Game.Input.IsKeyDown(0x1B); }
+        }
+        else
+        {
+            escDown = ctx.Game.Input.IsKeyDown(0x1B);
+        }
+        if (escDown && !_escWasDown && _open) CloseAllWindowsFromEscape();
+        _escWasDown = escDown;
         if (_open)
         {
             // Keep the native windows alive and just hide them. Recreating them on every open
@@ -982,8 +1006,15 @@ public sealed class NecropolisClientMod : IClientMod
         // as an empty button above the HUD while the Reward Tray is empty.
         float hudW = hudRect.Width, hudH = hudRect.Height;
         bool claimBecameVisible = claimVisible && !_hudLayoutClaimVisible;
+        bool hudCentered = IsCentredWidescreenHudEnabled();
+        float viewportVirtualWidth = hudCentered ? MeasureCenteredHudViewportWidth(hud, hudW) : hudW;
+        float centeredOffsetX = hudCentered
+            ? MathF.Max(0f, (viewportVirtualWidth - hudW) * 0.5f - MathF.Max(0f, hudRect.X))
+            : 0f;
         bool needsLayout = _hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible
-            || _hudLayoutX != hudRect.X || _hudLayoutY != hudRect.Y;
+            || _hudLayoutX != hudRect.X || _hudLayoutY != hudRect.Y
+            || _hudLayoutCentered != hudCentered || _hudLayoutCenteredOffsetX != centeredOffsetX
+            || _hudLayoutViewportWidth != viewportVirtualWidth;
         // Back off while a failed placement is waiting to retry. Showing the unverified frame
         // before the retry is allowed would flash it at its stale/default rect.
         if (needsLayout && _hudUiRetryDelay > 0f)
@@ -1013,11 +1044,14 @@ public sealed class NecropolisClientMod : IClientMod
         }
         if (needsLayout)
         {
-            if (!LayoutHudQuickButtons(hud, claimVisible))
+            if (!LayoutHudQuickButtons(hud, claimVisible, centeredOffsetX, viewportVirtualWidth))
             {
                 _hudUiRetryDelay = _hudLayoutAttempts >= HudLayoutLogEvery ? 2f : 0.25f;
                 return;
             }
+            _hudLayoutCentered = hudCentered;
+            _hudLayoutCenteredOffsetX = centeredOffsetX;
+            _hudLayoutViewportWidth = viewportVirtualWidth;
         }
         // GetChildren() lists managed children before native HUD children, so its last item is not the
         // real topmost control. Re-appending every frame made these native Buttons lose mouse-leave
@@ -1134,6 +1168,9 @@ public sealed class NecropolisClientMod : IClientMod
         _hudLayoutHeight = -1f;
         _hudLayoutX = -1f;
         _hudLayoutY = -1f;
+        _hudLayoutCentered = false;
+        _hudLayoutCenteredOffsetX = -1f;
+        _hudLayoutViewportWidth = -1f;
         _hudLayoutAttempts = 0;
         _hudTopmostPanels = (GamePanel)(-1);
         _hudTopmostRetryDelay = 0f;
@@ -1249,29 +1286,43 @@ public sealed class NecropolisClientMod : IClientMod
         try { label?.SetWidth(width); } catch { }
     }
 
+    static long _centredHudConfigNextCheckTicks;
+    static bool _centredHudConfigCached;
+
     static bool IsCentredWidescreenHudEnabled()
     {
+        long now = Stopwatch.GetTimestamp();
+        if (now < _centredHudConfigNextCheckTicks) return _centredHudConfigCached;
+        _centredHudConfigNextCheckTicks = now + Stopwatch.Frequency; // refresh at most once per second
+        bool result = false;
         try
         {
-            // LocalExile's client reads config.json from its working folder; the live.ps1
-            // session path names the real Path of Exile settings file in Documents.
-            string cwd = Directory.GetCurrentDirectory();
-            string configJson = Path.Combine(cwd, "config.json");
-            if (!File.Exists(configJson)) return false;
-            string fileName;
-            using (System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configJson)))
-            {
-                if (!doc.RootElement.TryGetProperty("GGG_CONFIG_FILE_NAME", out System.Text.Json.JsonElement name) ||
-                    name.ValueKind != System.Text.Json.JsonValueKind.String)
-                    return false;
-                fileName = Path.GetFileName(name.GetString() ?? string.Empty);
-            }
-            if (string.IsNullOrEmpty(fileName)) return false;
+            // LocalExile's client reads config.json from its working folder. Session
+            // launchers name a per-session INI there; standalone installs have no
+            // config.json and use production_Config.ini.
             string settings = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            if (string.IsNullOrEmpty(settings)) return false;
-            string ini = Path.Combine(settings, "My Games", "Path of Exile", fileName);
-            if (!File.Exists(ini)) return false;
+            if (string.IsNullOrEmpty(settings)) return (_centredHudConfigCached = false);
+            string gameConfigDir = Path.Combine(settings, "My Games", "Path of Exile");
+            string fileName = string.Empty;
+            try
+            {
+                string configJson = Path.Combine(Directory.GetCurrentDirectory(), "config.json");
+                if (File.Exists(configJson))
+                {
+                    using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configJson));
+                    if (doc.RootElement.TryGetProperty("GGG_CONFIG_FILE_NAME", out System.Text.Json.JsonElement name) &&
+                        name.ValueKind == System.Text.Json.JsonValueKind.String)
+                        fileName = Path.GetFileName(name.GetString() ?? string.Empty);
+                }
+            }
+            catch { }
+            string ini = Path.Combine(gameConfigDir,
+                string.IsNullOrEmpty(fileName) ? "production_Config.ini" : fileName);
+            if (!File.Exists(ini))
+                ini = Path.Combine(gameConfigDir, "production_Config.ini");
+            if (!File.Exists(ini)) return (_centredHudConfigCached = false);
             bool inUi = false;
+            string rawValue = string.Empty;
             foreach (string raw in File.ReadLines(ini))
             {
                 string line = raw.Trim();
@@ -1284,40 +1335,48 @@ public sealed class NecropolisClientMod : IClientMod
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 if (!line[..eq].Trim().Equals("centre_widescreen_hud", StringComparison.OrdinalIgnoreCase)) continue;
-                string value = line[(eq + 1)..].Trim();
-                return value.Equals("true", StringComparison.OrdinalIgnoreCase) || value == "1";
+                rawValue = line[(eq + 1)..].Trim(); // last value wins
             }
+            result = rawValue.Equals("true", StringComparison.OrdinalIgnoreCase) || rawValue == "1";
         }
         catch
         {
             // A non-standard install or unreadable settings file keeps the historical
             // left-anchored layout.
         }
-        return false;
+        _centredHudConfigCached = result;
+        return result;
     }
 
-    bool LayoutHudQuickButtons(IUiControl hud, bool claimVisible)
+    static float MeasureCenteredHudViewportWidth(IUiControl hud, float fallbackWidth)
+    {
+        float best = fallbackWidth;
+        try
+        {
+            foreach (IUiControl child in hud.GetChildren())
+            {
+                try
+                {
+                    UiRect r = child.Rect;
+                    if (!child.Visible || r.Height <= 0f || r.Width <= best || r.Width > 16384f ||
+                        r.X < 0f || r.X > 1f)
+                        continue;
+                    best = r.Width;
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return best;
+    }
+
+    bool LayoutHudQuickButtons(IUiControl hud, bool claimVisible, float centeredOffsetX, float viewportVirtualWidth)
     {
         if (_hudOpenFrame is null || _hudClaimFrame is null) return false;
         int attempt = ++_hudLayoutAttempts;
         try
         {
             UiRect screen = hud.Rect;
-            float centeredOffsetX = 0f;
-            if (IsCentredWidescreenHudEnabled())
-            {
-                // CameraState.ViewportWidth/Height read 1x1 in this frame callback.
-                // The HUD's full-width children carry the aspect-correct virtual
-                // viewport width (3822 at 3440x1440) instead.
-                float viewportVirtualWidth = screen.Width;
-                foreach (IUiControl child in hud.GetChildren())
-                {
-                    float width = child.Rect.Width;
-                    if (width > viewportVirtualWidth && width < 16384f)
-                        viewportVirtualWidth = width;
-                }
-                centeredOffsetX = MathF.Max(0f, (viewportVirtualWidth - screen.Width) * 0.5f);
-            }
             float left = screen.X + HudQuickLeft + centeredOffsetX;
             float cy = screen.Y + screen.Height * HudQuickCentreY;
             float top = cy - HudQuickButtonHeight * 0.5f;
@@ -1370,7 +1429,7 @@ public sealed class NecropolisClientMod : IClientMod
             _hudLayoutClaimVisible = claimVisible;
             if (_ctx is { } lctx)
             {
-                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} centre={left + _hudOpenWidth * 0.5f:0},{cy:0} openTL={left:0},{top:0} btn={openRect.X:0},{openRect.Y:0} {openRect.Width:0}x{openRect.Height:0}");
+                lctx.Logger.Info($"necropolis: HUD quick layout hud={screen.X:0},{screen.Y:0} {screen.Width:0}x{screen.Height:0} viewportW={viewportVirtualWidth:0} centerOffsetX={centeredOffsetX:0} centre={left + _hudOpenWidth * 0.5f:0},{cy:0} openTL={left:0},{top:0} btn={openRect.X:0},{openRect.Y:0} {openRect.Width:0}x{openRect.Height:0}");
             }
             return true;
         }
@@ -1516,9 +1575,8 @@ public sealed class NecropolisClientMod : IClientMod
         if (!anyOpen)
             return false;
 
-        if (_draggingLockerItem is not null || _isPaintingGraves
-            || _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true)
-            _suppressDragDropUntilLmbUp = true;
+        bool dragAtClose = _draggingLockerItem is not null || _isPaintingGraves || _lastCanvasDragging
+            || _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true;
 
         _open = false;
         _showAutoDeleteFilterWindow = false;
@@ -1526,6 +1584,7 @@ public sealed class NecropolisClientMod : IClientMod
         _suppressEscapeUntilTicks = Stopwatch.GetTimestamp() + (long)(0.30 * Stopwatch.Frequency);
         FlushPendingAutoDeleteSync();
         ResetDragAndPaintState();
+        if (dragAtClose) _suppressDragDropUntilLmbUp = true;
         return true;
     }
 
@@ -1850,7 +1909,7 @@ public sealed class NecropolisClientMod : IClientMod
             return;
         }
 
-        if (_suppressDragDropUntilLmbUp && !_ctx.Game.Input.IsMouseButtonDown(MouseButton.Left))
+        if (_suppressDragDropUntilLmbUp && !_lastCanvasDragging && !_ctx.Game.Input.IsMouseButtonDown(MouseButton.Left))
             _suppressDragDropUntilLmbUp = false;
 
         MorgueStateSyncMsg snap;
@@ -2496,8 +2555,9 @@ public sealed class NecropolisClientMod : IClientMod
                     }
                 }
 
-                bool sbLmbDown = !_suppressDragDropUntilLmbUp && _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true;
-                if (sbLmbDown && _draggingLockerItem is null && (ui.IsItemActive() || ui.IsItemHovered()))
+                // The sidebar is inside the ImGui-captured window, so LECE's mouse
+                // Down hook does not run there. ImGui's active item is the live drag state.
+                if (!_suppressDragDropUntilLmbUp && _draggingLockerItem is null && ui.IsItemActive())
                     _draggingLockerItem = c;
 
                 ui.BeginDragDropSource(OverlayDragDropFlags.None);
@@ -2579,7 +2639,7 @@ public sealed class NecropolisClientMod : IClientMod
                             }
                         }
 
-                        if (!_suppressDragDropUntilLmbUp && sbLmbDown && _draggingLockerItem is null && (ui.IsItemActive() || ui.IsItemHovered()))
+                        if (!_suppressDragDropUntilLmbUp && _draggingLockerItem is null && ui.IsItemActive())
                             _draggingLockerItem = item;
 
                         ui.BeginDragDropSource(OverlayDragDropFlags.None);
@@ -3026,9 +3086,11 @@ public sealed class NecropolisClientMod : IClientMod
         bool pointerInCanvas = hasTrackMouse && localMouseX >= 0f && localMouseX <= canvasW && localMouseY >= 0f && localMouseY <= canvasH;
 
         var canvas = ui.BeginCanvas("necro_graveyard_canvas", canvasW, canvasH, OverlayColors.Rgba(10, 10, 14));
+        _lastCanvasDragging = canvas.IsDragging;
 
-        bool lmbDown = !_suppressDragDropUntilLmbUp
-            && _ctx?.Game.Input.IsMouseButtonDown(MouseButton.Left) == true;
+        // ImGui-captured drags never reach LECE's mouse-down hook. canvas.IsDragging is
+        // the live ImGui drag state for this canvas; do not OR LECE's stale pressed set.
+        bool lmbDown = !_suppressDragDropUntilLmbUp && canvas.IsDragging;
         if (!lmbDown)
         {
             _isPaintingGraves = false;
@@ -3043,7 +3105,7 @@ public sealed class NecropolisClientMod : IClientMod
         float boxH = MathF.Max(14f, cellH - 5f);
 
         bool isDragging = _draggingLockerItem is not null;
-        bool useCanvasCoords = canvas.IsHovered;
+        bool useCanvasCoords = canvas.IsHovered || canvas.IsDragging;
         float hitX = useCanvasCoords ? canvas.MouseX : localMouseX;
         float hitY = useCanvasCoords ? canvas.MouseY : localMouseY;
         bool canHitTest = useCanvasCoords || pointerInCanvas;
@@ -3150,7 +3212,7 @@ public sealed class NecropolisClientMod : IClientMod
         }
 
         // Start Paint / Quick Deposit on LMB press or canvas drag anywhere inside the graveyard canvas, and keep active until LMB release
-        bool inGraveyard = pointerInCanvas || canvas.IsHovered;
+        bool inGraveyard = pointerInCanvas || canvas.IsHovered || canvas.IsDragging;
         bool hasSelection = _selectedLockerIds.Count > 0 || _selectedLockerId > 0 || _selectedStackKey is not null;
         if (!isDragging && hasSelection && inGraveyard && lmbDown && !_wasLmbDown)
             _isPaintingGraves = true;
@@ -3952,6 +4014,8 @@ public sealed class NecropolisClientMod : IClientMod
         _draggingLockerItem = null;
         _isPaintingGraves = false;
         _wasLmbDown = false;
+        _lastCanvasDragging = false;
+        _suppressDragDropUntilLmbUp = false;
         _hoveredSlotId = -1;
         _paintedSlotsThisDrag.Clear();
         _paintedLockerIdsThisDrag.Clear();
