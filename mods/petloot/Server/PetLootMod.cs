@@ -49,12 +49,12 @@ public sealed class PetLootMod : IMod
         mod = context;
         var loaded = mod.Settings<Choices>();
         bool isZh = IsSimplifiedChinese(loaded.Language);
-        zh = isZh;
         // A hand-edited settings file gets the same 0.25-10 range /petloot speed and Waypoint enforce.
         // SaveSettings writes this record back: normalize Language to the exact value the choice schema accepts.
         choices = loaded with { Language = isZh ? "zh-Hans" : "en", Rules = Normalize(loaded.Rules), MovementSpeed = Speed(loaded.MovementSpeed),
             Profiles = loaded.Profiles.ToDictionary(p => p.Key,
                 p => p.Value with { Rules = Normalize(p.Value.Rules), MovementSpeed = Speed(p.Value.MovementSpeed) }) };
+        zh = isZh;
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
         GameEvents.MovementSpeed.Add(mod.Manifest.Id, (player, id, speed) =>
         {
@@ -254,7 +254,7 @@ public sealed class PetLootMod : IMod
                     await player.Commands!.Reply(
                         $"宠物拾取：{(profile.Enabled ? "已开启" : "已暂停")}；金币 {OnOff(profile.Gold)}；常用通货 {OnOff(profile.CommonCurrency)}；所有通货 {OnOff(profile.AllCurrency)}；命运卡 {OnOff(profile.DivinationCards)}；地图碎片 {OnOff(profile.MapFragments)}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
                         + $"单项规则：{(rulesZh.Length == 0 ? "无" : rulesZh)}\n"
-                        + "/petloot on|off|toggle|list；gold|common on|off；range 5-100；speed 0.25-10；allow <物品名> [最低数量]；block|remove <物品名>；nearby；reset");
+                        + "/petloot on|off|toggle|list; gold|common on|off; range 5-100; speed 0.25-10; allow <物品名> [最低数量]; block|remove <物品名>; nearby; reset");
                 }
                 else
                 {
