@@ -58,7 +58,7 @@ public static class PrestigeRetirement
             if (CharacterSaves.Load(record.Name) is not { } save) return PrestigeMod.T("The character has no saved life to retire.", "该角色没有可转生的存档周目。");
 
             var history = PrestigeRules.Read(save.ModuleData?.GetValueOrDefault(PrestigeRules.Key));
-            if (history.Rank != expectedRank) return PrestigeMod.T("Your prestige rank changed. Open a new preview.", "你的转生等阶已变化，请重新打开预览。");
+            if (history.Rank != expectedRank) return PrestigeMod.T("Your prestige rank changed. Open a new preview.", "你的转生等级已变化，请重新打开预览。");
             int level = CharacterSaves.LevelOf(save, record.Level);
             bool kitava = HasEarnedKitava(save);
             string? refusal = PrestigeRules.Eligibility(settings, history, level, kitava) ??
@@ -134,11 +134,11 @@ public static class PrestigeRetirement
         if (save.Inventories is null) return PrestigeMod.T("The character's saved inventories could not be read.", "无法读取该角色的存档背包。");
         if (save.StartWeapon is { } pendingWeapon &&
             (starter.StartWeapon is not { } expected || !SameStarter(pendingWeapon, expected, "")))
-            return PrestigeMod.T("Collect the nonstandard weapon waiting on the Twilight Strand and bank it before retiring.", "转生前请先取回留在暮光海滩的非标准武器并存入仓库。");
+            return PrestigeMod.T("Collect the nonstandard weapon waiting on the Twilight Strand and bank it before retiring.", "转生前请先取回留在绝望岩滩的非标准武器并存入仓库。");
         if (save.Tutorial is { } old && (!old.SkillClaimed && (starter.Tutorial is null ||
                 !SameItem(old.SkillGem, starter.Tutorial.SkillGem)) || !old.SupportClaimed &&
                 (starter.Tutorial is null || !SameItem(old.SupportGem, starter.Tutorial.SupportGem))))
-            return PrestigeMod.T("Collect the nonstandard gems waiting in the Twilight Strand tutorial and bank them before retiring.", "转生前请先取回留在暮光海滩教学中的非标准宝石并存入仓库。");
+            return PrestigeMod.T("Collect the nonstandard gems waiting in the Twilight Strand tutorial and bank them before retiring.", "转生前请先取回留在绝望岩滩教学中的非标准宝石并存入仓库。");
         var allowance = starter.Inventories.Values.SelectMany(list => list).Select(p => p.Item).ToList();
         if (starter.StartWeapon is { } weapon) allowance.Add(weapon);
         if (starter.Tutorial is { } tutorial) { allowance.Add(tutorial.SkillGem); allowance.Add(tutorial.SupportGem); }

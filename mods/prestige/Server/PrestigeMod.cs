@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using GameServer.Modding;
 
-public sealed class PrestigeMod : IMod
+public sealed class PrestigeMod : IMod, IDisposable
 {
     // A connection, not just a character id, owns its confirmation. Leaving the area cancels it.
     sealed class Selection
@@ -21,8 +21,8 @@ public sealed class PrestigeMod : IMod
     public void Load(IModContext mod)
     {
         settings = mod.Settings<PrestigeSettings>();
-        Zh = IsSimplifiedChinese(settings.Language);
         PrestigeRules.ValidateSettings(settings);
+        Zh = IsSimplifiedChinese(settings.Language);
         log = mod.Log;
         var owner = mod.Manifest.Id;
         PrestigePanel.Register(owner, settings.RankShimmer);
@@ -31,6 +31,8 @@ public sealed class PrestigeMod : IMod
         GameEvents.CharacterAtRest.Add(owner, AtRest);
         PrestigeBonuses.Register(owner);
     }
+
+    public void Dispose() => Zh = false;
 
     Task Command(Player player, string[] args)
     {
@@ -64,11 +66,13 @@ public sealed class PrestigeMod : IMod
         var save = CharacterSaves.Load(name);
         bool kitava = save is not null && PrestigeRetirement.HasEarnedKitava(save);
         int level = player.Pools.Level;
-        await Reply(player, T($"Navali, the Chronicler — prestige rank {history.Rank}. Next: rank {rank} at level {PrestigeRules.RequiredLevel(settings, rank)}. You are level {level}.", $"编年史家娜瓦莉 —— 当前转生等阶 {history.Rank}。下一阶：等阶 {rank}，需要等级 {PrestigeRules.RequiredLevel(settings, rank)}。你当前 {level} 级。")
+        int required = PrestigeRules.RequiredLevel(settings, rank);
+        await Reply(player, T($"Navali, the Chronicler — prestige rank {history.Rank}. Next: rank {rank} at level {required}. You are level {level}.", $"编年史家娜瓦莉 —— 当前转生等级 {history.Rank}。下一阶：等级 {rank}，需要等级 {required}。你当前 {level} 级。")
             + (settings.RequireKitava ? T($" Act 10 Kitava this life: {(kitava ? "complete" : "required")}.", $" 本周目第十章奇塔弗：{(kitava ? "已完成" : "未完成")}。") : ""));
-        var offers = Enum.GetValues<PrestigeReward>().Where(reward => PrestigeRules.RewardError(settings, history, reward) is null);
-        await Reply(player, T("Choose one: " + string.Join(", ", offers.Select(reward => Describe(reward, PrestigeRules.RewardValue(settings, rank, reward)))) + ".", "请选择一项：" + string.Join("、", offers.Select(reward => Describe(reward, PrestigeRules.RewardValue(settings, rank, reward)))) + "。"));
-        await Reply(player, T("Restart at level 1 on the Twilight Strand with new campaign quests, rewards, penalties, passives and ascendancy. Keep your identity, cosmetics, stash, gold, Atlas, prestige history and discovered waypoints.", "你将在暮光海滩以 1 级重新开始，剧情任务、奖励、惩罚、天赋与升华全部重置；保留角色身份、外观、仓库、金币、异界图鉴、转生记录与已发现的传送点。"));
+        var offers = Enum.GetValues<PrestigeReward>().Where(reward => PrestigeRules.RewardError(settings, history, reward) is null)
+            .Select(reward => (Reward: reward, Text: Describe(reward, PrestigeRules.RewardValue(settings, rank, reward)))).ToArray();
+        await Reply(player, T("Choose one: " + string.Join(", ", offers.Select(offer => offer.Text)) + ".", "请选择一项：" + string.Join("、", offers.Select(offer => offer.Text)) + "。"));
+        await Reply(player, T("Restart at level 1 on the Twilight Strand with new campaign quests, rewards, penalties, passives and ascendancy. Keep your identity, cosmetics, stash, gold, Atlas, prestige history and discovered waypoints.", "你将在绝望岩滩以 1 级重新开始，剧情任务、奖励、惩罚、天赋与升华全部重置；保留角色身份、外观、仓库、金币、异界图鉴、转生记录与已发现的传送点。"));
         if (PrestigeRetirement.InventoryRefusal(player) is { } why) await Reply(player, why);
         await Reply(player, T("Use /prestige choose life|mana|speed|gold in town. View past lives with /prestige history.", "在城镇中使用 /prestige choose life|mana|speed|gold 选择奖励；/prestige history 查看前世记录。"));
     }
@@ -83,7 +87,8 @@ public sealed class PrestigeMod : IMod
         if (selection.Confirmed) return;
         selection.Rank = rank;
         selection.Reward = reward;
-        await Reply(player, T($"Rank {rank + 1}: {Describe(reward, PrestigeRules.RewardValue(settings, rank + 1, reward))}. Confirming ends this session and resets your level, XP, campaign and build. Select the same character to begin again. Your stash, waypoints and Book of Lives carry forward.", $"等阶 {rank + 1}：{Describe(reward, PrestigeRules.RewardValue(settings, rank + 1, reward))}。确认后将结束本次游戏，并重置你的等级、经验、剧情进度与构筑；重新选择同一角色即可再次开始。仓库、传送点与《生命之书》会保留。"));
+        string description = Describe(reward, PrestigeRules.RewardValue(settings, rank + 1, reward));
+        await Reply(player, T($"Rank {rank + 1}: {description}. Confirming ends this session and resets your level, XP, campaign and build. Select the same character to begin again. Your stash, waypoints and Book of Lives carry forward.", $"等级 {rank + 1}：{description}。确认后将结束本次游戏，并重置你的等级、经验、剧情进度与构筑；重新选择同一角色即可再次开始。仓库、传送点与生命之书会保留。"));
         await Reply(player, settings.AllowChatConfirmation
             ? T("Speak to Navali in Karui Shores or type /prestige confirm to retire. /prestige cancel keeps this life.", "到卡鲁海岸与娜瓦莉对话，或输入 /prestige confirm 完成转生。/prestige cancel 可保留本周目。")
             : T("Speak to Navali in Karui Shores to retire. /prestige cancel keeps this life.", "请到卡鲁海岸与娜瓦莉对话完成转生。/prestige cancel 可保留本周目。"));
@@ -115,7 +120,7 @@ public sealed class PrestigeMod : IMod
         selections.Remove(player);
         string? why = PrestigeRetirement.Apply(player, settings, selection.Rank, selection.Reward);
         log(why is null ? $"{player.Character.Name} earned prestige rank {selection.Rank + 1} ({selection.Reward})."
-            : $"{player.Character.Name} kept the previous life: {why}");
+            : $"{player.Character.Name} kept the previous life at rank {selection.Rank + 1} ({selection.Reward}).");
         return Task.CompletedTask;
     }
 
@@ -129,11 +134,14 @@ public sealed class PrestigeMod : IMod
         if (history.Rank == 0) { await Reply(player, T("Book of Lives: your first life is still in progress.", "生命之书：你的第一个周目仍在进行中。")); return; }
         int pages = 1 + (history.Rank - 1) / 5;
         if (page < 1 || page > pages) { await Reply(player, T($"Choose a page from 1 to {pages}.", $"请选择页码，范围 1 到 {pages}。")); return; }
-        await Reply(player, T($"Book of Lives — {name}, rank {history.Rank}. Page {page}/{pages}.", $"生命之书 —— {name}，等阶 {history.Rank}。第 {page}/{pages} 页。"));
+        await Reply(player, T($"Book of Lives — {name}, rank {history.Rank}. Page {page}/{pages}.", $"生命之书 —— {name}，转生等级 {history.Rank}。第 {page}/{pages} 页。"));
         foreach (var life in history.Lives.Reverse().Skip((page - 1) * 5).Take(5))
-            await Reply(player, T($"Rank {life.Rank}: level {life.ActualLevel} {life.Ascendancy} (required {life.RequiredLevel}), {Describe(life.Reward, life.Value)}.", $"等阶 {life.Rank}：等级 {life.ActualLevel} {life.Ascendancy}（要求 {life.RequiredLevel}），{Describe(life.Reward, life.Value)}。")
+        {
+            string description = Describe(life.Reward, life.Value);
+            await Reply(player, T($"Rank {life.Rank}: level {life.ActualLevel} {life.Ascendancy} (required {life.RequiredLevel}), {description}.", $"转生等级 {life.Rank}：角色等级 {life.ActualLevel} {life.Ascendancy}（要求 {life.RequiredLevel}），{description}。")
                 + (life.HeirloomMilestone ? T(" Heirloom milestone recorded.", " 已记录传家宝里程碑。") : "")
                 + (life.LevelHundredMilestone ? T(" First level-100 prestige recorded.", " 已记录首次 100 级转生。") : ""));
+        }
     }
 
     static Task Reply(Player player, string line) => player.Commands!.Reply(line);
@@ -143,12 +151,9 @@ public sealed class PrestigeMod : IMod
         "speed" => PrestigeReward.MovementSpeed, "gold" => PrestigeReward.Gold, _ => null
     };
 
+    // settings.json is a strict choice of ["en", "zh-Hans"]; ModSettings.Allowed() rejects other tags before Load().
     static bool IsSimplifiedChinese(string? language) =>
-        (language ?? string.Empty).Trim() is var l
-        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
+        string.Equals(language, "zh-Hans", StringComparison.Ordinal);
     static string Describe(PrestigeReward reward, int value) => reward switch
     {
         PrestigeReward.Life => T($"+{value} maximum life", $"+{value} 最大生命"), PrestigeReward.Mana => T($"+{value} maximum mana", $"+{value} 最大魔力"),
