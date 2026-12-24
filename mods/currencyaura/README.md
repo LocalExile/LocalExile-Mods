@@ -58,4 +58,10 @@ version 1.0.2 works with 0.6.0-beta to 0.7.1-beta.
 
 ## Language
 
-The `/currencyaura` chat replies, usage and save-error messages, and the command usage string default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected with a warning and falls back to `en` before the mod loads. This is a server-only mod: logs stay in English. Edit the setting in `data/mods/currencyaura.json` (not the schema `settings.json`); LocalExile watches that file and reloads the mod when it changes, and `/mod_reload currencyaura` does the same. The command usage string is read at load, while chat replies pick up the new language immediately after the reload.
+The `/currencyaura` chat replies, usage and save-error messages, and the command usage string default to English. Set
+the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those
+two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged and falls back to `en` when the settings
+are read. This is a server-only mod: logs stay in English, and Waypoint labels and exception messages (`e.Message`) stay
+English. Edit the setting in `data/mods/currencyaura.json` (not the schema `settings.json`); LocalExile watches that file
+and reloads the mod when it changes, and `/mod_reload currencyaura` does the same. Both the command usage string and the
+chat replies refresh on the next load or reload.
