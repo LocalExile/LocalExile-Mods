@@ -8,12 +8,15 @@ internal static class IdolsClientLang
     static volatile IClientContext? _context;
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
     static int _generation;
+    static long _nextProbe; // TickCount64 gate: the fallback row scan runs at most once per 2 s
+    const long RetryMs = 2000;
 
     internal static void Init(IClientContext context)
     {
         Interlocked.Increment(ref _generation);
         _context = context;
         Volatile.Write(ref _state, 0);
+        Interlocked.Exchange(ref _nextProbe, 0);
     }
 
     internal static void Reset()
@@ -21,22 +24,34 @@ internal static class IdolsClientLang
         Interlocked.Increment(ref _generation);
         _context = null;
         Volatile.Write(ref _state, 0);
+        Interlocked.Exchange(ref _nextProbe, 0);
     }
 
     internal static bool IsZh()
     {
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
+        long now = Environment.TickCount64;
+        if (now < Interlocked.Read(ref _nextProbe)) return false;
+        Interlocked.Exchange(ref _nextProbe, now + RetryMs);
         try
         {
             int generation = Volatile.Read(ref _generation);
             var tables = _context?.Game.DatTables;
             if (tables is null) return false;
             string lang = tables.ActiveLanguage ?? "";
-            if (lang.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)) { Publish(generation, 2); return true; }
             string trimmed = lang.Trim();
-            if (!(trimmed.Length == 0 || trimmed.Equals("English", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { Publish(generation, 1); return false; }
+            if (trimmed.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("zh-CN", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
+                || (trimmed.Length > "zh-Hans-".Length && trimmed.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) && trimmed["zh-Hans-".Length] != '-')
+                || trimmed.Equals("Simplified Chinese", StringComparison.OrdinalIgnoreCase))
+            { Publish(generation, 2); return true; }
+            bool english = trimmed.Length == 0 || trimmed.Equals("English", StringComparison.OrdinalIgnoreCase)
+                || trimmed.Equals("en", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("en-", StringComparison.OrdinalIgnoreCase);
+            if (!english)
+            {
+                // Another language (e.g. zh-Hant, ja, ko) is a firm non-Chinese answer; no need to scan rows.
+                Publish(generation, 1); return false;
+            }
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
             bool any = false, sawSimplified = false, sawTraditional = false;
@@ -47,6 +62,11 @@ internal static class IdolsClientLang
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
                 string? name = row.GetString("Name");
                 if (string.IsNullOrEmpty(name)) continue;
+                foreach (char ch in name)
+                {
+                    if (IsTraditionalOnly(ch)) sawTraditional = true;
+                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
+                }
                 any = true;
                 foreach (char ch in name)
                 {
