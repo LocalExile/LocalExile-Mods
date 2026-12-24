@@ -945,6 +945,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (_hudOpenButtonText != openText)
             {
                 if (_hudOpenLabel is not null) _hudOpenLabel.Text = openText;
+                if (_hudOpenButton is not null) _hudOpenButton.Text = openText;
                 _hudOpenButtonText = openText;
                 float openWidth = MeasureHudButtonWidth(_hudOpenLabel, openText);
                 if (MathF.Abs(openWidth - _hudOpenWidth) > 0.5f)
@@ -959,6 +960,7 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 string claimText = $"Claim All ({claimCount})";
                 if (_hudClaimLabel is not null) _hudClaimLabel.Text = claimText;
+                if (_hudClaimButton is not null) _hudClaimButton.Text = claimText;
                 _hudClaimCount = claimCount;
                 float claimWidth = MeasureHudButtonWidth(_hudClaimLabel, claimText);
                 if (MathF.Abs(claimWidth - _hudClaimWidth) > 0.5f)
@@ -1217,16 +1219,17 @@ public sealed class NecropolisClientMod : IClientMod
                     location = 0, 0;
                     size = {w}, {h};
                     text = "";
-                    begin Label
-                        id = necropolis_hud_label;
-                        location = 0, 0;
-                        size = {w}, {h};
-                        auto_size = false;
-                        text_align = MiddleCentre;
-                        font = Fonts.SmallNormalSC;
-                        foreground_colour = {HudQuickTextColour};
-                        text = "";
-                    end
+                end
+                begin Label
+                    id = necropolis_hud_label;
+                    location = 0, 0;
+                    size = {w}, {h};
+                    auto_size = false;
+                    text_align = MiddleCentre;
+                    font = Fonts.SmallNormalSC;
+                    foreground_colour = {HudQuickTextColour};
+                    outline_colour = rgb( 0, 0, 0 );
+                    text = "";
                 end
             end
             """;
