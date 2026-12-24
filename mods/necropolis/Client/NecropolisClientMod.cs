@@ -1268,14 +1268,16 @@ public sealed class NecropolisClientMod : IClientMod
             // A freshly created HUD child can keep reporting its default (0,0) rect until
             // the game's native layout pass reaches it. Verify the real button rects and
             // retry next frame instead of trusting MoveTo's result or caching a failed move.
-            _hudOpenFrame.UpdateLayout();
-            bool openOk = _hudOpenFrame.MoveTo(left, top);
             bool claimOk = true;
             if (claimVisible)
             {
                 _hudClaimFrame.UpdateLayout();
                 claimOk = _hudClaimFrame.MoveTo(claimLeft, top);
             }
+            // Place Open last: moving/updating the Claim frame re-runs the shared HUD
+            // layout, which reset Open to (0,0) when Claim was already visible here.
+            _hudOpenFrame.UpdateLayout();
+            bool openOk = _hudOpenFrame.MoveTo(left, top);
 
             static bool At(UiRect rect, float x, float y) => rect.Width > 0f && rect.Height > 0f
                 && MathF.Abs(rect.X - x) <= 2f && MathF.Abs(rect.Y - y) <= 2f;
