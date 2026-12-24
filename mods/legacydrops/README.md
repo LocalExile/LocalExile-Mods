@@ -5,7 +5,8 @@ owner-directed legacy and custom drop policies opt-in. It changes only runtime r
 events, so disabling or reloading the mod removes every policy without leaving world-database rows
 behind.
 
-Requires the `GameEvents.RewardPool` hook added by LocalExile pull request #2524.
+Works with LocalExile 0.10.0-beta (the `GameEvents.RewardPool` hook added by LocalExile pull
+request #2524).
 
 ## Policies
 
@@ -22,7 +23,8 @@ Requires the `GameEvents.RewardPool` hook added by LocalExile pull request #2524
   (Solerai's Radiance, Khatal's Weeping, Khatal's Geyser, The Bane of Hope, The Flame of Hope,
   The Desecrated Chalice, The Sacred Chalice).
 - **Shipping specials:** Honoured Alliance and Warrior's Tale on Ngakanu, Te Onui and Moti Aro
-  port-quota completions; Serle's Masterwork on Kalguuran shipments.
+  port-quota completions at level 20 or higher; Serle's Masterwork on Kalguuran shipments at level
+  53 or higher.
 - **Blight chests:** Rotting Legion on reward chests only inside Blighted or Blight-ravaged maps
   (never ordinary maps).
 - **Quality currency weights:** Armourer's Scrap and Blacksmith's Whetstone currency drop weights
