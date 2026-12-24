@@ -215,7 +215,6 @@ public sealed class NecropolisClientMod : IClientMod
     MorgueLockerItemDto? _draggingLockerItem;
     bool _isPaintingGraves;
     bool _isLmbDown;
-    int _hudPressedButton;   // 0 = none, 1 = open, 2 = claim; click fires only on a matching Up
     bool _wasLmbDown;
     bool _suppressDragDropUntilLmbUp;
     long _suppressEscapeUntilTicks;
@@ -1106,7 +1105,6 @@ public sealed class NecropolisClientMod : IClientMod
     {
         try { if (_hudOpenFrame is { Visible: true } f) f.Visible = false; } catch { }
         try { if (_hudClaimFrame is { Visible: true } f) f.Visible = false; } catch { }
-        _hudPressedButton = 0;
     }
 
     void CloseHudQuickButtons()
@@ -1142,7 +1140,6 @@ public sealed class NecropolisClientMod : IClientMod
         _hudTopmostRetryDelay = 0f;
         _hudTopmostWarned = false;
         _hudTopmostPending = false;
-        _hudPressedButton = 0;
     }
 
     bool CreateHudQuickButtons(IClientContext ctx, IUiControl hud)
@@ -1387,14 +1384,17 @@ public sealed class NecropolisClientMod : IClientMod
 
     void OnMouseBlockClickThrough(MouseEventArgs e)
     {
+        if (_unloading) return;
         _mouseX = e.X;
         _mouseY = e.Y;
         if (e.Button == MouseButton.Left)
         {
             if (e.Kind == InputEventKind.Down)
             {
-                _isLmbDown = true;
-                _hudPressedButton = 0;
+                // A Down that is already handled will not get a matching Up in this handler.
+                // LECE suppresses that Up too, so tracking it as held would leave drag state
+                // stuck. Only an unhandled Down is a real held-button state for our UI.
+                _isLmbDown = !e.Handled;
             }
             else if (e.Kind == InputEventKind.Up)
             {
@@ -1402,17 +1402,7 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }
 
-        if (e.Kind == InputEventKind.Up && e.Button == MouseButton.Left && _hudPressedButton != 0)
-        {
-            // LECE suppresses the matching Up after a handled Down before it reaches mod
-            // mouse handlers, so the HUD button has to fire on the press itself. If the Up
-            // is delivered anyway, swallow it here instead of treating it as a click.
-            _hudPressedButton = 0;
-            e.Handled = true;
-            return;
-        }
-
-        if (_unloading || e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
+        if (e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
             return;
 
         if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
@@ -1424,7 +1414,9 @@ public sealed class NecropolisClientMod : IClientMod
                 && !_ctx.Game.Overlay.GetState().WantCaptureMouse
                 && TryHitHudQuickButton(e.X, e.Y, out bool claimDown))
             {
-                _hudPressedButton = claimDown ? 2 : 1;
+                // LECE suppresses the matching Up after this handled Down. Fire the button
+                // immediately and keep the held state false: no Up will ever clear it.
+                _isLmbDown = false;
                 e.Handled = true;
                 if (claimDown) OnHudClaimClicked();
                 else OnHudOpenClicked();
