@@ -12,6 +12,7 @@ public sealed class MirageMod : IMod, IDisposable
     internal static MirageSettings Settings { get; private set; } = new();
     static Action<string>? _log;
     static volatile IModuleLifetime? _lifetime;
+    static long _loadEpoch;
     Action<string>? _logSink;
 
     internal static void Log(string message) => _log?.Invoke(message);
@@ -27,6 +28,7 @@ public sealed class MirageMod : IMod, IDisposable
         string id = mod.Manifest.Id;
         var lifetime = mod.Lifetime;
         long generation = lifetime.Generation;
+        long loadEpoch = Interlocked.Increment(ref _loadEpoch);
         _lifetime = lifetime;
         Settings = MirageSettings.Clamp(mod.Settings<MirageSettings>());
         _logSink = mod.Log;
@@ -127,7 +129,7 @@ public sealed class MirageMod : IMod, IDisposable
             MirageProvidence.Clear();
             MirageReflection.Clear();
             MirageVolatiles.Clear();
-            foreach (var player in inMirage) _ = MirageSource.Settle(RefreshSkills(player));
+            foreach (var player in inMirage) _ = MirageSource.Settle(RefreshSkills(player, expectedEpoch: loadEpoch));
         }));
 
         mod.Log($"Mirage: a captive djinn in {(Settings.mirage_chance == MirageTuning.GameChance
@@ -142,32 +144,48 @@ public sealed class MirageMod : IMod, IDisposable
     }
 
     /// <summary>Refreshes the actor skill list (0x2bc) and skill bar (0x0053) on the player's area frame, adding or
-    /// removing the Mirage return skill after a reload or disable. A reload refresh is generation-gated so it cannot
-    /// land after a newer load.</summary>
-    static Task RefreshSkills(Player player, long? generation = null)
+    /// removing the Mirage return skill after a reload or disable. A reload refresh is generation-gated, and an
+    /// unload refresh is gated on no newer load having started, so either cannot land after a newer load.</summary>
+    static Task RefreshSkills(Player player, long? generation = null, long? expectedEpoch = null)
     {
-        if (player.Closed || player.LeavingArea || generation is long g && !IsCurrent(g)) return Task.CompletedTask;
+        bool StillValid() => !player.Closed && !player.LeavingArea
+            && (generation is long g ? IsCurrent(g)
+                : expectedEpoch is long epoch && Volatile.Read(ref _loadEpoch) == epoch);
+        if (!StillValid()) return Task.CompletedTask;
         return player.Frames.Run(async () =>
         {
-            if (player.Closed || player.LeavingArea || generation is long g2 && !IsCurrent(g2)) return;
+            var area = player.Area;
+            if (!StillValid() || !ReferenceEquals(player.Area, area)) return;
             await SendSkills(player);
-            if (player.Closed || player.LeavingArea || generation is long g3 && !IsCurrent(g3)) return;
-            if (CharacterSaves.Load(CharacterName(player)) is not { } save) return;
-            byte weaponSet = ItemsOf(player).WeaponSet;
-            var saved = CharacterSaves.SkillBarForSet(save, weaponSet);
-            // SkillBarRecord is null for a character with no saved bar and no extra skills; still clear a bar the
-            // removed Mirage return skill may have been sent on.
-            if (saved.Count > 0 || GameEvents.ExtraSkills(player).Count > 0) return;
-            var ids = SkillBarIds(player, saved);
-            var (savedAip, savedMask) = CharacterSaves.SkillBarOptions(save, weaponSet);
-            ushort attackInPlace = savedAip ?? AttackInPlaceDefaults(player, ids), mask52 = savedMask ?? 0;
+            if (!StillValid() || !ReferenceEquals(player.Area, area)) return;
+            if (!NeedsBarClear(player, out _, out _, out _)) return;
             // 0x02bc is queued into the current frame; wait past it before sending the unqueued 0x0053 clear.
             await AreaDelay(player, (2 * FrameMs + 16) / 1000.0);
-            if (player.Closed || player.LeavingArea || generation is long g4 && !IsCurrent(g4)) return;
+            if (!StillValid() || !ReferenceEquals(player.Area, area)) return;
+            // Re-read bindings, weapon set and extra skills after the delay: they may have changed in the meantime.
+            if (!NeedsBarClear(player, out var ids, out ushort attackInPlace, out ushort mask52)) return;
             await Send(player, InstanceProtocol.SkillBar(ids, attackInPlace, mask52),
                 "0x0053 skill bar clear after Mirage unload",
-                still: () => !player.Closed && !player.LeavingArea && (generation is not long g5 || IsCurrent(g5)));
+                still: () => StillValid() && ReferenceEquals(player.Area, area));
         });
+    }
+
+    // SkillBarRecord is null for a character with no saved bar and no extra skills; still clear a bar the removed Mirage
+    // return skill may have been sent on.
+    static bool NeedsBarClear(Player player, out ushort[] ids, out ushort attackInPlace, out ushort mask52)
+    {
+        ids = [];
+        attackInPlace = 0;
+        mask52 = 0;
+        if (CharacterSaves.Load(CharacterName(player)) is not { } save) return false;
+        byte weaponSet = ItemsOf(player).WeaponSet;
+        var saved = CharacterSaves.SkillBarForSet(save, weaponSet);
+        if (saved.Count > 0 || GameEvents.ExtraSkills(player).Count > 0) return false;
+        ids = SkillBarIds(player, saved);
+        var (savedAip, savedMask) = CharacterSaves.SkillBarOptions(save, weaponSet);
+        attackInPlace = savedAip ?? AttackInPlaceDefaults(player, ids);
+        mask52 = savedMask ?? 0;
+        return true;
     }
 
     static async Task Killed(MonsterKill kill)

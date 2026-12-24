@@ -36,6 +36,8 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     [ThreadStatic] private static long _validationOwner;
 
     private volatile bool _disposed;
+    private Action<string>? _info;
+    private bool _installed;
     private IDisposable? _validatePre;
     private IDisposable? _validatePost;
     private IDisposable? _enchantPre;
@@ -45,6 +47,7 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         ArgumentNullException.ThrowIfNull(context);
         Cleanup();
         _disposed = false;
+        _info = context.Logger.Info;
         try
         {
             InstallHooks(context);
@@ -76,6 +79,8 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         _validatePre = raw.InstallHookChain(validateAddr, MapDeviceValidateBytes, HookPhase.Pre, OnValidatePre);
         _validatePost = raw.InstallHookChain(validateAddr, MapDeviceValidateBytes, HookPhase.Post, OnValidatePost);
         _enchantPre = raw.InstallHookChain(enchantAddr, FaridunOverrunEnchantBytes, HookPhase.Pre, OnEnchantProbePre);
+        _installed = true;
+        _info?.Invoke($"Mirage map-device gate hooks installed on '{context.Addresses.BuildVersion}' ({context.Addresses.Build}).");
     }
 
     private static bool TryResolve(IClientContext context, ulong fallbackRva, out nint address)
@@ -124,6 +129,11 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         {
             _validationOwner = 0;
             _validationDepth = 0;
+        }
+        if (_installed)
+        {
+            _installed = false;
+            _info?.Invoke("Mirage map-device gate hooks removed.");
         }
     }
 }
