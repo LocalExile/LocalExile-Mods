@@ -14,23 +14,31 @@ public sealed partial class Mercenaries326Mod
             .Take(ExileRules.Limit)
             .Select(e => new ExileEntry(e.AttributeMask, e.RemainingEncounters))];
 
-    static string Describe(ExileEntry[] entries) =>
+    // Player-facing list for status lines, in the caller's snapshot language.
+    static string Describe(ExileEntry[] entries, bool zh) =>
         entries.Length == 0
-            ? MercenaryLang.T("none", "无")
-            : string.Join(MercenaryLang.Zh ? "、" : ", ", entries.Select(e => e.ToString()));
+            ? (zh ? "无" : "none")
+            : string.Join(zh ? "、" : ", ", entries.Select(e => e.Text(zh)));
 
-    static string Refusal(Result result) => result switch
+    // Replacement hints must name exactly what HandleExileFallback parses: the canonical English attribute names.
+    static string ReplacementHint(ExileEntry[] entries) =>
+        string.Join(", ", entries.Select(e => ExileRules.Name(e.AttributeMask)));
+
+    // Canonical English refusal for the wire and as the localization source; the client renders it in its own language.
+    static string WireRefusal(Result result) => result switch
     {
-        Result.NoEncounter => MercenaryLang.T("No mercenary encounter in this area.", "此区域没有佣兵遭遇。"),
-        Result.WrongStage => MercenaryLang.T("Open the encounter before choosing a duel. A duel already underway cannot be changed.", "请先开启遭遇再选择决斗。已开始的决斗无法更改。"),
-        Result.NotOwner => MercenaryLang.T("Only the owner of this encounter can choose the duel.", "只有该遭遇的发起者才能选择决斗。"),
-        Result.PlayerDead => MercenaryLang.T("You must be alive to start a duel.", "你必须存活才能开始决斗。"),
-        Result.InsufficientGold => MercenaryLang.T("You do not have enough gold for the wager.", "你的金币不足以支付赌注。"),
-        Result.RosterFull => MercenaryLang.T("Your permanent mercenary roster is full.", "你的永久佣兵名册已满。"),
-        Result.Unavailable => MercenaryLang.T("This offer is unavailable for this encounter.", "该提议在此遭遇中不可用。"),
-        Result.Busy => MercenaryLang.T("The mercenary is busy. Try again shortly.", "该佣兵正忙，请稍后再试。"),
-        _ => MercenaryLang.T($"Duel refused ({result}).", $"决斗被拒绝（{result}）。")
+        Result.NoEncounter => ExileRefusals.NoEncounterEn,
+        Result.WrongStage => ExileRefusals.WrongStageEn,
+        Result.NotOwner => ExileRefusals.NotOwnerEn,
+        Result.PlayerDead => ExileRefusals.PlayerDeadEn,
+        Result.InsufficientGold => ExileRefusals.InsufficientGoldEn,
+        Result.RosterFull => ExileRefusals.RosterFullEn,
+        Result.Unavailable => ExileRefusals.UnavailableEn,
+        Result.Busy => ExileRefusals.BusyEn,
+        _ => ExileRefusals.FallbackEn + result + ").",
     };
+
+    static string Refusal(Result result, bool zh) => ExileRefusals.Localize(WireRefusal(result), zh);
 
     static Result CheckOffer(Player player, MercenaryEncounterInfo? info)
     {
@@ -65,8 +73,9 @@ public sealed partial class Mercenaries326Mod
         if (enabled && GameEvents.InspectMercenaryEncounter(player) is { Stage: MercenaryEncounterStage.Talk } info)
         {
             var result = CheckOffer(player, info);
+            // The wire refusal stays canonical English regardless of the server language setting; only chat replies localize.
             offer = new(info.DisplayName, info.AttributeMask, info.WagerCost, info.IsWarrantCall,
-                result == Result.Accepted ? null : Refusal(result));
+                result == Result.Accepted ? null : WireRefusal(result));
         }
 
         // LECE has no selection API for the hired loadout. Only arm native placement when *all* possible
@@ -104,22 +113,28 @@ public sealed partial class Mercenaries326Mod
                 if (ExileRules.Name(mask).Replace("/", "").Equals(name, StringComparison.OrdinalIgnoreCase))
                     return StartExile(player, mask);
         }
-        return player.Commands!.Reply(MercenaryLang.T("Usage: /merc326 exile [replace <attr>] (Str, Dex, Int, Str/Dex, Str/Int, Dex/Int or Str/Dex/Int).", "用法：/merc326 exile [replace <attr>]（属性写法：Str、Dex、Int、Str/Dex、Str/Int、Dex/Int 或 Str/Dex/Int）。"));
+        bool zh = MercenaryLang.Zh;
+        return player.Commands!.Reply(zh
+            ? "用法：/merc326 exile [replace <attr>]（属性只能填以下英文原名：Str、Dex、Int、Str/Dex、Str/Int、Dex/Int 或 Str/Dex/Int）。"
+            : "Usage: /merc326 exile [replace <attr>] (Str, Dex, Int, Str/Dex, Str/Int, Dex/Int or Str/Dex/Int).");
     }
 
     Task RequestExile(Player player, ExileRequest request) => StartExile(player, request.Replace, request);
 
     async Task StartExile(Player player, byte? replace, ExileRequest? confirmed = null)
     {
+        bool zh = MercenaryLang.Zh;
         var info = GameEvents.InspectMercenaryEncounter(player);
         var check = CheckOffer(player, info);
         if (info is null || check != Result.Accepted)
         {
-            await player.Commands!.Reply(Refusal(check));
+            await player.Commands!.Reply(Refusal(check, zh));
         }
         else if (confirmed is not null && (confirmed.WagerCost != info.WagerCost || confirmed.AttributeMask != info.AttributeMask))
         {
-            await player.Commands!.Reply(MercenaryLang.T("The mercenary offer changed. Review the wager and choose again.", "佣兵提议已变化，请重新查看赌注并再次选择。"));
+            await player.Commands!.Reply(zh
+                ? "佣兵提议已变化，请重新查看赌注并再次选择。"
+                : "The mercenary offer changed. Review the wager and choose again.");
         }
         else
         {
@@ -127,11 +142,16 @@ public sealed partial class Mercenaries326Mod
             bool full = ExileRules.NeedsReplacement(entries, info.AttributeMask);
             if (full && !entries.Any(e => e.AttributeMask == replace))
             {
-                await player.Commands!.Reply(MercenaryLang.T($"All exile slots are full. Choose /merc326 exile replace <attr> from {Describe(entries)}.", $"放逐名额已满。请从 {Describe(entries)} 中选择一项，使用 /merc326 exile replace <attr>。"));
+                // Hint lists canonical names so it matches the parser above.
+                await player.Commands!.Reply(zh
+                    ? $"放逐名额已满。请从 {ReplacementHint(entries)} 中选择一项，使用 /merc326 exile replace <attr>。"
+                    : $"All exile slots are full. Choose /merc326 exile replace <attr> from {ReplacementHint(entries)}.");
             }
             else if (!full && replace.HasValue)
             {
-                await player.Commands!.Reply(MercenaryLang.T("No replacement needed. Use /merc326 exile to start the duel.", "无需替换。使用 /merc326 exile 开始决斗。"));
+                await player.Commands!.Reply(zh
+                    ? "无需替换。使用 /merc326 exile 开始决斗。"
+                    : "No replacement needed. Use /merc326 exile to start the duel.");
             }
             else
             {
@@ -145,9 +165,11 @@ public sealed partial class Mercenaries326Mod
                 {
                     var session = NativeBridgeProtocol.Session(player);
                     lock (session) session.Value.Replacement = replace;
-                    await player.Commands!.Reply(MercenaryLang.T($"Exile duel accepted. Win to exclude {ExileRules.DisplayName(info.AttributeMask)} for {ExileRules.Duration} natural encounters.", $"已接受放逐决斗。获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {ExileRules.DisplayName(info.AttributeMask)}。"));
+                    await player.Commands!.Reply(zh
+                        ? $"已接受放逐决斗。获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {ExileRules.NameZh(info.AttributeMask)}。"
+                        : $"Exile duel accepted. Win to exclude {ExileRules.Name(info.AttributeMask)} for {ExileRules.Duration} natural encounters.");
                 }
-                else await player.Commands!.Reply(Refusal(result));
+                else await player.Commands!.Reply(Refusal(result, zh));
             }
         }
         await RefreshState(player);
@@ -155,6 +177,7 @@ public sealed partial class Mercenaries326Mod
 
     async Task OnDuelResolved(MercenaryDuelOutcome outcome)
     {
+        bool zh = MercenaryLang.Zh;
         var player = outcome.Player;
         if (outcome.OfferKind == MercenaryEncounterOfferKind.Custom && outcome.CustomOfferId == OfferId)
         {
@@ -165,13 +188,19 @@ public sealed partial class Mercenaries326Mod
                 replace = session.Value.Replacement;
                 session.Value.Replacement = null;
             }
-            string message = MercenaryLang.T("Exile duel lost. Your exiled attributes are unchanged.", "放逐决斗失败。你的放逐属性未改变。");
+            string message = zh
+                ? "放逐决斗失败。你的放逐属性未改变。"
+                : "Exile duel lost. Your exiled attributes are unchanged.";
             if (outcome.Won)
             {
                 var next = ApplyVictory(ActiveExiles(player), outcome.AttributeMask, replace);
                 message = await GameEvents.SetMercenaryExiledAttributes(player, next)
-                    ? MercenaryLang.T($"Exiled {ExileRules.DisplayName(outcome.AttributeMask)} for the next {ExileRules.Duration} natural encounters.", $"已放逐 {ExileRules.DisplayName(outcome.AttributeMask)}，持续接下来 {ExileRules.Duration} 次自然遭遇。")
-                    : MercenaryLang.T("Exile duel won, but the roster could not be saved.", "放逐决斗获胜，但名册保存失败。");
+                    ? zh
+                        ? $"已放逐 {ExileRules.NameZh(outcome.AttributeMask)}，持续接下来 {ExileRules.Duration} 次自然遭遇。"
+                        : $"Exiled {ExileRules.Name(outcome.AttributeMask)} for the next {ExileRules.Duration} natural encounters."
+                    : zh
+                        ? "放逐决斗获胜，但名册保存失败。"
+                        : "Exile duel won, but the roster could not be saved.";
             }
             if (!player.Closed && !player.LeavingArea) await player.Commands!.Reply(message);
         }

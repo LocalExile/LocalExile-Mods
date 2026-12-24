@@ -74,6 +74,7 @@
     "language": {
       "type": "choice",
       "default": "en",
+      "applies": "now",
       "options": [
         {
           "value": "en",
@@ -85,7 +86,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of /merc326 chat replies (English by default)."
+      "description": "The language of /merc326 chat replies and command help (English by default). Only zh-Hans and en are accepted. The EXILE panel follows the client's own detected language; wire texts stay English."
     }
   }
 }

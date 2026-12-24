@@ -71,6 +71,7 @@ public sealed class Mercenaries326ClientMod : IClientMod, IDisposable
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        // Initialize the language state once per load; the panel constructor must not duplicate it.
         Mercenaries326ClientLang.Init(context);
         _unloading = false;
         try
@@ -312,9 +313,11 @@ public sealed class Mercenaries326ClientMod : IClientMod, IDisposable
         }
         _panel?.Dispose();
         _panel = null;
-        Mercenaries326ClientLang.Reset();
         foreach (var subscription in _subscriptions) subscription.Dispose();
         _subscriptions.Clear();
+        // Reset the shared language state last: anything still running through the paths above (panel
+        // teardown, packet observers) keeps reading a valid context until every producer is detached.
+        Mercenaries326ClientLang.Reset();
     }
 
     private static bool TryResolveTarget(
