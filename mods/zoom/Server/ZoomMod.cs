@@ -56,7 +56,6 @@ public sealed class ZoomMod : IMod
     sealed record Choices(double Level, double Step, string Language = "en");
 
     volatile Choices _choices = new(1.6, 0.2);
-    volatile bool _zh;
     // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
     volatile IModContext _mod = null!;
@@ -65,14 +64,15 @@ public sealed class ZoomMod : IMod
     public void Load(IModContext mod)
     {
         _mod = mod;
-        _choices = mod.Settings<Choices>();
-        _zh = IsSimplifiedChinese(_choices.Language);
+        var c = mod.Settings<Choices>();
+        _choices = c;
+        bool zh = IsSimplifiedChinese(c.Language);
         string id = mod.Manifest.Id;
         // A tick only runs once the area is ready on the client, and catches every way the level can differ from what the
         // client has: a new area, a /zoom, a changed setting, the mod switched on.
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, _) => Follow(player)));
-        GameEvents.Command(id, "zoom", _zh ? "/zoom [1 到 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
-        mod.Log($"level {Text(_choices.Level)} for players who have not picked one");
+        GameEvents.Command(id, "zoom", zh ? "/zoom [1 到 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
+        mod.Log($"level {Text(c.Level)} for players who have not picked one");
     }
 
     static string Text(double level) => level.ToString("0.0#", CultureInfo.InvariantCulture);
@@ -175,20 +175,22 @@ public sealed class ZoomMod : IMod
     Task Command(Player player, string[] args)
     {
         double[] state = StateOf(player);
+        var c = _choices;
+        bool zh = IsSimplifiedChinese(c.Language);
         double now = Wanted(player, state);
         string word = args.Length == 1 ? args[0].ToLowerInvariant() : "";
         double? level = word switch
         {
             "off" => 1,
-            "out" => now + _choices.Step,
-            "in" => now - _choices.Step,
+            "out" => now + c.Step,
+            "in" => now - c.Step,
             _ => double.TryParse(word.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double typed) ? typed : null,
         };
         if (args.Length == 0)
         {
             // Again, for when a boss's own script cleared every zoom point: the next tick makes a new one.
             lock (state) if (state[1] != 1) state[1] = -1;
-            return player.Commands!.Reply(_zh
+            return player.Commands!.Reply(zh
                 ? $"缩放 {Text(now)}。调整：/zoom <1 到 3>、/zoom out、/zoom in、/zoom off。"
                 : $"Zoom {Text(now)}. Change it: /zoom <1 to 3>, /zoom out, /zoom in, /zoom off.");
         }
@@ -196,15 +198,15 @@ public sealed class ZoomMod : IMod
         {
             Save(player, state, null);
             double target = Wanted(player, state);
-            return player.Commands!.Reply(_zh ? $"缩放 {Text(target)}" : $"Zoom {Text(target)}");
+            return player.Commands!.Reply(zh ? $"缩放 {Text(target)}" : $"Zoom {Text(target)}");
         }
         if (level is not { } picked || double.IsNaN(picked))
-            return player.Commands!.Reply(_zh
+            return player.Commands!.Reply(zh
                 ? $"/zoom <1 到 3>、/zoom out、/zoom in、/zoom off 或 /zoom default。当前缩放：{Text(now)}"
                 : $"/zoom <1 to 3>, /zoom out, /zoom in, /zoom off or /zoom default. Now: zoom {Text(now)}");
         picked = Math.Round(Math.Clamp(picked, Least, Most), 2);
         Save(player, state, picked);
-        return player.Commands!.Reply(_zh ? $"缩放 {Text(picked)}" : $"Zoom {Text(picked)}");
+        return player.Commands!.Reply(zh ? $"缩放 {Text(picked)}" : $"Zoom {Text(picked)}");
     }
 
     /// <summary>The player's own level, for this connection and with the account; null goes back to the setting.</summary>
