@@ -45,7 +45,7 @@ public static class CrucibleRemnants
         if (catalog.Find(remnantId) is not { Supported: true } remnantBase)
         {
             await PlayerOf(player).Tell(CrucibleLang.Zh
-                ? $"无法打开晶簇：{remnantId} 不可用。"
+                ? $"无法打开{(uber ? "太古" : "原始")}晶簇：{remnantId} 不可用。"
                 : $"Cannot open {type.Name}: {remnantId} is unavailable.");
             return true;
         }
@@ -58,7 +58,9 @@ public static class CrucibleRemnants
             : items.FreeCell(PlayerInventories.MainInventory, remnantBase.Width, remnantBase.Height, ShapeOf);
         if (free is not var (tx, ty))
         {
-            await PlayerOf(player).Tell(CrucibleLang.T("Not enough inventory space to open the Geode.", "背包空间不足，无法打开晶簇。"));
+            await PlayerOf(player).Tell(CrucibleLang.Zh
+            ? $"背包空间不足，无法打开{(uber ? "太古" : "原始")}晶簇。"
+            : "Not enough inventory space to open the Geode.");
             return true;
         }
 
@@ -331,7 +333,7 @@ public static class CrucibleRemnants
         string forgeName = CrucibleTables.IsForgeArea(forgeArea.Id) ? (zh ? "泰坦之炉" : forgeArea.Name) : forgeArea.Name;
         await PlayerOf(player).Tell(zh
             ? $"熔炉：已通过 {remnantName} 打开 {forgeName}（区域等级 {forgeArea.Level}）。"
-            : $"Crucible: opened {forgeName} (Area Level {forgeArea.Level}) from {foundType.Name}.");
+            : $"Crucible: opened {forgeName} (Area Level {forgeArea.Level}) from {remnantName}.");
     }
 
     static void RestoreRemnant(PlayerInventories items, byte row, InventoryItem original,
@@ -383,7 +385,7 @@ public static class CrucibleRemnants
         await PlayerOf(player).Tell(
             CrucibleLang.T("Crucible: 3.29's Atlas Map Device greys out Activate for standalone Remnants — type /crucible open, " +
             "use /crucible device for the classic Map Device, or put any map in the center slot and click Activate (only the Remnant is consumed).",
-            "熔炉：3.29 的异界地图装置会让独立残迹的「激活」变灰——请输入 /crucible open，" +
-            "使用 /crucible device 打开经典地图装置，或在中央槽放入任意地图后点击「激活」（只消耗残迹）。"));
+            "熔炉：3.29 的异界地图装置会让独立残迹的“激活”变灰——请输入 /crucible open，" +
+            "使用 /crucible device 打开经典地图装置，或在中央槽放入任意地图后点击“激活”（只消耗残迹）。"));
     }
 }
