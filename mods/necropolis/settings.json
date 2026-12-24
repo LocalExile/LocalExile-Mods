@@ -74,8 +74,8 @@
     "show_hideout_widget": {
       "type": "bool",
       "default": true,
-      "label": "Show Morgue HUD Button",
-      "description": "Show the native Necropolis Morgue HUD button at the calibrated bottom-left HUD anchor in every area. When rewards are waiting, also show Claim All."
+      "label": "Show Hideout Coffin Widget",
+      "description": "Show the compact Necropolis coffin icon widget to the left of the Skill Bar in Hideout."
     },
     "enableMonsterDrops": {
       "type": "bool",

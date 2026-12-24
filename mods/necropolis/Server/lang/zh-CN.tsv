@@ -23,7 +23,7 @@ Open Morgue & Coffin Locker: /necro_morgue or click the Necropolis Locker in you
 === Necropolis Morgue (14x7, {0}/64 buried | Locker: {1} | Tray: {2}) ===	=== 亡城灵殿（14x7，已埋葬 {0}/64 | 灵柩柜：{1} | 奖励托盘：{2}）===
 Use /necro_morgue claim to collect your crafted rewards.	使用 /necro_morgue claim 领取已制作的奖励。
 R{0}:	第{0}行：
-LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Necropolis Morgue HUD button.	交互式 2D 灵殿制作需要 LECE 客户端界面。请启用 LECE 并使用 /necro_morgue 或界面上的亡城灵殿按钮。
+LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Necropolis Morgue HUD button.	交互式 2D 灵殿制作需要 LECE 客户端界面。请启用 LECE 并使用 /necro_morgue。
 --- Craft Preview ({0} coffins, Avg Lv.{1} -> iLvl {2}, Type: {3}) ---	--- 制作预览（{0} 具灵柩，平均等级 {1} -> 物品等级 {2}，类型：{3}）---
 Top-5 Bases: {0}	前 5 种可能基底：{0}
 Tag Weights: {0}	标签权重：{0}

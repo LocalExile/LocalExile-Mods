@@ -401,7 +401,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         if (summary is not null)
             await SendDetailedPreviewAsync(player, summary, topBases);
         else
-            await mp.Tell(TextFor(player, "LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Necropolis Morgue HUD button."));
+            await mp.Tell(TextFor(player, "LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue."));
     }
 
     async Task SendDetailedPreviewAsync(Player player, CraftSummary s, IReadOnlyList<BasePreviewEntry> topBases)

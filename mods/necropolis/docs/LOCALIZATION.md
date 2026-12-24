@@ -64,8 +64,7 @@ English mode the font is not loaded or pushed.
 
 The LECE host draws tab labels and host toasts with its own font, which a mod cannot replace with its ImGui font.
 Those host-owned descriptors therefore stay English. `StatusToast` is drawn by the mod's own font-pushed renderer in
-Chinese mode instead of through `Toasts.Show`. The two native HUD `.ui` buttons use `Fonts.SmallNormalSC`; their
-labels stay English for the same reason. All content inside the Necropolis tab/window uses the pushed Chinese font.
+Chinese mode instead of through `Toasts.Show`. All content inside the Necropolis tab/window uses the pushed Chinese font.
 
 The Chinese glyphs are wider and taller than the font the fixed button boxes were sized for. In Chinese mode
 `FitWidth` / `FitHeight` measure the label about to be drawn (`IOverlayDraw.CalcTextSize`, ignoring the `##` id)
@@ -99,6 +98,6 @@ incomplete.
 
 Before shipping, compare SHA-256 hashes: the archive's server `necropolis.dll` with
 `Mods/Binaries/necropolis/necropolis.dll`, and the archive's `necropolis.Client.dll` and `mod.json` with
-`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.3.11 both installed
+`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.4.0 both installed
 copies should match the ZIP. A mod without `nativeClient` needs no client half, but the packaging check should
 record that conclusion.
