@@ -86,7 +86,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of /merc326 chat replies and command help (English by default). Only zh-Hans and en are accepted. The EXILE panel follows the client's own detected language; wire texts stay English."
+      "description": "The language of /merc326 chat replies and command help (English by default). Only zh-Hans and en are accepted; other tags are rejected by ModSettings and fall back to en. The EXILE panel follows the client's own detected language; wire texts and logs stay English."
     }
   }
 }
