@@ -6,7 +6,7 @@ using LocalExile.Client.Sdk.Engine;
 namespace Necropolis.Client;
 
 /// <summary>
-/// LECE 1.6.0 client-side 2D UI for Necropolis Morgue &amp; Coffin Locker.
+/// LECE 1.7.0 client-side 2D UI for Necropolis Morgue &amp; Coffin Locker.
 /// </summary>
 public sealed class NecropolisClientMod : IClientMod
 {
@@ -122,6 +122,7 @@ public sealed class NecropolisClientMod : IClientMod
     bool _zhFontUnavailable;
     bool _clientCanRenderChinese = true;
     string _requestedLanguage = string.Empty;
+    long _languageRefreshAtTicks;
     int _glyphWarm;
     IDisposable? _hubTab;
     bool _open;
@@ -176,6 +177,12 @@ public sealed class NecropolisClientMod : IClientMod
     GamePanel _hudTopmostPanels = (GamePanel)(-1);
     long _hudOpenClickTicks;
     long _hudClaimClickTicks;
+
+    sealed class DisposeAction(Action action) : IDisposable
+    {
+        int disposed;
+        public void Dispose() { if (Interlocked.Exchange(ref disposed, 1) == 0) action(); }
+    }
 
     readonly object _stateLock = new();
     MorgueStateSyncMsg _state = new([], [], null, [], "Auto", ["Auto"]);
@@ -360,13 +367,13 @@ public sealed class NecropolisClientMod : IClientMod
         context.TrackDisposable(context.Net.OnGameThread<MorgueStateSyncMsg>(msg =>
         {
             UpdateLanguage(msg.Language, out bool needsStateRefresh);
-            if (needsStateRefresh) RequestState();
+            if (needsStateRefresh) RequestLanguageState();
             if (msg.DisplayLanguage is not null
                 && NecropolisText.Normalize(msg.DisplayLanguage) != NecropolisText.Code)
             {
                 // The server composed this snapshot for the other display language (the
                 // fallback request is already in flight). Keep the previous accepted state.
-                if (!needsStateRefresh) RequestState();
+                if (!needsStateRefresh) RequestLanguageState();
                 return;
             }
             lock (_stateLock)
@@ -447,8 +454,8 @@ public sealed class NecropolisClientMod : IClientMod
                 _lastStatus = msg.StatusToast;
                 if (NecropolisText.On && _zhFont.IsValid)
                 {
-                    _statusToastText = msg.StatusToast;
                     _statusToastUntilTicks = Stopwatch.GetTimestamp() + (long)(3.5 * Stopwatch.Frequency);
+                    _statusToastText = msg.StatusToast;
                 }
                 else
                 {
@@ -461,7 +468,11 @@ public sealed class NecropolisClientMod : IClientMod
         }, NecropolisProtocol.MsgMorgueState));
 
         RegisterHubTab();
+        if (_hubTab is not null) context.TrackDisposable(_hubTab);
         context.Game.Frame += OnFrame;
+        context.TrackDisposable(new DisposeAction(() => context.Game.Frame -= OnFrame));
+        context.Game.Screens.HudChanged += OnHudChanged;
+        context.TrackDisposable(new DisposeAction(() => context.Game.Screens.HudChanged -= OnHudChanged));
 
         context.TrackDisposable(context.Game.Overlay.RegisterRenderer(
             "necropolis.morgue_window",
@@ -568,6 +579,7 @@ public sealed class NecropolisClientMod : IClientMod
         if (rawChanged)
         {
             _requestedLanguage = requested;
+            _languageRefreshAtTicks = 0;
             if (requested == NecropolisText.English)
             {
                 if (!_clientCanRenderChinese) needsStateRefresh = true;
@@ -579,55 +591,56 @@ public sealed class NecropolisClientMod : IClientMod
         }
 
         bool wantChinese = requested == NecropolisText.Chinese && !_zhFontUnavailable;
+        bool fontFailed = false;
+        if (wantChinese && _fontLang != NecropolisText.Chinese)
+        {
+            if (_ctx is not { } ctx)
+            {
+                wantChinese = false;
+            }
+            else
+            {
+                try
+                {
+                    var ov = ctx.Game.Overlay;
+                    if (_zhFont.IsValid) ov.DestroyFont(_zhFont);
+                    _zhFont = default;
+                    _zhFont = ov.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
+                    if (!_zhFont.IsValid)
+                    {
+                        wantChinese = false;
+                        fontFailed = true;
+                        _zhFontUnavailable = true;
+                        _clientCanRenderChinese = false;
+                        _fontLang = NecropolisText.Chinese;
+                        ctx.Logger.Warn("Necropolis Chinese font is unavailable; client display fell back to English.");
+                    }
+                    else
+                    {
+                        _fontLang = NecropolisText.Chinese;
+                        ctx.Logger.Info($"Necropolis language {NecropolisText.Chinese} font: loaded");
+                    }
+                }
+                catch (Exception e)
+                {
+                    wantChinese = false;
+                    fontFailed = true;
+                    _zhFontUnavailable = true;
+                    _clientCanRenderChinese = false;
+                    _fontLang = NecropolisText.Chinese;
+                    ctx.Logger.Warn($"Necropolis Chinese font failed; client display fell back to English: {e.Message}");
+                }
+            }
+        }
+
         string want = wantChinese ? NecropolisText.Chinese : NecropolisText.English;
         bool codeChanged = want != NecropolisText.Code;
-        bool fontChanged = false;
         if (codeChanged)
         {
             NecropolisText.Set(want, imguiIds: true);
             ResetLanguageCaches();
         }
-
-        if (wantChinese && _fontLang != NecropolisText.Chinese && _ctx is { } ctx)
-        {
-            try
-            {
-                var ov = ctx.Game.Overlay;
-                if (_zhFont.IsValid) ov.DestroyFont(_zhFont);
-                _zhFont = default;
-                _zhFont = ov.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
-                if (!_zhFont.IsValid)
-                {
-                    _zhFontUnavailable = true;
-                    _clientCanRenderChinese = false;
-                    NecropolisText.Set(NecropolisText.English, imguiIds: true);
-                    ResetLanguageCaches();
-                    _fontLang = NecropolisText.Chinese;
-                    ctx.Logger.Warn("Necropolis Chinese font is unavailable; client display fell back to English.");
-                    needsStateRefresh = true;
-                    fontChanged = true;
-                }
-                else
-                {
-                    _fontLang = NecropolisText.Chinese;
-                    ctx.Logger.Info($"Necropolis language {NecropolisText.Chinese} font: loaded");
-                    fontChanged = true;
-                }
-            }
-            catch (Exception e)
-            {
-                _zhFontUnavailable = true;
-                _clientCanRenderChinese = false;
-                NecropolisText.Set(NecropolisText.English, imguiIds: true);
-                ResetLanguageCaches();
-                _fontLang = NecropolisText.Chinese;
-                ctx.Logger.Warn($"Necropolis Chinese font failed; client display fell back to English: {e.Message}");
-                needsStateRefresh = true;
-                fontChanged = true;
-            }
-        }
-        if (_ctx is not null && (rawChanged || codeChanged || fontChanged))
-            RegisterHubTab();
+        if (fontFailed) needsStateRefresh = true;
     }
 
     void DrawLocalized(IOverlayDraw ui, Action<IOverlayDraw> draw, bool warmGlyphs = true)
@@ -661,7 +674,7 @@ public sealed class NecropolisClientMod : IClientMod
         finally { ui.EndScreenDraw(); }
     }
 
-    void DrawHubTabLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawHubTab);
+    void DrawHubTabLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawHubTab, warmGlyphs: false);
     void DrawMorgueWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawMorgueWindow, warmGlyphs: _open);
     void DrawCoffinToastLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawCoffinToast, warmGlyphs: HasCoffinToasts());
     void DrawAutoDeleteFilterWindowLocalized(IOverlayDraw ui) => DrawLocalized(ui, DrawAutoDeleteFilterWindow, warmGlyphs: _showAutoDeleteFilterWindow);
@@ -691,6 +704,7 @@ public sealed class NecropolisClientMod : IClientMod
         _zhFontUnavailable = false;
         _clientCanRenderChinese = true;
         _requestedLanguage = string.Empty;
+        _languageRefreshAtTicks = 0;
         _glyphWarm = 0;
         _hudUiRetryDelay = 0f;
         _hudOpenClickTicks = 0;
@@ -730,6 +744,7 @@ public sealed class NecropolisClientMod : IClientMod
             ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
             ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
             ctx.Game.Frame -= OnFrame;
+            ctx.Game.Screens.HudChanged -= OnHudChanged;
             ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
             ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
         }
@@ -781,6 +796,13 @@ public sealed class NecropolisClientMod : IClientMod
             RequestState();
     }
 
+    void OnHudChanged(HudChangedEventArgs _)
+    {
+        if (_unloading) return;
+        CloseHudQuickButtons();
+        _hudUiRetryDelay = 0f;
+    }
+
     // Quick-access buttons on the game HUD, using the game's own .ui Button (the same native
     // button primitive as expandedcurrencies). The old ImGui hideout widget is gone.
     void OnFrame(float deltaSeconds)
@@ -815,26 +837,35 @@ public sealed class NecropolisClientMod : IClientMod
             return;
         }
 
-        IUiControl? hud = null;
-        try { hud = ctx.Game.Screens.GetPanelControl(GamePanel.Hud); } catch { }
-        if (hud is null || hud.NativeHandle == 0)
+        IUiControl? hud;
+        UiRect hudRect;
+        try
+        {
+            hud = ctx.Game.Screens.GetPanelControl(GamePanel.Hud);
+            if (hud is null || hud.NativeHandle == 0)
+            {
+                HideHudQuickButtons();
+                return;
+            }
+            hudRect = hud.Rect;
+        }
+        catch
         {
             HideHudQuickButtons();
             return;
         }
-
-        if (_hudNativeHandle != 0 && _hudNativeHandle != hud.NativeHandle)
-            CloseHudQuickButtons();
-        _hudNativeHandle = hud.NativeHandle;
-        UiRect hudRect = hud.Rect;
         if (hudRect.Width <= 0f || hudRect.Height <= 0f)
         {
             HideHudQuickButtons();
             return;
         }
 
-        if (_hudOpenFrame is null || _hudClaimFrame is null)
+        if (_hudNativeHandle != 0 && _hudNativeHandle != hud.NativeHandle) CloseHudQuickButtons();
+        _hudNativeHandle = hud.NativeHandle;
+        if (_hudOpenWindow is not { IsOpen: true } || _hudClaimWindow is not { IsOpen: true }
+            || _hudOpenFrame is null || _hudClaimFrame is null)
         {
+            CloseHudQuickButtons();
             _hudNativeHandle = hud.NativeHandle;
             if (_hudUiRetryDelay > 0f) return;
             if (!CreateHudQuickButtons(ctx, hud))
@@ -878,14 +909,6 @@ public sealed class NecropolisClientMod : IClientMod
                 ApplyHudButtonWidth(_hudClaimFrame, _hudClaimButton, _hudClaimLabel, claimWidth);
                 _hudLayoutWidth = -1f;
             }
-
-            // Visibility is applied before MoveTo: a hidden Frame measures at its default
-            // (0,0) location. LayoutHudQuickButtons hides only the button whose placement
-            // could not be verified; a placed Open button is never hidden because Claim is
-            // still settling.
-            if (_hudOpenFrame is not null && !_hudOpenFrame.Visible) _hudOpenFrame.Visible = true;
-            if (_hudClaimFrame is not null && _hudClaimFrame.Visible != claimVisible)
-                _hudClaimFrame.Visible = claimVisible;
         }
         catch (Exception e)
         {
@@ -901,31 +924,62 @@ public sealed class NecropolisClientMod : IClientMod
         // as an empty button above the HUD while the Reward Tray is empty.
         float hudW = hudRect.Width, hudH = hudRect.Height;
         bool claimBecameVisible = claimVisible && !_hudLayoutClaimVisible;
-        bool layoutOk = true;
-        if (_hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible
-            || _hudLayoutX != hudRect.X || _hudLayoutY != hudRect.Y)
+        bool needsLayout = _hudLayoutWidth != hudW || _hudLayoutHeight != hudH || _hudLayoutClaimVisible != claimVisible
+            || _hudLayoutX != hudRect.X || _hudLayoutY != hudRect.Y;
+        // Back off while a failed placement is waiting to retry. Showing the unverified frame
+        // before the retry is allowed would flash it at its stale/default rect.
+        if (needsLayout && _hudUiRetryDelay > 0f)
         {
-            layoutOk = LayoutHudQuickButtons(hud, claimVisible);
+            if (!claimVisible && _hudClaimFrame is { } claimFrame)
+            {
+                try { claimFrame.Visible = false; } catch { }
+            }
+            return;
+        }
+        try
+        {
+            // Visibility is applied before MoveTo: a hidden Frame measures at its default
+            // (0,0) location. LayoutHudQuickButtons hides only the button whose placement
+            // could not be verified; a placed Open button is never hidden because Claim is
+            // still settling.
+            if (_hudOpenFrame is not null && !_hudOpenFrame.Visible) _hudOpenFrame.Visible = true;
+            if (_hudClaimFrame is not null && _hudClaimFrame.Visible != claimVisible)
+                _hudClaimFrame.Visible = claimVisible;
+        }
+        catch (Exception e)
+        {
+            ctx.Logger.Warn($"necropolis: HUD quick buttons visibility failed: {e.Message}");
+            CloseHudQuickButtons();
+            _hudUiRetryDelay = 2f;
+            return;
+        }
+        if (needsLayout)
+        {
+            if (!LayoutHudQuickButtons(hud, claimVisible))
+            {
+                _hudUiRetryDelay = _hudLayoutAttempts >= HudLayoutLogEvery ? 2f : 0.25f;
+                return;
+            }
         }
         // GetChildren() lists managed children before native HUD children, so its last item is not the
         // real topmost control. Re-appending every frame made these native Buttons lose mouse-leave
         // events while moving between the adjacent QOL buttons. Raise them only when the
         // unblocked panel set changes or a visible Claim button appears.
         GamePanel activePanels = ctx.Game.Screens.ActivePanels;
-        if (activePanels != _hudTopmostPanels || claimBecameVisible)
+        bool panelsChanged = activePanels != _hudTopmostPanels;
+        if (panelsChanged || claimBecameVisible)
         {
-            EnsureHudQuickButtonsTopmost(claimOnly: claimBecameVisible && _hudClaimFrame is { Visible: true });
-            _hudTopmostPanels = activePanels;
+            bool claimOnly = !panelsChanged && claimBecameVisible && _hudClaimFrame is { Visible: true };
+            if (EnsureHudQuickButtonsTopmost(claimOnly)) _hudTopmostPanels = activePanels;
         }
-        if (!layoutOk) return;
     }
 
     // CreateWindowInto appends below existing HUD children and native panels/bars can be added
     // later. Re-append the two frames as the last children so they stay visible above the HUD.
-    void EnsureHudQuickButtonsTopmost(bool claimOnly = false)
+    bool EnsureHudQuickButtonsTopmost(bool claimOnly = false)
     {
-        if (_hudOpenFrame is null) return;
-        if (!claimOnly && !_hudOpenFrame.Visible) return;
+        if (_hudOpenFrame is null) return false;
+        if (!claimOnly && !_hudOpenFrame.Visible) return false;
         try
         {
             static void Reappend(IUiControl container, IUiControl child)
@@ -950,16 +1004,21 @@ public sealed class NecropolisClientMod : IClientMod
             if (!claimOnly)
             {
                 IUiControl? parent = _hudOpenFrame.Parent;
-                if (parent is null) return;
+                if (parent is null) return false;
                 Reappend(parent, _hudOpenFrame);
             }
-            if (_hudClaimFrame is { Visible: true } claimFrame && claimFrame.Parent is { } claimParent)
+            if (_hudClaimFrame is { Visible: true } claimFrame)
+            {
+                if (claimFrame.Parent is not { } claimParent) return false;
                 Reappend(claimParent, claimFrame);
+            }
+            return true;
         }
         catch (Exception e)
         {
             if (_ctx is { } ctx)
                 ctx.Logger.Warn($"necropolis: HUD quick button topmost reorder failed: {e.Message}");
+            return false;
         }
     }
 
@@ -1207,9 +1266,8 @@ public sealed class NecropolisClientMod : IClientMod
         try
         {
             // Mouse input arrives in overlay screen pixels; IUiControl.Rect (the native
-            // Button.Rect included) is in absolute HUD UI units. Scale both axes to those
-            // units and compare directly. Never subtract hud.Rect.X/Y as well: the reported
-            // rect already includes that origin.
+            // Button.Rect included) is in absolute screen UI units. Scale both axes, then
+            // add the HUD origin that LayoutHudQuickButtons included in MoveTo/Button.Rect.
             if (_ctx is null) return false;
             OverlayState display = _ctx.Game.Overlay.GetState();
             if (display.DisplayWidth <= 0f || display.DisplayHeight <= 0f
@@ -1217,11 +1275,14 @@ public sealed class NecropolisClientMod : IClientMod
                 return false;
             x *= _hudLayoutWidth / display.DisplayWidth;
             y *= _hudLayoutHeight / display.DisplayHeight;
+            x += _hudLayoutX;
+            y += _hudLayoutY;
             if (_hudClaimFrame is { Visible: true } claimFrame)
             {
                 UiRect r = _hudClaimButton?.Rect ?? claimFrame.Rect;
                 float hitW = Math.Min(r.Width, _hudClaimWidth);
-                if (x >= r.X && x <= r.X + hitW && y >= r.Y && y <= r.Y + r.Height)
+                if (r.Width > 0f && r.Height > 0f
+                    && x >= r.X && x <= r.X + hitW && y >= r.Y && y <= r.Y + r.Height)
                 {
                     claim = true;
                     return true;
@@ -1231,7 +1292,8 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 UiRect r = _hudOpenButton?.Rect ?? openFrame.Rect;
                 float hitW = Math.Min(r.Width, _hudOpenWidth);
-                if (x >= r.X && x <= r.X + hitW && y >= r.Y && y <= r.Y + r.Height)
+                if (r.Width > 0f && r.Height > 0f
+                    && x >= r.X && x <= r.X + hitW && y >= r.Y && y <= r.Y + r.Height)
                 {
                     return true;
                 }
@@ -1360,6 +1422,14 @@ public sealed class NecropolisClientMod : IClientMod
                     NecropolisProtocol.MsgRequestState);
         }
         catch { }
+    }
+
+    void RequestLanguageState()
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (now < _languageRefreshAtTicks) return;
+        _languageRefreshAtTicks = now + (long)(2 * Stopwatch.Frequency);
+        RequestState();
     }
 
     void SendAction<T>(T msg, string msgType)
@@ -2683,7 +2753,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (!string.IsNullOrWhiteSpace(_searchQuery))
             {
                 bool match = c.ModText.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                    || (c.ModTextZh is { } zhText && zhText.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
+                    || (NecropolisText.On && c.ModTextZh is { } zhText && zhText.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
                     || c.ModId.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
                     || c.MonsterName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase);
                 if (!match)
@@ -3001,7 +3071,7 @@ public sealed class NecropolisClientMod : IClientMod
                 ui.SameLine(0f, 6f);
                 double dispMult = IsEffectScalableByNeighborBonus(g.ModId) ? g.EffectMultiplier : 1.0;
                 DrawModTextWithGreenBonus(ui, DisplayModText(g), dispMult, ttPastel);
-                bool isPureMeta = !IsEffectScalableByNeighborBonus(g.ModId) || IsCorpseEffectMetaLine(g.ModText);
+                bool isPureMeta = !IsEffectScalableByNeighborBonus(g.ModId) || IsCorpseEffectMetaText(g.ModText);
                 double shownMult = isPureMeta ? 1.0 : g.EffectMultiplier;
                 uint multCol = shownMult > 1.001 ? OverlayColors.Rgba(90, 245, 115) : OverlayColors.Muted;
                 ui.TextColored(multCol, NecropolisText.T(isPureMeta ? "Neighbor Effect Multiplier: N/A (Meta)" : $"Neighbor Effect Multiplier: x{shownMult:0.00}"));
@@ -3576,6 +3646,19 @@ public sealed class NecropolisClientMod : IClientMod
           line.Contains("Column", StringComparison.OrdinalIgnoreCase) ||
           line.Contains("Adjacent", StringComparison.OrdinalIgnoreCase)));
 
+    static (string[] Segments, string Separator) SplitModText(string modText)
+    {
+        if (modText.Contains('；')) return (modText.Split('；'), "；");
+        if (modText.Contains("; ", StringComparison.Ordinal)) return (modText.Split("; "), "; ");
+        return ([modText], "; ");
+    }
+
+    static bool IsCorpseEffectMetaText(string modText)
+    {
+        var (segments, _) = SplitModText(modText);
+        return segments.Length > 0 && segments.All(IsCorpseEffectMetaLine);
+    }
+
     static void DrawDragPreviewTooltip(
         IOverlayDraw ui,
         MorgueLockerItemDto item,
@@ -3616,7 +3699,7 @@ public sealed class NecropolisClientMod : IClientMod
         }
 
         var (mult, bonusPct) = ComputeLiveDropMultiplier(item, targetSlotId, buriedMap, adjacencyEffectMultiplier, sourcesScratch);
-        bool isPureMeta = !IsEffectScalableByNeighborBonus(item.ModId) || IsCorpseEffectMetaLine(item.ModText);
+        bool isPureMeta = !IsEffectScalableByNeighborBonus(item.ModId) || IsCorpseEffectMetaText(item.ModText);
         double effectiveMult = isPureMeta ? 1.0 : mult;
         ui.TextColored(PoeGoldText, NecropolisText.T($"Target: Grave #{targetSlotId}"));
         if (!isPureMeta && bonusPct > 0.01 && effectiveMult > 1.001)
@@ -3714,16 +3797,16 @@ public sealed class NecropolisClientMod : IClientMod
         if (string.IsNullOrEmpty(modText))
             return;
 
-        if (modText.Contains("; ", StringComparison.Ordinal))
+        var (segments, separator) = SplitModText(modText);
+        if (segments.Length > 1)
         {
-            string[] segments = modText.Split("; ");
             for (int i = 0; i < segments.Length; i++)
             {
                 if (i > 0)
                 {
                     ui.SameLine(0f, 0f);
-                    if (baseTextColor is { } sepCol) ui.TextColored(sepCol, "; ");
-                    else ui.Text("; ");
+                    if (baseTextColor is { } sepCol) ui.TextColored(sepCol, separator);
+                    else ui.Text(separator);
                     ui.SameLine(0f, 0f);
                 }
                 DrawModSegmentWithGreenBonus(ui, segments[i], IsCorpseEffectMetaLine(segments[i]) ? 1.0 : mult, baseTextColor);

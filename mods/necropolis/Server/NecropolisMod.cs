@@ -44,7 +44,11 @@ public sealed class NecropolisMod : IMod, IDisposable
             {
                 int moved = await _morgueService.CollectCoffinsFromInventoryAsync(player);
                 if (moved > 0)
-                    await Program.PlayerOf(player).Tell(NecropolisText.T($"Auto-collected {moved} Filled Coffin(s) into Necropolis Locker."));
+                {
+                    string text = $"Auto-collected {moved} Filled Coffin(s) into Necropolis Locker.";
+                    if (_morgueUi is { } ui) text = ui.TextFor(player, text);
+                    await Program.PlayerOf(player).Tell(text);
+                }
             }
         }));
 

@@ -5,7 +5,7 @@ namespace Necropolis;
 
 /// <summary>
 /// Shared wire messages exchanged between <c>necropolis.dll</c> (Gateway) and
-/// <c>necropolis.Client.dll</c> (LECE 1.6.0) over channel <c>"necropolis"</c>.
+/// <c>necropolis.Client.dll</c> (LECE 1.7.0) over channel <c>"necropolis"</c>.
 /// Compiled into both assemblies with zero external dependencies.
 /// </summary>
 public static class NecropolisProtocol

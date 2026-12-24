@@ -1,5 +1,4 @@
 using System.Globalization;
-using GameServer.Core;
 
 namespace Necropolis;
 
@@ -94,9 +93,9 @@ internal static class NecropolisZh
     };
 
     /// <summary>The short tag word the server toast/label uses ("Fire", "Def", "Res", "Crit"…) in Chinese.</summary>
-    public static string TagNameForShortTag(string modId)
+    public static string TagNameForShortTag(string modId, string? rawMod = null)
     {
-        string combined = modId;
+        string combined = string.IsNullOrEmpty(rawMod) ? modId : $"{modId} {rawMod}";
         if (combined.Contains("Cold", StringComparison.OrdinalIgnoreCase)) return "冰霜";
         if (combined.Contains("Fire", StringComparison.OrdinalIgnoreCase)) return "火焰";
         if (combined.Contains("Lightning", StringComparison.OrdinalIgnoreCase)) return "闪电";
@@ -114,7 +113,7 @@ internal static class NecropolisZh
         if (combined.Contains("Attack", StringComparison.OrdinalIgnoreCase)) return "攻击";
         if (combined.Contains("Minion", StringComparison.OrdinalIgnoreCase)) return "召唤生物";
         if (combined.Contains("Elemental", StringComparison.OrdinalIgnoreCase)) return "元素";
-        return "";
+        return modId;
     }
 
     static string Signed(int value) => value >= 0 ? "+" + value.ToString(CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
@@ -152,7 +151,7 @@ internal static class NecropolisZh
             return $"{CorpseType(statId["necropolis_".Length..^"_corpses_not_consumed_chance_%".Length])}灵柩不被消耗几率 {sv}%";
         if (statId.StartsWith("necropolis_craft_is_", StringComparison.OrdinalIgnoreCase))
         {
-            string key = statId["necropolis_craft_is_".Length..];
+            string key = statId["necropolis_craft_is_".Length..].ToLowerInvariant();
             string? name = key switch
             {
                 "breach_ring" => "裂隙戒指",
@@ -202,7 +201,7 @@ internal static class NecropolisZh
             return $"最低连接插槽 {sv}（上限 {cap.ToString(CultureInfo.InvariantCulture)}）";
         }
 
-        switch (statId)
+        switch (statId.ToLowerInvariant())
         {
             case "necropolis_item_level_+": return $"物品等级 {sv}";
             case "necropolis_num_explicit_modifiers_+": return $"外延词缀数量 {sv}";

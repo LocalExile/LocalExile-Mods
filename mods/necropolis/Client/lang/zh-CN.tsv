@@ -90,11 +90,7 @@ Close Morgue Window	关闭灵殿窗口
 Open Craft Menu	打开制作菜单
 Open Coffin Locker	打开灵柩柜
 Refresh State	刷新状态
-Necropolis Morgue	亡城灵殿
-Coffin Locker, 64-grave Morgue map, live craft preview, and Reward Tray.	灵柩柜、64 格灵殿墓穴图、实时制作预览与奖励托盘。
 Necropolis - Coffin Locker & Morgue	亡城 - 灵柩柜与灵殿
-Left-Click to Open Morgue Craft	左键点击打开灵殿制作
-Right-Click to Remove icon	右键点击移除图标
 Locker: {0}	灵柩柜：{0}
 Buried: {0}/64	已埋葬：{0}/64
 Tray: {0}	奖励托盘：{0}
@@ -157,7 +153,7 @@ Clear All ({0})	全部清除（{0}）
 Done	完成
 Active rules: {0}	生效规则：{0}
 Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast).	选中的标签或子标签（以及低于最低物品等级的灵柩）会在拾取 / 自动收集时自动销毁（并显示深红色的 × 提示）。
-Auto-delete below iLvl: {0} (keeps Lv.{1}+)	自动删除低于物品等级的灵柩：{0}（保留 {1} 级及以上）
+Auto-delete below iLvl: {0} (keeps Lv.{1}+)	自动删除物品等级低于 {0} 的灵柩（保留 {1} 级及以上）
 Auto-delete below iLvl: Off (all levels kept)	自动删除低于物品等级的灵柩：关闭（保留所有等级）
 Locker is empty. Pick up Filled Coffins on maps or deposit from inventory.	灵柩柜是空的。可在地图中拾取满载之棺，或从背包存入。
 No coffins match the current filters.	没有灵柩符合当前筛选条件。

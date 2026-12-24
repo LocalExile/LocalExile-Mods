@@ -355,7 +355,7 @@ public sealed partial class NecropolisMorgueUI
         }
         else
         {
-            await Program.PlayerOf(player).Tell(NecropolisText.T("LECE client UI is not ready. Connect LECE to manage your Coffin Locker."));
+            await Program.PlayerOf(player).Tell(TextFor(player, "LECE client UI is not ready. Connect LECE to manage your Coffin Locker."));
         }
         return true;
     }
@@ -565,7 +565,7 @@ public sealed partial class NecropolisMorgueUI
             bool zh = UseChinese(player);
             string tag = ResolveShortTag(c.CraftingModId, rawMod);
             string summary = FormatCompactToastSummary(c, rawMod);
-            string? summaryZh = zh ? FormatCompactToastSummaryZh(c, FormatModTextZh(c, catalog)) : null;
+            string? summaryZh = zh ? FormatCompactToastSummaryZh(c, rawMod, FormatModTextZh(c, catalog)) : null;
             await _bridge!.TrySendAsync(
                 player,
                 new CoffinToastMsg(c.CorpseLevel, c.CorpseType, tag, summary, isDeleted, ownedCount, summaryZh),
@@ -629,17 +629,17 @@ public sealed partial class NecropolisMorgueUI
         return clean.Length > 40 ? clean[..37] + "..." : clean;
     }
 
-    static string FormatCompactToastSummaryZh(NecropolisCoffinData data, string rawZh)
+    static string FormatCompactToastSummaryZh(NecropolisCoffinData data, string rawMod, string rawZh)
     {
         string id = data.CraftingModId;
         if (id.Equals("ModCondensing", StringComparison.OrdinalIgnoreCase))
-            return string.IsNullOrWhiteSpace(rawZh) ? "词缀等阶" : rawZh;
+            return "词缀等阶";
         if (id.StartsWith("More", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
-            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId)}词缀权重";
+            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId, rawMod)}词缀权重";
         if (id.StartsWith("Rarer", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
-            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId)}词缀等阶";
+            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId, rawMod)}词缀等阶";
         if (id.Contains("Condensing", StringComparison.OrdinalIgnoreCase))
-            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId)}词缀更稀有";
+            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId, rawMod)}词缀更稀有";
         if (id.Contains("Mirror", StringComparison.OrdinalIgnoreCase))
             return "镜像";
         if (id.Contains("Fracture", StringComparison.OrdinalIgnoreCase))

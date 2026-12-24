@@ -40,7 +40,8 @@ public static class NecropolisText
     static readonly Dictionary<string, string> _memo = new(StringComparer.Ordinal);
     static readonly HashSet<string> _missed = new(StringComparer.Ordinal);
 
-    public static string Normalize(string? code) => code is "zh-CN" or "zh" or "zh_cn" or "zh_CN" ? Chinese : English;
+    public static string Normalize(string? code) =>
+        code?.Trim().ToLowerInvariant() is "zh-cn" or "zh" or "zh_cn" ? Chinese : English;
 
     /// <summary>
     /// Select the translation table. <paramref name="imguiIds"/> keeps the ImGui <c>##id</c> suffix
@@ -99,6 +100,7 @@ public static class NecropolisText
                 string chunk = "";
                 int fixedLen = 0;
                 int maxArg = 0;
+                bool invalid = false;
                 foreach (var p in parts)
                 {
                     var ph = Regex.Match(p, @"^\{(?<index>\d+)(?<optional>\?)?\}$");
@@ -106,7 +108,10 @@ public static class NecropolisText
                     {
                         string index = ph.Groups["index"].Value;
                         if (!int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out int idx))
-                            continue;
+                        {
+                            invalid = true;
+                            break;
+                        }
                         maxArg = Math.Max(maxArg, idx);
                         if (seen.Add(index))
                             re.Append("(?<a").Append(index).Append('>')
@@ -118,6 +123,7 @@ public static class NecropolisText
                     }
                     else { re.Append(Regex.Escape(p)); fixedLen += p.Length; if (p.Trim().Length > chunk.Length) chunk = p.Trim(); }
                 }
+                if (invalid) continue;
                 re.Append('$');
                 if (chunk.Length == 0) continue;   // a bare "{0}" would match anything
                 _pats.Add(new Pat(
@@ -160,7 +166,7 @@ public static class NecropolisText
         else
         {
             res = Line(s, 0) ?? s;
-            if (NeedsWords(res) && _missed.Add(s) && _missed.Count < 2000)
+            if (NeedsWords(res) && _missed.Count < 2000 && _missed.Add(s))
             {
                 log = _log;
                 message = $"lang miss{(ReferenceEquals(res, s) ? "" : " (part)")}: {s.Replace("\n", "\\n")}";
@@ -228,13 +234,19 @@ public static class NecropolisText
             bool any = false;
             for (int i = 0; i < parts.Length; i++)
                 if (parts[i].Length > 0 && Line(parts[i], depth + 1) is { } pt) { parts[i] = pt; any = true; }
-            if (any) return string.Join(On ? CjkSep(sep) : sep, parts);
+            if (any)
+            {
+                string joined = string.Join(_code == Chinese ? CjkSep(sep) : sep, parts);
+                return _code == Chinese ? CjkBrackets(joined) : joined;
+            }
         }
         return null;
     }
 
     static readonly string[] Seps = ["\n", "  ·  ", " · ", " | ", "; ", ". ", ", ", ": ", " - ", " (", ")"];
     static string CjkSep(string sep) => sep switch { ", " => "，", "; " => "；", ": " => "：", ". " => "。", " (" => "（", ")" => "）", _ => sep };
+    static string CjkBrackets(string text) =>
+        text.Contains('（') || text.Contains('）') ? text.Replace('(', '（').Replace(')', '）') : text;
 
     static string Arg(string v, int depth)
     {
