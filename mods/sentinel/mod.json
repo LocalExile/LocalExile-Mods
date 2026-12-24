@@ -5,7 +5,7 @@
   "author": "ShadowGhost31",
   "version": "0.4.0",
   "compatibleClientVersions": [
-    "0.9.1-beta"
+    "0.10.0-beta"
   ],
   "kind": "feature",
   "leagues": "listed",
