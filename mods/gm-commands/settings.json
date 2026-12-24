@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of GM command chat replies and error messages (English by default; only en and zh-Hans are accepted). Command usage/help text, logs and packet descriptions remain English in all modes."
+      "description": "The language of GM command chat replies and error messages (English by default; only en and zh-Hans are accepted; other tags are rejected and fall back to en). Command usage/help text, logs and packet descriptions remain English in all modes."
     }
   }
 }
