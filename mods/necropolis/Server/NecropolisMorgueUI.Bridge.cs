@@ -998,13 +998,13 @@ public sealed partial class NecropolisMorgueUI
         return rawClass switch
         {
             "Body Armour" or "BodyArmour" => "Body Armour",
-            "One Hand Sword" or "OneHandSword" => "One Hand Sword",
-            "Two Hand Sword" or "TwoHandSword" => "Two Hand Sword",
-            "One Hand Axe" or "OneHandAxe" => "One Hand Axe",
-            "Two Hand Axe" or "TwoHandAxe" => "Two Hand Axe",
-            "One Hand Mace" or "OneHandMace" => "One Hand Mace",
-            "Two Hand Mace" or "TwoHandMace" => "Two Hand Mace",
-            "Thrusting One Hand Sword" or "ThrustingOneHandSword" => "Thrusting Sword",
+            "One Hand Sword" or "OneHandSword" => "One-Handed Sword",
+            "Two Hand Sword" or "TwoHandSword" => "Two-Handed Sword",
+            "One Hand Axe" or "OneHandAxe" => "One-Handed Axe",
+            "Two Hand Axe" or "TwoHandAxe" => "Two-Handed Axe",
+            "One Hand Mace" or "OneHandMace" => "One-Handed Mace",
+            "Two Hand Mace" or "TwoHandMace" => "Two-Handed Mace",
+            "Thrusting One Hand Sword" or "ThrustingOneHandSword" => "Thrusting One Hand Sword",
             _ => rawClass.Replace('_', ' '),
         };
     }
@@ -1070,20 +1070,23 @@ public sealed partial class NecropolisMorgueUI
     static string HumanizeStat(string statId, int value)
     {
         if (statId.Equals("necropolis_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
-            return $"+{value} to Modifier Tier Rating";
+            return $"{Signed(value)} to Modifier Tier Rating";
 
         if (statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_+%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_rarer_".Length..^"_mod_+%".Length];
-            return $"+{value} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
+            return $"{Signed(value)} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
         }
 
         if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_".Length..^"_mod_condensing_%".Length];
-            return $"{value}% Scarcer {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifiers";
+            string tagName = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '));
+            return value >= 0
+                ? $"{value}% Scarcer {tagName} Modifiers"
+                : $"{Math.Abs(value)}% More {tagName} Modifiers";
         }
 
         switch (statId)
@@ -1126,4 +1129,6 @@ public sealed partial class NecropolisMorgueUI
         string sign = value >= 0 ? "+" : "";
         return isPct ? $"{sign}{value}% {clean}" : $"{sign}{value} {clean}";
     }
+
+    static string Signed(int value) => value >= 0 ? $"+{value}" : value.ToString(CultureInfo.InvariantCulture);
 }

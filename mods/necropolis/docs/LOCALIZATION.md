@@ -39,8 +39,8 @@ Wire additions are optional trailing parameters and keep older senders compatibl
   font is unavailable. The server then composes the same snapshot in English for that player only, without changing
   the global setting or any other player. An older client omits it and keeps the previous optimistic behavior.
 
-Reward Tray item names, base names, item classes and the per-modifier game description lines use the game's existing
-English wording; reviewed Chinese wording covers Necropolis-specific stat lines such as `necropolis_*` modifiers.
+Reward Tray item names, base names and the per-modifier game description lines use the game's existing English
+wording; reviewed Chinese wording covers item classes and Necropolis-specific stat lines such as `necropolis_*` modifiers.
 Missing or unknown wording falls back to the English field. Monster variety ids shown in a few tooltips are game
 ids. No retail Path of Exile dump, client file export, or other game-data table is committed in this mod.
 
@@ -50,7 +50,7 @@ ids. No retail Path of Exile dump, client file export, or other game-data table 
   Chinese source. They are compiled as embedded resources named `necropolis.zh-CN.tsv`.
 - **Runtime stat wording:** `Server/NecropolisZh.cs` contains the reviewed Chinese wording for Necropolis-specific
   stat ids and small composed preview strings. It is compiled into `necropolis.dll`.
-- **Terms:** official Path of Exile (Sima) Chinese wording is used where it exists, for example 死寂亡城 / 亡城
+- **Terms:** official Path of Exile (Simplified Chinese) wording is used where it exists, for example 死寂亡城 / 亡城
   (Necropolis), 满载之棺 (Filled Coffin), 灵柩 (coffin/corpse), 亡城灵殿 (Necropolis Morgue), 送葬者阿利摩
   (Undertaker Arimor), 词缀等阶 (Modifier Tier Rating), 外延词缀 / 基底词缀, 破裂 / 分裂 / 镜像.
   Mod-specific names were reviewed against that vocabulary and recorded in the localization glossary.
@@ -99,6 +99,6 @@ incomplete.
 
 Before shipping, compare SHA-256 hashes: the archive's server `necropolis.dll` with
 `Mods/Binaries/necropolis/necropolis.dll`, and the archive's `necropolis.Client.dll` and `mod.json` with
-`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.3.0 both installed
+`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.3.1 both installed
 copies should match the ZIP. A mod without `nativeClient` needs no client half, but the packaging check should
 record that conclusion.

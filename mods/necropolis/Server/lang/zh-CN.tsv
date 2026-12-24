@@ -4,7 +4,7 @@ OFF	关闭
 none	无
 Auto	自动
 Item	物品
-Corpse	尸体
+Corpse	灵柩
 Beast	野兽
 Undead	亡灵
 Demon	恶魔
@@ -16,7 +16,6 @@ Eldritch	邪魔
 {0} ({1}%)	{0}（{1}%）
 /necro_morgue [claim] — open the Morgue or claim crafted rewards	/necro_morgue [claim] — 打开灵殿或领取已制作的奖励
 Claimed {0} reward(s), {1} remaining.	已领取 {0} 件奖励，剩余 {1} 件。
-Necropolis Locker	亡城灵柩柜
 [Open Coffin Stash] Locker has {0} coffin(s). Connect LECE client UI to manage your Coffin Locker.	[打开灵柩柜] 灵柩柜中有 {0} 具灵柩。请连接 LECE 客户端界面以管理你的灵柩柜。
 [Necropolis Morgue] Locker: {0} coffin(s) | Buried: {1}/64 | Reward Tray: {2} item(s)	[亡城灵殿] 灵柩柜：{0} 具 | 已埋葬：{1}/64 | 奖励托盘：{2} 件
 Preview: iLvl {0}, {1}, Top Base: {2}	预览：物品等级 {0}，{1}，最优基底：{2}
@@ -72,10 +71,6 @@ No coffins are buried in the Morgue.	灵殿中没有埋葬任何灵柩。
 That item is no longer in your Reward Tray.	该物品已不在你的奖励托盘中。
 Inventory is full! Make room and try again.	背包已满！请腾出空间后重试。
 Reward unavailable or inventory full.	奖励不可用或背包已满。
-Coffin changed during collection.	收集时灵柩发生了变化。
-Unreadable coffin in grave {0}.	无法读取 {0} 号墓穴中的灵柩。
-Inconsistent grave transfer.	墓穴转移前后不一致。
-Grave SlotId must be 0..63.	墓穴的 SlotId 必须为 0..63。
 Helmet	头盔
 Body Armour	胸甲
 Gloves	手套

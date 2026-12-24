@@ -16,15 +16,16 @@ public static class NecropolisText
 {
     static readonly object Gate = new();
     static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);
+    const int MaxPlaceholderArg = 31;
     public const string English = "en";
     public const string Chinese = "zh-CN";
 
-    static string _code = English;
+    static volatile string _code = English;
     static bool _imguiIds;
     static string _chars = "";
     static Action<string>? _log;
-    public static string Code { get { lock (Gate) return _code; } }
-    public static bool On => Code == Chinese;
+    public static string Code => _code;
+    public static bool On => _code == Chinese;
     /// <summary>Every non-ASCII character the active translation table uses (glyph warm-up on the client).</summary>
     public static string Chars { get { lock (Gate) return _chars; } }
     public static Action<string>? Log
@@ -40,8 +41,7 @@ public static class NecropolisText
     static readonly Dictionary<string, string> _memo = new(StringComparer.Ordinal);
     static readonly HashSet<string> _missed = new(StringComparer.Ordinal);
 
-    public static string Normalize(string? code) =>
-        code?.Trim().ToLowerInvariant() is "zh-cn" or "zh" or "zh_cn" ? Chinese : English;
+    public static string Normalize(string? code) => code == Chinese ? Chinese : English;
 
     /// <summary>
     /// Select the translation table. <paramref name="imguiIds"/> keeps the ImGui <c>##id</c> suffix
@@ -85,13 +85,12 @@ public static class NecropolisText
         int n = 0;
         for (string? l = r.ReadLine(); l is not null; l = r.ReadLine())
         {
-            if (l.Length == 0 || l[0] == '#') continue;
+            if (l.Length == 0 || l[0] == '#' && !l.StartsWith("#{", StringComparison.Ordinal)) continue;
             int tab = l.IndexOf('\t');
-            if (tab <= 0) continue;   // comment lines have no tab
+            if (tab <= 0) continue;   // no key/value separator
+            if (l.IndexOf('\t', tab + 1) >= 0) continue;   // exactly one key/value separator
             string en = l[..tab].Replace("\\n", "\n"), to = l[(tab + 1)..].Replace("\\n", "\n");
             if (to.Length == 0) continue;
-            n++;
-            foreach (char c in to) if (c > 0x7F) chars.Add(c);
             if (Regex.IsMatch(en, @"\{\d+\??\}"))
             {
                 var parts = Regex.Split(en, @"(\{\d+\??\})");   // "{1?}" = optional part that may be empty
@@ -107,7 +106,8 @@ public static class NecropolisText
                     if (ph.Success)
                     {
                         string index = ph.Groups["index"].Value;
-                        if (!int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out int idx))
+                        if (!int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out int idx)
+                            || idx > MaxPlaceholderArg)
                         {
                             invalid = true;
                             break;
@@ -129,10 +129,14 @@ public static class NecropolisText
                 _pats.Add(new Pat(
                     new Regex(re.ToString(), RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, RegexTimeout),
                     to, chunk, fixedLen, maxArg));
-                continue;
             }
-            if (!_exact.ContainsKey(en)) _exact[en] = to;
-            _folded.TryAdd(en.ToLowerInvariant(), to);
+            else
+            {
+                if (!_exact.ContainsKey(en)) _exact[en] = to;
+                _folded.TryAdd(en.ToLowerInvariant(), to);
+            }
+            n++;
+            foreach (char c in to) if (c > 0x7F) chars.Add(c);
         }
         // More fixed text first: "Monsters deal {0}% increased damage" before "{0}% increased damage".
         _pats.Sort((a, b) => b.Fixed.CompareTo(a.Fixed));
@@ -142,6 +146,7 @@ public static class NecropolisText
 
     public static string T(string? s)
     {
+        if (_code == English) return s ?? "";
         string result;
         Action<string>? log;
         string? message = null;
@@ -212,9 +217,14 @@ public static class NecropolisText
             try { m = p.Re.Match(s); }
             catch (RegexMatchTimeoutException) { continue; }
             if (!m.Success) continue;
-            // A value never spans a line break or a "label: value" join: that match is the wrong pattern.
+            // A value never spans a line break; a label colon may legitimately be followed by a
+            // comma-separated value list (for example "Tag Weights: Fire: +10%, ...").
             bool joined = false;
-            for (int i = 0; i <= p.MaxArg && !joined; i++) { var g = m.Groups["a" + i]; joined = g.Success && (g.Value.Contains(": ") || g.Value.Contains('\n')); }
+            for (int i = 0; i <= p.MaxArg && !joined; i++)
+            {
+                var g = m.Groups["a" + i];
+                joined = g.Success && (g.Value.Contains('\n') || g.Value.Contains(": ") && !p.Chunk.EndsWith(':'));
+            }
             if (joined) continue;
             var args = new object[p.MaxArg + 1];
             for (int i = 0; i <= p.MaxArg; i++)

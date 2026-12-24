@@ -58,6 +58,9 @@ v	v
 None	无
 none	无
 Resist	抗性
+Def	防御
+Attr	属性
+Res	抗性
 Adj	相邻
 Special	特殊
 Helmet	头盔
@@ -78,6 +81,7 @@ Two-Handed Mace	双手锤
 One-Handed Axe	单手斧
 Two-Handed Axe	双手斧
 One-Handed Sword	单手剑
+Thrusting One Hand Sword	细剑
 Two-Handed Sword	双手剑
 Staff	长杖
 Warstaff	战杖
@@ -320,7 +324,7 @@ Nevalius	涅瓦里乌斯
 Grattus	格拉图斯
 Special Bases & Requirements	特殊基底与需求
 Special Rings (Breach / Bone / Matching)	特殊戒指（裂隙 / 骨环 / 同名）
-Special Armour (Grasping / Ritual / Ward)	特殊护甲（扼杀 / 仪式 / 结界）
+Special Armour (Grasping / Ritual / Ward)	特殊护甲（扼杀 / 驱灵仪式 / 结界）
 Special Weapons (Minion Wand / Heist)	特殊武器（召唤法杖 / 夺宝奇兵）
 Stygian Vise / Talisman / Sell Price	深渊腰带 / 魔符 / 商人售价
 Attribute Requirements (Str / Dex / Int)	属性需求（力量 / 敏捷 / 智慧）

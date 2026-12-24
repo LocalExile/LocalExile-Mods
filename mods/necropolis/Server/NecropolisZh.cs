@@ -133,20 +133,25 @@ internal static class NecropolisZh
             return $"专属词缀权重 {sv}%";
         if (statId.Equals("necropolis_influence_mod_weight_+%", StringComparison.OrdinalIgnoreCase))
             return $"影响词缀权重 {sv}%";
-        if (statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_rarer_".Length + "_mod_+%".Length &&
+            statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_+%", StringComparison.OrdinalIgnoreCase))
             return $"{TagName(statId["necropolis_rarer_".Length..^"_mod_+%".Length].Replace('_', ' '))}词缀等阶 {sv}";
-        if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_".Length + "_mod_weight_+%".Length &&
+            statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_weight_+%", StringComparison.OrdinalIgnoreCase))
             return $"{TagName(statId["necropolis_".Length..^"_mod_weight_+%".Length].Replace('_', ' '))}词缀权重{Direction(value, "提高", "降低")}";
-        if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_".Length + "_mod_condensing_%".Length &&
+            statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
             return $"{TagName(statId["necropolis_".Length..^"_mod_condensing_%".Length].Replace('_', ' '))}词缀出现率{Direction(value, "降低", "提高")}";
 
-        if (statId.StartsWith("necropolis_adjacent_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_adjacent_".Length + "_corpse_effect_+%".Length &&
+            statId.StartsWith("necropolis_adjacent_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_corpse_effect_+%", StringComparison.OrdinalIgnoreCase))
             return $"相邻{CorpseType(statId["necropolis_adjacent_".Length..^"_corpse_effect_+%".Length])}灵柩效果{Direction(value, "提高", "降低")}";
-        if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_".Length + "_corpses_not_consumed_chance_%".Length &&
+            statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_corpses_not_consumed_chance_%", StringComparison.OrdinalIgnoreCase))
             return $"{CorpseType(statId["necropolis_".Length..^"_corpses_not_consumed_chance_%".Length])}灵柩不被消耗几率 {sv}%";
         if (statId.StartsWith("necropolis_craft_is_", StringComparison.OrdinalIgnoreCase))
