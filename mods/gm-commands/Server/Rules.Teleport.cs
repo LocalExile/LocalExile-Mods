@@ -43,6 +43,6 @@ static partial class GmCommandsRules
         }
         await SendWorldRecord(player, player.Id, TeleportPacket(player.Id, to.X, to.Y),
             $"0x01b7 player /tp to ({to.X}, {to.Y}){(to.Next is null ? "" : $" next to {to.Next}")}");
-        await player.Commands!.Reply(GmLang.T($"Teleported to ({to.X}, {to.Y}) in {player.Layout.Id}{(to.Next is null ? "" : $", next to {to.Next}")}.", $"已传送至 ({to.X}, {to.Y})，位于 {player.Layout.Id}{(to.Next is null ? "" : $"，在 {to.Next} 旁")}。"));
+        await player.Commands!.Reply(GmLang.T($"Teleported to ({to.X}, {to.Y}) in {player.Layout.Id}{(to.Next is null ? "" : $", next to {to.Next}")}.", $"已传送至（{to.X}，{to.Y}），位于 {player.Layout.Id}{(to.Next is null ? "" : $"，在 {to.Next} 旁")}。"));
     }
 }

@@ -16,6 +16,7 @@ public sealed class GmCommandsMod : IMod, IDisposable
     public void Dispose()
     {
         foreach (var e in _events) e.Dispose();
+        _events.Clear();
         _god.Dispose();
         GmLang.Zh = false;
     }
@@ -23,17 +24,14 @@ public sealed class GmCommandsMod : IMod, IDisposable
     /// <inheritdoc/>
     public void Load(IModContext mod)
     {
-        var choices = mod.Settings<Choices>();
+        var choices = mod.Settings<Choices>() ?? new Choices();
         GmLang.Zh = IsSimplifiedChinese(choices.Language);
         _events.Add(GameEvents.CommandsBuilding.Add(mod.Manifest.Id, (commands, player) => global::GmCommands.Register(commands, player, _god)));
         // The campaign driver's /state, /kill and /quest_preset (Rules.Campaign.cs).
         _events.Add(GameEvents.CommandsBuilding.Add(mod.Manifest.Id, AddCampaignCommands));
     }
 
+    // settings.json is a strict choice of ["en", "zh-Hans"]; ModSettings.Allowed() rejects other tags before Load().
     static bool IsSimplifiedChinese(string? language) =>
-        (language ?? string.Empty).Trim() is var l
-        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
+        string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 }

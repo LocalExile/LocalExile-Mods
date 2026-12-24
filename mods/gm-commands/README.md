@@ -445,7 +445,7 @@ These commands support LocalExile's campaign automation (`scripts/dev/campaign/`
 - LocalExile's own dev scripts (the campaign driver, the level generator's tour loop, `client_control.py`) and
   Waypoint's item crafter send these commands: install this mod for them.
 
-Works with: 1.8.10 supports LocalExile v0.6.1-beta, v0.7.0-beta, v0.7.1-beta, v0.7.2-beta, v0.7.3-beta, v0.8.0-beta, v0.9.0-beta and v0.9.1-beta.
+Works with: 1.8.11 supports LocalExile v0.6.1-beta, v0.7.0-beta, v0.7.1-beta, v0.7.2-beta, v0.7.3-beta, v0.8.0-beta, v0.9.0-beta and v0.9.1-beta.
 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or
 Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354).
 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578).
@@ -458,6 +458,14 @@ fails and ends the connection. 1.1.2 works with v0.4.3-beta, the first with the 
 (LocalExile/LocalExile#862). Mods reach what modules reach from v0.4.0-beta (LocalExile/LocalExile#815); not
 v0.3.0-beta or earlier.
 
+## Settings
+
+`settings.json` declares one setting:
+
+| Setting | Effect |
+|---|---|
+| `language` | Language of GM command chat replies and error messages: `en` (default) or `zh-Hans`. Only these two values are accepted by the settings schema; any other tag is rejected and falls back to `en`. The value is read when the mod loads; use `/mod_reload gm-commands` after changing `data/mods/gm-commands.json`. |
+
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Simplified Chinese also accepts `zh-CN`, `zh-SG`, and `zh-Hans-*`. This is a server-only mod; command help text remains English in all modes.
+Server chat replies and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. This is a server-only mod: command usage/help text, logs and packet descriptions remain English in all modes.
