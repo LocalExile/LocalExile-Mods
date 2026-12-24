@@ -19,14 +19,17 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
 - **The Mirage of the map.** After the wish a Djinn portal opens below the captive. It leads to a Mirage of the same
   map: the same layout, the mirage look and loading screen, the minimap revealed, the map's modifiers plus the wish.
   You arrive where the captive stood in the map. The party shares one Mirage per map.
-- **The Mirage's border.** As in 3.28, only part of the map is the Mirage: a golden border closes off the rest, around
-  the way from where you arrive to the chain, the anomalies, and the strongboxes and essences on the way. The map's
-  league encounters are copied with the map. The Mirage holds no way into another area (Vaal side areas, trials and
-  other doors refuse); the way back, towns, hideouts and resurrecting still work. (3.30's Mirages cover the whole map.)
-- **Empowered Mirage maps.** A dropped map (2% by default) can carry the 3.28 enchantment "Area contains an Empowered
-  Mirage which covers the entire Map". Such a map always holds the captive djinn, and its Mirage has no border: the whole
-  map is the Mirage, with the chain and the anomalies anywhere in it. Unique maps and maps with an implicit or an
-  enchantment of their own (guardian, Vaal Temple, blighted and the like) do not get it.
+- **The Mirage's border.** As in 3.30, only part of the map is the Mirage: a golden border closes off the rest, around
+  the walkable terrain nearest the arrival up to about a third of the map's walkable cells (not a fixed radius, so
+  narrow layouts do not swallow the whole map). The chain, anomalies and wishes are placed inside that region; league
+  encounters inside it are copied, those outside stay behind the border. The Mirage holds no way into another area
+  (Vaal side areas, trials and other doors refuse); the way back, towns, hideouts and resurrecting still work.
+- **Empowered Mirage maps.** The Astral-touched map boss duplicated in a Mirage has a chance (2% by default per map it
+  drops) to drop a map with the 3.28 enchantment "Area contains an Empowered Mirage which covers the entire Map". Such a
+  map always holds the captive djinn, and its Mirage has no border: the whole map is the Mirage, with the chain and the
+  anomalies anywhere in it. Only those Mirage map bosses can drop it (not campaign or ordinary map monsters, chests or
+  an already-Empowered Mirage). Unique maps and maps with an implicit or an enchantment of their own (guardian, Vaal
+  Temple, blighted and the like) do not get it.
 - **The Astral Chain.** The Mirage holds an Astral Chain held by beams from three anchors, each guarded by an Astral
   Warden. Each warden's death lets its beam go; kill the three and the chain shatters ("MIRAGE COMPLETE"); a Bronze,
   Silver or Golden Djinn's Cache of random items appears where it stood. Back in the map, Varashta tells you the chain
@@ -72,8 +75,10 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
   - Legion (the Afarud faction), the Rogue Exiles of the Afarud, Expedition, Ultimatum and the rest of
     3.30's Mirage modifiers already act in LocalExile.
 - **The way back** is a portal labelled with the map's name, where the Djinn portal stands in the map. The HUD's
-  "Return to Mirage Portal" skill (F7) takes you back to the entrance from anywhere in the Mirage. Portal scrolls do not
-  open in a Mirage. The map stays open while its Mirage does, however long you stay in the Mirage.
+  "Return to Mirage Portal" skill (F7) takes you back to the entrance from anywhere in the Mirage. The server binds it to
+  the first free skill-bar slot from slot 3 onward; if slots 3–12 are all bound to other skills, the HUD button cannot
+  be added, and the way back portal still works. Portal scrolls do not open in a Mirage. The map stays open while its
+  Mirage does, however long you stay in the Mirage.
 - **Again.** The Djinn portal stays open. A Mirage whose instance closed is made again; once its chain was broken, it
   has the map's monsters but no chain, anomalies or caches.
 
@@ -105,8 +110,8 @@ hand-overs (`PendingTransfer.CopyOf`, `PendingTransfer.LoadingScreen` and `Pendi
 | Hindrance | Monsters are chilled and hindered |
 | Pursuit | Monsters have a 4% chance to release an Opulent Volatile on death: it flees, and turns into gold when you touch it |
 | Oases | Patches of Oasis ground that regenerate 10% of life and mana per second |
-| Rust | Ridan and his guard come to the broken chain (area level 81 and above) |
-| Providence | The Nameless Seer comes to the broken chain and gives one unique of three ("Choose Gift") |
+| Rust | Ridan and his guard come to the broken chain (area level 81 and above); Ridan drops a Black Barya |
+| Providence | The Nameless Seer comes to the broken chain and gives one unique from a selection of 8-13 ("Choose Gift") |
 | Reflection | The Reflecting Mist comes to the broken chain: it reflects a rare ring or amulet, and you keep one of the pair |
 | Godhood | Echoing and Divine shrine buffs while in the Mirage |
 | Power | Your kills explode for 10% of the monster's life as a random element |
@@ -128,13 +133,13 @@ monsters 500% increased gold, Navira's makes them at least magic, Ruzhan's doubl
 3.30's fixed Mirage modifiers.
 
 The numbers are the wishes' 3.28 values where known (some are estimates: Wisps, Croaks, the Allflame packs, how often
-Titans has 3 packs, Uncertainty, the Seer's three uniques). The Ruthless and hard-mode wishes and the campaign ones are
-not offered, except Craftsmanship, the only campaign card that belongs to a djinn. A Mirage with the Wish for Reflection
-loads the Lake of Kalandra's ruleset beside its own, as the Mist's window lives in it. The wish caches come in an inner
-ring around the broken chain. Wishes that act through the map's modifiers (Wealth, Foreknowledge, Scarabs, Gold,
-Treasures, and the modifier-based wishes such as Foes, Hordes, Knowledge, Souls, Power and Troves) need a map opened in
-the Map Device (a map entered by a dev teleport has no map run); Horizons is also applied by the mod itself and works
-there too.
+Titans has 3 packs, Uncertainty, the Seer's offer count of 8-13 observed in retail clips, and the Empowered Mirage map
+chance). The Ruthless and hard-mode wishes and the campaign ones are not offered, except Craftsmanship, the only
+campaign card that belongs to a djinn. A Mirage with the Wish for Reflection loads the Lake of Kalandra's ruleset
+beside its own, as the Mist's window lives in it. The wish caches come in an inner ring around the broken chain.
+Wishes that act through the map's modifiers (Wealth, Foreknowledge, Scarabs, Gold, Treasures, and the modifier-based
+wishes such as Foes, Hordes, Knowledge, Souls, Power and Troves) need a map opened in the Map Device (a map entered by a
+dev teleport has no map run); Horizons is also applied by the mod itself and works there too.
 
 ## Not yet
 
@@ -166,7 +171,7 @@ None.
 | `afarud_packs` | 4 | Packs of Afarud soldiers in each Mirage (12 at most) | — |
 | `ridan_chance` | 5% | Chance for Ridan and his guard to roam a map with a captive djinn, or its Mirage (area level 81 and above) | — |
 | `wish_offer` | (empty) | Testing: the wishes each window offers, by name (the first ones not chosen yet) | — |
-| `empowered_chance` | 2% | Chance for a dropped map to be an Empowered Mirage map | — (the map then has `map_is_overrun_by_faridun`, which makes `mirage_chance` 100%) |
+| `empowered_chance` | 2% | Chance for each map dropped by an Astral-touched Mirage map boss to be an Empowered Mirage map | — (the map then has `map_is_overrun_by_faridun`, which makes `mirage_chance` 100%) |
 | `coin_chance` | 500 per 100,000 kills | Chance for an anomaly's monster to drop the coin of each chosen wish's djinn | — |
 | `restoration_chance` | 25 per 100,000 kills | Chance for a Mirage's monster to drop a Coin of Restoration | — |
 | `desecration_chance` | 200 per 100,000 kills | Chance for a Beyond demon in a Mirage to drop a Coin of Desecration (25 times that for a Beyond boss) | — |
@@ -179,5 +184,13 @@ them.
 ## Works with
 
 LocalExile 0.10.0-beta (needs `GemSources.ImbuedSupports` and linked imbued-support resolution from LocalExile#2546,
-in addition to the instance copy/hold hand-overs and Faridun area stats). Path of Exile 3.29.3c and 3.29.3d. No client
-mod is needed: the 3.29 client already has Faridun's objects, monsters, chests and wish window.
+in addition to the instance copy/hold hand-overs and Faridun area stats from LocalExile#2440). Path of Exile 3.29.3c and
+3.29.3d. The 3.29 client already has Faridun's objects, monsters, chests and wish window, so the rest of the mod needs
+no client mod.
+
+**Empowered Mirage maps and the optional client plugin.** The 3.29 client's map-device validator refuses a map with the
+`MapEnchantmentFaridunOverrun` enchantment unless the current area's league category is Mirage (58). Every league's own
+category is kept (Allflame plays its areas in 59, which its Deepwater world-panel pin needs), so opening an Empowered
+Mirage map in another league needs the optional **LECE 1.8+ client half** (`mirage.Client.dll`, built from `Client/`).
+It is `required: false`: everything else works without LECE. The plugin hooks only that validation's enchant probe and
+leaves tooltips and the normal map checks unchanged; the map then opens and its Mirage covers the whole map.
