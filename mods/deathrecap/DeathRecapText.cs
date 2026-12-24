@@ -31,10 +31,10 @@ public static class DeathRecapText
         ["10% increased Attack Damage taken"] = "承受攻击伤害提高 10%",
         ["10% increased Spell Damage taken"] = "承受法术伤害提高 10%",
         ["20% increased Fire Damage taken"] = "承受火焰伤害提高 20%",
-        ["20% less Movement Speed"] = "移动速度降低 20%",
+        ["20% less Movement Speed"] = "移动速度更少 20%",
         ["20% increased Cold Damage taken"] = "承受冰霜伤害提高 20%",
-        ["20% less Accuracy & Evasion"] = "命中与闪避降低 20%",
-        ["10% less Damage dealt"] = "造成伤害降低 10%",
+        ["20% less Accuracy & Evasion"] = "命中与闪避更少 20%",
+        ["10% less Damage dealt"] = "造成的伤害更少 10%",
         ["Reduced Fire Resistance"] = "火焰抗性降低", ["Reduced Cold Resistance"] = "冰霜抗性降低",
         ["Reduced Lightning Resistance"] = "闪电抗性降低", ["Reduced Chaos Resistance"] = "混沌抗性降低",
         ["Increased Physical Damage taken"] = "承受物理伤害提高", ["Reduced Action Speed"] = "行动速度降低",
@@ -43,12 +43,13 @@ public static class DeathRecapText
         ["Increased Damage taken on Low Life"] = "低血时承受伤害提高",
         ["Cannot cast Spells or Warcries"] = "无法施放法术或战吼",
         ["50% increased Damage taken"] = "承受伤害提高 50%", ["Cursed"] = "被诅咒",
+        ["Increased Damage taken"] = "承受伤害提高",
         ["Active debuff"] = "生效中的减益",
     };
 
     static readonly Dictionary<string, string> Parenthesized = new(StringComparer.Ordinal)
     {
-        ["Chilled"] = "冰缓", ["Shocked"] = "感电", ["Scorched"] = "烧灼", ["Sapped"] = "衰竭",
+        ["Chilled"] = "冰缓", ["Shocked"] = "感电", ["Scorched"] = "焦灼", ["Sapped"] = "精疲力尽",
         ["Blinded"] = "致盲", ["Crushed"] = "碾压", ["Maimed"] = "残废", ["Hindered"] = "阻碍",
         ["Withered"] = "凋零", ["Fire Exposure"] = "火焰曝露", ["Cold Exposure"] = "冰霜曝露",
         ["Lightning Exposure"] = "闪电曝露", ["Vulnerability"] = "脆弱",
@@ -82,7 +83,7 @@ public static class DeathRecapText
         string atk = monsterName is null ? killing.Attacker : monsterName(killing.Attacker);
         if (killing.Kind == "dot")
         {
-            string type = TypeName(killing.Type, zh);
+            string type = DeathRecapProtocol.TypeName(killing.Type, zh);
             return zh
                 ? string.Create(Inv, $"未记录到致命一击。最后一次持续伤害：{killing.Amount:N0} {type}")
                 : string.Create(Inv, $"Killing blow not recorded. Last damage over time: {killing.Amount:N0} {type}");
@@ -90,8 +91,11 @@ public static class DeathRecapText
         string label = zh
             ? (killing.Kind == "hit" ? "致命一击" : "未记录到致命一击。最后一次命中")
             : (killing.Kind == "hit" ? "Killing blow" : "Killing blow not recorded. Last hit");
-        string suffix = killing.Type >= 0 && killing.Type < DeathRecapProtocol.Types.Length
-            ? $" ({TypeName(killing.Type, zh)})" : "";
+        // Chinese punctuation around the type: a half-width pair inside a Chinese sentence reads as a typo.
+        bool hasType = (uint)killing.Type < (uint)DeathRecapProtocol.Types.Length;
+        string suffix = zh
+            ? hasType ? $"（{DeathRecapProtocol.TypeName(killing.Type, true)}）" : ""
+            : hasType ? $" ({DeathRecapProtocol.TypeName(killing.Type, false)})" : "";
         return zh
             ? string.Create(Inv, $"{label}：{atk}，{killing.Damage:N0}{suffix}")
             : string.Create(Inv, $"{label}: {atk}, {killing.Damage:N0}{suffix}");
@@ -105,11 +109,6 @@ public static class DeathRecapText
         for (int i = 0; i < lines.Length; i++) lines[i] = TranslateLine(debuff.Lines[i]);
         return (name, lines);
     }
-
-    public static string TypeName(int index, bool zh) =>
-        (uint)index < (uint)DeathRecapProtocol.Types.Length
-            ? (zh && index < DeathRecapProtocol.ChineseTypes.Length ? DeathRecapProtocol.ChineseTypes[index] : DeathRecapProtocol.Types[index])
-            : index.ToString(Inv);
 
     static string TranslateName(string name)
     {
@@ -152,10 +151,11 @@ public static class DeathRecapText
         if (m.Success)
         {
             string value = m.Groups[1].Value, rest = m.Groups[2].Value;
-            if (rest == "reduced Action Speed" || rest == "less Action Speed") return $"行动速度降低 {value}%";
+            if (rest == "reduced Action Speed") return $"行动速度降低 {value}%";
+            if (rest == "less Action Speed") return $"行动速度更少 {value}%";
             if (rest == "increased Damage taken") return $"承受伤害提高 {value}%";
-            if (rest == "less Damage dealt") return $"造成伤害降低 {value}%";
-            if (rest == "less Accuracy & Evasion") return $"命中与闪避降低 {value}%";
+            if (rest == "less Damage dealt") return $"造成的伤害更少 {value}%";
+            if (rest == "less Accuracy & Evasion") return $"命中与闪避更少 {value}%";
             if (rest == "reduced Movement Speed") return $"移动速度降低 {value}%";
             if (rest == "increased Physical taken") return $"承受物理伤害提高 {value}%";
             if (rest == "increased Chaos Damage taken") return $"承受混沌伤害提高 {value}%";

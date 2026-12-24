@@ -3,56 +3,74 @@ using LocalExile.Client.Sdk.Engine;
 
 namespace LocalExile.Mods.DeathRecap.Client;
 
+/// <summary>Client language detection for the <c>deathrecap</c> panel and for Chinese monster display names.</summary>
 internal static class DeathRecapClientLang
 {
-    static IClientContext? _context;
-    static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
+    /// <summary>Retry interval while the dat tables are not loaded yet, so a missing table is retried instead of
+    /// rescanning every frame.</summary>
+    const long RetryIntervalMs = 2000;
+
+    /// <summary>Fruitless monster-name scans before English names are latched for the rest of the session.</summary>
+    const int MonsterScanAttempts = 5;
+
+    static IClientContext? _context; // read and written only through Volatile, so a reload cannot publish a torn view
+    static int _state;      // 0 = undecided, 1 = English/non-Chinese, 2 = Simplified Chinese
+    static int _generation; // bumped by Init/Reset: an in-flight scan must not publish a decision they dropped
+    static long _nextProbe; // TickCount64 gate for the next detection attempt
 
     internal static void Init(IClientContext context)
     {
-        _context = context;
-        _state = 0;
+        Volatile.Write(ref _context, context);
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _state, 0);
+        Interlocked.Exchange(ref _nextProbe, 0);
         ResetCaches();
     }
 
     internal static void Reset()
     {
-        _context = null;
-        _state = 0;
+        Volatile.Write(ref _context, null);
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _state, 0);
+        Interlocked.Exchange(ref _nextProbe, 0);
         ResetCaches();
     }
 
-    static void ResetCaches()
+    internal static void ResetCaches()
     {
-        _monsterNames = null;
-        _monsterNamesUnavailable = false;
+        lock (MonsterGate)
+        {
+            _monsterNames = null;
+            _monsterNamesUnavailable = false;
+            _monsterAttempts = 0;
+        }
+        Interlocked.Exchange(ref _monsterNextAttempt, 0);
     }
-
-    internal static bool IsSimplifiedLanguage(string? lang) =>
-        (lang ?? string.Empty).Trim() is var l
-        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 
     internal static bool Decided => Volatile.Read(ref _state) != 0;
 
+    /// <summary>True when the client language is Simplified Chinese. An undecided answer is <c>false</c> (English) and
+    /// is retried at most once per <see cref="RetryIntervalMs"/>: the detection walks every <c>BaseItemTypes</c> row, so
+    /// it must never run per frame while the tables are missing.</summary>
     internal static bool IsZh()
     {
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
+
+        long now = Environment.TickCount64;
+        if (now < Interlocked.Read(ref _nextProbe)) return false;
+        Interlocked.Exchange(ref _nextProbe, now + RetryIntervalMs);
+        int generation = Volatile.Read(ref _generation);
         try
         {
-            var tables = _context?.Game.DatTables;
+            var tables = Volatile.Read(ref _context)?.Game.DatTables;
             if (tables is null) return false;
-            string lang = tables.ActiveLanguage ?? "";
-            if (IsSimplifiedLanguage(lang)) { Volatile.Write(ref _state, 2); return true; }
-            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { Volatile.Write(ref _state, 1); return false; }
+            string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
+            if (DeathRecapProtocol.IsSimplifiedChinese(lang)) { Publish(generation, 2); return true; }
+            if (!IsEnglishTag(lang)) return false;
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
-            bool any = false, sawSimplified = false, sawTraditional = false;
+            bool any = false, sawSimplified = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
@@ -62,49 +80,66 @@ internal static class DeathRecapClientLang
                 string? name = row.GetString("Name");
                 if (name is null) continue;
                 foreach (char ch in name)
-                {
-                    if (IsTraditionalOnly(ch)) sawTraditional = true;
-                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
-                }
+                    if (IsSimplifiedOnly(ch)) { sawSimplified = true; break; }
             }
             if (!any) return false;
-            bool result = sawSimplified && !sawTraditional;
-            Volatile.Write(ref _state, result ? 2 : 1);
-            return result;
+            // The simplified and traditional glyph sets are disjoint, so a simplified client reports at least one
+            // simplified-only glyph and a traditional one reports none. No traditional veto: a single stray glyph in
+            // one item name must not push the whole panel back to English.
+            Publish(generation, sawSimplified ? 2 : 1);
+            return sawSimplified;
         }
         catch { return false; }
     }
 
+    static void Publish(int generation, int state)
+    {
+        if (Volatile.Read(ref _generation) == generation) Volatile.Write(ref _state, state);
+    }
+
+    /// <summary>An English client language: empty, <c>English</c>, <c>en</c> or an <c>en-*</c> tag.</summary>
+    static bool IsEnglishTag(string lang) =>
+        lang.Length == 0
+        || lang.Equals("English", StringComparison.OrdinalIgnoreCase)
+        || lang.Equals("en", StringComparison.OrdinalIgnoreCase)
+        || lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The English or Simplified Chinese variant, for cold paths (chrome and layout). Hot paths snapshot
+    /// <see cref="IsZh"/> once and pick between the two variants themselves.</summary>
     internal static string T(string en, string zh) => IsZh() ? zh : en;
 
-    /// <summary>Localized display text.</summary>
-    internal static string TypeName(int index) => IsZh() && (uint)index < (uint)DeathRecapProtocol.ChineseTypes.Length
-        ? DeathRecapProtocol.ChineseTypes[index]
-        : DeathRecapProtocol.Types[index];
+    /// <summary>The display name of damage type <paramref name="index"/>; an out-of-range index renders as its number.</summary>
+    internal static string TypeName(int index) => DeathRecapProtocol.TypeName(index, IsZh());
 
     static volatile Dictionary<string, string>? _monsterNames;
     static volatile bool _monsterNamesUnavailable;
+    static int _monsterAttempts;
+    static long _monsterNextAttempt;
     static readonly object MonsterGate = new();
 
-    /// <summary>Localized display text.</summary>
+    /// <summary>The client-language display name for a monster variety, mapped by its <c>MonsterVarieties</c> row Id.
+    /// Falls back to <paramref name="englishName"/> until the tables are loaded.</summary>
     internal static string MonsterName(string? englishName)
     {
-        if (!IsZh() || string.IsNullOrWhiteSpace(englishName)) return englishName ?? "";
-        try
+        if (string.IsNullOrWhiteSpace(englishName)) return englishName ?? string.Empty;
+        if (!IsZh()) return englishName;
+        var map = _monsterNames; // one local: ResetCaches can clear the field between two reads
+        if (map is null)
         {
-            if (_monsterNames is null)
+            if (_monsterNamesUnavailable) return englishName;
+            if (Environment.TickCount64 < Interlocked.Read(ref _monsterNextAttempt)) return englishName;
+            lock (MonsterGate)
             {
+                if (_monsterNames is { } cached) return Lookup(cached, englishName);
                 if (_monsterNamesUnavailable) return englishName;
-                lock (MonsterGate)
+                int attempt = ++_monsterAttempts;
+                try
                 {
-                    if (_monsterNames is { } cached)
-                        return cached.TryGetValue(englishName.Trim(), out string? hit) ? hit : englishName;
-                    if (_monsterNamesUnavailable) return englishName;
-                    var tables = _context?.Game.DatTables;
+                    var tables = Volatile.Read(ref _context)?.Game.DatTables;
                     IDatTable? simplified = tables?.GetTable("MonsterVarieties", "Simplified Chinese");
                     IDatTable? zh = simplified ?? tables?.GetTable("MonsterVarieties", "Traditional Chinese");
                     IDatTable? en = tables?.GetTable("MonsterVarieties", "English");
-                    if (zh is null || en is null) { _monsterNamesUnavailable = true; return englishName; }
+                    if (zh is null || en is null) return Retry(attempt, englishName);
                     var zhById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (IDatRow row in zh.Rows)
                     {
@@ -112,27 +147,40 @@ internal static class DeathRecapClientLang
                         string? name = row.GetString("Name");
                         if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name)) zhById[id] = name;
                     }
-                    var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    var built = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (IDatRow row in en.Rows)
                     {
                         string? id = row.GetString("Id");
                         string? name = row.GetString("Name");
                         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
                         if (zhById.TryGetValue(id, out string? localized) && !string.IsNullOrWhiteSpace(localized))
-                            map.TryAdd(name.Trim(), simplified is not null ? localized.Trim() : DeathRecapT2S.Convert(localized.Trim()));
+                            built.TryAdd(name.Trim(), simplified is not null ? localized.Trim() : DeathRecapT2S.Convert(localized.Trim()));
                     }
-                    if (map.Count == 0) { _monsterNamesUnavailable = true; return englishName; }
-                    _monsterNames = map;
-                    _context?.Logger.Info($"[deathrecap] Chinese monster display names mapped: {map.Count}");
-                    return map.TryGetValue(englishName.Trim(), out string? localizedName) ? localizedName : englishName;
+                    if (built.Count == 0) return Retry(attempt, englishName);
+                    _monsterNames = built;
+                    Volatile.Read(ref _context)?.Logger.Info($"[deathrecap] Chinese monster display names mapped: {built.Count}");
+                    return Lookup(built, englishName);
+                }
+                catch (Exception)
+                {
+                    return Retry(attempt, englishName);
                 }
             }
-            if (_monsterNames is null) return englishName;
-            return _monsterNames.TryGetValue(englishName.Trim(), out string? translated) ? translated : englishName;
         }
-        catch { _monsterNamesUnavailable = true; return englishName; }
+        return Lookup(map, englishName);
+    }
+
+    static string Lookup(Dictionary<string, string> map, string englishName) =>
+        map.TryGetValue(englishName.Trim(), out string? translated) ? translated : englishName;
+
+    /// <summary>An empty or missing table may still load later, so retry after a pause; only repeated fruitless scans
+    /// latch English names for the session.</summary>
+    static string Retry(int attempt, string englishName)
+    {
+        if (attempt >= MonsterScanAttempts) _monsterNamesUnavailable = true;
+        else Interlocked.Exchange(ref _monsterNextAttempt, Environment.TickCount64 + RetryIntervalMs);
+        return englishName;
     }
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
-    static bool IsTraditionalOnly(char ch) => "貨質變聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語簡".IndexOf(ch) >= 0;
 }

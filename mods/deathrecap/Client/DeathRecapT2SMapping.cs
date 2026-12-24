@@ -27,7 +27,8 @@ internal static class DeathRecapT2S
         return map;
     }
 
-    /// <summary>Localized display text.</summary>
+    /// <summary>Rewrites traditional glyphs to their simplified counterparts, so a traditional Chinese table still
+    /// gives Simplified Chinese monster names. Ambiguous single-glyph pairs (for example 乾 to 干) convert here.</summary>
     internal static string Convert(string? text)
     {
         if (string.IsNullOrEmpty(text)) return text ?? string.Empty;

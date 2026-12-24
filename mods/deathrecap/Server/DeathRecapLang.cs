@@ -1,23 +1,13 @@
 namespace LocalExile.Mods.DeathRecap;
 
+/// <summary>The <c>deathrecap</c> chat language switch. Chat replies are the only server-side text this mod owns: the
+/// wire payload is always canonical English and each receiver localizes it.</summary>
 internal static class DeathRecapLang
 {
+    /// <summary>Reply in Simplified Chinese; set from the <c>language</c> setting when the mod loads.</summary>
     internal static volatile bool Zh;
-    [ThreadStatic] static bool _canonical;
-    internal static string T(string en, string zh) => _canonical || !Zh ? en : zh;
 
-    internal sealed class CanonicalScope : IDisposable
-    {
-        readonly bool _previous;
-        internal CanonicalScope() { _previous = _canonical; _canonical = true; }
-        public void Dispose() => _canonical = _previous;
-    }
-
-    internal static CanonicalScope AsCanonical() => new();
-
-    /// <summary>Localized display text.</summary>
-    internal static string TypeName(int index) =>
-        !_canonical && Zh && (uint)index < (uint)DeathRecapProtocol.ChineseTypes.Length
-            ? DeathRecapProtocol.ChineseTypes[index]
-            : DeathRecapProtocol.Types[index];
+    /// <summary>Picks one language for a cold path (command registration). Hot paths snapshot <see cref="Zh"/> once
+    /// and pick between the two variants themselves, so only the chosen one is ever formatted.</summary>
+    internal static string T(string en, string zh) => Zh ? zh : en;
 }
