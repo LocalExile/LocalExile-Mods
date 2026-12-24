@@ -21,7 +21,8 @@ public sealed class SentinelModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
-        SentinelLang.Zh = IsSimplifiedChinese(choices.Language);
+        ArgumentNullException.ThrowIfNull(choices);
+        SentinelLang.Zh = choices.Language is "zh-Hans" or "zh-CN" or "zh-SG";
         SentinelModText.Clear();
         string id = module.Manifest.Id;
         SentinelItems.DropRate = choices.DropRate;
@@ -38,6 +39,7 @@ public sealed class SentinelModule : IModule
             SentinelItems.Clear();
             SentinelAssembly.Clear();
             SentinelModText.Clear();
+            SentinelUniques.Clear();
             SentinelLang.Zh = false;
         }));
 
@@ -66,11 +68,4 @@ public sealed class SentinelModule : IModule
         // The Sentinel Assembly: Power Cores combine two Sentinels, Recombinators two items of one class.
         SentinelAssembly.Register(id);
     }
-
-    static bool IsSimplifiedChinese(string? language) =>
-        (language ?? string.Empty).Trim() is var l
-        && (l.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-            || l.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
 }

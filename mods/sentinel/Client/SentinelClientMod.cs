@@ -24,14 +24,15 @@ public sealed class SentinelClientMod : IClientMod
 
     IClientContext? _context;
     IUiWindow? _window;
+    static readonly HashSet<string> RegisteredAffixes = new(StringComparer.Ordinal);
     SentinelAssemblyOpen? _active;
     int _first;
     int _second;
     int _page;
     int _loadCount;
-    bool _busy;
-    bool _unloading;
-    bool _affixNamesRegistered;
+    volatile bool _busy;
+    volatile bool _unloading;
+    volatile bool _affixNamesRegistered;
 
     public void Load(IClientContext context)
     {
@@ -39,6 +40,7 @@ public sealed class SentinelClientMod : IClientMod
         _unloading = false;
         _context = context;
         SentinelClientLang.Init(context);
+        RegisteredAffixes.Clear();
         _affixNamesRegistered = false;
         EnsureLocalizedAffixNames(context);
         context.TrackDisposable(context.Net.On<SentinelAssemblyOpen>(o => DispatchOnGameThread(() => HandleOpen(o))));
@@ -53,21 +55,33 @@ public sealed class SentinelClientMod : IClientMod
         _affixNamesRegistered = RegisterLocalizedAffixNames(context);
     }
 
-    /// <summary>Localized display text.</summary>
-    static bool RegisterLocalizedAffixNames(IClientContext context)
+    /// <summary>Declares each not-yet-registered Sentinel affix name once, without duplicating rows or disposables.</summary>
+    bool RegisterLocalizedAffixNames(IClientContext context)
     {
         try
         {
             int applied = 0;
+            var registered = new List<string>();
             foreach ((string id, string zh) in SentinelAffixNames.Chinese)
             {
+                if (RegisteredAffixes.Contains(id)) continue;
                 if (!context.Game.Content.TryResolveRow("Mods", id, out ContentRowEntry? row) || row is null) continue;
-                context.TrackDisposable(context.Game.Content.DeclareDatRow(new DatRowDeclaration(
-                    TableName: "Mods", EntryKey: id, Fields: new Dictionary<string, object?> { ["Name"] = zh })));
-                applied++;
+                try
+                {
+                    context.TrackDisposable(context.Game.Content.DeclareDatRow(new DatRowDeclaration(
+                        TableName: "Mods", EntryKey: id, Fields: new Dictionary<string, object?> { ["Name"] = zh })));
+                    RegisteredAffixes.Add(id);
+                    registered.Add(id);
+                    applied++;
+                }
+                catch (InvalidOperationException)
+                {
+                    // Already declared by another mod or an earlier load; never declare the same row twice.
+                    RegisteredAffixes.Add(id);
+                }
             }
             if (applied > 0) context.Logger.Info($"[sentinel] localized {applied} of {SentinelAffixNames.Chinese.Count} Sentinel affix names for Chinese");
-            return applied == SentinelAffixNames.Chinese.Count;
+            return registered.Count == SentinelAffixNames.Chinese.Count;
         }
         catch (Exception ex)
         {
@@ -78,7 +92,6 @@ public sealed class SentinelClientMod : IClientMod
 
     public void Unload()
     {
-        SentinelClientLang.Reset();
         _unloading = true;
         if (_context is not null)
         {
@@ -87,20 +100,23 @@ public sealed class SentinelClientMod : IClientMod
         }
         CloseWindow("unload", touchNative: true);
         _context = null;
+        RegisteredAffixes.Clear();
+        _affixNamesRegistered = false;
+        SentinelClientLang.Reset();
     }
 
-    void OnAreaLeft(string _) => DispatchOnGameThread(() => CloseWindow("area left", touchNative: true));
+    void OnAreaLeft(string _) => DispatchOnGameThread(() => CloseWindow("area left", touchNative: true), registerAffixes: false);
 
-    void OnDisconnected(string? _) => DispatchOnGameThread(() => CloseWindow("disconnected", touchNative: false));
+    void OnDisconnected(string? _) => DispatchOnGameThread(() => CloseWindow("disconnected", touchNative: false), registerAffixes: false);
 
-    void DispatchOnGameThread(Action action)
+    void DispatchOnGameThread(Action action, bool registerAffixes = true)
     {
         var context = _context;
         if (_unloading || context is null) return;
         void Run()
         {
             if (_unloading || _context is null) return;
-            EnsureLocalizedAffixNames(context);
+            if (registerAffixes) EnsureLocalizedAffixNames(context);
             try { action(); }
             catch (Exception ex) { context.Logger.Warn($"[sentinel] assembly handler failed: {ex.Message}"); }
         }
@@ -152,11 +168,12 @@ public sealed class SentinelClientMod : IClientMod
             return;
         }
         _window.Visible = true;
+        bool zh = SentinelClientLang.IsZh();
         SetLabel("title_label", open.Title);
         SetLabel("description_label", open.Description);
         SetLabel("prompt_label", open.Prompt);
-        if (_window.Find<IButton>("confirm_button") is { } confirm) confirm.Text = SentinelClientLang.T("Assemble", "合成");
-        if (_window.Find<IButton>("cancel_button") is { } cancel) cancel.Text = SentinelClientLang.T("Cancel", "取消");
+        if (_window.Find<IButton>("confirm_button") is { } confirm) confirm.Text = zh ? "合成" : "Assemble";
+        if (_window.Find<IButton>("cancel_button") is { } cancel) cancel.Text = zh ? "取消" : "Cancel";
         Refresh();
         Dock(_window);
     }
@@ -234,7 +251,7 @@ public sealed class SentinelClientMod : IClientMod
     {
         void Set(string id, string en, string zh)
         {
-            if (window.Find<IUiControl>(id) is { } control) control.Text = SentinelClientLang.T(en, zh);
+            if (window.Find<IUiControl>(id) is { } control) control.Text = SentinelClientLang.IsZh() ? zh : en;
         }
         Set("title_label", "Sentinel Assembly", "哨兵合成");
         Set("description_label", "Combines two Sentinels of the same type.", "将两枚同类型的哨兵合成为一枚。");
@@ -307,7 +324,10 @@ public sealed class SentinelClientMod : IClientMod
         else if (c.Index == _second) _second = 0;
         else if (!Fits(c))
         {
-            SetStatus(_first == 0 ? SentinelClientLang.T("Nothing else of this kind can go in with it.", "此物品已无法与其他同类物品一起放入。") : SentinelClientLang.T("Choose an item of the same kind as the first.", "请选择一件与第一件同类的物品。"), warn: true);
+            bool zh = SentinelClientLang.IsZh();
+            SetStatus(_first == 0
+                ? (zh ? "此物品已无法与其他同类物品一起放入。" : "Nothing else of this kind can go in with it.")
+                : (zh ? "请选择一件与第一件同类的物品。" : "Choose an item of the same kind as the first."), warn: true);
             return false;
         }
         else if (_first == 0) _first = c.Index;
@@ -332,17 +352,18 @@ public sealed class SentinelClientMod : IClientMod
         if (_context is null || _active is null || _busy) return false;
         if (_first == 0 || _second == 0)
         {
-            SetStatus(SentinelClientLang.T("Choose two items of the same kind first.", "请先选择两件同类物品。"), warn: true);
+            SetStatus(SentinelClientLang.IsZh() ? "请先选择两件同类物品。" : "Choose two items of the same kind first.", warn: true);
             return false;
         }
         _busy = true;
         SetReady();
-        SetStatus(SentinelClientLang.T("Assembling...", "正在合成…"));
+        bool zh = SentinelClientLang.IsZh();
+        SetStatus(zh ? "正在合成…" : "Assembling...");
         try { _context.Net.Send(new SentinelAssemblyRequest(_active.SessionToken, _first, _second)); }
         catch (Exception ex)
         {
             _busy = false;
-            SetStatus(SentinelClientLang.T("Could not send the request; try again.", "无法发送请求，请重试。"), warn: true);
+            SetStatus(zh ? "无法发送请求，请重试。" : "Could not send the request; try again.", warn: true);
             SetReady();
             Log($"could not send the assembly request: {ex.Message}", warn: true);
             return false;
@@ -419,6 +440,7 @@ public sealed class SentinelClientMod : IClientMod
     void Refresh()
     {
         if (_window is not { IsOpen: true } || _active is null) return;
+        bool zh = SentinelClientLang.IsZh();
         for (int i = 0; i < Rows; i++)
         {
             var c = Candidate(_page * Rows + i);
@@ -449,7 +471,9 @@ public sealed class SentinelClientMod : IClientMod
             SetColour(name, colour);
             SetLabel($"cand_base_{i}", named ? c.BaseType : "");
             SetLabel($"cand_detail_{i}", c.Detail);
-            SetLabel($"cand_state_{i}", c.Index == _first ? SentinelClientLang.T("FIRST", "第一件") : c.Index == _second ? SentinelClientLang.T("SECOND", "第二件") : locked ? SentinelClientLang.T("OTHER KIND", "其他类型") : "");
+            SetLabel($"cand_state_{i}", c.Index == _first ? (zh ? "第一件" : "FIRST")
+                : c.Index == _second ? (zh ? "第二件" : "SECOND")
+                : locked ? (zh ? "其他类型" : "OTHER KIND") : "");
         }
 
         int pages = Pages();
@@ -457,11 +481,17 @@ public sealed class SentinelClientMod : IClientMod
         SetVisible("page_prev", _page > 0);
         SetVisible("page_next", _page < pages - 1);
 
-        ShowCard("first", ByIndex(_first), SentinelClientLang.T("Click an item below", "请点击下方的一件物品"));
-        ShowCard("second", ByIndex(_second), _first == 0 ? SentinelClientLang.T("Then a second of its kind", "再选择一件同类物品") : SentinelClientLang.T("Click a second item of its kind", "请选择第二件同类物品"));
+        ShowCard("first", ByIndex(_first), zh ? "请点击下方的一件物品" : "Click an item below");
+        ShowCard("second", ByIndex(_second), _first == 0
+            ? (zh ? "再选择一件同类物品" : "Then a second of its kind")
+            : (zh ? "请选择第二件同类物品" : "Click a second item of its kind"));
 
-        if (_first != 0 && _second != 0) SetStatus(SentinelClientLang.T("Assemble the two items: they are consumed, and the result goes to your inventory.", "合成这两件物品：它们会被消耗，结果将放入你的背包。"));
-        else SetStatus(_first == 0 ? SentinelClientLang.T("Choose the first item.", "请选择第一件物品。") : SentinelClientLang.T("Choose the second item.", "请选择第二件物品。"));
+        if (_first != 0 && _second != 0) SetStatus(zh
+            ? "合成这两件物品：它们会被消耗，结果将放入你的背包。"
+            : "Assemble the two items: they are consumed, and the result goes to your inventory.");
+        else SetStatus(_first == 0
+            ? (zh ? "请选择第一件物品。" : "Choose the first item.")
+            : (zh ? "请选择第二件物品。" : "Choose the second item."));
         SetReady();
     }
 
@@ -485,7 +515,12 @@ public sealed class SentinelClientMod : IClientMod
         {
             string text = i < mods.Count ? mods[i] : "";
             if (i == ModLines - 1 && mods.Count > ModLines)
-                text = SentinelClientLang.T(string.Create(CultureInfo.InvariantCulture, $"... and {mods.Count - ModLines + 1} more"), string.Create(CultureInfo.InvariantCulture, $"…… 还有 {mods.Count - ModLines + 1} 条"));
+            {
+                int more = mods.Count - ModLines + 1;
+                text = SentinelClientLang.IsZh()
+                    ? string.Create(CultureInfo.InvariantCulture, $"……还有 {more} 条")
+                    : string.Create(CultureInfo.InvariantCulture, $"... and {more} more");
+            }
             SetLabel($"{slot}_mod_{i}", text);
             SetVisible($"{slot}_mod_{i}", text.Length > 0);
         }

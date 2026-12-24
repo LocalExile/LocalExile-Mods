@@ -125,8 +125,8 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_drone_player_gains_accelerating_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得加速神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得加速神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得加速神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得加速神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_adrenaline_on_summon_ms
         	2
@@ -135,13 +135,13 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_drone_player_gains_diamond_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得钻石神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得钻石神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得钻石神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得钻石神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_echoing_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得回响神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得回响神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得回响神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得回响神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_endurance_charge_on_summon_ms
         	2
@@ -155,18 +155,18 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_drone_player_gains_gloom_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得幽暗神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得幽暗神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得幽暗神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得幽暗神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_impenetrable_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得坚不可摧神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得坚不可摧神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得坚不可摧神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得坚不可摧神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_massive_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得巨型神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得巨型神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得巨型神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得巨型神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_power_charge_on_summon_ms
         	2
@@ -175,13 +175,13 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_drone_player_gains_resistance_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得抗性神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得抗性神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得抗性神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得抗性神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_resonating_shrine_on_summon_ms
         	2
-        		1000 "部署时角色获得充能神殿效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
-        		# "部署时角色获得充能神殿效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
+        		1000 "部署时角色获得共鸣神龛效果，持续 1 秒" milliseconds_to_seconds_2dp_if_required 1
+        		# "部署时角色获得共鸣神龛效果，持续 {} 秒" milliseconds_to_seconds_2dp_if_required 1
         description
         	1 sentinel_drone_player_gains_tailwind_on_summon_ms
         	2
@@ -232,7 +232,7 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_tag_blight_reward_chance_permillage
         	1
-        		# "被强化的敌人有 {0}% 的几率出现枯萎奖励" divide_by_ten_1dp 1
+        		# "被强化的敌人有 {0}% 的几率出现菌潮奖励" divide_by_ten_1dp 1
         description
         	1 sentinel_tag_breach_reward_chance_permillage
         	1
@@ -244,7 +244,7 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_tag_delirium_reward_chance_permillage
         	1
-        		# "被强化的敌人有 {0}% 的几率出现谵妄奖励" divide_by_ten_1dp 1
+        		# "被强化的敌人有 {0}% 的几率出现惊悸迷雾奖励" divide_by_ten_1dp 1
         description
         	1 sentinel_tag_difficulty_+permillage_final_per_previous_tag
         	2
@@ -298,7 +298,7 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_tag_metamorphosis_reward_chance_permillage
         	1
-        		# "被强化的敌人有 {0}% 的几率出现灾变奖励" divide_by_ten_1dp 1
+        		# "被强化的敌人有 {0}% 的几率出现炼魔奖励" divide_by_ten_1dp 1
         description
         	1 sentinel_tag_no_drops
         	1
@@ -315,7 +315,7 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_tag_ritual_reward_chance_permillage
         	1
-        		# "被强化的敌人有 {0}% 的几率出现仪式奖励" divide_by_ten_1dp 1
+        		# "被强化的敌人有 {0}% 的几率出现驱灵仪式奖励" divide_by_ten_1dp 1
         description
         	1 sentinel_tag_scarabs_reward_chance_permillage
         	1

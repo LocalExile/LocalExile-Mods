@@ -70,6 +70,7 @@ Configured via `settings.json`:
   cache with version 0.2.1 or earlier but left the Controller on the ground needs this setting on.
 - `empowermentScale` (default `1`, range `0–5`): multiplier on what Empowerment does to an enemy.
 - `rewardChanceScale` (default `1`, range `0–10`): multiplier on the reward modifiers' chances.
+- `language` (default `en`, strict choices `en` and `zh-Hans`): selects Simplified Chinese for server chat replies, assembly window titles and prompts, item/currency/placement refusals, stat descriptions and custom affix names. English is the default. Client on-screen text follows the game client's detected language rather than this setting, so server-supplied assembly titles, prompts, candidate cards and results still follow `language`. Changing it requires a mod reload; command usage text is captured when the mod loads.
 
 ## Mod estimates
 
@@ -137,4 +138,4 @@ servers.
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. The client half's own on-screen labels follow the game client's detected language with a Simplified Chinese heuristic (`BaseItemTypes` row names), independently of this server setting, while server-supplied assembly titles, prompts, cards and results follow `language`.

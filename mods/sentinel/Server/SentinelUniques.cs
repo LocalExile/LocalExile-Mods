@@ -103,7 +103,17 @@ internal static class SentinelUniques
     ];
 
     static Entry[]? all;
-    internal static Entry[] All => all ??= BuildAll();
+    internal static void Clear() => Volatile.Write(ref all, null);
+    internal static Entry[] All
+    {
+        get
+        {
+            var current = Volatile.Read(ref all);
+            if (current is not null) return current;
+            var built = BuildAll();
+            return Interlocked.CompareExchange(ref all, built, null) ?? built;
+        }
+    }
 
     /// <summary>Adds the uniques to the catalogue until the mod unloads, out of the general drop pool.</summary>
     internal static void Register(string owner, IModuleContext module)

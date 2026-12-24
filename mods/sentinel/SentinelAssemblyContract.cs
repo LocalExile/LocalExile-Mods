@@ -16,7 +16,7 @@ public static class SentinelAssemblyProtocol
     public const int ModLines = 6;
 }
 
-/// <summary>Localized display text.</summary>
+/// <summary>The 14 custom Sentinel affix names that the 3.29 client lacks, with their Simplified Chinese display names.</summary>
 public static class SentinelAffixNames
 {
     public static readonly IReadOnlyDictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -29,12 +29,12 @@ public static class SentinelAffixNames
         ["SentinelLocalCharge3"] = "丰厚",
         ["SentinelLocalCharge4"] = "广延",
         ["SentinelLocalCharge5"] = "宽绰",
-        ["SentinelReducedDifficulty1"] = "纾解之",
-        ["SentinelReducedDifficulty2"] = "慰藉之",
-        ["SentinelReducedDifficulty3"] = "安宁之",
-        ["SentinelDroneSentinelRewardChance1"] = "神秘之",
-        ["SentinelDroneSentinelRewardChance2"] = "神秘之",
-        ["SentinelDroneSentinelRewardChance3"] = "神秘之",
+        ["SentinelReducedDifficulty1"] = "纾解",
+        ["SentinelReducedDifficulty2"] = "慰藉",
+        ["SentinelReducedDifficulty3"] = "安宁",
+        ["SentinelDroneSentinelRewardChance1"] = "神秘",
+        ["SentinelDroneSentinelRewardChance2"] = "神秘",
+        ["SentinelDroneSentinelRewardChance3"] = "神秘",
     };
 
     public static string Localize(string id, string english, bool chinese) =>
