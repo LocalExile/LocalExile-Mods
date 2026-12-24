@@ -57,4 +57,9 @@ switch to another drop. Once no eligible drop remains, it returns to ordinary pe
 
 ## Language
 
-The `/petloot` replies, usage and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected with a warning and falls back to `en` before the mod loads. This is a server-only mod: logs, raw item names and metadata ids in `/petloot nearby` and `Overrides` stay in English.
+The `/petloot` replies, usage and error messages default to English. Set the `language` setting to `zh-Hans` for
+Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example
+`zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged and falls back to `en` when the settings are read. This is a server-only mod:
+logs stay in English. In `/petloot nearby`, raw item names and metadata ids stay in English. The `/petloot` and
+`/petloot list` replies localize the `单项规则：` heading and the `最低 n` / `禁止` rule values, while item names inside
+rules stay as entered; the usage string registered with `GameEvents.Command` (shown in `/commands` help) stays English.
