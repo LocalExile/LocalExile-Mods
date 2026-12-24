@@ -98,7 +98,8 @@ public sealed class LegacyDropsMod : IMod
     const string ScrapId = "Metadata/Items/Currency/CurrencyArmourQuality";
     const string WhetstoneId = "Metadata/Items/Currency/CurrencyWeaponQuality";
     static readonly string[] QualityCurrencyIds = [ScrapId, WhetstoneId];
-    static readonly ConditionalWeakTable<ItemCatalog, string[]> QualityIdsByCatalog = new();
+    sealed class QualityIdCache { public long Revision = -1; public string[] Ids = []; }
+    static readonly ConditionalWeakTable<ItemCatalog, QualityIdCache> QualityIdsByCatalog = new();
     const double RottingLegionChance = 0.0042;   // 0.42%
 
     public void Load(IModContext mod)
@@ -117,13 +118,21 @@ public sealed class LegacyDropsMod : IMod
 
     public static void ApplyQualityWeights(ItemCatalog catalog, DropWeights weights)
     {
-        string[] ids = QualityIdsByCatalog.GetValue(catalog, static c =>
+        long revision = catalog.Revision;
+        var cache = QualityIdsByCatalog.GetValue(catalog, static _ => new QualityIdCache());
+        string[] ids;
+        lock (cache)
         {
-            var found = new List<string>(QualityCurrencyIds.Length);
-            foreach (string type in QualityCurrencyIds)
-                if (c.ById(type) is { Supported: true } item) found.Add(item.Id);
-            return [.. found];
-        });
+            if (cache.Revision != revision)
+            {
+                var found = new List<string>(QualityCurrencyIds.Length);
+                foreach (string type in QualityCurrencyIds)
+                    if (catalog.ById(type) is { Supported: true } item) found.Add(item.Id);
+                cache.Ids = [.. found];
+                cache.Revision = revision;
+            }
+            ids = cache.Ids;
+        }
         foreach (string id in ids)
             weights.Items[id] = weights.Item(id) * 0.5;
     }
@@ -137,7 +146,8 @@ public sealed class LegacyDropsMod : IMod
         roll.AddTransform(items =>
         {
             if (roll.Cancel) return;
-            AddBossDrops(roll.Player, roll.Monster, area, rules, items, global::Game.AreaRng(roll.Player));
+            // ApplyTransforms also runs on loot previews (award == false); don't advance the area's seeded RNG there.
+            AddBossDrops(roll.Player, roll.Monster, area, rules, items, Random.Shared);
         });
     }
 
@@ -175,7 +185,7 @@ public sealed class LegacyDropsMod : IMod
         int level = Math.Clamp(Math.Max(75, (int)roll.Player.Pools.Level + 2), 68, 86);
         foreach (var rule in ShippingDrops)
         {
-            if (roll.Player.Pools.Level < rule.MinLevel || rule.QuotaOnly && !quota || !rule.Ports.Contains(port, StringComparer.Ordinal))
+            if (roll.Player.Pools.Level < rule.MinLevel || (rule.QuotaOnly && !quota) || !rule.Ports.Contains(port, StringComparer.Ordinal))
                 continue;
             if (rng.NextDouble() >= rule.Chance || uniques.Find(rule.Unique) is not { } definition) continue;
             if (uniques.Create(definition with { ItemLevel = (byte)level }, rng) is not { } item
@@ -190,22 +200,22 @@ public sealed class LegacyDropsMod : IMod
         return stats.GetValueOrDefault(Stat.IsBlightedMap) > 0 || stats.GetValueOrDefault(Stat.IsUberBlightedMap) > 0;
     }
 
-    public static Item? RollRottingLegion(Player player, Random rng)
+    static ItemDrops.Drop? RollRottingLegionDrop(Player player, Random rng)
     {
         if (!BlightedChestArea(player) || rng.NextDouble() >= RottingLegionChance) return null;
         var uniques = global::Game.UniquesFor(player);
         if (uniques.Find("Rotting Legion") is not { } definition) return null;
         int level = Math.Clamp((int)BlightEncounter.LevelOf(player), 1, 100);
         if (uniques.Create(definition with { ItemLevel = (byte)level }, rng) is not { } item
-            || global::Game.ItemsFor(player).ByHash(item.TypeHash) is not { Supported: true }) return null;
-        return item with { ItemLevel = (byte)level, Identified = false };
+            || global::Game.ItemsFor(player).ByHash(item.TypeHash) is not { Supported: true } type) return null;
+        return new ItemDrops.Drop(item with { ItemLevel = (byte)level, Identified = false }, type);
     }
+
+    public static Item? RollRottingLegion(Player player, Random rng) => RollRottingLegionDrop(player, rng)?.Item;
 
     public static void OnChestDrops(Player player, string kind, string chestType, List<ItemDrops.Drop> drops)
     {
         if (kind != "chest" || !chestType.StartsWith("Metadata/Chests/Blight", StringComparison.OrdinalIgnoreCase)) return;
-        if (RollRottingLegion(player, global::Game.AreaRng(player)) is not { } item) return;
-        if (global::Game.ItemsFor(player).ByHash(item.TypeHash) is { Supported: true } type)
-            drops.Add(new ItemDrops.Drop(item, type));
+        if (RollRottingLegionDrop(player, global::Game.AreaRng(player)) is { } drop) drops.Add(drop);
     }
 }
