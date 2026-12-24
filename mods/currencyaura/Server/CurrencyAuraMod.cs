@@ -25,20 +25,20 @@ public sealed class CurrencyAuraMod : IMod
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Player, Seen> seen = new();
     IModContext mod = null!;
     volatile Choices choices = null!;
-    volatile bool zh;
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value while
+    // mod.Settings<Choices>() merges the settings during Load().
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     public void Load(IModContext context)
     {
         mod = context;
-        choices = Clamp(mod.Settings<Choices>());
-        bool isZh = IsSimplifiedChinese(choices.Language);
-        zh = isZh;
+        var c = Clamp(mod.Settings<Choices>());
+        choices = c;
+        bool isZh = IsSimplifiedChinese(c.Language);
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
         GameEvents.Command(mod.Manifest.Id, "currencyaura", isZh ? UsageZh : Usage, Command);
-        mod.Log($"currency auto-loot {(choices.Enabled ? "on" : "off")} within {choices.Radius} cells" +
-            (choices.Delay ? $", {Seconds(choices.DelaySeconds)} s after an item drops." : "."));
+        mod.Log($"currency auto-loot {(c.Enabled ? "on" : "off")} within {c.Radius} cells" +
+            (c.Delay ? $", {Seconds(c.DelaySeconds)} s after an item drops." : "."));
     }
 
     // settings.json declares the delay in 0.5 s steps from 0.5 to 15, and saving a value off that step throws.
@@ -166,7 +166,7 @@ public sealed class CurrencyAuraMod : IMod
     async Task Command(Player player, string[] args)
     {
         var c = choices;
-        bool isZh = zh;
+        bool isZh = IsSimplifiedChinese(c.Language);
         string action = args.Length == 0 ? "" : args[0].ToLowerInvariant();
         Choices? next = action switch
         {
