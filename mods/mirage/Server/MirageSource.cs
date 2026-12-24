@@ -348,6 +348,7 @@ static class MirageSource
             if (Monsters.Find(MirageData.CaptiveGuard) is { Supported: true } guard)
                 for (int i = 0; i < MirageData.CaptiveGuards; i++)
                 {
+                    if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) break;
                     double angle = Math.PI * 2 * i / MirageData.CaptiveGuards + rng.NextDouble() * 0.5;
                     var cell = MirageObjects.Walkable(player, (at.X + (int)Math.Round(Math.Cos(angle) * 9), at.Y + (int)Math.Round(Math.Sin(angle) * 9)));
                     uint id = await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
@@ -360,10 +361,13 @@ static class MirageSource
             // The count is what really lives: no guards (or none left after an error) frees the captive at once.
             lock (state.Guards) instance.ContentState[KeyGuards] = state.Guards.Count.ToString();
         }
+        if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
         if (state.Guards.Count == 0) MirageMod.Log($"{CharacterName(player)}: the captive's guards could not be spawned; she is free");
         else if (state.Initiator is { } initiator && state.Guards.Count != MirageData.CaptiveGuards)
             await MirageObjects.SetStates(player, initiator, ("warlock", state.Guards.Count));
+        if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
         await SpawnPack(player, MirageData.CaptivePack, at, level, rng, generation);
+        if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
         if (Get(instance, KeyRidan).Split(',') is [var rx, var ry] && int.TryParse(rx, out int x) && int.TryParse(ry, out int y))
         {
             var rows = new List<int>();
@@ -374,15 +378,15 @@ static class MirageSource
     }
 
     /// <summary>A MonsterPacks row around a cell, monsters of the area level and at least <paramref name="atLeast"/>.</summary>
-    /// <param name="ids">Gets the object ids of the monsters spawned, when given.</param>
+    /// <param name="onSpawned">Called with the object id of each monster spawned, when given.</param>
     /// <param name="rows">Gets their MonsterVarieties rows, when given.</param>
     /// <param name="attempted">Gets the MonsterVarieties rows for which spawning was invoked, when given.</param>
     public static async Task<int> SpawnPack(Player player, string packId, (int X, int Y) at, byte level, Random rng, long generation,
-        MonsterRarity atLeast = MonsterRarity.Normal, ICollection<uint>? ids = null, ICollection<int>? rows = null,
+        MonsterRarity atLeast = MonsterRarity.Normal, Action<uint>? onSpawned = null, ICollection<int>? rows = null,
         ICollection<int>? attempted = null)
     {
+        if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation) || player.Layout is not { } layout) return 0;
         if (Packs.Find(packId) is not { } pack) return 0;
-        var layout = player.Layout;
         var members = AreaPopulation.AtPacks([(pack, at.X, at.Y, MonsterRarity.Normal)], (x, y) => layout.WalkableFor(x, y, 1),
             v => Monsters.Find(v.ToString()) is { Supported: true }, rng.Next());
         int spawned = 0;
@@ -398,7 +402,7 @@ static class MirageSource
                     alone: false, placement: MonsterPlacement.Established, instanceOwned: true);
             if (id == 0) continue;
             spawned++;
-            if (ids is not null) lock (ids) ids.Add(id);
+            onSpawned?.Invoke(id);
             if (rows is not null) lock (rows) rows.Add(variety.Row);
         }
         return spawned;

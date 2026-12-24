@@ -668,10 +668,15 @@ static class MirageRealm
         var tuning = MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats),
             MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : []);
         var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), RealmSalt, 1 + anomaly.Index);
+        var anomalyIds = MirageWishes.AnomalyIds(instance);
         int spawned = await MirageSource.SpawnPack(player, MirageData.ZarokhPacks[rng.Next(MirageData.ZarokhPacks.Length)], anomaly.At,
-            MirageSource.Level(player), rng, generation, tuning.AnomalyRarity, MirageWishes.AnomalyIds(instance));
-        // Kept: a Kelari sigil's gold and the Restored Maraketh uniques know the Astral monsters by their ids.
-        if (spawned > 0) MirageWishes.KeepAnomalies(instance);
+            MirageSource.Level(player), rng, generation, tuning.AnomalyRarity, id =>
+            {
+                // Kept per spawn via CAS without calling StateOf(instance), so a reload mid-pack neither loses ids,
+                // clobbers new-load writes, nor leaks a State into States.
+                MirageWishes.KeepAnomaly(instance, id);
+                lock (anomalyIds) anomalyIds.Add(id);
+            });
         if (!MirageMod.IsCurrent(generation)) return;
         string? chest = null;
         if (rng.Next(100) < tuning.CacheChance)

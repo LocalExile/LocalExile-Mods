@@ -102,9 +102,12 @@ static class MirageWishes
         public bool Bosses;   // the chain's bosses are being made
     }
 
-    static HashSet<uint> Ids(InstanceState instance, string key) =>
-        [.. (instance.ContentState.GetValueOrDefault(key) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+    static HashSet<uint> ParseIds(string? raw) =>
+        [.. (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(s => uint.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint id) ? id : 0).Where(id => id != 0)];
+
+    static HashSet<uint> Ids(InstanceState instance, string key) =>
+        ParseIds(instance.ContentState.GetValueOrDefault(key));
 
     static void Keep(InstanceState instance, HashSet<uint> ids, string key)
     {
@@ -232,8 +235,18 @@ static class MirageWishes
     /// <summary>The Zarokh monsters' ids of the instance (a Kelari sigil gives them more gold).</summary>
     public static ICollection<uint> AnomalyIds(InstanceState instance) => StateOf(instance).Anomalous;
 
-    /// <summary>Keeps the Zarokh monsters' ids with the instance (after an anomaly's packs came).</summary>
-    public static void KeepAnomalies(InstanceState instance) => Keep(instance, StateOf(instance).Anomalous, KeyAnomalous);
+    /// <summary>Merges one newly spawned Zarokh monster id into the instance's ContentState via CAS without calling
+    /// StateOf(instance), so a reload during SpawnPack neither loses ids, clobbers new-load writes, nor leaks a State.</summary>
+    public static void KeepAnomaly(InstanceState instance, uint id)
+    {
+        if (id == 0) return;
+        string text = id.ToString(CultureInfo.InvariantCulture);
+        instance.ContentState.AddOrUpdate(KeyAnomalous, text, (_, existing) =>
+        {
+            var merged = ParseIds(existing);
+            return merged.Add(id) ? string.Join(',', merged) : existing;
+        });
+    }
 
     // ── Building: the wishes' monsters (once per instance) and the fountain (each load of the mod) ─────────────
 
@@ -304,6 +317,7 @@ static class MirageWishes
                     if (bosses.Count == 0) break;
                     foreach (int pick in Enumerable.Range(0, bosses.Count).OrderBy(_ => rng.Next()).Take(TitanBosses))
                     {
+                        if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) break;
                         var boss = bosses[pick];
                         var place = MirageObjects.Walkable(player, (at.X + rng.Next(-6, 7), at.Y + rng.Next(-6, 7)));
                         if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, place.X, place.Y, log: false, alone: false,
@@ -492,7 +506,7 @@ static class MirageWishes
 
     // ── Drops ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-    static string? volatileId;
+    static volatile string? volatileId;
     static readonly string?[] pinnacleIds = new string?[Pinnacles.Length];
 
     /// <summary>A mirage's kills: Horizons' maps, a Kelari sigil's gold, an Opulent Volatile's gold, the Afarud's and
@@ -706,15 +720,18 @@ static class MirageWishes
                 {
                     // Ridan is his pack's own boss (MonsterPacks 3145: always one, unique) and its first monster.
                     // Kept before he spawns, and given back if he did not come: a reload meanwhile must not bring him again.
-                    if (instance.ContentState.TryAdd(KeyRustBoss, "1"))
+                    string claim = $"pending:{Guid.NewGuid():N}";
+                    if (instance.ContentState.TryAdd(KeyRustBoss, claim))
                     {
                         var came = new List<int>();
                         var attempted = new List<int>();
                         try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, generation, rows: came, attempted: attempted); }
                         finally
                         {
-                            if (!came.Contains(Ridan) && came.Count == 0 && (!attempted.Contains(Ridan) || MirageMod.IsCurrent(generation)))
-                                instance.ContentState.TryRemove(KeyRustBoss, out _);
+                            if (came.Count == 0 && (!attempted.Contains(Ridan) || MirageMod.IsCurrent(generation)))
+                                instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyRustBoss, claim));
+                            else
+                                instance.ContentState.TryUpdate(KeyRustBoss, "1", claim);
                         }
                         if (!MirageMod.IsCurrent(generation)) return;
                         if (came.Contains(Ridan))
