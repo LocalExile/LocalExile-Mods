@@ -161,6 +161,15 @@ static class GmCommands
         return [.. document.RootElement.EnumerateArray().Select(element => element.GetRawText())];
     }
 
+    internal static string RarityName(ItemRarity rarity, bool zh) => !zh ? rarity.ToString() : rarity switch
+    {
+        ItemRarity.Normal => "普通",
+        ItemRarity.Magic => "魔法",
+        ItemRarity.Rare => "稀有",
+        ItemRarity.Unique => "传奇",
+        _ => rarity.ToString(),
+    };
+
     // A stationary object moved and turned in place (S→C 0x1b7 and the Positioned rotation update, as the hideout editor
     // does), with its path blocker; until the player leaves the area.
     internal static async Task MoveStationary(Player player, uint id,
@@ -1005,17 +1014,22 @@ static class GmCommands
                 throw new ArgumentException(GmLang.T("magic or rare", "magic 或 rare"));
             byte? level = args.Length > 1 ? byte.Parse(args[1]) : null;
             await ChangeHeldItem(player, i => RollsFor(player).Roll(level is byte l ? i with { ItemLevel = l } : i, rarity, Random.Shared),
-                $"rolled {rarity}");
+                $"rolled {rarity}",
+                localizedReply: GmLang.Zh ? $"已重掷（{RarityName(rarity, true)}）" : null);
         })
         .Add("item_max", "/item_max (the held item as well rolled as it can be: every implicit and explicit value at the top of its range, a magic or rare item's affixes at their best tier for its item level, the top base defence roll on armour; a value that picks something, as a Timeless Jewel's seed, stays)", async _ =>
             await ChangeHeldItem(player, i => MaxRolled(player, i), "as well rolled as it can be", localizedReply: GmLang.Zh ? "词缀数值已取满" : null))
         .Add("item_mods", "/item_mods (the held item's rarity and mods)", async args =>
         {
             if (ItemsOf(player).Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
-            await player.Commands!.Reply($"{(held.Item.NameWords.Count > 0 ? RollsFor(player).NameOf(held.Item.NameWords) + (GmLang.Zh ? "，" : ", ") : "")}" +
-                GmLang.T($"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} ilvl {held.Item.ItemLevel}, {held.Item.Rarity}", $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 物品等级 {held.Item.ItemLevel}，{held.Item.Rarity}") +
-                GmLang.T($"{(held.Item.Identified ? "" : ", unidentified")}: ", $"{(held.Item.Identified ? "" : "，未鉴定")}：") +
-                (held.Item.Mods.Count == 0 ? GmLang.T("no mods", "没有词缀") : string.Join(GmLang.T("; ", "；"), held.Item.Mods.Select(ItemsFor(player).Mods.Describe))));
+            bool zh = GmLang.Zh;
+            string rarityName = RarityName(held.Item.Rarity, zh);
+            await player.Commands!.Reply($"{(held.Item.NameWords.Count > 0 ? RollsFor(player).NameOf(held.Item.NameWords) + (zh ? "，" : ", ") : "")}" +
+                (zh
+                    ? $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 物品等级 {held.Item.ItemLevel}，{rarityName}"
+                    : $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} ilvl {held.Item.ItemLevel}, {rarityName}") +
+                (held.Item.Identified ? (zh ? "：" : ": ") : (zh ? "，未鉴定：" : ", unidentified: ")) +
+                (held.Item.Mods.Count == 0 ? (zh ? "没有词缀" : "no mods") : string.Join(zh ? "；" : "; ", held.Item.Mods.Select(ItemsFor(player).Mods.Describe))));
         })
         .Add("base_defence", "/base_defence [0 to 31] (show or set the held armour's shared defence base roll)", async args =>
         {
@@ -1044,7 +1058,8 @@ static class GmCommands
             if (args.Length == 0 || !Enum.TryParse<ItemRarity>(args[0], true, out var rarity)) throw new ArgumentException(GmLang.T("normal, magic, rare or unique", "normal、magic、rare 或 unique"));
             bool identified = !args.Skip(1).Any(a => a.StartsWith("unid", StringComparison.OrdinalIgnoreCase));
             await ChangeHeldItem(player, i => i with { Rarity = rarity, Identified = identified },
-                $"{rarity}{(identified ? "" : ", unidentified")}");
+                $"{rarity}{(identified ? "" : ", unidentified")}",
+                localizedReply: GmLang.Zh ? $"{RarityName(rarity, true)}{(identified ? "" : "（未鉴定）")}" : null);
         })
         .Add("sockets", "/sockets [colours] (the held item's sockets: R G B W, linked within a word, e.g. /sockets RRGBBB a 6-link, /sockets RRG B a 3-link and a single; without colours, shows them; Game_SOCKET_CAPACITY=1..6 lets any socketable base take that many, e.g. a 6-link wand)", async args =>
         {
