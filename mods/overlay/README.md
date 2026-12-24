@@ -39,6 +39,7 @@ Edit through Waypoint or `data/mods/overlay.json`:
 - `allowPacketCounters` (default `true`)
 - `syncIntervalMs` (`50..5000`, default `200`)
 - `allowedAccounts` (optional comma-separated allowlist; empty = all accounts for solo local play)
+- `language` (`en` default, or `zh-Hans`; exact values only, other tags are rejected and fall back to `en`)
 
 ## Opt-In Loopback Playtest Control
 
@@ -51,4 +52,6 @@ This mod opens **no** sockets. When launching the client with `LECE_CTL_PORT=<po
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+The server setting defaults to `en`. Set `language` to `zh-Hans` for Simplified Chinese, or keep `en` for English; only those two exact values are accepted by the settings schema. This setting covers the `/overlay` chat reply, the `/overlay` command usage line (registered when the mod loads), and the overlay bridge's command messages (empty or blocked command, unknown command, no-output note, error lines and the truncation marker). Action acknowledgements for world/character actions, packet descriptions, minimap marker labels and logs stay English-only.
+
+The in-game overlay window follows the game client's detected language separately from the server setting and falls back to English for other languages. Its built-in tabs, sidebar, HUD strip and toasts switch to Simplified Chinese when the client reports a Simplified Chinese language, or when its localized currency names identify Simplified Chinese without Traditional Chinese or Kana/Hangul text. Third-party mod tabs drawn inside the overlay use their own fonts and text.

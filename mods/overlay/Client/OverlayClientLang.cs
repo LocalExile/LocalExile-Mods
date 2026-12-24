@@ -1,3 +1,4 @@
+using System.Threading;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -5,69 +6,115 @@ namespace LocalExile.Mods.Overlay.Client;
 
 internal static class OverlayClientLang
 {
+    static readonly object Gate = new();
     static IClientContext? _context;
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
+    static long _nextScanAtMs;
+    const long ScanRetryMs = 1000;
 
     internal static void Init(IClientContext context)
     {
-        _context = context;
-        _state = 0;
+        lock (Gate)
+        {
+            _context = context;
+            Volatile.Write(ref _state, 0);
+            Volatile.Write(ref _nextScanAtMs, 0);
+        }
     }
 
     internal static void Reset()
     {
-        _context = null;
-        _state = 0;
+        lock (Gate)
+        {
+            _context = null;
+            Volatile.Write(ref _state, 0);
+            Volatile.Write(ref _nextScanAtMs, 0);
+        }
     }
 
-    internal static bool IsSimplifiedLanguage(string? lang) =>
-        (lang ?? string.Empty).Trim() is var l
-        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+    internal static bool IsSimplifiedLanguage(string? lang)
+    {
+        string l = (lang ?? string.Empty).Trim();
+        return string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
+            || (l.Length > "zh-Hans-".Length && l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) && l["zh-Hans-".Length] != '-');
+    }
+
+    static bool IsEnglishTag(string lang) =>
+        string.Equals(lang, "English", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase)
+        || (lang.Length > "en-".Length && lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsZh()
     {
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
-        try
+        lock (Gate)
         {
-            var tables = _context?.Game.DatTables;
-            if (tables is null) return false;
-            string lang = tables.ActiveLanguage ?? "";
-            if (IsSimplifiedLanguage(lang)) { Volatile.Write(ref _state, 2); return true; }
-            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { Volatile.Write(ref _state, 1); return false; }
-            var baseTypes = tables.GetTable("BaseItemTypes");
-            if (baseTypes is null) return false;
-            bool any = false, sawSimplified = false, sawTraditional = false;
-            foreach (IDatRow row in baseTypes.Rows)
+            state = Volatile.Read(ref _state);
+            if (state != 0) return state == 2;
+            long now = Environment.TickCount64;
+            try
             {
-                string? id = row.GetString("Id");
-                if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
-                    || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
-                any = true;
-                string? name = row.GetString("Name");
-                if (name is null) continue;
-                foreach (char ch in name)
+                var tables = _context?.Game.DatTables;
+                if (tables is null) return false;
+                // The fallback scan is expensive; throttle any attempt that cannot resolve yet, including failures.
+                long next = Volatile.Read(ref _nextScanAtMs);
+                if (now < next) return false;
+                Volatile.Write(ref _nextScanAtMs, now + ScanRetryMs);
+                string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
+                if (IsSimplifiedLanguage(lang)) { Volatile.Write(ref _state, 2); return true; }
+                if (!(lang.Length == 0 || IsEnglishTag(lang)))
+                { Volatile.Write(ref _state, 1); return false; }
+
+                // The fallback row scan is expensive; while names are missing or empty, retry at most once per second.
+                var baseTypes = tables.GetTable("BaseItemTypes");
+                if (baseTypes is null) return false;
+                bool any = false, sawSimplified = false, sawTraditional = false, sawOtherScript = false;
+                foreach (IDatRow row in baseTypes.Rows)
                 {
-                    if (IsTraditionalOnly(ch)) sawTraditional = true;
-                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
+                    string? id = row.GetString("Id");
+                    if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
+                        || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                    string? name = row.GetString("Name");
+                    if (string.IsNullOrEmpty(name)) continue;
+                    any = true;
+                    foreach (char ch in name)
+                    {
+                        if (IsKanaOrHangul(ch)) sawOtherScript = true;
+                        else if (IsTraditionalOnly(ch)) sawTraditional = true;
+                        else if (IsSimplifiedOnly(ch)) sawSimplified = true;
+                    }
                 }
+                if (!any) return false;
+                bool result = sawSimplified && !sawTraditional && !sawOtherScript;
+                Volatile.Write(ref _state, result ? 2 : 1);
+                return result;
             }
-            if (!any) return false;
-            bool result = sawSimplified && !sawTraditional;
-            Volatile.Write(ref _state, result ? 2 : 1);
-            return result;
+            catch
+            {
+                if (Volatile.Read(ref _nextScanAtMs) <= now)
+                    Volatile.Write(ref _nextScanAtMs, now + ScanRetryMs);
+                return false;
+            }
         }
-        catch { return false; }
     }
 
     // Fallback for localized data loaded while ActiveLanguage still reports English/empty.
     // Shared Han glyphs alone are not enough to distinguish Simplified from Traditional Chinese.
+    // Kana/Hangul veto Japanese and Korean data because some Japanese Shinjitai glyphs match Simplified forms.
+    static bool IsKanaOrHangul(char ch) =>
+        (ch >= '\u3040' && ch <= '\u30FF')
+        || (ch >= '\u31F0' && ch <= '\u31FF')
+        || (ch >= '\uAC00' && ch <= '\uD7AF')
+        || (ch >= '\u1100' && ch <= '\u11FF')
+        || (ch >= '\u3130' && ch <= '\u318F')
+        || (ch >= '\uFFA0' && ch <= '\uFFDC');
+
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
     static bool IsTraditionalOnly(char ch) => "貨質變聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語簡".IndexOf(ch) >= 0;
 
+    internal static string T(bool zh, string en, string zhText) => zh ? zhText : en;
     internal static string T(string en, string zh) => IsZh() ? zh : en;
 }

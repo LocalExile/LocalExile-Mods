@@ -62,7 +62,7 @@
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
       "label": "Language",
-      "description": "The language of /overlay chat replies and server notices (English by default).",
+      "description": "The language of the /overlay chat reply, its command usage text and overlay bridge command messages (English by default). Only the exact values en and zh-Hans are accepted; action acknowledgements, packet descriptions and logs stay English.",
       "applies": "now"
     }
   }
