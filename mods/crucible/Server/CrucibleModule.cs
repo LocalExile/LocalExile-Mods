@@ -36,10 +36,11 @@ public sealed class CrucibleModule : IModule
     {
         var choices = module.Settings<Choices>();
         string id = module.Manifest.Id;
-        module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##})");
+        module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##}, language {choices.Language})");
 
         module.Lifetime.Own(new Cleanup(() =>
         {
+            CrucibleLang.Zh = false;
             CrucibleNativeBridge.Clear();
             CrucibleForgeOfTheTitans.Clear();
             CrucibleEncounter.Clear();
@@ -47,7 +48,6 @@ public sealed class CrucibleModule : IModule
             CrucibleTreeStorage.Clear();
             CrucibleTables.Clear();
             CrucibleMonsters.Clear();
-            CrucibleLang.Zh = false;
         }));
         // Set after the cleanup is owned: a throw above must not leave the language flag on.
         CrucibleLang.Zh = IsSimplifiedChinese(choices.Language);

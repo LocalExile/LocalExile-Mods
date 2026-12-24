@@ -154,7 +154,7 @@ public static class CrucibleItemActions
         }
 
         if (allRewards is { Count: > 0 })
-            ctx.AddRewards(allRewards, CrucibleLang.T("Crucible Sell Bonus", "熔炉出售奖励"));
+            ctx.AddRewards(allRewards, "Crucible Sell Bonus");
     }
 
     /// <summary>Locates an item by <c>(inventoryId, itemId)</c> across player inventories and stash tabs.</summary>
