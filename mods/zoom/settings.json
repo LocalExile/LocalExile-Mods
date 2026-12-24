@@ -15,7 +15,7 @@
         { "value": "en", "label": "English" },
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
-      "label": "Language", "description": "The language of /zoom's chat replies and help text (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema."
+      "label": "Language", "description": "The language of /zoom's chat replies and help text (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema and falls back to \"en\"."
     }
   }
 }
