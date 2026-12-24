@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of Survivors chat replies (English by default)."
+      "description": "The language of Survivors chat replies, usage lines and travel refusal notices (English by default)."
     }
   }
 }
