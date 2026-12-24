@@ -1965,6 +1965,7 @@ public sealed class NecropolisClientMod : IClientMod
             float fallbackH = MathF.Max(420f, initH - 125f);
 
             // Direct PoE-styled Tab Buttons (zero BeginTabBar/BeginTabItem flicker)
+            int tabBefore = _activeTab;
             if (DrawTabButton(ui, NecropolisText.T("Morgue Craft##poe_tab_craft"), active: _activeTab == 0, width: 150f))
                 _activeTab = 0;
             ui.SameLine(0f, 6f);
@@ -1976,6 +1977,13 @@ public sealed class NecropolisClientMod : IClientMod
                 DrawMorgueCraftTab(ui, snap, fallbackW, fallbackH);
             else
                 DrawCoffinLockerTab(ui, snap, dispW, dispH, fallbackW, fallbackH);
+            if (tabBefore != _activeTab || _activeTab != 0)
+            {
+                // Entering the graveyard after another tab/reopen must not treat an old
+                // held-button frame as a fresh drag start.
+                _wasLmbDown = false;
+                _isPaintingGraves = false;
+            }
 
             ui.EndWindow();
         }
