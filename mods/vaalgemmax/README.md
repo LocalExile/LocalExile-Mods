@@ -36,8 +36,12 @@ Configured via Waypoint or `data/mods/vaalgemmax.json`:
 
 ## Compatibility
 
-- Compatible with LocalExile `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`; live smoke-tested on `1.0.0-e328a88`.
+- Compatible with LocalExile `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`; live smoke-tested on LocalExile 1.0.0.
 
 ## Language
 
-Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-hans`) is rejected and falls back to `en` before the mod loads. This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in English.
+Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting
+to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other
+tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-hans`) is logged and falls back to `en` when the settings are read.
+This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in
+English, and the mod metadata in `mod.json` and `settings.json` stays English.
