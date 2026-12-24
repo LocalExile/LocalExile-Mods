@@ -1072,21 +1072,23 @@ public sealed partial class NecropolisMorgueUI
         if (statId.Equals("necropolis_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
             return $"{Signed(value)} to Modifier Tier Rating";
 
-        if (statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_rarer_".Length + "_mod_+%".Length &&
+            statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_+%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_rarer_".Length..^"_mod_+%".Length];
             return $"{Signed(value)} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
         }
 
-        if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_".Length + "_mod_condensing_%".Length &&
+            statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_".Length..^"_mod_condensing_%".Length];
             string tagName = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '));
             return value >= 0
                 ? $"{value}% Scarcer {tagName} Modifiers"
-                : $"{Math.Abs(value)}% More {tagName} Modifiers";
+                : $"{Math.Abs((long)value)}% More {tagName} Modifiers";
         }
 
         switch (statId)
@@ -1130,5 +1132,7 @@ public sealed partial class NecropolisMorgueUI
         return isPct ? $"{sign}{value}% {clean}" : $"{sign}{value} {clean}";
     }
 
-    static string Signed(int value) => value >= 0 ? $"+{value}" : value.ToString(CultureInfo.InvariantCulture);
+    static string Signed(int value) => value >= 0
+        ? "+" + value.ToString(CultureInfo.InvariantCulture)
+        : value.ToString(CultureInfo.InvariantCulture);
 }

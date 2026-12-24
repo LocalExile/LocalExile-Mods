@@ -217,13 +217,14 @@ public static class NecropolisText
             try { m = p.Re.Match(s); }
             catch (RegexMatchTimeoutException) { continue; }
             if (!m.Success) continue;
-            // A value never spans a line break; a label colon may legitimately be followed by a
-            // comma-separated value list (for example "Tag Weights: Fire: +10%, ...").
+            // A value never spans a line break or a "label: value" join. The one reviewed
+            // exception is the comma-separated tag list after "Tag Weights:".
+            bool listValued = p.Chunk.Equals("Tag Weights:", StringComparison.Ordinal);
             bool joined = false;
             for (int i = 0; i <= p.MaxArg && !joined; i++)
             {
                 var g = m.Groups["a" + i];
-                joined = g.Success && (g.Value.Contains('\n') || g.Value.Contains(": ") && !p.Chunk.EndsWith(':'));
+                joined = g.Success && (g.Value.Contains('\n') || g.Value.Contains(": ") && !listValued);
             }
             if (joined) continue;
             var args = new object[p.MaxArg + 1];

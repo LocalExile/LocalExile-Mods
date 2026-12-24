@@ -120,7 +120,8 @@ internal static class NecropolisZh
 
     /// <summary>Pick the direction word from the sign so a negative value never reads "increased -20%".</summary>
     static string Direction(int value, string positive, string negative) =>
-        value >= 0 ? $"{positive} {value.ToString(CultureInfo.InvariantCulture)}%" : $"{negative} {Math.Abs(value).ToString(CultureInfo.InvariantCulture)}%";
+        value >= 0 ? $"{positive} {value.ToString(CultureInfo.InvariantCulture)}%"
+                   : $"{negative} {Math.Abs((long)value).ToString(CultureInfo.InvariantCulture)}%";
 
     static string? StatLine(string statId, int value)
     {
@@ -164,7 +165,7 @@ internal static class NecropolisZh
                 "talisman" => "魔符",
                 "bone_ring" => "骨环",
                 "minion_wand" => "召唤法杖",
-                "ritual_armour" => "仪式护甲",
+                "ritual_armour" => "驱灵仪式护甲",
                 "ward_armour" => "结界护甲",
                 "heist_weapon" => "夺宝奇兵武器",
                 "grasping_mail" => "扼杀链甲",

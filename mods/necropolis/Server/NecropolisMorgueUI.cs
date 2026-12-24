@@ -11,7 +11,7 @@ namespace Necropolis;
 
 /// <summary>
 /// Necropolis Morgue UI, Undertaker Arimor hideout/dialogue integration,
-/// LECE 1.7.0 2D Morgue/Stash bridge, auto-loot, and <c>/necro_morgue</c>.
+/// LECE 1.8.0 2D Morgue/Stash bridge, auto-loot, and <c>/necro_morgue</c>.
 /// </summary>
 public sealed partial class NecropolisMorgueUI : IDisposable
 {

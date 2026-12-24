@@ -6,7 +6,7 @@ using LocalExile.Client.Sdk.Engine;
 namespace Necropolis.Client;
 
 /// <summary>
-/// LECE 1.7.0 client-side 2D UI for Necropolis Morgue &amp; Coffin Locker.
+/// LECE 1.8.0 client-side 2D UI for Necropolis Morgue &amp; Coffin Locker.
 /// </summary>
 public sealed class NecropolisClientMod : IClientMod
 {
@@ -167,8 +167,8 @@ public sealed class NecropolisClientMod : IClientMod
     float _hudUiRetryDelay;
     float _hudTopmostRetryDelay;
     bool _hudTopmostWarned;
+    bool _hudTopmostPending;
     string _hudOpenButtonText = string.Empty;
-    string _hudClaimButtonText = string.Empty;
     int _hudClaimCount = -1;
     float _hudOpenWidth = HudQuickButtonWidth;
     float _hudClaimWidth = HudQuickButtonWidth;
@@ -631,6 +631,8 @@ public sealed class NecropolisClientMod : IClientMod
             }
             else
             {
+                string? fontLog = null;
+                bool fontLogWarn = false;
                 try
                 {
                     lock (_fontLock)
@@ -646,12 +648,13 @@ public sealed class NecropolisClientMod : IClientMod
                             _zhFontUnavailable = true;
                             _clientCanRenderChinese = false;
                             _fontLang = NecropolisText.Chinese;
-                            ctx.Logger.Warn("Necropolis Chinese font is unavailable; client display fell back to English.");
+                            fontLog = "Necropolis Chinese font is unavailable; client display fell back to English.";
+                            fontLogWarn = true;
                         }
                         else
                         {
                             _fontLang = NecropolisText.Chinese;
-                            ctx.Logger.Info($"Necropolis language {NecropolisText.Chinese} font: loaded");
+                            fontLog = $"Necropolis language {NecropolisText.Chinese} font: loaded";
                         }
                     }
                 }
@@ -663,7 +666,13 @@ public sealed class NecropolisClientMod : IClientMod
                     _zhFontUnavailable = true;
                     _clientCanRenderChinese = false;
                     _fontLang = NecropolisText.Chinese;
-                    ctx.Logger.Warn($"Necropolis Chinese font failed; client display fell back to English: {e.Message}");
+                    fontLog = $"Necropolis Chinese font failed; client display fell back to English: {e.Message}";
+                    fontLogWarn = true;
+                }
+                if (fontLog is not null)
+                {
+                    if (fontLogWarn) ctx.Logger.Warn(fontLog);
+                    else ctx.Logger.Info(fontLog);
                 }
             }
         }
@@ -735,65 +744,65 @@ public sealed class NecropolisClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
-        CloseHudQuickButtons();
-        _hubTab?.Dispose();
-        _hubTab = null;
         lock (_fontLock)
         {
+            CloseHudQuickButtons();
+            _hubTab = null;
             if (_zhFont.IsValid && _ctx is { } zctx)
             {
                 try { zctx.Game.Overlay.DestroyFont(_zhFont); } catch { }
             }
             _zhFont = default;
+            _fontLang = "en";
+            _zhFontUnavailable = false;
+            _clientCanRenderChinese = true;
+            _requestedLanguage = string.Empty;
+            _languageRefreshAtTicks = 0;
+            _languageRefreshBackoffSeconds = 2;
+            _glyphWarm = 0;
+            _hudUiRetryDelay = 0f;
+            _hudOpenClickTicks = 0;
+            _hudClaimClickTicks = 0;
+            NecropolisText.Set(NecropolisText.English, imguiIds: true);
+            NecropolisText.Log = null;
+            _open = false;
+            _suppressEscapeUntilTicks = 0;
+            ResetDragAndPaintState();
+            _showAutoDeleteFilterWindow = false;
+            _showDeleteCoffinsWindow = false;
+            ClearStatusToast();
+            _morgueRect = default;
+            _autoDeleteFilterRect = default;
+            _deleteWindowRect = default;
+            lock (_toastLock) _coffinToasts.Clear();
+            _activeToastsScratch.Clear();
+            _dragBonusSourcesScratch.Clear();
+            _cachedStacks.Clear();
+            _cachedBuriedMap.Clear();
+            _cachedBufferSet.Clear();
+            _cachedActiveMods.Clear();
+            _cachedActiveTagWeights.Clear();
+            _cachedSimMoreLikely.Clear();
+            _cachedSimLessLikely.Clear();
+            _cachedSimulation = null;
+            _cachedSimMetaSummary = string.Empty;
+            _simInFlight = false;
+            _simStale = false;
+            _lastSimSignature = 0;
+            _expandedStackKeys.Clear();
+            _selectedLockerIds.Clear();
+            _cachedCoffinsRef = null;
+            if (_ctx is { } ctx)
+            {
+                ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
+                ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
+                ctx.Game.Frame -= OnFrame;
+                ctx.Game.Screens.HudChanged -= OnHudChanged;
+                ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
+                ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
+            }
+            _ctx = null;
         }
-        _fontLang = "en";
-        _zhFontUnavailable = false;
-        _clientCanRenderChinese = true;
-        _requestedLanguage = string.Empty;
-        _languageRefreshAtTicks = 0;
-        _glyphWarm = 0;
-        _hudUiRetryDelay = 0f;
-        _hudOpenClickTicks = 0;
-        _hudClaimClickTicks = 0;
-        NecropolisText.Set(NecropolisText.English, imguiIds: true);
-        NecropolisText.Log = null;
-        _open = false;
-        _suppressEscapeUntilTicks = 0;
-        ResetDragAndPaintState();
-        _showAutoDeleteFilterWindow = false;
-        _showDeleteCoffinsWindow = false;
-        ClearStatusToast();
-        _morgueRect = default;
-        _autoDeleteFilterRect = default;
-        _deleteWindowRect = default;
-        lock (_toastLock) _coffinToasts.Clear();
-        _activeToastsScratch.Clear();
-        _dragBonusSourcesScratch.Clear();
-        _cachedStacks.Clear();
-        _cachedBuriedMap.Clear();
-        _cachedBufferSet.Clear();
-        _cachedActiveMods.Clear();
-        _cachedActiveTagWeights.Clear();
-        _cachedSimMoreLikely.Clear();
-        _cachedSimLessLikely.Clear();
-        _cachedSimulation = null;
-        _cachedSimMetaSummary = string.Empty;
-        _simInFlight = false;
-        _simStale = false;
-        _lastSimSignature = 0;
-        _expandedStackKeys.Clear();
-        _selectedLockerIds.Clear();
-        _cachedCoffinsRef = null;
-        if (_ctx is { } ctx)
-        {
-            ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
-            ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
-            ctx.Game.Frame -= OnFrame;
-            ctx.Game.Screens.HudChanged -= OnHudChanged;
-            ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
-            ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
-        }
-        _ctx = null;
     }
 
     void OnHandshakeCompleted(LocalExile.Client.Sdk.Protocol.ServerHandshake _)
@@ -852,6 +861,7 @@ public sealed class NecropolisClientMod : IClientMod
     void OnFrame(float deltaSeconds)
     {
         if (_unloading || _ctx is not { } ctx) return;
+        if (!float.IsFinite(deltaSeconds) || deltaSeconds < 0f) deltaSeconds = 0f;
         if (_hudUiRetryDelay > 0f) _hudUiRetryDelay -= deltaSeconds;
         if (_hudTopmostRetryDelay > 0f) _hudTopmostRetryDelay -= deltaSeconds;
         if (!ctx.Game.Screens.IsInGame)
@@ -946,7 +956,6 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 string claimText = $"Claim All ({claimCount})";
                 if (_hudClaimLabel is not null) _hudClaimLabel.Text = claimText;
-                _hudClaimButtonText = claimText;
                 _hudClaimCount = claimCount;
                 float claimWidth = MeasureHudButtonWidth(_hudClaimLabel, claimText);
                 if (MathF.Abs(claimWidth - _hudClaimWidth) > 0.5f)
@@ -1014,19 +1023,26 @@ public sealed class NecropolisClientMod : IClientMod
         // unblocked panel set changes or a visible Claim button appears.
         GamePanel activePanels = ctx.Game.Screens.ActivePanels;
         bool panelsChanged = activePanels != _hudTopmostPanels;
-        if (panelsChanged || claimBecameVisible)
+        if (panelsChanged || claimBecameVisible || _hudTopmostPending)
         {
-            if (_hudTopmostRetryDelay > 0f) return;
-            bool claimOnly = !panelsChanged && claimBecameVisible && _hudClaimFrame is { Visible: true };
+            if (_hudTopmostRetryDelay > 0f)
+            {
+                _hudTopmostPending = true;
+                return;
+            }
+            bool claimOnly = !panelsChanged && claimBecameVisible && !_hudTopmostPending
+                && _hudClaimFrame is { Visible: true };
             if (EnsureHudQuickButtonsTopmost(claimOnly))
             {
                 _hudTopmostPanels = activePanels;
                 _hudTopmostRetryDelay = 0f;
                 _hudTopmostWarned = false;
+                _hudTopmostPending = false;
             }
             else
             {
                 _hudTopmostRetryDelay = 0.5f;
+                _hudTopmostPending = true;
             }
         }
     }
@@ -1109,7 +1125,6 @@ public sealed class NecropolisClientMod : IClientMod
         _hudClaimFileReg = null;
         _hudNativeHandle = 0;
         _hudOpenButtonText = string.Empty;
-        _hudClaimButtonText = string.Empty;
         _hudClaimCount = -1;
         _hudOpenWidth = HudQuickButtonWidth;
         _hudClaimWidth = HudQuickButtonWidth;
@@ -1122,6 +1137,7 @@ public sealed class NecropolisClientMod : IClientMod
         _hudTopmostPanels = (GamePanel)(-1);
         _hudTopmostRetryDelay = 0f;
         _hudTopmostWarned = false;
+        _hudTopmostPending = false;
         _hudPressedButton = 0;
     }
 
@@ -1328,16 +1344,13 @@ public sealed class NecropolisClientMod : IClientMod
         claim = false;
         try
         {
-            // Mouse input arrives in overlay screen pixels; IUiControl.Rect (the native
-            // Button.Rect included) is already in absolute screen UI units and includes the
-            // HUD origin. Scale display pixels; do not add the origin a second time.
+            // MouseEventArgs coordinates are client-window pixels. LECE's camera helper maps
+            // them to the 1600-high virtual UI space, including viewport/letterbox origins.
             if (_ctx is null) return false;
-            OverlayState display = _ctx.Game.Overlay.GetState();
-            if (display.DisplayWidth <= 0f || display.DisplayHeight <= 0f
-                || _hudLayoutWidth <= 0f || _hudLayoutHeight <= 0f)
+            if (!_ctx.Game.Camera.TryClientPixelsToVirtualUi(x, y, out float uiX, out float uiY))
                 return false;
-            x *= _hudLayoutWidth / display.DisplayWidth;
-            y *= _hudLayoutHeight / display.DisplayHeight;
+            x = uiX;
+            y = uiY;
             if (_hudClaimFrame is { Visible: true } claimFrame)
             {
                 UiRect r = _hudClaimButton?.Rect ?? claimFrame.Rect;
@@ -3863,7 +3876,12 @@ public sealed class NecropolisClientMod : IClientMod
         return (mult, bonusPct);
     }
 
-    static string SignedPct(double value) => value >= 0 ? $"+{value:0.#}%" : $"{value:0.#}%";
+    static string SignedPct(double value)
+    {
+        double rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero);
+        if (rounded == 0) return "+0%";
+        return (rounded > 0 ? "+" : "-") + Math.Abs(rounded).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    }
 
     void TryBuryNextSelectedInSlot(int slotId, List<MorgueLockerItemDto> locker)
     {
@@ -4182,7 +4200,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (ui.SmallButton(NecropolisText.T($"Claim##claim_{item.Id}")))
                 SendAction(new MorgueClaimMsg(item.Id), NecropolisProtocol.MsgClaimReward);
             ui.SameLine();
-            ui.TextWrapped(NecropolisText.T($"{namePart} - {classPart} | iLvl {item.ItemLevel} | Quality {item.Quality}%{flags}"), rCol);
+            ui.TextWrapped($"{namePart} - {classPart} | {NecropolisText.T("iLvl")} {item.ItemLevel.ToString(CultureInfo.InvariantCulture)} | {NecropolisText.T("Quality")} {item.Quality.ToString(CultureInfo.InvariantCulture)}%{flags}", rCol);
 
             if (item.Mods.Count > 0)
             {
