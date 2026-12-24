@@ -151,6 +151,7 @@ public sealed class MirageMod : IMod, IDisposable
         {
             if (player.Closed || player.LeavingArea || generation is long g2 && !IsCurrent(g2)) return;
             await SendSkills(player);
+            if (player.Closed || player.LeavingArea || generation is long g3 && !IsCurrent(g3)) return;
             if (CharacterSaves.Load(CharacterName(player)) is not { } save) return;
             byte weaponSet = ItemsOf(player).WeaponSet;
             var saved = CharacterSaves.SkillBarForSet(save, weaponSet);
@@ -160,8 +161,12 @@ public sealed class MirageMod : IMod, IDisposable
             var ids = SkillBarIds(player, saved);
             var (savedAip, savedMask) = CharacterSaves.SkillBarOptions(save, weaponSet);
             ushort attackInPlace = savedAip ?? AttackInPlaceDefaults(player, ids), mask52 = savedMask ?? 0;
-            await PlayerOf(player).Send(InstanceProtocol.SkillBar(ids, attackInPlace, mask52),
-                "0x0053 skill bar clear after Mirage unload");
+            // 0x02bc is queued into the current frame; wait past it before sending the unqueued 0x0053 clear.
+            await AreaDelay(player, (2 * FrameMs + 16) / 1000.0);
+            if (player.Closed || player.LeavingArea || generation is long g4 && !IsCurrent(g4)) return;
+            await Send(player, InstanceProtocol.SkillBar(ids, attackInPlace, mask52),
+                "0x0053 skill bar clear after Mirage unload",
+                still: () => !player.Closed && !player.LeavingArea && (generation is not long g5 || IsCurrent(g5)));
         });
     }
 

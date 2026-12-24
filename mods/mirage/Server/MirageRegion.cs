@@ -289,6 +289,8 @@ static class MirageRegion
         }
         bool JoinTarget((int X, int Y) at, int maxStep)
         {
+            int ai = (int)Math.Round(at.X * 2.0 / Tile), aj = (int)Math.Round(at.Y * 2.0 / Tile);
+            if ((uint)ai >= (uint)w || (uint)aj >= (uint)h) return false;
             if (Inside(region, at) && Surrounded(region, at)) return false;
             int target = Nearest(region.Open, w, h, at);
             bool reachable = target >= 0 && step[target] >= 0 && step[target] <= maxStep;
