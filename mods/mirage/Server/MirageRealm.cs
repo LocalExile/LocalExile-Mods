@@ -943,8 +943,8 @@ static class MirageRealm
 
     /// <summary>The skill in every mirage (GameEvents.GrantedSkills: the skill list is built once per area).</summary>
     /// The skill is made once per catalog.
-    public static IReadOnlyList<GrantedSkill> Skills(Player player) =>
-        MirageSource.IsMirage(player)
+    public static IReadOnlyList<GrantedSkill> Skills(Player player, long generation) =>
+        MirageMod.IsCurrent(generation) && MirageSource.IsMirage(player)
             ? ReturnSkills.GetValue(SkillsFor(player), c => c.Find(MirageData.ReturnSkill, MirageData.ReturnEffect, 1) is { } s ? [s] : [])
             : [];
 

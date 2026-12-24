@@ -16,15 +16,27 @@ static class MirageMaps
 {
     const string AstralTouchedMod = "MonsterModAstralDaemon";
     const string BreachVruunVariety = "Metadata/Monsters/Breach/WildBreachBoss";
-    static readonly ConditionalWeakTable<ModCatalog, StrongBox<uint>> AstralModHashes = new();
+
+    sealed class AstralHashCache { public long Revision = -1; public uint Hash; }
+    static readonly ConditionalWeakTable<ModCatalog, AstralHashCache> AstralModHashes = new();
 
     public static bool Empowered(IReadOnlyDictionary<uint, int>? stats) => stats?.GetValueOrDefault(MirageData.StatOverrun) > 0;
 
     static bool IsAstralTouched(MonsterModSet mods)
     {
         var catalog = MonsterModRolls.Mods;
-        uint hash = AstralModHashes.GetValue(catalog,
-            static c => new StrongBox<uint>(c.ById(AstralTouchedMod)?.Hash ?? 0)).Value;
+        long revision = catalog.Revision;
+        var cache = AstralModHashes.GetValue(catalog, static _ => new AstralHashCache());
+        uint hash;
+        lock (cache)
+        {
+            if (cache.Revision != revision)
+            {
+                cache.Hash = catalog.ById(AstralTouchedMod)?.Hash ?? 0;
+                cache.Revision = revision;
+            }
+            hash = cache.Hash;
+        }
         return hash != 0 && mods.Mods.Any(m => m.Hash == hash);
     }
 

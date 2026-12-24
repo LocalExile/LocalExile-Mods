@@ -247,19 +247,21 @@ static class MirageRegion
     /// pulls a corridor across the whole map. Mandatory anchors (the chain, anomalies, exit portal and sub-area entrances)
     /// are always joined without that cap. Whole-map Empowered regions already contain every reachable point.
     /// </summary>
-    static int Join(Region region, IEnumerable<(int X, int Y)> nearby, IEnumerable<(int X, int Y)> mandatory)
+    static (int Joined, HashSet<int> NearbyJoined) Join(Region region, IReadOnlyList<(int X, int Y)> nearby,
+        IReadOnlyList<(int X, int Y)> mandatory)
     {
+        var joinedNearby = new HashSet<int>();
         if (region.Whole)
         {
             int wholeJoined = 0;
             foreach (var at in mandatory)
             {
                 if (Inside(region, at) && Surrounded(region, at)) continue;
-                Stamp(region, at);
-                wholeJoined++;
+                if (Stamp(region, at)) wholeJoined++;
             }
+            if (wholeJoined > 0) Fill(region.In, region.W, region.H);
             region.CoveredCells = CountCovered(region.In, region.Weight, region.WalkableCells);
-            return wholeJoined;
+            return (wholeJoined, joinedNearby);
         }
         int w = region.W, h = region.H;
         var from = new int[w * h];
@@ -285,35 +287,42 @@ static class MirageRegion
                     queue.Enqueue(n);
                 }
         }
-        int joined = 0;
-        IEnumerable<((int X, int Y) At, int MaxStep)> targets = nearby.Select(p => (p, JoinReach))
-            .Concat(mandatory.Select(p => (p, int.MaxValue)));
-        foreach (var (at, maxStep) in targets)
+        bool JoinTarget((int X, int Y) at, int maxStep)
         {
-            if (Inside(region, at) && Surrounded(region, at)) continue;
+            if (Inside(region, at) && Surrounded(region, at)) return false;
             int target = Nearest(region.Open, w, h, at);
             bool reachable = target >= 0 && step[target] >= 0 && step[target] <= maxStep;
-            if (!reachable && maxStep != int.MaxValue) continue;
+            if (!reachable && maxStep != int.MaxValue) return false;
             if (reachable)
                 for (int c = target; c >= 0 && !region.In[c]; c = from[c]) region.In[c] = true;
-            Stamp(region, at);
-            joined++;
+            return Stamp(region, at);
         }
+        int joined = 0;
+        for (int i = 0; i < nearby.Count; i++)
+            if (JoinTarget(nearby[i], JoinReach))
+            {
+                joined++;
+                joinedNearby.Add(i);
+            }
+        foreach (var at in mandatory)
+            if (JoinTarget(at, int.MaxValue)) joined++;
         Fill(region.In, w, h);
         region.CoveredCells = CountCovered(region.In, region.Weight, region.WalkableCells);
-        return joined;
+        return (joined, joinedNearby);
     }
 
-    static void Stamp(Region region, (int X, int Y) at)
+    static bool Stamp(Region region, (int X, int Y) at)
     {
         int w = region.W, h = region.H;
         int ti = (int)Math.Round(at.X * 2.0 / Tile), tj = (int)Math.Round(at.Y * 2.0 / Tile);
+        if ((uint)ti >= (uint)w || (uint)tj >= (uint)h) return false;
         for (int dj = -1; dj <= 1; dj++)
             for (int di = -1; di <= 1; di++)
             {
                 int ni = ti + di, nj = tj + dj;
                 if ((uint)ni < (uint)w && (uint)nj < (uint)h) region.In[nj * w + ni] = true;
             }
+        return true;
     }
 
     static bool Surrounded(Region region, (int X, int Y) at)
@@ -427,11 +436,12 @@ static class MirageRegion
                 var encounters = Encounters(instance).ToList();
                 var entrances = SubAreas(instance, region);
                 var mandatory = entrances.Concat(also).ToList();
-                int joined = Join(region, encounters.Select(e => e.At), mandatory);
+                var (joined, joinedNearby) = Join(region, encounters.Select(e => e.At).ToList(), mandatory);
                 region.Joined = true;
                 int count = region.In.Count(b => b);
                 int share = region.WalkableCells > 0 ? region.CoveredCells * 100 / region.WalkableCells : 0;
-                string kinds = string.Join(", ", encounters.GroupBy(e => e.Key).Select(g => $"{g.Key} {g.Count()}"));
+                string kinds = string.Join(", ", encounters.Where((_, i) => joinedNearby.Contains(i))
+                    .GroupBy(e => e.Key).Select(g => $"{g.Key} {g.Count()}"));
                 MirageMod.Log($"{CharacterName(player)}: the {(region.Whole ? "Empowered " : "")}Mirage's region in {player.Layout.Id} around ({point.X}, {point.Y}): "
                     + $"{count} of {region.W}×{region.H} points ({count * 100 / region.In.Length}%), "
                     + $"{region.CoveredCells}/{region.WalkableCells} walkable cells ({share}%), {joined} point(s) joined"

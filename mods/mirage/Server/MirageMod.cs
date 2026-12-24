@@ -67,7 +67,7 @@ public sealed class MirageMod : IMod, IDisposable
             || await MirageWishes.Use(player, use, requestedAt) || await MirageReflection.Use(player, use, requestedAt)));
         mod.Lifetime.Own(GameEvents.PortalBlocked.Add(id, MirageSource.IsMirage));
         mod.Lifetime.Own(GameEvents.TravelRefusal.Add(id, MirageRealm.Refusal));
-        mod.Lifetime.Own(GameEvents.GrantedSkills.Add(id, MirageRealm.Skills));
+        mod.Lifetime.Own(GameEvents.GrantedSkills.Add(id, player => MirageRealm.Skills(player, generation)));
         mod.Lifetime.Own(GameEvents.SkillBarBuilding.Add(id,
             (player, ids) => MirageRealm.OnSkillBarBuilding(player, ids, generation)));
         mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageMaps.Drops));
@@ -98,7 +98,7 @@ public sealed class MirageMod : IMod, IDisposable
             global::Program.Instances.Snapshot().SelectMany(i => i.InGamePlayers()).Select(p => KeyValuePair.Create(p, (byte)0)));
         foreach (var player in present.Keys)
             if (!player.Closed && !player.LeavingArea && MirageSource.IsMirage(player))
-                _ = MirageSource.Settle(RefreshSkills(player));
+                _ = MirageSource.Settle(RefreshSkills(player, generation));
         // In a mirage, each frame also watches for a player near one of Zarokh's anomalies and renews the wishes' buffs.
         mod.Lifetime.Own(GameEvents.AreaTick.Add(id, player =>
         {
@@ -142,14 +142,26 @@ public sealed class MirageMod : IMod, IDisposable
     }
 
     /// <summary>Refreshes the actor skill list (0x2bc) and skill bar (0x0053) on the player's area frame, adding or
-    /// removing the Mirage return skill after a reload or disable.</summary>
-    static Task RefreshSkills(Player player)
+    /// removing the Mirage return skill after a reload or disable. A reload refresh is generation-gated so it cannot
+    /// land after a newer load.</summary>
+    static Task RefreshSkills(Player player, long? generation = null)
     {
-        if (player.Closed || player.LeavingArea) return Task.CompletedTask;
+        if (player.Closed || player.LeavingArea || generation is long g && !IsCurrent(g)) return Task.CompletedTask;
         return player.Frames.Run(async () =>
         {
-            if (player.Closed || player.LeavingArea) return;
+            if (player.Closed || player.LeavingArea || generation is long g2 && !IsCurrent(g2)) return;
             await SendSkills(player);
+            if (CharacterSaves.Load(CharacterName(player)) is not { } save) return;
+            byte weaponSet = ItemsOf(player).WeaponSet;
+            var saved = CharacterSaves.SkillBarForSet(save, weaponSet);
+            // SkillBarRecord is null for a character with no saved bar and no extra skills; still clear a bar the
+            // removed Mirage return skill may have been sent on.
+            if (saved.Count > 0 || GameEvents.ExtraSkills(player).Count > 0) return;
+            var ids = SkillBarIds(player, saved);
+            var (savedAip, savedMask) = CharacterSaves.SkillBarOptions(save, weaponSet);
+            ushort attackInPlace = savedAip ?? AttackInPlaceDefaults(player, ids), mask52 = savedMask ?? 0;
+            await PlayerOf(player).Send(InstanceProtocol.SkillBar(ids, attackInPlace, mask52),
+                "0x0053 skill bar clear after Mirage unload");
         });
     }
 

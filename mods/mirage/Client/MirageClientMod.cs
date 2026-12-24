@@ -49,7 +49,7 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         {
             InstallHooks(context);
         }
-        catch (Exception e)
+        catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
             Cleanup();
             context.Logger.Warn(
