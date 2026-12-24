@@ -124,10 +124,10 @@ public sealed class DeathRecapClientMod : IClientMod
     static readonly string[] TypeColours =
         ["rgb( 210, 200, 190 )", "rgb( 255, 128, 64 )", "rgb( 110, 170, 255 )", "rgb( 255, 225, 90 )", "rgb( 215, 110, 235 )"];
 
-    // Build the layout after initializing the type icons and colours.
-    // Built lazily (not at type-init) so localized labels follow the client language set in Load.
+    // The panel is built lazily (not at type-init) so its labels follow the client language set in Load. The button
+    // layout carries no localized text, so it is built once.
     static string PanelMarkup => BuildMarkup();
-    static string ButtonMarkup => BuildButtonMarkup();
+    static readonly string ButtonMarkup = BuildButtonMarkup();
 
     IClientContext? _context;
     bool _unloading;
@@ -210,14 +210,11 @@ public sealed class DeathRecapClientMod : IClientMod
     void RegisterLocalizedChrome(IClientContext context)
     {
         IGameServices game = context.Game;
-        _panelFile?.Dispose();
-        _buttonFile?.Dispose();
-        _toggleKeybind?.Dispose();
-        _debugKeybind?.Dispose();
+        // Owned here rather than through TrackDisposable: the language can resolve after Load, and re-registering would
+        // leave disposed handles in the host's disposal list for the rest of the session.
+        DisposeChrome();
         _panelFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.PanelUiPath, PanelMarkup, priority: 60);
         _buttonFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60);
-        context.TrackDisposable(_panelFile);
-        context.TrackDisposable(_buttonFile);
         _toggleKeybind = game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId,
             DeathRecapClientLang.T("Toggle Death Recap", "切换死亡回顾"),
@@ -237,9 +234,27 @@ public sealed class DeathRecapClientMod : IClientMod
             }),
             allowWhenTextInputFocused: false,
             suppressGameInput: true);
-        context.TrackDisposable(_toggleKeybind);
-        context.TrackDisposable(_debugKeybind);
         _localizationSynced = DeathRecapClientLang.Decided;
+    }
+
+    void DisposeChrome()
+    {
+        _panelFile?.Dispose();
+        _buttonFile?.Dispose();
+        _toggleKeybind?.Dispose();
+        _debugKeybind?.Dispose();
+        _panelFile = _buttonFile = _toggleKeybind = _debugKeybind = null;
+    }
+
+    /// <summary>Rebuilds the registered layout in the resolved client language, then reopens whatever was on screen so
+    /// the new markup is the one drawn.</summary>
+    void RelocalizeChrome(IClientContext ctx)
+    {
+        bool wasOpen = IsOpen;
+        bool hadButton = _button is not null;
+        RegisterLocalizedChrome(ctx);
+        if (wasOpen) { Close(); Open(requestLatest: false); }
+        if (hadButton) { CloseButton(); OpenButton(); }
     }
 
     public void Unload()
@@ -253,8 +268,8 @@ public sealed class DeathRecapClientMod : IClientMod
         }
         Close();
         CloseButton();
+        DisposeChrome();
         _context = null;
-        _panelFile = _buttonFile = _toggleKeybind = _debugKeybind = null;
         _localizationSynced = false;
         DeathRecapClientLang.Reset();
     }
@@ -359,8 +374,10 @@ public sealed class DeathRecapClientMod : IClientMod
         if (_unloading || _context is not { } ctx) return;
         if (!_localizationSynced)
         {
-            DeathRecapClientLang.IsZh();
-            if (DeathRecapClientLang.Decided) RegisterLocalizedChrome(ctx);
+            // Detection is throttled inside the helper. Only a Chinese client needs new markup: the English layout
+            // was already built from the same literals.
+            if (DeathRecapClientLang.IsZh()) RelocalizeChrome(ctx);
+            else if (DeathRecapClientLang.Decided) _localizationSynced = true;
         }
         // Fallback clicks act a frame later, never while the native button is still handling its mouse-down.
         if (_pendingClose) { _pendingClose = false; CloseFromX(); }
@@ -576,10 +593,11 @@ public sealed class DeathRecapClientMod : IClientMod
     {
         if (!IsOpen) return;
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh(); // one snapshot per render: the panel must not mix languages
         var r = _recap;
-        Set(_subtitle, r is null ? DeathRecapClientLang.T("No death recorded yet", "还没有死亡记录")
-            : r.TotalDamage == 0 && r.Hits == 0 ? DeathRecapClientLang.T("No damage recorded in your last 10 seconds", "最近 10 秒内没有伤害记录")
-            : DeathRecapClientLang.T(string.Create(c, $"Taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds"), string.Create(c, $"在 {r.Seconds:0.0} 秒内承受 {r.TotalDamage:N0} 点伤害")));
+        Set(_subtitle, r is null ? (zh ? "还没有死亡记录" : "No death recorded yet")
+            : r.TotalDamage == 0 && r.Hits == 0 ? (zh ? "最近 10 秒内没有伤害记录" : "No damage recorded in your last 10 seconds")
+            : zh ? string.Create(c, $"在 {r.Seconds:0.0} 秒内承受 {r.TotalDamage:N0} 点伤害") : string.Create(c, $"Taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds"));
 
         // As PoE2's bars: one scale for every type (the largest taken + mitigated), solid taken then dim mitigated.
         int scale = r?.Types.Max(t => t.Taken + t.Mitigated) ?? 0;
@@ -587,16 +605,18 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             var t = r?.Types.ElementAtOrDefault(i);
             int taken = t?.Taken ?? 0, mitigated = t?.Mitigated ?? 0, overTime = t?.OverTime ?? 0;
-            Set(_typeMain[i], string.Create(c, $"{taken:N0} {DeathRecapClientLang.TypeName(i)}"));
+            Set(_typeMain[i], string.Create(c, $"{taken:N0} {DeathRecapProtocol.TypeName(i, zh)}"));
             Set(_typeDot[i], overTime > 0
-                ? DeathRecapClientLang.T(string.Create(c, $"{overTime:N0} DoT"), string.Create(c, $"持续 {overTime:N0}"))
+                ? zh ? string.Create(c, $"持续 {overTime:N0}") : string.Create(c, $"{overTime:N0} DoT")
                 : "");
             SetBar(i, scale > 0 ? (float)taken / scale : 0f, scale > 0 ? (float)mitigated / scale : 0f);
         }
 
         RenderAttackers();
         RenderDebuffs();
-        Set(_killingBlow, Clip(DeathRecapText.FormatKillingBlow(r?.KillingBlow, DeathRecapClientLang.IsZh(), DeathRecapClientLang.MonsterName), KillingBlowMaxChars));
+        // Without a recap the subtitle already says so, so this label stays empty (as it did before this PR).
+        Set(_killingBlow, r is null ? ""
+            : Clip(DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName), KillingBlowMaxChars));
     }
 
     int MaxAttackerScroll() => Math.Max(0, (_recap?.Attackers.Count ?? 0) - Rows);
@@ -604,14 +624,15 @@ public sealed class DeathRecapClientMod : IClientMod
     void RenderAttackers()
     {
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh();
         var r = _recap;
         int totalAttackers = r?.Attackers.Count ?? 0;
         _attackerScroll = Math.Clamp(_attackerScroll, 0, Math.Max(0, totalAttackers - Rows));
         Set(_attackersHeader, r is { Hits: > 0 }
-            ? DeathRecapClientLang.T(
-                string.Create(c, $"Attackers ({totalAttackers})   Hits: {r.Hits}"),
-                string.Create(c, $"攻击者（{totalAttackers}）   命中：{r.Hits}"))
-            : DeathRecapClientLang.T("Attackers", "攻击者"));
+            ? zh
+                ? string.Create(c, $"攻击者（{totalAttackers}）   命中：{r.Hits}")
+                : string.Create(c, $"Attackers ({totalAttackers})   Hits: {r.Hits}")
+            : zh ? "攻击者" : "Attackers");
         Set(_attackerScrollLabel, totalAttackers > Rows
             ? string.Create(c, $"{_attackerScroll + 1}-{Math.Min(_attackerScroll + Rows, totalAttackers)}/{totalAttackers}")
             : "");
@@ -622,9 +643,9 @@ public sealed class DeathRecapClientMod : IClientMod
             var a = r?.Attackers.ElementAtOrDefault(idx);
             Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(DeathRecapClientLang.MonsterName(a.Name), 21)}"));
             Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{a.Damage:N0} ({Pct(a.Damage, r!.TotalDamage)}%)"));
-            Set(_attackerSub[i], a is null ? "" : DeathRecapClientLang.T(
-                string.Create(c, $"{Split(a)}  ·  {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"),
-                string.Create(c, $"{Split(a)}  ·  {a.Hits} 次命中")));
+            Set(_attackerSub[i], a is null ? "" : zh
+                ? string.Create(c, $"{Split(a, zh)}  ·  {a.Hits} 次命中")
+                : string.Create(c, $"{Split(a, zh)}  ·  {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"));
         }
 
         if (_attackerScrollThumb is { } thumb)
@@ -656,11 +677,12 @@ public sealed class DeathRecapClientMod : IClientMod
         var debuffs = _recap?.Debuffs;
         if (_debuffsOpen && debuffs is not null)
         {
+            bool zh = DeathRecapClientLang.IsZh();
             int start = _debuffScroll * SlotsPerRow;
             for (int i = 0; i < SlotsPerRow && start + i < debuffs.Count; i++)
             {
                 if (_debuffSlots[i] is not { } slot) continue;
-                var (name, lines) = DeathRecapText.LocalizeDebuff(debuffs[start + i], DeathRecapClientLang.IsZh());
+                var (name, lines) = DeathRecapText.LocalizeDebuff(debuffs[start + i], zh);
                 RegisterHoverCell(new HoverCell(slot, $"debuff {start + i + 1}", () => (name, lines), IsDebuff: true));
             }
         }
@@ -676,11 +698,12 @@ public sealed class DeathRecapClientMod : IClientMod
     void RenderDebuffs()
     {
         IReadOnlyList<DeathRecapDebuff> debuffs = _recap?.Debuffs ?? [];
+        bool zh = DeathRecapClientLang.IsZh();
         int maxScroll = MaxDebuffScroll();
         _debuffScroll = Math.Clamp(_debuffScroll, 0, maxScroll);
-        Set(_debuffsHeader, debuffs.Count > 0 ? DeathRecapClientLang.T($"Debuffs ({debuffs.Count})", $"减益（{debuffs.Count}）") : DeathRecapClientLang.T("Debuffs", "减益"));
+        Set(_debuffsHeader, debuffs.Count > 0 ? (zh ? $"减益（{debuffs.Count}）" : $"Debuffs ({debuffs.Count})") : zh ? "减益" : "Debuffs");
         Set(_debuffsToggle, _debuffsOpen ? "[-]" : "[+]");
-        Set(_debuffsNone, _debuffsOpen && debuffs.Count == 0 && _recap is not null ? DeathRecapClientLang.T("None", "无") : "");
+        Set(_debuffsNone, _debuffsOpen && debuffs.Count == 0 && _recap is not null ? (zh ? "无" : "None") : "");
 
         int start = _debuffScroll * SlotsPerRow;
         for (int i = 0; i < SlotsPerRow; i++)
@@ -750,6 +773,7 @@ public sealed class DeathRecapClientMod : IClientMod
         var r = _recap;
         if (r is null) return;
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh(); // captured by the tip closures built below
         for (int i = 0; i < 5; i++)
         {
             if (_typeZone[i] is not { } cell) continue;
@@ -761,27 +785,29 @@ public sealed class DeathRecapClientMod : IClientMod
                 int hitTaken = Math.Max(0, taken - overTime);
                 var lines = new List<string>(5)
                 {
-                    DeathRecapClientLang.T(string.Create(c, $"Taken: {taken:N0} ({Pct(taken, r.TotalDamage)}% of total)"), string.Create(c, $"承受：{taken:N0}（占总伤害 {Pct(taken, r.TotalDamage)}%）")),
+                    zh ? string.Create(c, $"承受：{taken:N0}（占总伤害 {Pct(taken, r.TotalDamage)}%）") : string.Create(c, $"Taken: {taken:N0} ({Pct(taken, r.TotalDamage)}% of total)"),
                 };
                 if (overTime > 0)
                 {
-                    lines.Add(hitTaken > 0
-                        ? DeathRecapClientLang.T(string.Create(c, $"Hits: {hitTaken:N0}  ·  Over time: {overTime:N0}"), string.Create(c, $"命中：{hitTaken:N0}  ·  持续伤害：{overTime:N0}"))
-                        : DeathRecapClientLang.T(string.Create(c, $"Over time: {overTime:N0} (100%)"), string.Create(c, $"持续伤害：{overTime:N0}（100%）")));
+                    lines.Add(zh
+                        ? hitTaken > 0 ? string.Create(c, $"命中：{hitTaken:N0}  ·  持续伤害：{overTime:N0}") : string.Create(c, $"持续伤害：{overTime:N0}（100%）")
+                        : hitTaken > 0 ? string.Create(c, $"Hits: {hitTaken:N0}  ·  Over time: {overTime:N0}") : string.Create(c, $"Over time: {overTime:N0} (100%)"));
                 }
                 if (hitTaken > 0 || mitigated > 0)
                 {
-                    lines.Add(DeathRecapClientLang.T(string.Create(c, $"Mitigated (hits): {mitigated:N0} ({Pct(mitigated, hitTaken + mitigated)}%)"), string.Create(c, $"已减免（命中）：{mitigated:N0}（{Pct(mitigated, hitTaken + mitigated)}%）")));
-                    lines.Add(DeathRecapClientLang.T(string.Create(c, $"Hits before mitigation: {hitTaken + mitigated:N0}"), string.Create(c, $"减免前命中：{hitTaken + mitigated:N0}")));
+                    lines.Add(zh
+                        ? string.Create(c, $"已减免（命中）：{mitigated:N0}（{Pct(mitigated, hitTaken + mitigated)}%）")
+                        : string.Create(c, $"Mitigated (hits): {mitigated:N0} ({Pct(mitigated, hitTaken + mitigated)}%)"));
+                    lines.Add(zh
+                        ? string.Create(c, $"减免前命中：{hitTaken + mitigated:N0}")
+                        : string.Create(c, $"Hits before mitigation: {hitTaken + mitigated:N0}"));
                 }
                 else if (overTime == 0)
                 {
-                    lines.Add(DeathRecapClientLang.T("Mitigated: 0 (0%)", "已减免：0（0%）"));
-                    lines.Add(DeathRecapClientLang.T("Before mitigation: 0", "减免前：0"));
+                    lines.Add(zh ? "已减免：0（0%）" : "Mitigated: 0 (0%)");
+                    lines.Add(zh ? "减免前：0" : "Before mitigation: 0");
                 }
-                return (DeathRecapClientLang.T(
-                    $"{DeathRecapProtocol.Types[type]} Damage",
-                    $"{DeathRecapProtocol.ChineseTypes[type]}伤害"), lines);
+                return (zh ? $"{DeathRecapProtocol.TypeName(type, true)}伤害" : $"{DeathRecapProtocol.TypeName(type, false)} Damage", lines);
             }, IsDebuff: false));
         }
         for (int i = 0; i < Rows; i++)
@@ -790,9 +816,9 @@ public sealed class DeathRecapClientMod : IClientMod
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
             RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage)), IsDebuff: false));
         }
-        string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, DeathRecapClientLang.IsZh(), DeathRecapClientLang.MonsterName);
+        string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName);
         if (_killingZone is { } zone && killingText.Length > KillingBlowMaxChars)
-            RegisterHoverCell(new HoverCell(zone, "killing blow", () => (DeathRecapClientLang.T("Killing blow", "致命一击"), [killingText]), IsDebuff: false));
+            RegisterHoverCell(new HoverCell(zone, "killing blow", () => (zh ? "致命一击" : "Killing blow", [killingText]), IsDebuff: false));
     }
 
     /// <summary>Every frame while open: O(1) native hit-test lookup against cached hover cells (zero allocations).</summary>
@@ -850,27 +876,34 @@ public sealed class DeathRecapClientMod : IClientMod
     static string[] AttackerLines(DeathRecapAttacker a, int total)
     {
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh();
         var lines = new List<string>
         {
-            DeathRecapClientLang.T(
-                string.Create(c, $"{a.Damage:N0} damage ({Pct(a.Damage, total)}%) in {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"),
-                string.Create(c, $"{a.Damage:N0} 点伤害（{Pct(a.Damage, total)}%），命中 {a.Hits} 次")),
+            zh
+                ? string.Create(c, $"{a.Damage:N0} 点伤害（{Pct(a.Damage, total)}%），命中 {a.Hits} 次")
+                : string.Create(c, $"{a.Damage:N0} damage ({Pct(a.Damage, total)}%) in {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"),
         };
         int[] v = [a.Physical, a.Fire, a.Cold, a.Lightning, a.Chaos];
         for (int i = 0; i < v.Length && lines.Count < TipMaxLines; i++)
-            if (v[i] > 0) lines.Add(string.Create(c, $"{DeathRecapClientLang.TypeName(i)}: {v[i]:N0}"));
+            if (v[i] > 0) lines.Add(string.Create(c, $"{DeathRecapProtocol.TypeName(i, zh)}: {v[i]:N0}"));
         return [.. lines];
     }
 
-    static readonly Regex DamageTypeWords = new(@"\b(Physical|Fire|Cold|Lightning|Chaos)\b", RegexOptions.Compiled);
+    static readonly Regex DamageTypeWords = new(
+        @"\b(Physical|Fire|Cold|Lightning|Chaos)\b|(物理|火焰|冰霜|闪电|混沌)", RegexOptions.Compiled);
 
     static string StyleDamageTypes(string text) => DamageTypeWords.Replace(text, m => m.Value switch
     {
         "Physical" => "<rgb(210,200,190)>{Physical}",
+        "物理" => "<rgb(210,200,190)>{物理}",
         "Fire" => "<rgb(255,128,64)>{Fire}",
+        "火焰" => "<rgb(255,128,64)>{火焰}",
         "Cold" => "<rgb(110,170,255)>{Cold}",
+        "冰霜" => "<rgb(110,170,255)>{冰霜}",
         "Lightning" => "<rgb(255,225,90)>{Lightning}",
+        "闪电" => "<rgb(255,225,90)>{闪电}",
         "Chaos" => "<rgb(215,110,235)>{Chaos}",
+        "混沌" => "<rgb(215,110,235)>{混沌}",
         _ => m.Value,
     });
 
@@ -959,11 +992,11 @@ public sealed class DeathRecapClientMod : IClientMod
         return true;
     }
 
-    static string Split(DeathRecapAttacker a)
+    static string Split(DeathRecapAttacker a, bool zh)
     {
         int[] v = [a.Physical, a.Fire, a.Cold, a.Lightning, a.Chaos];
         var parts = v.Select((n, i) => (n, i)).Where(x => x.n > 0).OrderByDescending(x => x.n).Take(2)
-            .Select(x => string.Create(CultureInfo.InvariantCulture, $"{DeathRecapClientLang.TypeName(x.i)} {x.n:N0}"));
+            .Select(x => string.Create(CultureInfo.InvariantCulture, $"{DeathRecapProtocol.TypeName(x.i, zh)} {x.n:N0}"));
         return string.Join("  ", parts);
     }
 
@@ -1140,7 +1173,7 @@ public sealed class DeathRecapClientMod : IClientMod
         y += 26;
         Label(sb, "\t", "footer_label", Pad, y, Inner, 20, "MiddleCentre", "Fonts.Small", "rgb( 138, 124, 104 )", FooterText);
         y += 20;
-        Label(sb, "\t", "credit_label", Pad, y, Inner, 18, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", DeathRecapClientLang.T("mod by shefskii", "模组作者：shefskii"));
+        Label(sb, "\t", "credit_label", Pad, y, Inner, 18, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", DeathRecapClientLang.T("<smaller>{mod by shefskii}", "<smaller>{模组作者：shefskii}"));
 
         // Hover cells: invisible and mouse-enabled, each exactly over its visible box, after everything they cover so the
         // game's hit test reports them (not the labels or bars inside).

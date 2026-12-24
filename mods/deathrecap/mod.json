@@ -39,7 +39,7 @@
     "contentRegistries": [],
     "serverHalf": {
       "id": "deathrecap",
-      "minVersion": "1.0.0",
+      "minVersion": "1.2.5",
       "supportsGracefulFallback": true,
       "channelName": "deathrecap"
     }

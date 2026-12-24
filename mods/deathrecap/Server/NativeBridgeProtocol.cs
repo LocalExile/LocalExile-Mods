@@ -17,6 +17,8 @@ internal sealed class NativeBridgeProtocol
 {
     public const byte HostRulesetId = 0xA0;
     public const uint EnvelopeMagic = 0x4E4D4F44; // "NMOD"
+    /// <summary>LECE <c>NMOD</c> envelope codec version, matching <c>SdkVersion.ProtocolVersion</c>. The envelope is
+    /// unchanged; the payload schema bump is gated by <c>serverHalf.minVersion</c> in <c>mod.json</c>.</summary>
     public const ushort ProtocolVersion = 1;
     public const string SystemChannel = "__host";
     public const string ModChannel = DeathRecapProtocol.ChannelName;
@@ -189,7 +191,7 @@ internal sealed class NativeBridgeProtocol
         {
             w.WriteStartObject();
             w.WriteString("serverVersion", "LocalExile-3.29.3d");
-            w.WriteString("bridgeVersion", "1.2.3");
+            w.WriteString("bridgeVersion", "1.6.11"); // the LECE SDK this mod's copy of the bridge is built against
             w.WriteNumber("protocolVersion", ProtocolVersion);
             w.WriteNumber("hostRulesetId", HostRulesetId);
             w.WriteNumber("preferredTransport", 1); // NetTransportKind.HostRuleset
