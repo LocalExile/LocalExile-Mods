@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of Survivors chat replies, usage lines and travel refusal notices (English by default)."
+      "description": "The language of Survivors chat replies, usage lines, the /survivors command help and travel refusal notices (English by default). Only "en" and "zh-Hans" are accepted; any other tag is rejected by ModSettings and falls back to "en". The client interface stays English."
     }
   }
 }
