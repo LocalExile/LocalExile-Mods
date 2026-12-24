@@ -31,16 +31,25 @@ public sealed class SentinelModule : IModule
     }
 
     /// <summary>Whether the area lists Topologies rows of the league category (<c>__col6</c>, unnamed in the schema).
-    /// Throws without the tables or their columns: the Gateway then logs it and keeps the other category.</summary>
+    /// Throws when a table is missing or empty, or lacks a column: the Gateway then logs it and keeps the other
+    /// category.</summary>
     static bool HasLevelsOf(int category, ushort area)
     {
-        var topologies = ClientTables.Table("Topologies");
-        var areas = ClientTables.Table("WorldAreas");
-        if (!areas.HasColumn("TopologiesKeys")) throw new KeyNotFoundException("the client table WorldAreas has no column TopologiesKeys");
+        var topologies = Filled("Topologies", "__col6");
+        var areas = Filled("WorldAreas", "HASH16", "TopologiesKeys");
         foreach (var row in areas)
             if (row.Int("HASH16") == area)
                 return row.Ints("TopologiesKeys").Any(t => t >= 0 && t < topologies.Count && topologies[t].Int("__col6") == category);
         return false;
+
+        static ClientTable Filled(string name, params string[] columns)
+        {
+            var table = ClientTables.Table(name);
+            if (table.Count == 0) throw new InvalidDataException($"the client table {name} is empty");
+            foreach (string column in columns)
+                if (!table.HasColumn(column)) throw new KeyNotFoundException($"the client table {name} has no column {column}");
+            return table;
+        }
     }
 
     public void Load(IModuleContext module)
@@ -67,7 +76,7 @@ public sealed class SentinelModule : IModule
         InstanceEvents.LeagueCategory.Add(id, request => Category(request, other =>
         {
             if (replaced.TryAdd(other, true))
-                module.Log($"Sentinel: league category {SentinelLake} replaces {other} for the Sentinel slots; the client leaves out what it shows only for {other}");
+                module.Log($"league category {SentinelLake} replaces {other} for the Sentinel slots; the client leaves out what it shows only for {other}");
         }));
 
         // Items: drops, and the Sentinel slots (inventory row 72) taking only Sentinels, each type in its own slot.

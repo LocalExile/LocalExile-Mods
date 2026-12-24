@@ -135,8 +135,8 @@ Self-Found versions too:
 The client shows the Sentinel slots only in an area of the Sentinel league's own category (51), and an area has one
 category. If the league's content or another mod has already set one, this mod replaces it, except in areas that have
 their own levels of that category. The client then leaves out what it shows only for the replaced category, and the
-Gateway's log names that category once. A mod that sets a category after this one hides the Sentinel slots instead, so
-two mods that each need their own category do not work together in one league.
+Gateway's log names that category once per load. A mod that sets a category after this one hides the Sentinel slots
+instead, so two mods that each need their own category do not work together in one league.
 
 In an Allflame league (category 59) this means:
 
