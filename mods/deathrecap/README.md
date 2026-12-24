@@ -32,7 +32,7 @@ When you die, Death Recap summarizes monster hits and damage over time from the 
 
 - **LocalExile 0.7.2-beta:** Uses the monster hit, damage-over-time, and active-debuff hooks merged in [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
 - **LECE (optional):** Client SDK `>= 1.6.11 < 2.0.0` on 3.29.3c / 3.29.3d for the native HUD panel; without LECE, `/recap` works in chat. The localization APIs the panel uses (`IDatTables.ActiveLanguage`, `IDatTables.GetTable`) have existed since 1.6.0; `1.6.11` is the floor this panel is built and tested against, not a localization requirement.
-- **Server half 1.2.5 or newer:** `mod.json` refuses an older server half. 1.2.5 changed the recap payload on the wire — the killing blow is now structured data (`kind`, `attacker`, `damage`, `type`, `amount`) instead of one preformatted string — so a 1.2.4 or older server half would fail to deserialize the notification instead of showing the panel.
+- **Server half 1.3.0 or newer:** `mod.json` refuses an older server half. 1.3.0 changed the recap payload on the wire — the killing blow is now structured data (`kind`, `attacker`, `damage`, `type`, `amount`) instead of one preformatted string — so a 1.2.4 or older server half would fail to deserialize the notification instead of showing the panel.
 
 ## Settings
 
