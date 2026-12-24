@@ -51,6 +51,7 @@ Open **Waypoint → My Mods → Prestige** to edit the declared settings. You ca
 | `lifePerPick`, `manaPerPick`, `movementSpeedPerPick` | Amount granted by each future choice |
 | `maxLifePicks`, `maxManaPicks`, `maxMovementSpeedPicks` | Per-stat limits on permanent choices |
 | `baseGold`, `goldPerRank` | First payout and increase per rank when choosing gold |
+| `language` | Server chat reply language: `en` (default) or `zh-Hans`; other values are rejected by the settings schema and fall back to `en` |
 
 For example, this keeps the early ranks two levels apart, then requires 97, 98, 99 and 100 for ranks 9 through 12.
 
@@ -67,4 +68,4 @@ Credit: evrydayjunglist. The icon depicts a bronze ouroboros around the Book of 
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies, command help and preview/confirmation messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. The Prestige Rank caption and other client-side labels follow the game client's detected language independently of this server setting.

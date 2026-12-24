@@ -5,19 +5,27 @@ namespace Prestige.Client;
 
 internal static class PrestigeClientLang
 {
-    static IClientContext? _context;
+    const long ScanBackoffMs = 5000;
+    static volatile IClientContext? _context;
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
+    static long _generation;
+    static long _nextScanTicks;
+    static long _lastWarnTicks;
 
     internal static void Init(IClientContext context)
     {
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _state, 0);
+        Volatile.Write(ref _nextScanTicks, 0);
         _context = context;
-        _state = 0;
     }
 
     internal static void Reset()
     {
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _state, 0);
+        Volatile.Write(ref _nextScanTicks, 0);
         _context = null;
-        _state = 0;
     }
 
     internal static bool IsSimplifiedLanguage(string? lang) =>
@@ -31,16 +39,38 @@ internal static class PrestigeClientLang
     {
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
+        IClientContext? context = _context;
+        if (context is null) return false;
+        long generation = Volatile.Read(ref _generation);
         try
         {
-            var tables = _context?.Game.DatTables;
+            var tables = context.Game.DatTables;
             if (tables is null) return false;
-            string lang = tables.ActiveLanguage ?? "";
-            if (IsSimplifiedLanguage(lang)) { Volatile.Write(ref _state, 2); return true; }
-            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { Volatile.Write(ref _state, 1); return false; }
+            string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
+            if (IsSimplifiedLanguage(lang) || lang.Equals("Simplified Chinese", StringComparison.OrdinalIgnoreCase))
+            {
+                Commit(generation, 2, context);
+                return true;
+            }
+            if (lang.Length != 0 && !lang.Equals("English", StringComparison.OrdinalIgnoreCase)
+                && !lang.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+            {
+                Commit(generation, 1, context);
+                return false;
+            }
+            // The BaseItemTypes scan is the expensive fallback while the language name stays inconclusive
+            // (empty, or English by default even though localized tables may be mounted). Throttle it so a
+            // frame-rate caller never turns it into a per-frame parse, and warn only as often as it retries.
+            long now = Environment.TickCount64;
+            long previous = Interlocked.Read(ref _nextScanTicks);
+            if (now < previous || Interlocked.CompareExchange(ref _nextScanTicks, now + ScanBackoffMs, previous) != previous)
+                return false;
             var baseTypes = tables.GetTable("BaseItemTypes");
-            if (baseTypes is null) return false;
+            if (baseTypes is null)
+            {
+                WarnThrottled(context, "[prestige] BaseItemTypes is unavailable; keeping the English caption.", generation);
+                return false;
+            }
             bool any = false, sawSimplified = false, sawTraditional = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
@@ -56,16 +86,39 @@ internal static class PrestigeClientLang
                     else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
             }
-            if (!any) return false;
+            if (!any)
+            {
+                WarnThrottled(context, "[prestige] BaseItemTypes has no currency rows to detect the language from.", generation);
+                return false;
+            }
             bool result = sawSimplified && !sawTraditional;
-            Volatile.Write(ref _state, result ? 2 : 1);
+            Commit(generation, result ? 2 : 1, context);
             return result;
         }
         catch (Exception e)
         {
-            _context?.Logger.Warn($"[prestige] language detection failed: {e.Message}");
+            WarnThrottled(context, $"[prestige] language detection failed: {e.Message}", generation);
             return false;
         }
+    }
+
+    // Only commit while this call's context is still the live one: a finished scan must never overwrite
+    // the state a later Init or Reset installed.
+    static void Commit(long generation, int state, IClientContext context)
+    {
+        if (Volatile.Read(ref _generation) != generation || !ReferenceEquals(_context, context)) return;
+        Volatile.Write(ref _state, state);
+    }
+
+    static void WarnThrottled(IClientContext? context, string message, long generation)
+    {
+        if (Volatile.Read(ref _generation) != generation || context is null) return;
+        long now = Environment.TickCount64;
+        long previous = Interlocked.Read(ref _lastWarnTicks);
+        if (now - previous < ScanBackoffMs) return;
+        if (Interlocked.CompareExchange(ref _lastWarnTicks, now, previous) != previous) return;
+        if (Volatile.Read(ref _generation) != generation) return;
+        context.Logger.Warn(message);
     }
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;

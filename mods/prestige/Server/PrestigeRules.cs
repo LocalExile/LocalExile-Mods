@@ -80,7 +80,7 @@ public static class PrestigeRules
     {
         if (actualLevel is < 1 or > 100) return PrestigeMod.T("The saved character level is invalid.", "角色存档等级无效。");
         int level = RequiredLevel(settings, history.Rank + 1);
-        if (actualLevel < level) return PrestigeMod.T($"Reach level {level} to earn prestige rank {history.Rank + 1}.", $"达到 {level} 级即可获得转生等阶 {history.Rank + 1}。");
+        if (actualLevel < level) return PrestigeMod.T($"Reach level {level} to earn prestige rank {history.Rank + 1}.", $"达到 {level} 级即可获得转生等级 {history.Rank + 1}。");
         if (settings.RequireKitava && !earnedKitava) return PrestigeMod.T("Defeat Act 10 Kitava in this life.", "请在本次周目中击败第十章的首领奇塔弗。");
         return null;
     }
