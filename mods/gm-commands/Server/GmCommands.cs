@@ -105,7 +105,7 @@ static class GmCommands
             string next = tab.Type is StashRules.Unique or StashRules.Breach
                 ? GmLang.T("Restart LocalExile before using this tab so its pages can load.", "使用此页签前请先重启 LocalExile，以便其页面载入。")
                 : merchant ? GmLang.T("Reopen the merchant shop to see them.", "请重新打开商人商店以查看它们。") : GmLang.T("Re-enter the area or relog to see them.", "请重新进入区域或重新登录以查看它们。");
-            return GmLang.T($"Added {added.Count} {stash.TypeOf(added[0])} tab(s) {string.Join(", ", added)}. {stash.VisibleCount}/{StashTabCap} visible tabs. {next}", $"已添加 {added.Count} 个 {stash.TypeOf(added[0])} 页签：{string.Join("、", added)}。可见页签 {stash.VisibleCount}/{StashTabCap}。{next}");
+            return (GmLang.Zh ? $"已添加 {added.Count} 个 {stash.TypeOf(added[0])} 页签：{string.Join("、", added)}。可见页签 {stash.VisibleCount}/{StashTabCap}。{next}" : $"Added {added.Count} {stash.TypeOf(added[0])} tab(s) {string.Join(", ", added)}. {stash.VisibleCount}/{StashTabCap} visible tabs. {next}");
         });
     }
 
@@ -145,10 +145,10 @@ static class GmCommands
         var unwritable = components.Where(c => !NpcObject.CanSerialize(["NPC", c], haveStateMachine: true))
             .Select(c => string.IsNullOrWhiteSpace(c) ? "(unnamed)" : c).Distinct(StringComparer.Ordinal).ToList();
         var reasons = new List<string>();
-        if (unwritable.Count > 0) reasons.Add(GmLang.T($"has components the server cannot write: {string.Join(", ", unwritable)}", $"包含服务器无法写入的组件：{string.Join("、", unwritable)}"));
+        if (unwritable.Count > 0) reasons.Add((GmLang.Zh ? $"包含服务器无法写入的组件：{string.Join("、", unwritable)}" : $"has components the server cannot write: {string.Join(", ", unwritable)}"));
         if (!components.Contains("NPC")) reasons.Add(GmLang.T("has no NPC component", "没有 NPC 组件"));
         if (components.Contains("StateMachine") && npc.StateMachine is null) reasons.Add(GmLang.T("has a StateMachine component but no state machine data", "有 StateMachine 组件但没有状态机数据"));
-        return reasons.Count > 0 ? GmLang.T($"{npc} can't be spawned by the server: it {string.Join("; it ", reasons)}.", $"{npc} 无法由服务器生成：{string.Join("；", reasons)}。")
+        return reasons.Count > 0 ? (GmLang.Zh ? $"{npc} 无法由服务器生成：{string.Join("；", reasons)}。" : $"{npc} can't be spawned by the server: it {string.Join("; it ", reasons)}.")
             : GmLang.T($"{npc} can't be spawned by the server.", $"{npc} 无法由服务器生成。");
     }
 
@@ -198,7 +198,7 @@ static class GmCommands
         // List unknown components first, even if the item also requires an original.
         var unwritable = type.Components.Where(c => !Item.Supported.Contains(c)).Distinct(StringComparer.Ordinal).ToList();
         if (unwritable.Count > 0)
-            return GmLang.T($"{name} has components the server cannot write yet: {string.Join(", ", unwritable)}.", $"{name} 包含服务器目前无法写入的组件：{string.Join("、", unwritable)}。");
+            return (GmLang.Zh ? $"{name} 包含服务器目前无法写入的组件：{string.Join("、", unwritable)}。" : $"{name} has components the server cannot write yet: {string.Join(", ", unwritable)}.");
         // A Transformed type is only an item together with the item it was made from (in the game data today: the Energy
         // Blades).
         if (type.Components.Contains("Transformed"))
@@ -206,7 +206,7 @@ static class GmCommands
         if (type.Components.Count == 0)
             return GmLang.T($"{name} has no item components in the game data, so the server can't make it.", $"{name} 在游戏数据中没有物品组件，服务器无法创建它。");
         // The fallback covers any rule BaseType.Supported gains later without naming a wrong reason.
-        return GmLang.T($"{name} isn't supported by the server ({string.Join(", ", type.Components)}).", $"{name} 不受服务器支持（{string.Join("、", type.Components)}）。");
+        return (GmLang.Zh ? $"{name} 不受服务器支持（{string.Join("、", type.Components)}）。" : $"{name} isn't supported by the server ({string.Join(", ", type.Components)}).");
     }
 
     static void SetBuffStat(Player player, object owner, uint stat, int? value)
@@ -303,7 +303,7 @@ static class GmCommands
             if (!variety.Supported)
             {
                 await player.Commands!.Reply(GmLang.T($"{variety} is not supported yet: its type has components ", $"{variety} 暂不支持：其类型包含组件 ") +
-                    GmLang.T($"{string.Join(", ", variety.ComponentsOrBase.Except(MonsterObject.BaseComponents))} that are not serialized.", $"{string.Join("、", variety.ComponentsOrBase.Except(MonsterObject.BaseComponents))} 未被序列化。"));
+                    (GmLang.Zh ? $"{string.Join("、", variety.ComponentsOrBase.Except(MonsterObject.BaseComponents))} 未被序列化。" : $"{string.Join(", ", variety.ComponentsOrBase.Except(MonsterObject.BaseComponents))} that are not serialized."));
                 return;
             }
             var (x, y) = player.SpawnNear(player.Walk.Position(player.Clock.Elapsed.TotalSeconds));
@@ -513,17 +513,17 @@ static class GmCommands
             var stash = PersonalStashOf(player);
             if (ItemTabOf(stash, name) is not int tab)
             {
-                await player.Commands!.Reply(GmLang.T($"No stash tab \"{name}\"; tabs: {string.Join(", ", Enumerable.Range(0, stash.Count).Where(stash.IsShownTab).Select(stash.NameOf))}", $"没有名为 \"{name}\" 的仓库页签；现有页签：{string.Join(", ", Enumerable.Range(0, stash.Count).Where(stash.IsShownTab).Select(stash.NameOf))}"));
+                await player.Commands!.Reply((GmLang.Zh ? $"没有名为 \"{name}\" 的仓库页签；现有页签：{string.Join(", ", Enumerable.Range(0, stash.Count).Where(stash.IsShownTab).Select(stash.NameOf))}" : $"No stash tab \"{name}\"; tabs: {string.Join(", ", Enumerable.Range(0, stash.Count).Where(stash.IsShownTab).Select(stash.NameOf))}"));
                 return;
             }
             if (stash.TabType(tab) == StashRules.Flask)
             {
                 var flasks = stash.FillFlasks(tab, ItemsFor(player), ShapeOf, out string flaskWhy);
-                if (flasks is null) { await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\": {flaskWhy}", $"页签 \"{stash.NameOf(tab)}\"：{flaskWhy}")); return; }
+                if (flasks is null) { await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"：{flaskWhy}" : $"Tab \"{stash.NameOf(tab)}\": {flaskWhy}")); return; }
                 if (flasks.Added.Count > 0)
                     await SendTabChange(player, stash, tab, [], flasks.Added,
                         $"0x00bf stash tab {tab}: /item_tab {stash.NameOf(tab)}, {flasks.Added.Count} flask(s)");
-                await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\" (FlaskStash): {flasks.Added.Count} flask(s) added, {flasks.Full} already present, {flasks.Skipped} unavailable; one of each flask/tincture base and unique", $"页签 \"{stash.NameOf(tab)}\"（FlaskStash）：已添加 {flasks.Added.Count} 瓶药剂，{flasks.Full} 瓶已存在，{flasks.Skipped} 瓶不可用；每种药剂/酊剂基底与传奇各一瓶"));
+                await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"（FlaskStash）：已添加 {flasks.Added.Count} 瓶药剂，{flasks.Full} 瓶已存在，{flasks.Skipped} 瓶不可用；每种药剂/酊剂基底与传奇各一瓶" : $"Tab \"{stash.NameOf(tab)}\" (FlaskStash): {flasks.Added.Count} flask(s) added, {flasks.Full} already present, {flasks.Skipped} unavailable; one of each flask/tincture base and unique"));
                 return;
             }
             if (stash.TabType(tab) == StashRules.Unique)
@@ -535,7 +535,7 @@ static class GmCommands
                 }
                 var collection = stash.FillUniques(tab, UniquesFor(player), ShapeOf);
                 await Game.RefreshUniqueCollection(player, stash, tab);
-                await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\": {collection.Added} unique(s) added, {collection.Present} already present, {collection.Skipped.Count} unavailable.", $"页签 \"{stash.NameOf(tab)}\"：已添加 {collection.Added} 件传奇，{collection.Present} 件已存在，{collection.Skipped.Count} 件不可用。"));
+                await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"：已添加 {collection.Added} 件传奇，{collection.Present} 件已存在，{collection.Skipped.Count} 件不可用。" : $"Tab \"{stash.NameOf(tab)}\": {collection.Added} unique(s) added, {collection.Present} already present, {collection.Skipped.Count} unavailable."));
                 if (collection.Skipped.Count > 0) Console.WriteLine($"[gateway] /item_tab unique unavailable: {string.Join(", ", collection.Skipped)}");
                 return;
             }
@@ -546,11 +546,11 @@ static class GmCommands
                 var gems = new[] { 1, 2, 3, 4 }.SelectMany(colour => new[] { false, true }.SelectMany(support => Items.FullShopGems(colour, support)))
                     .Select(g => ItemCatalog.Create(g.Type) with { GemVariant = g.Variant.Index });
                 var cells = stash.FillCells(tab, gems, i => $"{i.TypeHash:x8}:{i.GemVariant}", ShapeOf, out string gemWhy);
-                if (cells is null) { await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\": {gemWhy}", $"页签 \"{stash.NameOf(tab)}\"：{gemWhy}")); return; }
+                if (cells is null) { await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"：{gemWhy}" : $"Tab \"{stash.NameOf(tab)}\": {gemWhy}")); return; }
                 if (cells.Added.Count > 0)
                     await SendTabChange(player, stash, tab, [], cells.Added,
                         $"0x00bf stash tab {tab}: /item_tab {stash.NameOf(tab)}, {cells.Added.Count} gem(s)");
-                await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\" (GemStash): {cells.Added.Count} gem(s) added, one of each variant", $"页签 \"{stash.NameOf(tab)}\"（GemStash）：已添加 {cells.Added.Count} 颗宝石，每种变体各一颗") +
+                await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"（GemStash）：已添加 {cells.Added.Count} 颗宝石，每种变体各一颗" : $"Tab \"{stash.NameOf(tab)}\" (GemStash): {cells.Added.Count} gem(s) added, one of each variant") +
                     (GmLang.Zh
                         ? (cells.Full > 0 ? $"，已有 {cells.Full} 个" : "") + (cells.Skipped > 0 ? $"，{cells.Skipped} 个没有空位" : "")
                         : (cells.Full > 0 ? $"; {cells.Full} already there" : "") + (cells.Skipped > 0 ? $"; {cells.Skipped} found no room" : "")));
@@ -559,14 +559,14 @@ static class GmCommands
             Item? Create(uint hash) => Items.ByHash(hash) is { Supported: true } type ? ItemCatalog.Create(type) : null;
             if (stash.FillSlots(tab, amount, Create, ShapeOf, out string why) is not { } fill)
             {
-                await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\": {why}", $"页签 \"{stash.NameOf(tab)}\"：{why}"));
+                await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"：{why}" : $"Tab \"{stash.NameOf(tab)}\": {why}"));
                 return;
             }
             var now = fill.Changed.Concat(fill.Added).ToList();
             if (now.Count > 0)
                 await SendTabChange(player, stash, tab,
                     [.. fill.Changed.Select(i => i.Id)], now, $"0x00bf stash tab {tab}: /item_tab {stash.NameOf(tab)} {amount}, {now.Count} slot(s)");
-            await player.Commands!.Reply(GmLang.T($"Tab \"{stash.NameOf(tab)}\" ({stash.TypeOf(tab)}): up to {amount} more of {now.Count} item type(s)", $"页签 \"{stash.NameOf(tab)}\"（{stash.TypeOf(tab)}）：每种最多还能放入 {amount} 个（共 {now.Count} 种物品）") +
+            await player.Commands!.Reply((GmLang.Zh ? $"页签 \"{stash.NameOf(tab)}\"（{stash.TypeOf(tab)}）：每种最多还能放入 {amount} 个（共 {now.Count} 种物品）" : $"Tab \"{stash.NameOf(tab)}\" ({stash.TypeOf(tab)}): up to {amount} more of {now.Count} item type(s)") +
                 (requested > amount ? GmLang.T($" (at most {ItemTabMax} at a time)", $"（每次最多 {ItemTabMax} 个）") : "") +
                 (fill.Full > 0 ? GmLang.T($"; {fill.Full} slot(s) already full", $"，已有 {fill.Full} 个栏位已满") : "") +
                 (fill.Skipped > 0 ? GmLang.T($"; {fill.Skipped} type(s) skipped (the server can't create them or has no cell for their slot)", $"，跳过 {fill.Skipped} 种（服务器无法创建或没有对应栏位）") : ""));
@@ -620,7 +620,7 @@ static class GmCommands
             }
             if (CreateUniqueJewel(string.Join(' ', args)) is not { } jewel)
             {
-                await player.Commands!.Reply(GmLang.T($"No global unique jewel \"{string.Join(' ', args)}\"", $"没有名为 \"{string.Join(' ', args)}\" 的全局传奇珠宝"));
+                await player.Commands!.Reply((GmLang.Zh ? $"没有名为 \"{string.Join(' ', args)}\" 的全局传奇珠宝" : $"No global unique jewel \"{string.Join(' ', args)}\""));
                 return;
             }
             var items = ItemsOf(player);
@@ -632,7 +632,7 @@ static class GmCommands
             var added = items.Put(PlayerInventories.MainInventory, new InventoryItem(items.NewItemId(), cell.X, cell.Y, jewel));
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /unique_jewel {string.Join(' ', args)}");
-            await player.Commands!.Reply(GmLang.T($"{string.Join(' ', args)} added to the inventory", $"已将 {string.Join(' ', args)} 加入背包"));
+            await player.Commands!.Reply((GmLang.Zh ? $"已将 {string.Join(' ', args)} 加入背包" : $"{string.Join(' ', args)} added to the inventory"));
         })
         .Add("radius_jewel", "/radius_jewel [<name> | list] (dev: a radius unique jewel, max-rolled, into the inventory; pilot: the six attribute-conversion jewels)", async args =>
         {
@@ -644,7 +644,7 @@ static class GmCommands
             if (RadiusJewelCatalogue.FindWithVariant(string.Join(' ', args)) is not { } found
                 || RadiusJewelCatalogue.Create(ItemsFor(player), found.Entry, found.Variant) is not { } jewel)
             {
-                await player.Commands!.Reply(GmLang.T($"No radius unique jewel \"{string.Join(' ', args)}\"", $"没有名为 \"{string.Join(' ', args)}\" 的范围传奇珠宝"));
+                await player.Commands!.Reply((GmLang.Zh ? $"没有名为 \"{string.Join(' ', args)}\" 的范围传奇珠宝" : $"No radius unique jewel \"{string.Join(' ', args)}\""));
                 return;
             }
             var items = ItemsOf(player);
@@ -656,7 +656,7 @@ static class GmCommands
             var added = items.Put(PlayerInventories.MainInventory, new InventoryItem(items.NewItemId(), cell.X, cell.Y, jewel));
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /radius_jewel {string.Join(' ', args)}");
-            await player.Commands!.Reply(GmLang.T($"{string.Join(' ', args)} added to the inventory", $"已将 {string.Join(' ', args)} 加入背包"));
+            await player.Commands!.Reply((GmLang.Zh ? $"已将 {string.Join(' ', args)} 加入背包" : $"{string.Join(' ', args)} added to the inventory"));
         })
         .Add("impossible_escape", "/impossible_escape [<keystone> | list] (dev: Impossible Escape for that keystone, into the inventory)", async args =>
         {
@@ -714,7 +714,7 @@ static class GmCommands
             }
             if (TimelessJewelCatalog.Find(string.Join(' ', tokens)) is not { } entry)
             {
-                await player.Commands!.Reply(GmLang.T($"No timeless jewel \"{string.Join(' ', tokens)}\"", $"没有名为 \"{string.Join(' ', tokens)}\" 的永恒珠宝"));
+                await player.Commands!.Reply((GmLang.Zh ? $"没有名为 \"{string.Join(' ', tokens)}\" 的永恒珠宝" : $"No timeless jewel \"{string.Join(' ', tokens)}\""));
                 return;
             }
             if (seed is int asked && (asked < entry.DisplayedMinSeed || asked > entry.DisplayedMaxSeed
@@ -913,7 +913,7 @@ static class GmCommands
             if (filter.Length == 0)
             {
                 // Nothing named: the first page of the list, so the numbers that pick one are right there.
-                await player.Commands!.Reply(GmLang.T($"{Cosmetics.Portals.Count} portal effects: ", $"{Cosmetics.Portals.Count} 个传送门特效：") + string.Join(", ", Cosmetics.Portals.Take(12)) +
+                await player.Commands!.Reply((GmLang.Zh ? $"{Cosmetics.Portals.Count} 个传送门特效：" : $"{Cosmetics.Portals.Count} portal effects: ") + string.Join(", ", Cosmetics.Portals.Take(12)) +
                     (Cosmetics.Portals.Count > 12 ? ", ..." : "") + GmLang.T(" — use a number, a name or a piece of one.", " —— 可使用编号、名称或其一部分。"));
                 return;
             }
@@ -1049,7 +1049,7 @@ static class GmCommands
         {
             if (ItemsOf(player).Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
             if (args.Length == 0) { await player.Commands!.Reply(ItemStates.Describe(held.Item)); return; }
-            var result = args.Aggregate(held.Item, (item, state) => ItemStates.Toggle(item, state) ?? throw new ArgumentException(GmLang.T($"no state {state}", $"没有状态 {state}")));
+            var result = args.Aggregate(held.Item, (item, state) => ItemStates.Toggle(item, state) ?? throw new ArgumentException((GmLang.Zh ? $"没有状态 {state}" : $"no state {state}")));
             await ChangeHeldItem(player, i => args.Aggregate(i, (item, state) => ItemStates.Toggle(item, state)!),
                 ItemStates.Describe(result), args.Any(ItemStates.NeedsMods) ? "Mods" : "Base");
         })
@@ -1064,7 +1064,7 @@ static class GmCommands
         .Add("sockets", "/sockets [colours] (the held item's sockets: R G B W, linked within a word, e.g. /sockets RRGBBB a 6-link, /sockets RRG B a 3-link and a single; without colours, shows them; Game_SOCKET_CAPACITY=1..6 lets any socketable base take that many, e.g. a 6-link wand)", async args =>
         {
             if (ItemsOf(player).Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
-            if (args.Length == 0) { await player.Commands!.Reply(GmLang.T($"sockets: {SocketLayout.Describe(held.Item)}", $"插槽：{SocketLayout.Describe(held.Item)}")); return; }
+            if (args.Length == 0) { await player.Commands!.Reply((GmLang.Zh ? $"插槽：{SocketLayout.Describe(held.Item)}" : $"sockets: {SocketLayout.Describe(held.Item)}")); return; }
             if (ItemsFor(player).ByHash(held.Item.TypeHash) is not { } type) { await player.Commands!.Reply(GmLang.T("Unknown item type", "未知的物品类型")); return; }
             if (SocketLayout.Parse(args, out string? error) is not var (colours, links)) throw new ArgumentException(error);
             int capacity = SocketLayout.CapacityOverride;
@@ -1240,7 +1240,7 @@ static class GmCommands
             if (args.Length == 0 || args.Any(a => !ushort.TryParse(a, out _))) throw new ArgumentException(GmLang.T("PassiveSkillGraphId numbers", "PassiveSkillGraphId 编号"));
             ushort[] nodes = [.. args.Select(ushort.Parse)];
             string? error = await ChangePassives(player, nodes, allocate: true, "/add_passive");
-            await player.Commands!.Reply(error ?? GmLang.T($"Passives {string.Join(", ", nodes)} allocated.", $"已分配天赋 {string.Join(", ", nodes)}。"));
+            await player.Commands!.Reply(error ?? (GmLang.Zh ? $"已分配天赋 {string.Join(", ", nodes)}。" : $"Passives {string.Join(", ", nodes)} allocated."));
         })
         .Add("reset_passives", "/reset_passives (refunds every passive, saved)", async _ =>
         {
@@ -1299,7 +1299,7 @@ static class GmCommands
         {
             var (chance, effect, lucky, unlucky) = Suppression(player);
             double effective = DamageModel.EffectiveSuppressionChance(chance, lucky, unlucky);
-            await player.Commands!.Reply(GmLang.T($"Spell Suppression: {chance}% chance (cap {DamageModel.SpellSuppressionChanceCap}%, effective {effective:0.#}%", $"法术压制：{chance}% 几率（上限 {DamageModel.SpellSuppressionChanceCap}%，实际 {effective:0.#}%") +
+            await player.Commands!.Reply((GmLang.Zh ? $"法术压制：{chance}% 几率（上限 {DamageModel.SpellSuppressionChanceCap}%，实际 {effective:0.#}%" : $"Spell Suppression: {chance}% chance (cap {DamageModel.SpellSuppressionChanceCap}%, effective {effective:0.#}%") +
                 GmLang.T($"{(lucky ? ", lucky" : "")}{(unlucky ? ", unlucky" : "")}), {effect}% less damage on a suppressed spell hit.", $"{(lucky ? "，幸运" : "")}{(unlucky ? "，不幸" : "")}），被压制的法术命中伤害降低 {effect}%。"));
         })
         .Add("suppression_luck", "/suppression_luck <lucky|unlucky|off> (dev: force a lucky/unlucky suppression roll)", async args =>
