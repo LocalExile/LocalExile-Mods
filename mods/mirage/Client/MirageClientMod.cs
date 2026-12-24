@@ -49,10 +49,11 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         {
             InstallHooks(context);
         }
-        catch
+        catch (Exception e)
         {
             Cleanup();
-            throw;
+            context.Logger.Warn(
+                $"Mirage map-device gate hooks skipped on '{context.Addresses.BuildVersion}' ({context.Addresses.Build}): {e.Message}");
         }
     }
 

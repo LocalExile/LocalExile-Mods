@@ -26,6 +26,7 @@ public sealed class MirageMod : IMod, IDisposable
     {
         string id = mod.Manifest.Id;
         var lifetime = mod.Lifetime;
+        long generation = lifetime.Generation;
         _lifetime = lifetime;
         Settings = MirageSettings.Clamp(mod.Settings<MirageSettings>());
         _logSink = mod.Log;
@@ -67,7 +68,8 @@ public sealed class MirageMod : IMod, IDisposable
         mod.Lifetime.Own(GameEvents.PortalBlocked.Add(id, MirageSource.IsMirage));
         mod.Lifetime.Own(GameEvents.TravelRefusal.Add(id, MirageRealm.Refusal));
         mod.Lifetime.Own(GameEvents.GrantedSkills.Add(id, MirageRealm.Skills));
-        mod.Lifetime.Own(GameEvents.SkillBarBuilding.Add(id, MirageRealm.OnSkillBarBuilding));
+        mod.Lifetime.Own(GameEvents.SkillBarBuilding.Add(id,
+            (player, ids) => MirageRealm.OnSkillBarBuilding(player, ids, generation)));
         mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageMaps.Drops));
         // The wishes' effects LocalExile does not apply itself (MirageWishes).
         mod.Lifetime.Own(MirageWishes.Overlay(id));
@@ -94,6 +96,9 @@ public sealed class MirageMod : IMod, IDisposable
         // Only the players already in an area now: later arrivals build through AreaGenerated / PlayerEntered.
         var present = new System.Collections.Concurrent.ConcurrentDictionary<Player, byte>(
             global::Program.Instances.Snapshot().SelectMany(i => i.InGamePlayers()).Select(p => KeyValuePair.Create(p, (byte)0)));
+        foreach (var player in present.Keys)
+            if (!player.Closed && !player.LeavingArea && MirageSource.IsMirage(player))
+                _ = MirageSource.Settle(RefreshSkills(player));
         // In a mirage, each frame also watches for a player near one of Zarokh's anomalies and renews the wishes' buffs.
         mod.Lifetime.Own(GameEvents.AreaTick.Add(id, player =>
         {
@@ -122,7 +127,7 @@ public sealed class MirageMod : IMod, IDisposable
             MirageProvidence.Clear();
             MirageReflection.Clear();
             MirageVolatiles.Clear();
-            foreach (var player in inMirage) _ = RestoreSkillBarAfterActorUpdate(player, force: true);
+            foreach (var player in inMirage) _ = MirageSource.Settle(RefreshSkills(player));
         }));
 
         mod.Log($"Mirage: a captive djinn in {(Settings.mirage_chance == MirageTuning.GameChance
@@ -134,6 +139,18 @@ public sealed class MirageMod : IMod, IDisposable
     {
         if (ReferenceEquals(_log, _logSink)) _log = null;
         _logSink = null;
+    }
+
+    /// <summary>Refreshes the actor skill list (0x2bc) and skill bar (0x0053) on the player's area frame, adding or
+    /// removing the Mirage return skill after a reload or disable.</summary>
+    static Task RefreshSkills(Player player)
+    {
+        if (player.Closed || player.LeavingArea) return Task.CompletedTask;
+        return player.Frames.Run(async () =>
+        {
+            if (player.Closed || player.LeavingArea) return;
+            await SendSkills(player);
+        });
     }
 
     static async Task Killed(MonsterKill kill)

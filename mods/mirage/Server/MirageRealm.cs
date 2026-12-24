@@ -955,9 +955,10 @@ static class MirageRealm
     /// 3.29 client draws the bottom-right "Return to Mirage Portal" HUD button and binds F7 only for a skill on the bar.
     /// If a player has all slots 3..12 bound to other skills, no slot is replaced; the way back portal still works.
     /// </summary>
-    public static void OnSkillBarBuilding(Player player, ushort[] ids)
+    public static void OnSkillBarBuilding(Player player, ushort[] ids, long generation)
     {
-        if (!MirageSource.IsMirage(player) || Array.IndexOf(ids, MirageData.ReturnSkill) >= 0) return;
+        if (!MirageMod.IsCurrent(generation) || !MirageSource.IsMirage(player)
+            || Array.IndexOf(ids, MirageData.ReturnSkill) >= 0) return;
         for (int i = 3; i < ids.Length; i++)
             if (ids[i] == 0)
             {

@@ -149,7 +149,18 @@ static class MirageProvidence
         }
         var items = ItemsOf(player);
         var ided = offered.Select(o => (Id: items.NewItemId(), o.Item, o.Name)).ToList();
-        var arranged = QuestRewardCatalog.Arrange(ided.Select(o => (o.Id, o.Item)), ItemsFor(player));
+        IReadOnlyList<InventoryItem> arranged;
+        try
+        {
+            arranged = QuestRewardCatalog.Arrange(ided.Select(o => (o.Id, o.Item)), ItemsFor(player));
+        }
+        catch (InvalidOperationException e)
+        {
+            MirageMod.Log($"Mirage: the Nameless Seer's gifts do not fit: {e.Message}");
+            await PlayerOf(player).Tell("The Nameless Seer has nothing that fits.");
+            await CloseDialogue(player, "0x0084 close the Nameless Seer's dialogue");
+            return true;
+        }
         uint npc = player.TalkingTo;
         // An open Reflecting Mist window closes first (it would stay on screen with its state gone).
         await MirageReflection.CloseWindow(player);
@@ -188,14 +199,32 @@ static class MirageProvidence
             && catalog.Find(d.BaseTypeId) is { Supported: true } type && ItemDrops.Droppable(type)).ToList();
         var result = new List<(Item, string)>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int attempt = 0; attempt < 600 && result.Count < offerSize && pool.Count > 0; attempt++)
+        var placed = new List<(int X, int Y, int W, int H)>();
+        for (int attempt = 0; attempt < 1200 && result.Count < offerSize && pool.Count > 0; attempt++)
         {
             if (drops.PickUnique(pool, rng, level, context) is not { } def) continue;
             if (names.Contains(def.Name) || uniques.Create(def with { ItemLevel = level }, rng) is not { } item) continue;
             names.Add(def.Name);
+            if (!TryPlace(placed, catalog, item)) continue;
             result.Add((item with { Identified = true }, def.Name));
         }
         return result;
+    }
+
+    /// <summary>Matches <see cref="QuestRewardCatalog.Arrange"/>'s greedy placement, so every accepted gift fits the
+    /// 12 × 11 Seer tab and a later Arrange can never throw for this seed.</summary>
+    static bool TryPlace(List<(int X, int Y, int W, int H)> placed, ItemCatalog catalog, Item item)
+    {
+        if (catalog.ByHash(item.TypeHash) is not { } type) return false;
+        for (int y = 0; y + type.Height <= NpcShops.Tab.Height; y++)
+            for (int x = 0; x + type.Width <= NpcShops.Tab.Width; x++)
+                if (!placed.Any(p => p.X < x + type.Width && x < p.X + p.W
+                    && p.Y < y + type.Height && y < p.Y + p.H))
+                {
+                    placed.Add((x, y, type.Width, type.Height));
+                    return true;
+                }
+        return false;
     }
 
     static bool Open(Player player, out Window window) =>
