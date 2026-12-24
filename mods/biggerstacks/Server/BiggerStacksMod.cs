@@ -8,7 +8,7 @@ namespace LocalExile.Mods.BiggerStacks;
 /// types in the player inventory and normal stash tabs. The catalogue's own stack sizes stay at the stock values, so loot
 /// and rewards from every source (including the Genesis Tree's full-stack currency rolls) keep their base stack sizes.
 /// Divination cards (a set is a full stack), gold, microtransactions and types that become another item when full are
-/// left alone, as are item types whose live stack size is at or above the configured cutoff. Special stash tabs keep
+/// left alone, as are item types whose stock stack size is at or above the configured cutoff. Special stash tabs keep
 /// their own limits.
 /// </summary>
 public sealed class BiggerStacksMod : IMod
@@ -46,8 +46,10 @@ public sealed class BiggerStacksMod : IMod
             if (target <= type.MaxStack) continue;
             limits[type.Hash] = (ushort)target;
         }
-        mod.Lifetime.Own(GameEvents.ItemStackLimit.Add(mod.Manifest.Id, (itemType, limit) =>
-            limits.TryGetValue(itemType, out ushort raised) ? Math.Max(limit, raised) : limit));
-        mod.Log($"stacks: {limits.Count} item type(s) below {belowStack} raised to {maxStack} per cell (ItemStackLimit hook)");
+        if (limits.Count > 0)
+            mod.Lifetime.Own(GameEvents.ItemStackLimit.Add(mod.Manifest.Id, (itemType, limit) =>
+                limits.TryGetValue(itemType, out ushort raised) ? Math.Max(limit, raised) : limit));
+        mod.Log($"stacks: {limits.Count} item type(s) below {belowStack} raised to {maxStack} per cell"
+            + (limits.Count > 0 ? " (ItemStackLimit hook)" : "; ItemStackLimit hook not registered"));
     }
 }
