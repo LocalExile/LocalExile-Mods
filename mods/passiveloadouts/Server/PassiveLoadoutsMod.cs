@@ -245,7 +245,13 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
         Log($"{CharacterName(player)}: switch to tree {index + 1} \"{target.Name}\": " +
             (error ?? $"{player.Character.Passives.Count} passives, {player.Character.MainAscendancy.Allocated.Count} ascendancy, " +
                 $"life {player.Pools.Life}, mana {player.Pools.Mana}"));
-        if (error is not null) return zh ? $"无法切换到「{target.Name}」：{error}" : $"Cannot switch to \"{target.Name}\": {error}";
+        if (error is not null)
+        {
+            if (!zh) return $"Cannot switch to \"{target.Name}\": {error}";
+            // Core refusal messages are English-only diagnostics; give the Chinese reply its own wording and leave the
+            // detailed English text in the log line above.
+            return $"无法切换到「{target.Name}」：未满足该天赋树的切换条件，请查看服务器日志。";
+        }
         return zh
             ? $"已切换到天赋 {index + 1}「{target.Name}」（{player.Character.Passives.Count} 点天赋）。"
             : $"Switched to tree {index + 1} \"{target.Name}\" ({player.Character.Passives.Count} passives).";
@@ -368,7 +374,12 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
                     || currentRow.Any(i => LockedItem(i.Item)))
                     return LoadoutLang.T("remove unidentified, reserved, stolen, locked or transformed items before switching.", "切换前请先取下未鉴定、预留、被盗、锁定或已转化的物品。");
                 foreach (var jewel in currentRow)
-                    if (PassiveJewelRefusal(player, jewel.X, jewel.Y, jewel.Item) is { } why) return why;
+                    if (PassiveJewelRefusal(player, jewel.X, jewel.Y, jewel.Item) is { } why)
+                    {
+                        // The core message is an English diagnostic; keep it for logs and the English reply only.
+                        if (LoadoutLang.Zh) return $"珠宝「{catalog.ByHash(jewel.Item.TypeHash)?.Name ?? "未知"}」无法放入该插槽，请先处理它再切换。";
+                        return why;
+                    }
                 var leaving = Snapshot(player, store.Trees[store.Active].Name);
                 if (leaving.Passives.Any(n => tree.Find(n) is { IsMastery: true } && !leaving.Masteries.ContainsKey(n)))
                     return LoadoutLang.T("choose a mastery effect or refund the incomplete mastery first.", "请先选择专精效果，或退还尚未完成的专精。");
