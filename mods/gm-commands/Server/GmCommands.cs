@@ -907,7 +907,9 @@ static class GmCommands
                 var shown = filter.Length == 0 ? Cosmetics.Portals : CosmeticCatalog.Matches(Cosmetics.Portals, filter);
                 await player.Commands!.Reply(shown.Count == 0
                     ? Cosmetics.Portals.Count == 0 ? GmLang.T("No portal effects: data/tables is missing.", "没有传送门特效：缺少 data/tables。") : GmLang.T($"No portal effects match \"{filter}\".", $"没有匹配 \"{filter}\" 的传送门特效。")
-                    : GmLang.T($"{shown.Count} portal effects: ", $"{shown.Count} 个传送门特效：") + string.Join(GmLang.T(", ", "、"), shown.Take(12).Select(c => c.ToString())) + (shown.Count > 12 ? GmLang.T(", ...", " ……") : ""));
+                    : (GmLang.Zh
+                        ? $"{shown.Count} 个传送门特效：" + string.Join("、", shown.Take(12).Select(c => c.ToString())) + (shown.Count > 12 ? " ……" : "")
+                        : $"{shown.Count} portal effects: " + string.Join(", ", shown.Take(12).Select(c => c.ToString())) + (shown.Count > 12 ? ", ..." : "")));
                 return;
             }
             if (filter.Length == 0)
