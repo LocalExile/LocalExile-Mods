@@ -16,12 +16,12 @@ public sealed class VaalGemMaxMod : IMod
 
     readonly object _settingsLock = new();
     volatile SettingsModel _settings = new();
-    volatile bool _zh;
 
     public void Load(IModContext mod)
     {
-        _settings = mod.Settings<SettingsModel>();
-        _zh = IsSimplifiedChinese(_settings.Language);
+        var loaded = mod.Settings<SettingsModel>();
+        _settings = loaded;
+        bool zh = IsSimplifiedChinese(loaded.Language);
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
@@ -49,16 +49,16 @@ public sealed class VaalGemMaxMod : IMod
             ctx.Result = ApplyCustomCorruption(catalog, gem, original, result, settings);
         });
 
-        GameEvents.Command(id, "vgm", _zh ? "/vgm - 显示「瓦尔宝石满配」设置" : "/vgm - Show Vaal Gem Max settings",
+        GameEvents.Command(id, "vgm", zh ? "/vgm - 显示[瓦尔宝石满配]设置" : "/vgm - Show Vaal Gem Max settings",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string command, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, command, _zh ? $"/{command} - 切换 {labelZh}" : $"/{command} - Toggle {labelEn}", (conn, args) =>
+            GameEvents.Command(id, command, zh ? $"/{command} - 切换{labelZh}" : $"/{command} - Toggle {labelEn}", (conn, args) =>
             {
-                if (args.Length != 0) return conn.Commands!.Reply(_zh ? $"用法：/{command}" : $"Usage: /{command}");
+                if (args.Length != 0) return conn.Commands!.Reply(zh ? $"用法：/{command}" : $"Usage: /{command}");
                 if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
-                    return conn.Commands!.Reply(_zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
+                    return conn.Commands!.Reply(zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
 
                 bool next;
                 lock (_settingsLock)
@@ -69,15 +69,15 @@ public sealed class VaalGemMaxMod : IMod
                     mod.SaveSettings(updated);
                     _settings = updated;
                 }
-                return conn.Commands!.Reply(_zh
-                    ? $"[瓦尔宝石满配] {labelZh}：{State(next)}。"
-                    : $"[Vaal Gem Max] {labelEn} {State(next)}.");
+                return conn.Commands!.Reply(zh
+                    ? $"[瓦尔宝石满配] {labelZh}：{State(next, zh)}。"
+                    : $"[Vaal Gem Max] {labelEn} {State(next, zh)}.");
             });
         }
 
         Toggle("vgm_toggle", "Enabled", "启用状态", s => s.Enabled, (s, v) => s with { Enabled = v });
         Toggle("vgm_lvl", "Max level +1", "最高等级 +1", s => s.ForceLevel21, (s, v) => s with { ForceLevel21 = v });
-        Toggle("vgm_qual", "23% quality", "23% 品质", s => s.ForceQuality23, (s, v) => s with { ForceQuality23 = v });
+        Toggle("vgm_qual", "23% quality", "23%品质", s => s.ForceQuality23, (s, v) => s with { ForceQuality23 = v });
         Toggle("vgm_vaal", "Vaal variant", "瓦尔版本", s => s.ForceVaalVariant, (s, v) => s with { ForceVaalVariant = v });
     }
 
@@ -128,18 +128,22 @@ public sealed class VaalGemMaxMod : IMod
     // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
-    string State(bool value) => _zh ? (value ? "已开启" : "已关闭") : (value ? "ON" : "OFF");
+    static string State(bool value, bool zh) => zh ? (value ? "已开启" : "已关闭") : (value ? "ON" : "OFF");
 
-    string RenderStatus(SettingsModel s) => _zh ? string.Join('\n',
+    string RenderStatus(SettingsModel s)
+    {
+        bool zh = IsSimplifiedChinese(s.Language);
+        return zh ? string.Join('\n',
         "瓦尔宝石满配",
-        $"启用状态：{State(s.Enabled)} (/vgm_toggle)",
-        $"最高等级 +1：{State(s.ForceLevel21)} (/vgm_lvl)",
-        $"23% 品质：{State(s.ForceQuality23)} (/vgm_qual)",
-        $"瓦尔版本：{State(s.ForceVaalVariant)} (/vgm_vaal)")
+        $"启用状态：{State(s.Enabled, zh)} (/vgm_toggle)",
+        $"最高等级 +1：{State(s.ForceLevel21, zh)} (/vgm_lvl)",
+        $"23%品质：{State(s.ForceQuality23, zh)} (/vgm_qual)",
+        $"瓦尔版本：{State(s.ForceVaalVariant, zh)} (/vgm_vaal)")
         : string.Join('\n',
         "Vaal Gem Max",
-        $"Enabled {State(s.Enabled)} (/vgm_toggle)",
-        $"Max level +1 {State(s.ForceLevel21)} (/vgm_lvl)",
-        $"23% quality {State(s.ForceQuality23)} (/vgm_qual)",
-        $"Vaal variant {State(s.ForceVaalVariant)} (/vgm_vaal)");
+        $"Enabled {State(s.Enabled, zh)} (/vgm_toggle)",
+        $"Max level +1 {State(s.ForceLevel21, zh)} (/vgm_lvl)",
+        $"23% quality {State(s.ForceQuality23, zh)} (/vgm_qual)",
+        $"Vaal variant {State(s.ForceVaalVariant, zh)} (/vgm_vaal)");
+    }
 }
