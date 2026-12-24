@@ -36,16 +36,26 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     ITextBox? _renameBox;
     Action<string>? _onSubmitted;
     long _renameSeq;
-    bool _unloading;
+    volatile bool _unloading;
 
     int _zhState; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
 
     static bool IsSimplifiedClientLanguage(string? lang) =>
         (lang ?? string.Empty).Trim() is var l
-        && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+        && (string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
+            || (l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) && l.Length > "zh-Hans-".Length));
+
+    static bool HasKanaOrHangul(string text)
+    {
+        foreach (char ch in text)
+        {
+            if (ch is >= '\u3040' and <= '\u30ff' or >= '\uac00' and <= '\ud7af') return true;
+        }
+        return false;
+    }
 
     bool IsZh()
     {
@@ -55,28 +65,35 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
         {
             var tables = _context?.Game.DatTables;
             if (tables is null) return false;
-            string lang = tables.ActiveLanguage ?? "";
+            string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
             if (IsSimplifiedClientLanguage(lang)) { Volatile.Write(ref _zhState, 2); return true; }
-            if (!(lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
-            { Volatile.Write(ref _zhState, 1); return false; }
+            if (lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase)
+                || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+            {
+                // Only latch English after the BaseItemTypes scan succeeds; a transient table failure
+                // must not permanently poison language detection.
+                var ready = tables.GetTable("BaseItemTypes");
+                if (ready is null) return false;
+                Volatile.Write(ref _zhState, 1);
+                return false;
+            }
+            if (HasKanaOrHangul(lang)) { Volatile.Write(ref _zhState, 1); return false; }
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
-            bool any = false, sawSimplified = false, sawTraditional = false;
+            bool sawSimplified = false, sawTraditional = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
                 if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
-                any = true;
                 string? name = row.GetString("Name");
-                if (name is null) continue;
+                if (string.IsNullOrEmpty(name)) continue;
                 foreach (char ch in name)
                 {
                     if (IsTraditionalOnly(ch)) sawTraditional = true;
                     else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
             }
-            if (!any) return false;
             bool result = sawSimplified && !sawTraditional;
             Volatile.Write(ref _zhState, result ? 2 : 1);
             return result;
@@ -91,7 +108,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
-        _zhState = 0;
+        Volatile.Write(ref _zhState, 0);
         _unloading = false;
         context.TrackDisposable(context.Net.On<LoadoutsState>(state => OnGameThread(() => Show(state))));
         context.Game.Screens.ScreenChanged += OnScreenChanged;
@@ -103,7 +120,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
-        _zhState = 0;
+        Volatile.Write(ref _zhState, 0);
         if (_context is { } ctx) ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
         Clear();
         ClearInventoryTabs();
@@ -247,7 +264,8 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
             _tabs.Add(boxSlot);
 
             float saveCenter = left + RenameBoxWidth + Spacing + saveW / 2f;
-            var saveSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.save", IsZh() ? "保存" : "Save",
+            bool zh = IsZh();
+            var saveSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.save", zh ? "保存" : "Save",
                 () => SubmitRename(ren, _renameBox?.Text),
                 new SlotAttachmentOptions(Order: 101, Width: saveW, Height: 34f, Spacing: Spacing));
             saveSlot.Mounted += c => c.SetPosition(saveCenter, RowY);
@@ -255,7 +273,7 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
             _tabs.Add(saveSlot);
 
             float cancelCenter = left + RenameBoxWidth + Spacing + saveW + Spacing + cancelW / 2f;
-            var cancelSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.cancel", IsZh() ? "取消" : "Cancel",
+            var cancelSlot = screens.RegisterSlotButton(ScreenSlot.PassiveTreeHeader, "passiveloadouts.rename.cancel", zh ? "取消" : "Cancel",
                 () =>
                 {
                     _renaming = null;

@@ -22,7 +22,7 @@ loadout's name.
 
 The passive tree header and inventory show three buttons. Brackets mark the active loadout. Click another button
 to switch. To rename a loadout, click the active button in the passive tree header, then press Enter or click Save.
-The commands work without LECE. There are no settings.
+The commands work without LECE. The optional `language` setting selects English or Simplified Chinese for server chat replies.
 
 ## What switches
 
@@ -57,4 +57,4 @@ Targets LocalExile `0.8.0-beta`, `0.9.0-beta` and `0.9.1-beta`. The server uses 
 
 ## Language
 
-Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. When the mod has a client interface, its on-screen text follows the game client's detected language independently of this server setting.
+Server chat replies and command help default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; `ModSettings` rejects other tags and falls back to `en`. The client interface follows the detected game client language (the exact `ActiveLanguage` tag or a BaseItemTypes name heuristic when unset), independently of this server setting.

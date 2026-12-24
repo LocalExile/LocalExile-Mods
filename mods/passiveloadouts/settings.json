@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of /tree chat replies (English by default)."
+      "description": "The language of /tree chat replies, command help and loadout state messages (English by default)."
     }
   }
 }
