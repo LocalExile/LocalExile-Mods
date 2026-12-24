@@ -3,7 +3,7 @@
   "name": "Deposit All",
   "description": "/deposit at your stash empties currency, fragments, divination cards, essences, gems and flasks from your inventory into their special tabs in one go. Choose which tabs it fills and which items it keeps; gear always stays.",
   "author": "EveryDayEngineering",
-  "version": "1.2.3",
+  "version": "1.3.0",
   "compatibleClientVersions": [
     "0.6.0-beta",
     "0.6.1-beta",
