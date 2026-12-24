@@ -35,6 +35,7 @@ public sealed class MirageClientMod : IClientMod, IDisposable
     [ThreadStatic] private static int _validationDepth;
     [ThreadStatic] private static long _validationOwner;
 
+    private readonly object _stateGate = new();
     private volatile bool _disposed;
     private Action<string>? _info;
     private int _installed;
@@ -47,7 +48,7 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         ArgumentNullException.ThrowIfNull(context);
         Cleanup();
         _disposed = false;
-        _info = context.Logger.Info;
+        lock (_stateGate) _info = context.Logger.Info;
         try
         {
             InstallHooks(context);
@@ -79,8 +80,13 @@ public sealed class MirageClientMod : IClientMod, IDisposable
         _validatePre = raw.InstallHookChain(validateAddr, MapDeviceValidateBytes, HookPhase.Pre, OnValidatePre);
         _validatePost = raw.InstallHookChain(validateAddr, MapDeviceValidateBytes, HookPhase.Post, OnValidatePost);
         _enchantPre = raw.InstallHookChain(enchantAddr, FaridunOverrunEnchantBytes, HookPhase.Pre, OnEnchantProbePre);
-        Interlocked.Exchange(ref _installed, 1);
-        _info?.Invoke($"Mirage map-device gate hooks installed on '{context.Addresses.BuildVersion}' ({context.Addresses.Build}).");
+        Action<string>? info;
+        lock (_stateGate)
+        {
+            _installed = 1;
+            info = _info;
+        }
+        info?.Invoke($"Mirage map-device gate hooks installed on '{context.Addresses.BuildVersion}' ({context.Addresses.Build}).");
     }
 
     private static bool TryResolve(IClientContext context, ulong fallbackRva, out nint address)
@@ -130,8 +136,15 @@ public sealed class MirageClientMod : IClientMod, IDisposable
             _validationOwner = 0;
             _validationDepth = 0;
         }
-        bool installed = Interlocked.Exchange(ref _installed, 0) != 0;
-        var info = Interlocked.Exchange(ref _info, null);
+        bool installed;
+        Action<string>? info;
+        lock (_stateGate)
+        {
+            installed = _installed != 0;
+            _installed = 0;
+            info = _info;
+            _info = null;
+        }
         if (installed) info?.Invoke("Mirage map-device gate hooks removed.");
     }
 }

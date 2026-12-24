@@ -168,8 +168,10 @@ public sealed class MirageMod : IMod, IDisposable
                 {
                     if (!LocalValid() || !ReferenceEquals(player.Area, area)) return null;
                     if (generation is long g3 && !IsCurrent(g3)) return null;
-                    // Re-read bindings, weapon set and extra skills at the gate: a reload or a player change during
-                    // the delay must not be overwritten by a stale empty 0x0053.
+                    // Re-read bindings, weapon set and extra skills immediately before the packet is built: a reload or
+                    // a player change during the delay must not be overwritten by a stale empty 0x0053. When
+                    // WorldOutput.Started is true, Send(Player, ...) runs atGate synchronously on the frame thread
+                    // (not under SendGate), matching Skills.SendSkillBar; the generation/ExtraSkills checks gate it.
                     return NeedsBarClear(player, out var ids, out ushort attackInPlace, out ushort mask52)
                         ? InstanceProtocol.SkillBar(ids, attackInPlace, mask52) : null;
                 });
