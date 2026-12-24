@@ -17,34 +17,35 @@ public static class PrestigeRetirement
         save.QuestFlags?.Contains(Quests.EndGameAvailable) == true &&
         (save.ModuleData?.ContainsKey(CampaignSkip) != true || save.ModuleData.ContainsKey(SkipInPreviousLife));
 
-    public static string? InventoryRefusal(Player player)
+    public static string? InventoryRefusal(Player player, bool? language = null)
     {
+        bool zh = language ?? PrestigeMod.Zh;
         if (player.Character.Name is not { } name || CharacterSaves.Load(name) is not { } save)
-            return PrestigeMod.T("The character has no saved life to retire.", "该角色没有可转生的存档周目。");
+            return zh ? "该角色没有可转生的存档周目。" : "The character has no saved life to retire.";
         var catalog = Game.ItemsFor(player);
-        return InventoryRefusal(save, StarterKit(catalog, player.Character.ClassRow), catalog);
+        return InventoryRefusal(save, StarterKit(catalog, player.Character.ClassRow), catalog, zh);
     }
 
-    public static string? Check(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice) =>
-        Evaluate(player, settings, expectedRank, choice, apply: false);
+    public static string? Check(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool? language = null) =>
+        Evaluate(player, settings, expectedRank, choice, apply: false, language ?? PrestigeMod.Zh);
 
     // Only the final-save CharacterAtRest subscriber calls Apply. An area transfer never enters this path.
-    public static string? Apply(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice) =>
-        Evaluate(player, settings, expectedRank, choice, apply: true);
+    public static string? Apply(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool? language = null) =>
+        Evaluate(player, settings, expectedRank, choice, apply: true, language ?? PrestigeMod.Zh);
 
-    static string? Evaluate(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool apply)
+    static string? Evaluate(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool apply, bool zh)
     {
         var identity = player.Character;
         if (!player.HasClient || identity.Id is not Guid id || string.IsNullOrEmpty(identity.Account)
             || string.IsNullOrEmpty(identity.Name) || string.IsNullOrEmpty(identity.League))
-            return PrestigeMod.T("Prestige needs a signed-in player character.", "转生需要一个已登录的玩家角色。");
+            return (zh ? "转生需要一个已登录的玩家角色。" : "Prestige needs a signed-in player character.");
         if (player.PlayerLife == 0 || player.TransferAccepted || player.PendingTransfer is not null ||
             player.BuildImport.HasPending || player.BuildImport.Confirmed is not null || player.BuildFinalized)
-            return PrestigeMod.T("Finish any area transfer or build import and return alive.", "请先完成区域切换或构筑导入，并在存活状态下返回。");
-        if (!apply && (player.Closed || player.LeavingArea)) return PrestigeMod.T("Wait for this area to finish loading.", "请等待该区域载入完成。");
+            return (zh ? "请先完成区域切换或构筑导入，并在存活状态下返回。" : "Finish any area transfer or build import and return alive.");
+        if (!apply && (player.Closed || player.LeavingArea)) return (zh ? "请等待该区域载入完成。" : "Wait for this area to finish loading.");
         if (apply && (!player.Closed || Program.InGame.Keys.Any(other =>
                 !ReferenceEquals(other, player) && !other.Closed && other.Character.Id == id)))
-            return PrestigeMod.T("The previous life is still in use.", "上一个周目仍在使用中。");
+            return (zh ? "上一个周目仍在使用中。" : "The previous life is still in use.");
 
         return Saves.Atomically(() =>
         {
@@ -54,15 +55,15 @@ public static class PrestigeRetirement
                 record.HardcoreDeath is not null || identity.HardcoreDeathRecorded ||
                 !(Guid.TryParse(identity.Account, out var accountId) && record.AccountId == accountId ||
                   string.Equals(accounts.GetAccount(record.AccountId)?.Name, identity.Account, StringComparison.OrdinalIgnoreCase)))
-                return PrestigeMod.T("The character, owner or league has changed.", "角色、所属账号或联盟已变更。");
-            if (CharacterSaves.Load(record.Name) is not { } save) return PrestigeMod.T("The character has no saved life to retire.", "该角色没有可转生的存档周目。");
+                return (zh ? "角色、所属账号或联盟已变更。" : "The character, owner or league has changed.");
+            if (CharacterSaves.Load(record.Name) is not { } save) return (zh ? "该角色没有可转生的存档周目。" : "The character has no saved life to retire.");
 
             var history = PrestigeRules.Read(save.ModuleData?.GetValueOrDefault(PrestigeRules.Key));
-            if (history.Rank != expectedRank) return PrestigeMod.T("Your prestige rank changed. Open a new preview.", "你的转生等级已变化，请重新打开预览。");
+            if (history.Rank != expectedRank) return (zh ? "你的转生等级已变化，请重新打开预览。" : "Your prestige rank changed. Open a new preview.");
             int level = CharacterSaves.LevelOf(save, record.Level);
             bool kitava = HasEarnedKitava(save);
-            string? refusal = PrestigeRules.Eligibility(settings, history, level, kitava) ??
-                PrestigeRules.RewardError(settings, history, choice);
+            string? refusal = PrestigeRules.Eligibility(settings, history, level, kitava, zh) ??
+                PrestigeRules.RewardError(settings, history, choice, zh);
             if (refusal is not null) return refusal;
             var stash = Game.PersonalStashOf(player);
             long gold = (choice == PrestigeReward.Gold ? PrestigeRules.RewardValue(settings, history.Rank + 1, choice) : 0L) +
@@ -70,20 +71,20 @@ public static class PrestigeRetirement
             // AddGold saturates at uint.MaxValue and cannot distinguish an exact credit from a clipped one.
             // Keep one gold of headroom so a concurrent credit can never silently short-pay the reward.
             if (gold > 0 && gold + stash.Gold >= uint.MaxValue)
-                return PrestigeMod.T("Spend some league gold before taking this reward.", "领取该奖励前请先花掉一部分联盟金币。");
+                return (zh ? "领取该奖励前请先花掉一部分联盟金币。" : "Spend some league gold before taking this reward.");
             var catalog = Game.ItemsFor(player);
             int classRow = Game.SkillsFor(player).RowOfClass((int)record.Class);
-            if (classRow != identity.ClassRow) return PrestigeMod.T("The character's class changed.", "角色职业已变更。");
+            if (classRow != identity.ClassRow) return (zh ? "角色职业已变更。" : "The character's class changed.");
             var starter = StarterKit(catalog, classRow);
-            if (InventoryRefusal(save, starter, catalog) is { } items) return items;
+            if (InventoryRefusal(save, starter, catalog, zh) is { } items) return items;
             if (!apply) return null;
 
             string ascendancy = save.MainAscendancy?.Selection is { } selected
                 ? Game.Ascendancies.Find(selected)?.Name ?? selected.Id : record.Class.ToString();
-            var next = PrestigeRules.Retire(settings, history, level, kitava, ascendancy, choice);
+            var next = PrestigeRules.Retire(settings, history, level, kitava, ascendancy, choice, zh);
             Reset(accounts, record, save, starter, next);
             if (gold > 0 && stash.AddGold(gold) == uint.MaxValue)
-                throw new InvalidOperationException(PrestigeMod.T("Your league gold balance changed. Retirement was rolled back.", "你的联盟金币余额已变化，转生已回滚。"));
+                throw new InvalidOperationException("Your league gold balance changed. Retirement was rolled back.");
             // Another character may still pin this shared stash. Force the gold and the new life to disk together.
             Saves.FlushSession(record.Name, identity.Account, identity.League);
             return null;
@@ -113,11 +114,11 @@ public static class PrestigeRetirement
         var definition = ClientTables.Table("Characters")[classRow];
         var gems = ClientTables.Table("SkillGems");
         Item Make(ItemCatalog.BaseType? type) => type is { Supported: true } ? ItemCatalog.Create(type)
-            : throw new InvalidDataException(PrestigeMod.T("An item in the class starter kit is unavailable.", "职业初始套装中有物品不可用。"));
+            : throw new InvalidDataException("An item in the class starter kit is unavailable.");
         CharacterSaves.SavedItem Gem(string column) =>
             CharacterSaves.ToSaved(Make(catalog.Row(gems[definition.Int(column)].Int("BaseItemTypesKey"))));
         var weapon = catalog.Row(definition.Ints("StartWeapons").First());
-        if (weapon is not { Supported: true }) throw new InvalidDataException(PrestigeMod.T("The class starter weapon is unavailable.", "职业初始武器不可用。"));
+        if (weapon is not { Supported: true }) throw new InvalidDataException("The class starter weapon is unavailable.");
         var life = CharacterSaves.ToSaved(Make(catalog.Find("Metadata/Items/Flasks/FlaskLife1")), catalog.Mods);
         var mana = CharacterSaves.ToSaved(Make(catalog.Find("Metadata/Items/Flasks/FlaskMana1")), catalog.Mods);
         var wisdom = CharacterSaves.ToSaved(Make(catalog.Find("Metadata/Items/Currency/CurrencyIdentification")), catalog.Mods) with { StackSize = 3 };
@@ -129,16 +130,16 @@ public static class PrestigeRetirement
             Tutorial: new(Gem("StartSkillGem"), Gem("StartSupportGem"), Id: Guid.NewGuid().ToString("N")));
     }
 
-    static string? InventoryRefusal(CharacterSaves.Save save, CharacterSaves.Save starter, ItemCatalog catalog)
+    static string? InventoryRefusal(CharacterSaves.Save save, CharacterSaves.Save starter, ItemCatalog catalog, bool zh)
     {
-        if (save.Inventories is null) return PrestigeMod.T("The character's saved inventories could not be read.", "无法读取该角色的存档背包。");
+        if (save.Inventories is null) return (zh ? "无法读取该角色的存档背包。" : "The character's saved inventories could not be read.");
         if (save.StartWeapon is { } pendingWeapon &&
             (starter.StartWeapon is not { } expected || !SameStarter(pendingWeapon, expected, "")))
-            return PrestigeMod.T("Collect the nonstandard weapon waiting on the Twilight Strand and bank it before retiring.", "转生前请先取回留在绝望岩滩的非标准武器并存入仓库。");
+            return (zh ? "转生前请先取回留在绝望岩滩的非标准武器并存入仓库。" : "Collect the nonstandard weapon waiting on the Twilight Strand and bank it before retiring.");
         if (save.Tutorial is { } old && (!old.SkillClaimed && (starter.Tutorial is null ||
                 !SameItem(old.SkillGem, starter.Tutorial.SkillGem)) || !old.SupportClaimed &&
                 (starter.Tutorial is null || !SameItem(old.SupportGem, starter.Tutorial.SupportGem))))
-            return PrestigeMod.T("Collect the nonstandard gems waiting in the Twilight Strand tutorial and bank them before retiring.", "转生前请先取回留在绝望岩滩教学中的非标准宝石并存入仓库。");
+            return (zh ? "转生前请先取回留在绝望岩滩教学中的非标准宝石并存入仓库。" : "Collect the nonstandard gems waiting in the Twilight Strand tutorial and bank them before retiring.");
         var allowance = starter.Inventories.Values.SelectMany(list => list).Select(p => p.Item).ToList();
         if (starter.StartWeapon is { } weapon) allowance.Add(weapon);
         if (starter.Tutorial is { } tutorial) { allowance.Add(tutorial.SkillGem); allowance.Add(tutorial.SupportGem); }
@@ -149,7 +150,7 @@ public static class PrestigeRetirement
             {
                 var item = entry.Item;
                 var type = catalog.ByHash(item.Type);
-                if (type is null) return PrestigeMod.T($"Store the unrecognized item in inventory {row} before retiring.", $"转生前请先将物品栏 {row} 中无法识别的物品存入仓库。");
+                if (type is null) return (zh ? $"转生前请先将物品栏 {row} 中无法识别的物品存入仓库。" : $"Store the unrecognized item in inventory {row} before retiring.");
                 if (type.Class == "QuestItem" && type.Quest is { LeagueFlag: null } quest &&
                     type.Id.StartsWith("Metadata/Items/QuestItems/", StringComparison.Ordinal) &&
                     new[] { quest.Grant, quest.Extra, quest.Remove, quest.Use }.Any(flag =>
@@ -158,7 +159,7 @@ public static class PrestigeRetirement
                 int match = allowance.FindIndex(candidate => item.Type == candidate.Type &&
                     item.StackSize <= candidate.StackSize && SameStarter(item, candidate, type.Class));
                 if (match < 0)
-                    return PrestigeMod.T($"Store or remove {type.Name} (inventory {row}) before retiring. Check your gear, weapon swap, flasks, jewels, gems, bags and cursor.", $"转生前请先存放或移除 {type.Name}（物品栏 {row}）。请检查装备、武器切换栏、药剂、珠宝、宝石、背包与鼠标光标。");
+                    return (zh ? $"转生前请先存放或移除 {type.Name}（物品栏 {row}）。请检查装备、武器切换栏、药剂、珠宝、宝石、背包与鼠标光标。" : $"Store or remove {type.Name} (inventory {row}) before retiring. Check your gear, weapon swap, flasks, jewels, gems, bags and cursor.");
                 int left = allowance[match].StackSize - item.StackSize;
                 if (left == 0) allowance.RemoveAt(match);
                 else allowance[match] = allowance[match] with { StackSize = (ushort)left };

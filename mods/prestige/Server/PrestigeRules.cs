@@ -76,12 +76,12 @@ public static class PrestigeRules
         return level;
     }
 
-    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava)
+    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava, bool zh = false)
     {
-        if (actualLevel is < 1 or > 100) return PrestigeMod.T("The saved character level is invalid.", "角色存档等级无效。");
+        if (actualLevel is < 1 or > 100) return (zh ? "角色存档等级无效。" : "The saved character level is invalid.");
         int level = RequiredLevel(settings, history.Rank + 1);
-        if (actualLevel < level) return PrestigeMod.T($"Reach level {level} to earn prestige rank {history.Rank + 1}.", $"达到 {level} 级即可获得转生等级 {history.Rank + 1}。");
-        if (settings.RequireKitava && !earnedKitava) return PrestigeMod.T("Defeat Act 10 Kitava in this life.", "请在本次周目中击败第十章的首领奇塔弗。");
+        if (actualLevel < level) return (zh ? $"达到 {level} 级即可获得转生等级 {history.Rank + 1}。" : $"Reach level {level} to earn prestige rank {history.Rank + 1}.");
+        if (settings.RequireKitava && !earnedKitava) return (zh ? "请在本次周目中击败第十章的首领奇塔弗。" : "Defeat Act 10 Kitava in this life.");
         return null;
     }
 
@@ -94,7 +94,7 @@ public static class PrestigeRules
         _ => throw new ArgumentOutOfRangeException(nameof(reward))
     };
 
-    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward)
+    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward, bool zh = false)
     {
         if (reward == PrestigeReward.Gold) return null;
         int cap = reward switch
@@ -105,17 +105,17 @@ public static class PrestigeRules
             _ => throw new ArgumentOutOfRangeException(nameof(reward))
         };
         if (history.Lives.Count(life => life.Reward != PrestigeReward.Gold) >= settings.MaxBonusPicks)
-            return PrestigeMod.T("All permanent bonus choices have been used.", "所有永久加成的选择次数已用完。");
+            return (zh ? "所有永久加成的选择次数已用完。" : "All permanent bonus choices have been used.");
         if (history.Lives.Count(life => life.Reward == reward) >= cap)
-            return PrestigeMod.T("This permanent bonus has reached its limit.", "该永久加成已达上限。");
+            return (zh ? "该永久加成已达上限。" : "This permanent bonus has reached its limit.");
         return null;
     }
 
     public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
-        bool earnedKitava, string ascendancy, PrestigeReward reward)
+        bool earnedKitava, string ascendancy, PrestigeReward reward, bool zh = false)
     {
-        string? reason = Eligibility(settings, history, actualLevel, earnedKitava) ?? RewardError(settings, history, reward);
-        if (reason is not null) throw new InvalidOperationException(reason);
+        string? reason = Eligibility(settings, history, actualLevel, earnedKitava, zh) ?? RewardError(settings, history, reward, zh);
+        if (reason is not null) throw new InvalidOperationException("Prestige eligibility check failed: " + reason);
         int rank = history.Rank + 1, required = RequiredLevel(settings, rank);
         var life = new PrestigeLife(rank, actualLevel, required, string.IsNullOrWhiteSpace(ascendancy) ? "Unascended" : ascendancy,
             reward, RewardValue(settings, rank, reward),

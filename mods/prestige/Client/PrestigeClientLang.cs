@@ -33,7 +33,8 @@ internal static class PrestigeClientLang
         && (string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase));
+            || (l.Length > "zh-Hans-".Length && l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) && l["zh-Hans-".Length] != '-')
+            || string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsZh()
     {
@@ -47,13 +48,13 @@ internal static class PrestigeClientLang
             var tables = context.Game.DatTables;
             if (tables is null) return false;
             string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
-            if (IsSimplifiedLanguage(lang) || lang.Equals("Simplified Chinese", StringComparison.OrdinalIgnoreCase))
+            if (IsSimplifiedLanguage(lang))
             {
                 Commit(generation, 2, context);
                 return true;
             }
             if (lang.Length != 0 && !lang.Equals("English", StringComparison.OrdinalIgnoreCase)
-                && !lang.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+                && !(lang.Equals("en", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase)))
             {
                 Commit(generation, 1, context);
                 return false;
