@@ -31,7 +31,7 @@
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
       "label": "Language",
-      "description": "The language of /deposit chat replies, usage and error messages, and the command help text (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema. The command help text refreshes on the next mod load or reload."
+      "description": "The language of /deposit chat replies, usage and error messages, and the command help text (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema and falls back to \"en\". Both the command help text and chat replies refresh on the next mod load or reload."
     }
   }
 }
