@@ -76,7 +76,12 @@ public static class PrestigeRules
         return level;
     }
 
-    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava, bool zh = false)
+    /// <summary>Original four-argument eligibility check (English); kept binary-compatible for precompiled callers.</summary>
+    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava) =>
+        Eligibility(settings, history, actualLevel, earnedKitava, zh: false);
+
+    /// <summary>Eligibility check with an explicit reply language; the original signature is kept as an overload.</summary>
+    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava, bool zh)
     {
         if (actualLevel is < 1 or > 100) return (zh ? "角色存档等级无效。" : "The saved character level is invalid.");
         int level = RequiredLevel(settings, history.Rank + 1);
@@ -94,7 +99,12 @@ public static class PrestigeRules
         _ => throw new ArgumentOutOfRangeException(nameof(reward))
     };
 
-    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward, bool zh = false)
+    /// <summary>Original four-argument reward check (English); kept binary-compatible for precompiled callers.</summary>
+    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward) =>
+        RewardError(settings, history, reward, zh: false);
+
+    /// <summary>Reward check with an explicit reply language; the original signature is kept as an overload.</summary>
+    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward, bool zh)
     {
         if (reward == PrestigeReward.Gold) return null;
         int cap = reward switch
@@ -111,8 +121,14 @@ public static class PrestigeRules
         return null;
     }
 
+    /// <summary>Original seven-argument retirement (English); kept binary-compatible for precompiled callers.</summary>
     public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
-        bool earnedKitava, string ascendancy, PrestigeReward reward, bool zh = false)
+        bool earnedKitava, string ascendancy, PrestigeReward reward) =>
+        Retire(settings, history, actualLevel, earnedKitava, ascendancy, reward, zh: false);
+
+    /// <summary>Retirement with an explicit reply language; the original signature is kept as an overload.</summary>
+    public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
+        bool earnedKitava, string ascendancy, PrestigeReward reward, bool zh)
     {
         // Eligibility/RewardError text is user-facing and may be localized; the exception message is a diagnostic
         // that goes to the server log, so it always uses the English reason.

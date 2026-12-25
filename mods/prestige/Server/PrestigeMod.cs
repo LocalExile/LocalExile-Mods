@@ -14,15 +14,33 @@ public sealed class PrestigeMod : IMod, IDisposable
 
     readonly ConditionalWeakTable<Player, Selection> selections = new();
     PrestigeSettings settings = new();
-    internal static volatile bool Zh;
-    internal static string T(string en, string zh) => Zh ? zh : en;
+    static volatile bool _zh;
+    static object? _languageOwner;
+
+    /// <summary>The server chat reply language of the loaded instance.</summary>
+    internal static bool Zh => _zh;
+
+    /// <summary>Sets the reply language and records the owning instance so an overlapping reload cannot clear it.</summary>
+    internal static void OwnLanguage(object token, bool simplifiedChinese)
+    {
+        _languageOwner = token;
+        _zh = simplifiedChinese;
+    }
+
+    /// <summary>Clears the reply language only while <paramref name="token"/> is still the owner.</summary>
+    internal static void ReleaseLanguage(object token)
+    {
+        if (!ReferenceEquals(_languageOwner, token)) return;
+        _zh = false;
+        _languageOwner = null;
+    }
     Action<string> log = _ => { };
 
     public void Load(IModContext mod)
     {
         settings = mod.Settings<PrestigeSettings>();
         PrestigeRules.ValidateSettings(settings);
-        Zh = IsSimplifiedChinese(settings.Language);
+        OwnLanguage(this, IsSimplifiedChinese(settings.Language));
         log = mod.Log;
         var owner = mod.Manifest.Id;
         PrestigePanel.Register(owner, settings.RankShimmer);
@@ -32,7 +50,7 @@ public sealed class PrestigeMod : IMod, IDisposable
         PrestigeBonuses.Register(owner);
     }
 
-    public void Dispose() => Zh = false;
+    public void Dispose() => ReleaseLanguage(this);
 
     Task Command(Player player, string[] args)
     {
@@ -71,7 +89,7 @@ public sealed class PrestigeMod : IMod, IDisposable
         int required = PrestigeRules.RequiredLevel(settings, rank);
         string header = zh
             ? $"编年史家娜瓦莉 —— 当前转生等级 {history.Rank}。下一阶：等级 {rank}，需要等级 {required}。你当前 {level} 级。"
-              + (settings.RequireKitava ? $" 本周目第十章奇塔弗：{(kitava ? "已完成" : "未完成")}。" : "")
+              + (settings.RequireKitava ? $"本周目第十章奇塔弗：{(kitava ? "已完成" : "未完成")}。" : "")
             : $"Navali, the Chronicler — prestige rank {history.Rank}. Next: rank {rank} at level {required}. You are level {level}."
               + (settings.RequireKitava ? $" Act 10 Kitava this life: {(kitava ? "complete" : "required")}." : "");
         await Reply(player, header);
