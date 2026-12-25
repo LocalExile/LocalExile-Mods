@@ -9,7 +9,8 @@ namespace GameServer.Modules.Crucible;
 /// </summary>
 public sealed class CrucibleModule : IModule
 {
-    sealed record Choices(double ExperienceMultiplier, double GeodeDropRate, string Language = "en");
+    sealed record Choices(double ExperienceMultiplier, double GeodeDropRate, string? Language = "en");
+    readonly object _languageOwner = new();
 
     sealed class Cleanup(Action clean) : IDisposable { public void Dispose() => clean(); }
 
@@ -40,7 +41,7 @@ public sealed class CrucibleModule : IModule
 
         module.Lifetime.Own(new Cleanup(() =>
         {
-            CrucibleLang.Zh = false;
+            CrucibleLang.Release(_languageOwner);
             CrucibleNativeBridge.Clear();
             CrucibleForgeOfTheTitans.Clear();
             CrucibleEncounter.Clear();
@@ -50,7 +51,7 @@ public sealed class CrucibleModule : IModule
             CrucibleMonsters.Clear();
         }));
         // Set after the cleanup is owned: a throw above must not leave the language flag on.
-        CrucibleLang.Zh = IsSimplifiedChinese(choices.Language);
+        CrucibleLang.Own(_languageOwner, IsSimplifiedChinese(choices.Language));
         (CrucibleEncounter.ExperienceMultiplier, CrucibleDrops.GeodeDropRate) = (choices.ExperienceMultiplier, choices.GeodeDropRate);
 
         // 1. Generic item hooks (#1718): bit-7 Mods wire record, allocated hidden mods, and granted passives.
@@ -70,7 +71,7 @@ public sealed class CrucibleModule : IModule
         GameEvents.MapOpening.Add(id, CrucibleRemnants.OnMapOpening);
         GameEvents.InventoryChanged.Add(id, CrucibleRemnants.OnInventoryChanged);
         GameEvents.Command(id, "crucible",
-            CrucibleLang.T("/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)", "/crucible open | device（用原始/起源遗迹打开泰坦熔炉，或打开经典地图装置）"),
+            CrucibleLang.T("/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)", "/crucible open | device (用原始/起源遗迹打开泰坦熔炉，或打开经典地图装置)"),
             async (player, args) =>
             {
                 string sub = args.Length == 1 ? args[0].ToLowerInvariant() : "";
@@ -219,6 +220,6 @@ public sealed class CrucibleModule : IModule
     }
 
     // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
-        // module.Settings<Choices>() during Load(), logs any rejected value and falls back to "en".
+    // module.Settings<Choices>() during Load(), logs any rejected value and falls back to "en".
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 }

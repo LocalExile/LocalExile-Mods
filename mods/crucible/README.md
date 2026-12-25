@@ -71,14 +71,14 @@ Configured via `settings.json`:
 
 - `experienceMultiplier` (default `1`, range `0.1–100`): Multiplier applied to Crucible weapon tree experience awarded on Forge completion.
 - `geodeDropRate` (default `1`, range `0–100`): Multiplier on each Crucible monster's Igneous and Crystalline Geode drop chance in maps. Zero disables these rolls without changing vendor rewards.
-- `language` (default `en`, values `en` or `zh-Hans`): language of `/crucible` chat replies, usage lines, notices and the Magmatic Ore refusal message. Only `en` and `zh-Hans` are accepted; any other tag is rejected and logged by `ModSettings` and falls back to `en`.
+- `language` (default `en`, values `en` or `zh-Hans`): language of `/crucible` chat replies, usage lines, notices, the Magmatic Ore refusal message, Geode opening errors and `MapOpening.Reason` refusals. Only `en` and `zh-Hans` are accepted; any other tag is rejected and logged by `ModSettings` and falls back to `en`.
 
 ## Compatibility
 
-Requires LocalExile `0.7.3-beta` or later (`0.10.0-beta` is listed in `mod.json` as supported) (the generic modding item hooks from `#1718`: `ItemModsWire`, `ItemExtraMods`, `GrantedPassives`, `CurrencyUse`, `CurrencyCrafted`, `MapDevice.MapArea.IsUniqueMapArea`; and, for the drops, `GameEvents.Drops` with `DropRoll.Made`/`Changes` and the game's `LootModifiersOf`, which `0.7.2-beta` does not have).
+Requires LocalExile `0.7.3-beta` or later (`0.10.0-beta` is listed in `mod.json` as supported). It uses the generic modding item hooks from `#1718`: `ItemModsWire`, `ItemExtraMods`, `GrantedPassives`, `CurrencyUse`, `CurrencyCrafted`, `MapDevice.MapArea.IsUniqueMapArea`; and, for the drops, `GameEvents.Drops` with `DropRoll.Made`/`Changes` and the game's `LootModifiersOf`, which `0.7.2-beta` does not have.
 
 Because this mod adds the `Crucible` league, installing, enabling, or disabling it requires restarting the LocalExile servers.
 
 ## Language
 
-The `/crucible` chat replies, usage lines, notices and the Magmatic Ore refusal message default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged by `ModSettings` and falls back to `en` when the settings are read. In `zh-Hans`, Geode opening errors, `MapOpening.Reason` refusals and the `/crucible` notices are localized; raw `client.db` names, logs and the `Crucible Sell Bonus` reward label stay in English. Raw `client.db` names and ids (for example remnant metadata ids and base-type names in logs) stay in English. The client interface is not changed by this mod and defines no custom UI strings; it follows the game client's own language.
+The `/crucible` chat replies, usage lines, notices, the Magmatic Ore refusal message, Geode opening errors and `MapOpening.Reason` refusals default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged by `ModSettings` and falls back to `en` when the settings are read. In `zh-Hans`, those replies, notices and refusals are localized; raw `client.db` names and ids (for example remnant metadata ids and base-type names in logs), logs and the `Crucible Sell Bonus` reward label stay in English. The client interface is not changed by this mod and defines no custom UI strings; it follows the game client's own language.
