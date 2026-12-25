@@ -102,16 +102,39 @@ static class MirageWishes
         public bool Bosses;   // the chain's bosses are being made
     }
 
-    static HashSet<uint> ParseIds(string? raw) =>
-        [.. (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(s => uint.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint id) ? id : 0).Where(id => id != 0)];
+    static HashSet<uint> ParseIds(string? raw, out bool clean)
+    {
+        clean = true;
+        var ids = new HashSet<uint>();
+        if (string.IsNullOrEmpty(raw)) return ids;
+        foreach (string part in raw.Split(','))
+        {
+            if (part.Length > 0 && uint.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) && id != 0)
+            {
+                if (!ids.Add(id)) clean = false;
+            }
+            else
+            {
+                clean = false;
+            }
+        }
+        return ids;
+    }
+
+    static HashSet<uint> ParseIds(string? raw) => ParseIds(raw, out _);
 
     static HashSet<uint> Ids(InstanceState instance, string key) =>
         ParseIds(instance.ContentState.GetValueOrDefault(key));
 
-    static void Keep(InstanceState instance, HashSet<uint> ids, string key)
+    static void MergeId(InstanceState instance, string key, uint id)
     {
-        lock (ids) instance.ContentState[key] = string.Join(',', ids);
+        if (id == 0) return;
+        string text = id.ToString(CultureInfo.InvariantCulture);
+        instance.ContentState.AddOrUpdate(key, text, (_, existing) =>
+        {
+            var merged = ParseIds(existing, out bool clean);
+            return merged.Add(id) || !clean ? string.Join(',', merged) : existing;
+        });
     }
 
     static readonly ConditionalWeakTable<InstanceState, State> States = new();
@@ -236,16 +259,22 @@ static class MirageWishes
     public static ICollection<uint> AnomalyIds(InstanceState instance) => StateOf(instance).Anomalous;
 
     /// <summary>Merges one newly spawned Zarokh monster id into the instance's ContentState via CAS without calling
-    /// StateOf(instance), so a reload during SpawnPack neither loses ids, clobbers new-load writes, nor leaks a State.</summary>
+    /// StateOf(instance), and updates the current load's State if one exists, so a reload during SpawnPack neither
+    /// loses ids, leaves a new load stale, clobbers new-load writes, nor leaks a State.</summary>
     public static void KeepAnomaly(InstanceState instance, uint id)
     {
         if (id == 0) return;
-        string text = id.ToString(CultureInfo.InvariantCulture);
-        instance.ContentState.AddOrUpdate(KeyAnomalous, text, (_, existing) =>
-        {
-            var merged = ParseIds(existing);
-            return merged.Add(id) ? string.Join(',', merged) : existing;
-        });
+        MergeId(instance, KeyAnomalous, id);
+        if (States.TryGetValue(instance, out var current))
+            lock (current.Anomalous) current.Anomalous.Add(id);
+    }
+
+    static void KeepReborn(InstanceState instance, uint id)
+    {
+        if (id == 0) return;
+        MergeId(instance, KeyReborn, id);
+        if (States.TryGetValue(instance, out var current))
+            lock (current.Reborn) current.Reborn.Add(id);
     }
 
     // ── Building: the wishes' monsters (once per instance) and the fountain (each load of the mod) ─────────────
@@ -492,8 +521,8 @@ static class MirageWishes
                     uint risen = await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
                         placement: MonsterPlacement.Established, instanceOwned: true,
                         owned: (id, _) => { lock (state.Reborn) state.Reborn.Add(id); });
+                    if (risen != 0) KeepReborn(instance, risen);
                     if (!MirageMod.IsCurrent(generation)) return;
-                    if (risen != 0) Keep(instance, state.Reborn, KeyReborn);
                 }
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
                 if (release && Monsters.Find(Volatile) is { Supported: true } opulent)
@@ -725,10 +754,12 @@ static class MirageWishes
                     {
                         var came = new List<int>();
                         var attempted = new List<int>();
+                        bool threw = false;
                         try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, generation, rows: came, attempted: attempted); }
+                        catch { threw = true; throw; }
                         finally
                         {
-                            if (came.Count == 0 && (!attempted.Contains(Ridan) || MirageMod.IsCurrent(generation)))
+                            if (came.Count == 0 && (!attempted.Contains(Ridan) || (!threw && MirageMod.IsCurrent(generation))))
                                 instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyRustBoss, claim));
                             else
                                 instance.ContentState.TryUpdate(KeyRustBoss, "1", claim);
@@ -752,15 +783,24 @@ static class MirageWishes
                 {
                     var boss = supported[rng.Next(supported.Count)]!;
                     var cell = MirageObjects.Walkable(player, (at.X - 14, at.Y));
-                    if (instance.ContentState.TryAdd(KeyTerrorBoss, "1"))
+                    string claim = $"pending:{Guid.NewGuid():N}";
+                    if (instance.ContentState.TryAdd(KeyTerrorBoss, claim))
                     {
                         uint id = 0;
+                        bool threw = false;
                         try
                         {
                             id = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
                                 placement: MonsterPlacement.Established, instanceOwned: true);
                         }
-                        finally { if (id == 0 && MirageMod.IsCurrent(generation)) instance.ContentState.TryRemove(KeyTerrorBoss, out _); }
+                        catch { threw = true; throw; }
+                        finally
+                        {
+                            if (id == 0 && !threw && MirageMod.IsCurrent(generation))
+                                instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyTerrorBoss, claim));
+                            else
+                                instance.ContentState.TryUpdate(KeyTerrorBoss, "1", claim);
+                        }
                         if (!MirageMod.IsCurrent(generation)) return;
                         if (id != 0) MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
                     }
@@ -890,6 +930,7 @@ static class MirageWishes
         await PresentDrops(player, placed, 0.3);
         if (!MirageMod.IsCurrent(generation)) return true;
         int volatiles = await MirageSource.SpawnPack(player, FountainPack, (fountain.X, fountain.Y), level, rng, generation);
+        if (!MirageMod.IsCurrent(generation)) return true;
         MirageMod.Log($"{CharacterName(player)}: the fountain of wealth gives {placed.Count} gold pile(s) and {volatiles} volatile(s)");
         return true;
     }

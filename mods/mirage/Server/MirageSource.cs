@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
@@ -326,7 +327,8 @@ static class MirageSource
                 instance.ContentState[KeySpawned] = "1";
                 await SpawnGuards(player, instance, state, at, generation);
             }
-            if (MirageMod.IsCurrent(generation) && state.Initiator is not null && state.Portal is not null)
+            if (MirageMod.IsCurrent(generation) && !player.Closed && !player.LeavingArea
+                && state.Initiator is not null && state.Portal is not null)
                 state.Built = true;
             return state;
         }
@@ -343,12 +345,18 @@ static class MirageSource
     {
         byte level = Level(player);
         var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), GuardSalt);
+        bool allAttempted = true;
+        int guardCount = 0;
         try
         {
             if (Monsters.Find(MirageData.CaptiveGuard) is { Supported: true } guard)
                 for (int i = 0; i < MirageData.CaptiveGuards; i++)
                 {
-                    if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) break;
+                    if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation))
+                    {
+                        allAttempted = false;
+                        break;
+                    }
                     double angle = Math.PI * 2 * i / MirageData.CaptiveGuards + rng.NextDouble() * 0.5;
                     var cell = MirageObjects.Walkable(player, (at.X + (int)Math.Round(Math.Cos(angle) * 9), at.Y + (int)Math.Round(Math.Sin(angle) * 9)));
                     uint id = await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
@@ -359,12 +367,18 @@ static class MirageSource
         finally
         {
             // The count is what really lives: no guards (or none left after an error) frees the captive at once.
-            lock (state.Guards) instance.ContentState[KeyGuards] = state.Guards.Count.ToString();
+            // Skip writing on a stale load, and avoid writing "0" after an early break before all guards were attempted.
+            lock (state.Guards)
+            {
+                guardCount = state.Guards.Count;
+                if (MirageMod.IsCurrent(generation) && (allAttempted || guardCount > 0))
+                    instance.ContentState[KeyGuards] = guardCount.ToString(CultureInfo.InvariantCulture);
+            }
         }
         if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
-        if (state.Guards.Count == 0) MirageMod.Log($"{CharacterName(player)}: the captive's guards could not be spawned; she is free");
-        else if (state.Initiator is { } initiator && state.Guards.Count != MirageData.CaptiveGuards)
-            await MirageObjects.SetStates(player, initiator, ("warlock", state.Guards.Count));
+        if (guardCount == 0) MirageMod.Log($"{CharacterName(player)}: the captive's guards could not be spawned; she is free");
+        else if (state.Initiator is { } initiator && guardCount != MirageData.CaptiveGuards)
+            await MirageObjects.SetStates(player, initiator, ("warlock", guardCount));
         if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
         await SpawnPack(player, MirageData.CaptivePack, at, level, rng, generation);
         if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
@@ -402,8 +416,12 @@ static class MirageSource
                     alone: false, placement: MonsterPlacement.Established, instanceOwned: true);
             if (id == 0) continue;
             spawned++;
-            onSpawned?.Invoke(id);
             if (rows is not null) lock (rows) rows.Add(variety.Row);
+            if (onSpawned is not null)
+            {
+                try { onSpawned(id); }
+                catch (Exception e) { MirageMod.Log($"{CharacterName(player)}: SpawnPack callback failed for {packId} monster {id}: {e.GetType().Name}: {e.Message}"); }
+            }
         }
         return spawned;
     }
