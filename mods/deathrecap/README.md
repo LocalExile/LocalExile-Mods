@@ -30,5 +30,26 @@ When you die, Death Recap summarizes monster hits and damage over time from the 
 
 ## Requirements
 
-- **LocalExile 0.7.2-beta:** Uses the monster hit, damage-over-time, and active-debuff hooks merged in [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
-- **LECE (optional):** Client SDK `>= 1.2.3 < 2.0.0` on 3.29.3c / 3.29.3d for the native HUD panel; without LECE, `/recap` works in chat.
+- **LocalExile 0.7.2-beta through 1.0.0** (the full list is in `mod.json`): Uses the monster hit, damage-over-time, and active-debuff hooks merged in [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
+- **LECE (optional):** Client SDK `>= 1.6.11 < 2.0.0` on 3.29.3c / 3.29.3d for the native HUD panel; without LECE, `/recap` works in chat. The localization APIs the panel uses (`IDatTables.ActiveLanguage`, `IDatTables.GetTable`) have existed since 1.6.0; `1.6.11` is the floor this panel is built and tested against, not a localization requirement.
+- **Server half 1.3.0 or newer:** `mod.json` refuses an older server half. 1.3.0 changed the recap payload on the wire — the killing blow is now structured data (`kind`, `attacker`, `damage`, `type`, `amount`) instead of one preformatted string — so a 1.2.4 or older server half would fail to deserialize the notification instead of showing the panel.
+  The reverse direction is handled too: the server half reads the client half's version from its handshake and only sends the
+  structured payload to a 1.3.0 or newer client half; an older client half stays on chat instead of failing to parse it.
+
+## Settings
+
+| Setting | Default | Values | Description |
+|---|---|---|---|
+| `language` | `en` | `en`, `zh-Hans` | Language of the server chat replies: the on-death summary, `/recap`, and the `/recap` help line. |
+
+Edit it in Waypoint's mod settings or in `data/mods/deathrecap.json`; the file is watched, so a change reloads the mod (which also rebuilds the `/recap` help line). `settings.json` is the schema and is overwritten on update. Only `en` and `zh-Hans` are accepted: any other value (including `zh-CN`, `zh-Hant` or `zh-TW`) is rejected and reset to `en`.
+
+## Language
+
+Server chat replies default to English; `"language": "zh-Hans"` switches them to Simplified Chinese. Logs and packet labels stay English in both modes.
+
+The panel follows the **game client's** detected language instead of the server setting, so a Chinese client shows a Chinese panel even on a server set to `en`. Detection reads the client's `BaseItemTypes` table and caches the answer; while the tables are not loaded yet (or an attempt throws) it retries at most once every 2 seconds and shows English meanwhile, and repeated fruitless attempts latch English for the session.
+
+- **Simplified Chinese only.** A Traditional Chinese client falls back to the English panel (there is no `zh-Hant` translation), and so does an unrecognized client language.
+- **Monster names:** the panel maps each attacker's English variety name through `MonsterVarieties` in the client language, while chat replies keep the English name, because the chat line comes from the server.
+- **Damage-type colours** are applied to both English and Simplified Chinese tooltips.

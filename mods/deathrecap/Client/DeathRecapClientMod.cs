@@ -22,7 +22,8 @@ public sealed class DeathRecapClientMod : IClientMod
     const int TitleHeight = 36;
     const int SectionHeader = 32;
     const int TypeRow = 60;
-    const int AttackerRow = 50;
+    // One line per attacker now (name + share); 56 keeps the zh-Hans line box clear of its neighbours.
+    const int AttackerRow = 56;
     const int IconSize = 32; // MonsterResistanceIcon* sprites are 32x32
     const int AttackersHeight = SectionHeader + 6 + (DeathRecapProtocol.AttackerRows * AttackerRow) + 6;
     const int SlotSize = 66; // 1.66x larger debuff icon box
@@ -88,11 +89,12 @@ public sealed class DeathRecapClientMod : IClientMod
 
     // Hover description box, as headhunterqol's: gold title, blue lines.
     const int TipWidth = 450, TipMaxLines = 6, TipPadX = 12, TipPadY = 10, TipTitleHeight = 28, TipTitleGap = 4, TipLineHeight = 24, TipBottomPad = 12;
-    const int TipMaxChars = 38; // keeps every line on a single row at TipWidth so labels never wrap and overlap
+    // 38 ASCII columns keeps a line on one row at TipWidth (9 px per column); CJK glyphs count as two columns.
+    const int TipMaxChars = 38;
     const int KillingBlowMaxChars = 60;
     static int TipHeight(int lines) => TipPadY + TipTitleHeight + (lines > 0 ? TipTitleGap + (lines * TipLineHeight) : 0) + TipBottomPad;
     const float Parked = -100000f;
-    const string FooterText = "Alt+D to toggle    /recap in chat    Alt+Shift+D: cursor check";
+    static string FooterText => DeathRecapClientLang.T("Alt+D to toggle    /recap in chat    Alt+Shift+D: cursor check", "Alt+D 切换    /recap 在聊天中查看    Alt+Shift+D：光标位置");
     const int BarHeight = 14;
     const string Gold = "rgb( 244, 192, 118 )";     // matches Resurrect button text gold
     const string Parchment = "rgb( 224, 188, 146 )";
@@ -124,12 +126,15 @@ public sealed class DeathRecapClientMod : IClientMod
     static readonly string[] TypeColours =
         ["rgb( 210, 200, 190 )", "rgb( 255, 128, 64 )", "rgb( 110, 170, 255 )", "rgb( 255, 225, 90 )", "rgb( 215, 110, 235 )"];
 
-    // Build the layout after initializing the type icons and colours.
-    static readonly string PanelMarkup = BuildMarkup();
+    // The panel is built lazily (not at type-init) so its labels follow the client language set in Load. The button
+    // layout carries no localized text, so it is built once.
+    static string PanelMarkup => BuildMarkup();
     static readonly string ButtonMarkup = BuildButtonMarkup();
 
     IClientContext? _context;
     bool _unloading;
+    IDisposable? _panelFile, _buttonFile, _toggleKeybind, _debugKeybind;
+    bool _localizationSynced;
     DeathRecapNotification? _recap;
 
     IUiWindow? _window;
@@ -151,6 +156,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
     // Hover uses the native control under the cursor, with UI rectangle hit tests as a fallback.
     IUiControl? _tipBox;
+    IUiControl? _tipBackdrop;
     ILabel? _tipTitle;
     readonly ILabel?[] _tipLines = new ILabel?[TipMaxLines];
     object? _hovered; // the row index (boxed int) or debuff under the cursor
@@ -183,31 +189,11 @@ public sealed class DeathRecapClientMod : IClientMod
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        DeathRecapClientLang.Init(context);
         _unloading = false;
         IGameServices game = context.Game;
 
-        context.TrackDisposable(game.Files.RegisterVirtualTextFile(DeathRecapProtocol.PanelUiPath, PanelMarkup, priority: 60));
-        context.TrackDisposable(game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60));
-        context.TrackDisposable(game.Input.Keybinds.Register(
-            DeathRecapProtocol.ToggleKeybindId,
-            "Toggle Death Recap",
-            KeyChord.FromKey('D', KeyModifiers.Alt),
-            () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
-            allowWhenTextInputFocused: false,
-            suppressGameInput: true));
-        context.TrackDisposable(game.Input.Keybinds.Register(
-            DeathRecapProtocol.ToggleKeybindId + ".debug",
-            "Death Recap: show cursor position",
-            KeyChord.FromKey('D', KeyModifiers.Alt | KeyModifiers.Shift),
-            () => OnGameThread(() =>
-            {
-                _debug = !_debug;
-                _lastMouseX = float.NaN; // refresh the readout now
-                if (!_debug) Set(_footer, FooterText);
-            }),
-            allowWhenTextInputFocused: false,
-            suppressGameInput: true));
-        context.TrackDisposable(game.Input.OnMouse(OnMouse, priority: 10, allowWhenTextInputFocused: false));
+        RegisterLocalizedChrome(context);
         context.TrackDisposable(context.Net.On<DeathRecapNotification>(recap => OnGameThread(() =>
         {
             _recap = recap;
@@ -216,11 +202,69 @@ public sealed class DeathRecapClientMod : IClientMod
             if (recap.OpenPanel && !IsOpen) Open(requestLatest: false);
             else Render();
         })));
+        context.TrackDisposable(game.Input.OnMouse(OnMouse, priority: 10, allowWhenTextInputFocused: false));
         game.Lifecycle.AreaLeft += OnAreaLeft;
         game.Lifecycle.Disconnected += OnDisconnected;
         game.Lifecycle.Frame += OnFrame;
 
         context.Logger.Info("DeathRecap client plugin loaded (Alt+D, /recap fallback).");
+    }
+
+    void RegisterLocalizedChrome(IClientContext context)
+    {
+        IGameServices game = context.Game;
+        // Owned here rather than through TrackDisposable: the language can resolve after Load, and re-registering would
+        // leave disposed handles in the host's disposal list for the rest of the session.
+        // Preserve a chord the player re-bound, as idols does, before registering the localized label again.
+        static KeyChord ChordOf(IGameServices game, string id, KeyChord fallback) =>
+            game.Input.Keybinds.Entries.FirstOrDefault(k => k.Id == id) is { } entry && entry.CurrentChord is { } chord
+                ? chord : fallback;
+        KeyChord toggleChord = ChordOf(game, DeathRecapProtocol.ToggleKeybindId, KeyChord.FromKey('D', KeyModifiers.Alt));
+        KeyChord debugChord = ChordOf(game, DeathRecapProtocol.ToggleKeybindId + ".debug", KeyChord.FromKey('D', KeyModifiers.Alt | KeyModifiers.Shift));
+        DisposeChrome();
+        _panelFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.PanelUiPath, PanelMarkup, priority: 60);
+        _buttonFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60);
+        _toggleKeybind = game.Input.Keybinds.Register(
+            DeathRecapProtocol.ToggleKeybindId,
+            DeathRecapClientLang.T("Toggle Death Recap", "切换死亡回顾"),
+            toggleChord,
+            () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
+            allowWhenTextInputFocused: false,
+            suppressGameInput: true);
+        _debugKeybind = game.Input.Keybinds.Register(
+            DeathRecapProtocol.ToggleKeybindId + ".debug",
+            DeathRecapClientLang.T("Death Recap: show cursor position", "死亡回顾：显示光标位置"),
+            debugChord,
+            () => OnGameThread(() =>
+            {
+                _debug = !_debug;
+                _lastMouseX = float.NaN; // refresh the readout now
+                if (!_debug) Set(_footer, FooterText);
+            }),
+            allowWhenTextInputFocused: false,
+            suppressGameInput: true);
+        _localizationSynced = DeathRecapClientLang.Decided;
+    }
+
+    void DisposeChrome()
+    {
+        _panelFile?.Dispose();
+        _buttonFile?.Dispose();
+        _toggleKeybind?.Dispose();
+        _debugKeybind?.Dispose();
+        _panelFile = _buttonFile = _toggleKeybind = _debugKeybind = null;
+    }
+
+    /// <summary>Rebuilds the registered layout in the resolved client language, then reopens whatever was on screen so
+    /// the new markup is the one drawn.</summary>
+    void RelocalizeChrome(IClientContext ctx)
+    {
+        bool wasOpen = IsOpen;
+        bool hadButton = _button is not null;
+        RegisterLocalizedChrome(ctx);
+        if (wasOpen) { Close(); Open(requestLatest: false); }
+        // The recap button is chrome only: rebuilding it on a language flip must not send a fresh DeathRecapRequest.
+        if (hadButton) { CloseButton(); OpenButton(requestLatest: false); }
     }
 
     public void Unload()
@@ -234,7 +278,10 @@ public sealed class DeathRecapClientMod : IClientMod
         }
         Close();
         CloseButton();
+        DisposeChrome();
         _context = null;
+        _localizationSynced = false;
+        DeathRecapClientLang.Reset();
     }
 
     // The window belongs to the area's HUD: close it with the area (Alt+D reopens the kept recap).
@@ -293,6 +340,7 @@ public sealed class DeathRecapClientMod : IClientMod
         _debuffScrollThumb = window.Find<IUiControl>("debuff_scroll_thumb");
         _debuffScroll = 0;
         _tipBox = window.Find<IUiControl>("tip_box");
+        _tipBackdrop = window.Find<IUiControl>("tip_backdrop");
         _tipTitle = window.Find<ILabel>("tip_title");
         for (int k = 0; k < TipMaxLines; k++) _tipLines[k] = window.Find<ILabel>($"tip_line_{k}");
         for (int i = 0; i < Rows; i++)
@@ -335,6 +383,13 @@ public sealed class DeathRecapClientMod : IClientMod
     void OnFrame(float deltaSeconds)
     {
         if (_unloading || _context is not { } ctx) return;
+        if (!_localizationSynced)
+        {
+            // Detection is throttled inside the helper. Only a Chinese client needs new markup: the English layout
+            // was already built from the same literals.
+            if (DeathRecapClientLang.IsZh()) RelocalizeChrome(ctx);
+            else if (DeathRecapClientLang.Decided) _localizationSynced = true;
+        }
         // Fallback clicks act a frame later, never while the native button is still handling its mouse-down.
         if (_pendingClose) { _pendingClose = false; CloseFromX(); }
         if (_pendingToggle) { _pendingToggle = false; ToggleFromClick(); }
@@ -352,7 +407,7 @@ public sealed class DeathRecapClientMod : IClientMod
         }
     }
 
-    void OpenButton()
+    void OpenButton(bool requestLatest = true)
     {
         if (_context is not { } ctx || ctx.Game.Screens.GetPanelControl(GamePanel.Hud) is not { } hud) return;
         IUiWindow window = ctx.Game.Ui.CreateWindowInto(hud, DeathRecapProtocol.ButtonUiPath, DeathRecapProtocol.ButtonWindowId);
@@ -365,7 +420,7 @@ public sealed class DeathRecapClientMod : IClientMod
         }
         _button = window;
         _buttonFrame = frame;
-        ctx.Net.Send(new DeathRecapRequest());
+        if (requestLatest) ctx.Net.Send(new DeathRecapRequest());
         // The native Button's Clicked when the SDK exposes it as IButton; otherwise the rect fallback in OnMouse toggles.
         _recapButton = window.Find<IButton>("recap_button");
         if (_recapButton is not null) _recapButton.Clicked += ToggleFromClick;
@@ -422,6 +477,7 @@ public sealed class DeathRecapClientMod : IClientMod
         _hoverCells.Clear();
         _hoverByHandle.Clear();
         _tipBox = null;
+        _tipBackdrop = null;
         _tipTitle = null;
         Array.Clear(_tipLines);
         _hovered = null;
@@ -549,10 +605,11 @@ public sealed class DeathRecapClientMod : IClientMod
     {
         if (!IsOpen) return;
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh(); // one snapshot per render: the panel must not mix languages
         var r = _recap;
-        Set(_subtitle, r is null ? "No death recorded yet"
-            : r.TotalDamage == 0 && r.Hits == 0 ? "No damage recorded in your last 10 seconds"
-            : string.Create(c, $"Taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds"));
+        Set(_subtitle, r is null ? (zh ? "还没有死亡记录" : "No death recorded yet")
+            : r.TotalDamage == 0 && r.Hits == 0 ? (zh ? "最近 10 秒内没有伤害记录" : "No damage recorded in your last 10 seconds")
+            : zh ? string.Create(c, $"在 {r.Seconds:0.0} 秒内承受 {r.TotalDamage:N0} 点伤害") : string.Create(c, $"Taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds"));
 
         // As PoE2's bars: one scale for every type (the largest taken + mitigated), solid taken then dim mitigated.
         int scale = r?.Types.Max(t => t.Taken + t.Mitigated) ?? 0;
@@ -560,14 +617,21 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             var t = r?.Types.ElementAtOrDefault(i);
             int taken = t?.Taken ?? 0, mitigated = t?.Mitigated ?? 0, overTime = t?.OverTime ?? 0;
-            Set(_typeMain[i], string.Create(c, $"{taken:N0} {DeathRecapProtocol.Types[i]}"));
-            Set(_typeDot[i], overTime > 0 ? string.Create(c, $"{overTime:N0} DoT") : "");
+            // zh-Hans puts the type name first and the amount after it; English keeps upstream's order.
+            Set(_typeMain[i], zh
+                ? string.Create(c, $"{DeathRecapProtocol.TypeName(i, zh)} {taken:N0}")
+                : string.Create(c, $"{taken:N0} {DeathRecapProtocol.TypeName(i, zh)}"));
+            Set(_typeDot[i], overTime > 0
+                ? zh ? string.Create(c, $"持续 {overTime:N0}") : string.Create(c, $"{overTime:N0} DoT")
+                : "");
             SetBar(i, scale > 0 ? (float)taken / scale : 0f, scale > 0 ? (float)mitigated / scale : 0f);
         }
 
         RenderAttackers();
         RenderDebuffs();
-        Set(_killingBlow, Clip(r?.KillingBlow ?? "", KillingBlowMaxChars));
+        // Without a recap the subtitle already says so, so this label stays empty (as it did before this PR).
+        Set(_killingBlow, r is null ? ""
+            : Clip(DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName), KillingBlowMaxChars));
     }
 
     int MaxAttackerScroll() => Math.Max(0, (_recap?.Attackers.Count ?? 0) - Rows);
@@ -575,23 +639,34 @@ public sealed class DeathRecapClientMod : IClientMod
     void RenderAttackers()
     {
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh();
         var r = _recap;
         int totalAttackers = r?.Attackers.Count ?? 0;
         _attackerScroll = Math.Clamp(_attackerScroll, 0, Math.Max(0, totalAttackers - Rows));
         Set(_attackersHeader, r is { Hits: > 0 }
-            ? string.Create(c, $"Attackers ({totalAttackers})   Hits: {r.Hits}")
-            : "Attackers");
-        Set(_attackerScrollLabel, totalAttackers > Rows
+            ? zh
+                ? string.Create(c, $"攻击者（{totalAttackers}）")
+                : string.Create(c, $"Attackers ({totalAttackers})")
+            : zh ? "攻击者" : "Attackers");
+        // The scroll position and the hit total share one right-aligned label: in zh-Hans the header text grew
+        // past the room the scroll label had and the two overlapped in the section strip.
+        string scroll = totalAttackers > Rows
             ? string.Create(c, $"{_attackerScroll + 1}-{Math.Min(_attackerScroll + Rows, totalAttackers)}/{totalAttackers}")
-            : "");
+            : "";
+        string hits = r is { Hits: > 0 }
+            ? zh ? string.Create(c, $"命中 {r.Hits}") : string.Create(c, $"Hits {r.Hits}")
+            : "";
+        Set(_attackerScrollLabel, scroll.Length > 0 && hits.Length > 0 ? $"{scroll} · {hits}" : scroll + hits);
 
         for (int i = 0; i < Rows; i++)
         {
             int idx = _attackerScroll + i;
             var a = r?.Attackers.ElementAtOrDefault(idx);
-            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(a.Name, 21)}"));
-            Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{a.Damage:N0} ({Pct(a.Damage, r!.TotalDamage)}%)"));
-            Set(_attackerSub[i], a is null ? "" : string.Create(c, $"{Split(a)}  ·  {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"));
+            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(DeathRecapClientLang.MonsterName(a.Name), 21)}"));
+            // One line per attacker: the name on the left and its share of the damage on the right. The damage
+            // amount, the damage types and the hit count stay in the hover tooltip, where there is room for them.
+            Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{Pct(a.Damage, r!.TotalDamage)}%"));
+            Set(_attackerSub[i], "");
         }
 
         if (_attackerScrollThumb is { } thumb)
@@ -623,12 +698,13 @@ public sealed class DeathRecapClientMod : IClientMod
         var debuffs = _recap?.Debuffs;
         if (_debuffsOpen && debuffs is not null)
         {
+            bool zh = DeathRecapClientLang.IsZh();
             int start = _debuffScroll * SlotsPerRow;
             for (int i = 0; i < SlotsPerRow && start + i < debuffs.Count; i++)
             {
                 if (_debuffSlots[i] is not { } slot) continue;
-                var debuff = debuffs[start + i];
-                RegisterHoverCell(new HoverCell(slot, $"debuff {start + i + 1}", () => (debuff.Name, debuff.Lines), IsDebuff: true));
+                var (name, lines) = DeathRecapText.LocalizeDebuff(debuffs[start + i], zh);
+                RegisterHoverCell(new HoverCell(slot, $"debuff {start + i + 1}", () => (name, lines), IsDebuff: true));
             }
         }
         PopulateStaticHoverCells();
@@ -643,11 +719,12 @@ public sealed class DeathRecapClientMod : IClientMod
     void RenderDebuffs()
     {
         IReadOnlyList<DeathRecapDebuff> debuffs = _recap?.Debuffs ?? [];
+        bool zh = DeathRecapClientLang.IsZh();
         int maxScroll = MaxDebuffScroll();
         _debuffScroll = Math.Clamp(_debuffScroll, 0, maxScroll);
-        Set(_debuffsHeader, debuffs.Count > 0 ? $"Debuffs ({debuffs.Count})" : "Debuffs");
+        Set(_debuffsHeader, debuffs.Count > 0 ? (zh ? $"减益（{debuffs.Count}）" : $"Debuffs ({debuffs.Count})") : zh ? "减益" : "Debuffs");
         Set(_debuffsToggle, _debuffsOpen ? "[-]" : "[+]");
-        Set(_debuffsNone, _debuffsOpen && debuffs.Count == 0 && _recap is not null ? "None" : "");
+        Set(_debuffsNone, _debuffsOpen && debuffs.Count == 0 && _recap is not null ? (zh ? "无" : "None") : "");
 
         int start = _debuffScroll * SlotsPerRow;
         for (int i = 0; i < SlotsPerRow; i++)
@@ -717,6 +794,7 @@ public sealed class DeathRecapClientMod : IClientMod
         var r = _recap;
         if (r is null) return;
         var c = CultureInfo.InvariantCulture;
+        bool zh = DeathRecapClientLang.IsZh(); // captured by the tip closures built below
         for (int i = 0; i < 5; i++)
         {
             if (_typeZone[i] is not { } cell) continue;
@@ -728,35 +806,40 @@ public sealed class DeathRecapClientMod : IClientMod
                 int hitTaken = Math.Max(0, taken - overTime);
                 var lines = new List<string>(5)
                 {
-                    string.Create(c, $"Taken: {taken:N0} ({Pct(taken, r.TotalDamage)}% of total)"),
+                    zh ? string.Create(c, $"承受：{taken:N0}（占总伤害 {Pct(taken, r.TotalDamage)}%）") : string.Create(c, $"Taken: {taken:N0} ({Pct(taken, r.TotalDamage)}% of total)"),
                 };
                 if (overTime > 0)
                 {
-                    lines.Add(hitTaken > 0
-                        ? string.Create(c, $"Hits: {hitTaken:N0}  ·  Over time: {overTime:N0}")
-                        : string.Create(c, $"Over time: {overTime:N0} (100%)"));
+                    lines.Add(zh
+                        ? hitTaken > 0 ? string.Create(c, $"命中：{hitTaken:N0}  ·  持续伤害：{overTime:N0}") : string.Create(c, $"持续伤害：{overTime:N0}（100%）")
+                        : hitTaken > 0 ? string.Create(c, $"Hits: {hitTaken:N0}  ·  Over time: {overTime:N0}") : string.Create(c, $"Over time: {overTime:N0} (100%)"));
                 }
                 if (hitTaken > 0 || mitigated > 0)
                 {
-                    lines.Add(string.Create(c, $"Mitigated (hits): {mitigated:N0} ({Pct(mitigated, hitTaken + mitigated)}%)"));
-                    lines.Add(string.Create(c, $"Hits before mitigation: {hitTaken + mitigated:N0}"));
+                    lines.Add(zh
+                        ? string.Create(c, $"已减免（命中）：{mitigated:N0}（{Pct(mitigated, hitTaken + mitigated)}%）")
+                        : string.Create(c, $"Mitigated (hits): {mitigated:N0} ({Pct(mitigated, hitTaken + mitigated)}%)"));
+                    lines.Add(zh
+                        ? string.Create(c, $"减免前命中：{hitTaken + mitigated:N0}")
+                        : string.Create(c, $"Hits before mitigation: {hitTaken + mitigated:N0}"));
                 }
                 else if (overTime == 0)
                 {
-                    lines.Add("Mitigated: 0 (0%)");
-                    lines.Add("Before mitigation: 0");
+                    lines.Add(zh ? "已减免：0（0%）" : "Mitigated: 0 (0%)");
+                    lines.Add(zh ? "减免前：0" : "Before mitigation: 0");
                 }
-                return ($"{DeathRecapProtocol.Types[type]} Damage", lines);
+                return (zh ? $"{DeathRecapProtocol.TypeName(type, true)}伤害" : $"{DeathRecapProtocol.TypeName(type, false)} Damage", lines);
             }, IsDebuff: false));
         }
         for (int i = 0; i < Rows; i++)
         {
             int idx = _attackerScroll + i;
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
-            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {a.Name}", AttackerLines(a, r.TotalDamage)), IsDebuff: false));
+            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
         }
-        if (_killingZone is { } zone && r.KillingBlow.Length > KillingBlowMaxChars)
-            RegisterHoverCell(new HoverCell(zone, "killing blow", () => ("Killing blow", [r.KillingBlow]), IsDebuff: false));
+        string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName);
+        if (_killingZone is { } zone && LineColumns(killingText) > KillingBlowMaxChars)
+            RegisterHoverCell(new HoverCell(zone, "killing blow", () => (zh ? "致命一击" : "Killing blow", [killingText]), IsDebuff: false));
     }
 
     /// <summary>Every frame while open: O(1) native hit-test lookup against cached hover cells (zero allocations).</summary>
@@ -811,25 +894,36 @@ public sealed class DeathRecapClientMod : IClientMod
         ShowTip(tip.Title, tip.Lines, hit.Cell.Rect, styleDamageTypes: hit.IsDebuff);
     }
 
-    static string[] AttackerLines(DeathRecapAttacker a, int total)
+    static string[] AttackerLines(DeathRecapAttacker a, int total, bool zh)
     {
         var c = CultureInfo.InvariantCulture;
-        var lines = new List<string> { string.Create(c, $"{a.Damage:N0} damage ({Pct(a.Damage, total)}%) in {a.Hits} hit{(a.Hits == 1 ? "" : "s")}") };
+        var lines = new List<string>
+        {
+            zh
+                ? string.Create(c, $"{a.Damage:N0} 点伤害（{Pct(a.Damage, total)}%），命中 {a.Hits} 次")
+                : string.Create(c, $"{a.Damage:N0} damage ({Pct(a.Damage, total)}%) in {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"),
+        };
         int[] v = [a.Physical, a.Fire, a.Cold, a.Lightning, a.Chaos];
         for (int i = 0; i < v.Length && lines.Count < TipMaxLines; i++)
-            if (v[i] > 0) lines.Add(string.Create(c, $"{DeathRecapProtocol.Types[i]}: {v[i]:N0}"));
+            if (v[i] > 0) lines.Add(string.Create(c, $"{DeathRecapProtocol.TypeName(i, zh)}: {v[i]:N0}"));
         return [.. lines];
     }
 
-    static readonly Regex DamageTypeWords = new(@"\b(Physical|Fire|Cold|Lightning|Chaos)\b", RegexOptions.Compiled);
+    static readonly Regex DamageTypeWords = new(
+        @"\b(Physical|Fire|Cold|Lightning|Chaos)\b|(物理|火焰|冰霜|闪电|混沌)", RegexOptions.Compiled);
 
     static string StyleDamageTypes(string text) => DamageTypeWords.Replace(text, m => m.Value switch
     {
         "Physical" => "<rgb(210,200,190)>{Physical}",
+        "物理" => "<rgb(210,200,190)>{物理}",
         "Fire" => "<rgb(255,128,64)>{Fire}",
+        "火焰" => "<rgb(255,128,64)>{火焰}",
         "Cold" => "<rgb(110,170,255)>{Cold}",
+        "冰霜" => "<rgb(110,170,255)>{冰霜}",
         "Lightning" => "<rgb(255,225,90)>{Lightning}",
+        "闪电" => "<rgb(255,225,90)>{闪电}",
         "Chaos" => "<rgb(215,110,235)>{Chaos}",
+        "混沌" => "<rgb(215,110,235)>{混沌}",
         _ => m.Value,
     });
 
@@ -848,6 +942,10 @@ public sealed class DeathRecapClientMod : IClientMod
         }
         tip.Visible = true;
         tip.SetSize(TipWidth, TipHeight(count));
+        // The box's own .ui fill does not paint in game (only its border shows), so the list behind bled through
+        // the title and the lines: an opaque plate behind the text is sized with the box. No runtime colour setter
+        // here — that API is newer than the SDK range this mod supports.
+        if (_tipBackdrop is { } backdrop) backdrop.SetSize(TipWidth - 2, TipHeight(count) - 2);
         tip.SetPosition(0f, 0f);
         UiRect at = tip.Rect, panel = _frame.Rect;
         float x = Math.Clamp(anchor.X, panel.X + 8f, panel.X + panel.Width - at.Width - 8f);
@@ -856,34 +954,85 @@ public sealed class DeathRecapClientMod : IClientMod
         tip.SetPosition(x - at.X, y - at.Y);
     }
 
-    /// <summary>Splits any long tooltip line at word boundaries into separate label slots so no fixed-height label ever
-    /// wraps vertically onto its neighbours.</summary>
-    static List<string> WrapLines(IReadOnlyList<string> lines, int maxChars, int maxLines)
+    /// <summary>Approximate advance of a character at the tooltip's font in ASCII columns: CJK / fullwidth glyphs
+    /// take two columns, ASCII one. The fixed-width labels wrap vertically if a line is wider than the box.</summary>
+    static float ColumnWidth(Rune rune)
+    {
+        int v = rune.Value;
+        var category = Rune.GetUnicodeCategory(rune);
+        if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format) return 0f;
+        if (v is >= 0x1100 and <= 0x115F || v is 0x2329 or 0x232A) return 2f;
+        if (v is >= 0x2E80 and <= 0xA4CF && v != 0x303F) return 2f;
+        if (v is >= 0xAC00 and <= 0xD7A3 || v is >= 0xF900 and <= 0xFAFF) return 2f;
+        if (v is >= 0xFE30 and <= 0xFE4F || v is >= 0xFF00 and <= 0xFF60 || v is >= 0xFFE0 and <= 0xFFE6) return 2f;
+        if (v is >= 0x1F300 and <= 0x1FAFF || v is >= 0x20000 and <= 0x3FFFD) return 2f;
+        return 1f;
+    }
+
+    static float LineColumns(string text)
+    {
+        float w = 0f;
+        foreach (Rune rune in text.EnumerateRunes()) w += ColumnWidth(rune);
+        return w;
+    }
+
+    // UTF-16 cut position that fits maxColumns display columns, always on a Rune boundary; for ASCII words prefer
+    // the last space inside the window so words are not split.
+    static int FitColumns(string s, int maxColumns, bool preferWordBoundary)
+    {
+        int take = 0;
+        float used = 0f;
+        foreach (Rune rune in s.EnumerateRunes())
+        {
+            float w = ColumnWidth(rune);
+            if (used + w > maxColumns) break;
+            used += w;
+            take += rune.Utf16SequenceLength;
+        }
+        if (take == 0 && s.Length > 0) take = s.EnumerateRunes().First().Utf16SequenceLength; // always make progress
+        if (preferWordBoundary && take < s.Length)
+        {
+            int cut = s.LastIndexOf(' ', take - 1);
+            if (cut > 0) take = cut;
+        }
+        return take;
+    }
+
+    /// <summary>Splits any long tooltip line into separate label slots so no fixed-height label ever wraps
+    /// vertically onto its neighbours. Widths are measured in font columns (CJK = 2, ASCII = 1), not UTF-16 chars,
+    /// so Chinese lines are not crowded into the fixed-width box.</summary>
+    static List<string> WrapLines(IReadOnlyList<string> lines, int maxColumns, int maxLines)
     {
         var result = new List<string>(Math.Min(lines.Count + 2, maxLines));
         foreach (string raw in lines)
         {
             if (result.Count >= maxLines) break;
             string s = raw.Trim();
-            while (s.Length > maxChars && result.Count < maxLines)
+            while (LineColumns(s) > maxColumns && result.Count < maxLines)
             {
-                int cut = s.LastIndexOf(' ', maxChars);
-                if (cut <= 0) cut = maxChars;
-                result.Add(s[..cut].TrimEnd());
-                s = s[cut..].TrimStart();
+                int take = FitColumns(s, maxColumns, preferWordBoundary: true);
+                result.Add(s[..take].TrimEnd());
+                s = s[take..].TrimStart();
             }
             if (s.Length > 0 && result.Count < maxLines) result.Add(s);
         }
         return result;
     }
 
-    static string Clip(string text, int maxChars) =>
-        text.Length <= maxChars ? text : text[..(maxChars - 1)].TrimEnd() + "…";
+    static string Clip(string text, int maxColumns)
+    {
+        if (LineColumns(text) <= maxColumns) return text;
+        int keep = text.Length > 0 ? FitColumns(text, Math.Max(1, maxColumns - 1), preferWordBoundary: false) : 0;
+        if (keep >= text.Length) return "…";
+        return text[..keep].TrimEnd() + "…";
+    }
 
     void HideTip()
     {
         _hovered = null;
-        if (_tipBox is { } tip) { tip.Visible = false; tip.SetPosition(0f, Parked); }
+        // Stays visible and parked far above the panel: a frame that starts hidden did not paint its fill when
+        // it was shown, which let the list behind bleed through the tooltip text.
+        if (_tipBox is { } tip) tip.SetPosition(0f, Parked);
     }
 
     /// <summary>Seeds the pixel→UI-unit ratio from LECE's camera viewport size (cross-platform, no Win32 P/Invoke).</summary>
@@ -918,11 +1067,11 @@ public sealed class DeathRecapClientMod : IClientMod
         return true;
     }
 
-    static string Split(DeathRecapAttacker a)
+    static string Split(DeathRecapAttacker a, bool zh)
     {
         int[] v = [a.Physical, a.Fire, a.Cold, a.Lightning, a.Chaos];
         var parts = v.Select((n, i) => (n, i)).Where(x => x.n > 0).OrderByDescending(x => x.n).Take(2)
-            .Select(x => string.Create(CultureInfo.InvariantCulture, $"{DeathRecapProtocol.Types[x.i]} {x.n:N0}"));
+            .Select(x => string.Create(CultureInfo.InvariantCulture, $"{DeathRecapProtocol.TypeName(x.i, zh)} {x.n:N0}"));
         return string.Join("  ", parts);
     }
 
@@ -953,7 +1102,7 @@ public sealed class DeathRecapClientMod : IClientMod
     static string BuildMarkup()
     {
         int columnsHeight = Math.Max(SectionHeader + 6 + (5 * TypeRow) + 6, AttackersHeight + 10 + DebuffsHeight);
-        int height = Pad + TitleHeight + 30 + 14 + columnsHeight + 12 + 26 + 20 + 18 + Pad - 8;
+        int height = Pad + TitleHeight + 30 + 14 + columnsHeight + 12 + 36 + 30 + 22 + Pad - 8;
 
         var sb = new StringBuilder(24576);
         sb.AppendLine("// Death Recap window (3.29.3d)");
@@ -1001,7 +1150,7 @@ public sealed class DeathRecapClientMod : IClientMod
         Box(sb, "panel_inner_rim", gx, gy, gw, gh, "argb( 0, 0, 0, 0 )", Rim);
 
         int y = Pad - 6;
-        Label(sb, "\t", "title_label", Pad + 50, y, Inner - 100, TitleHeight, "MiddleCentre", "Fonts.NormalSC", Gold, "Death Summary");
+        Label(sb, "\t", "title_label", Pad + 50, y, Inner - 100, TitleHeight, "MiddleCentre", "Fonts.NormalSC", Gold, DeathRecapClientLang.T("Death Summary", "死亡摘要"));
         sb.AppendLine("\tbegin BasicButton");
         sb.AppendLine("\t\tid = close_button;");
         sb.AppendLine($"\t\tlocation = {PanelWidth - Pad - TitleHeight}, {y};");
@@ -1019,7 +1168,7 @@ public sealed class DeathRecapClientMod : IClientMod
         int lx = Pad, rx = Pad + LeftWidth + ColumnGap;
         int typesTop = y + SectionHeader + 6, attackersTop = y + SectionHeader + 6;
         Box(sb, "types_box", lx, y, LeftWidth, columnsHeight, "argb( 170, 26, 11, 5 )", Rim);
-        Header(sb, "types_header", lx, y, LeftWidth, "Damage Taken");
+        Header(sb, "types_header", lx, y, LeftWidth, DeathRecapClientLang.T("Damage Taken", "承受伤害"));
         for (int i = 0; i < 5; i++)
         {
             int ry = typesTop + (i * TypeRow);
@@ -1046,15 +1195,16 @@ public sealed class DeathRecapClientMod : IClientMod
 
         // Attackers (numbered, wheel-scrollable with a thin PoE orange scrollbar when > 4 attackers).
         Box(sb, "attackers_box", rx, y, RightWidth, AttackersHeight, "argb( 170, 26, 11, 5 )", Rim);
-        Header(sb, "attackers_header", rx, y, RightWidth, "Attackers");
-        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 78, y + 2, 68, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
+        Header(sb, "attackers_header", rx, y, RightWidth, DeathRecapClientLang.T("Attackers", "攻击者"));
+        // Wide enough for "1-4/27 · 命中 34" on one line at the zh-Hans font size; the header text left of it
+        // has room for the count only.
+        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 244, y + 2, 234, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
-            // Name left, damage right, then type split and hits: each a single line, nothing wraps.
-            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 3, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 3, 130, 22, "MiddleRight", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_sub_{i}", rx + 28, ry + 25, RightWidth - 56, 20, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
+            // Name left, share right; both single line. Details live in the hover tooltip.
+            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 8, RightWidth - 172, 26, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
+            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 8, 130, 26, "MiddleRight", "Fonts.SmallNormalSC", Gold);
         }
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = attacker_scroll_track;");
@@ -1074,7 +1224,7 @@ public sealed class DeathRecapClientMod : IClientMod
         int dy = y + AttackersHeight + 10;
         int debuffsBoxH = columnsHeight - AttackersHeight - 10;
         Box(sb, "debuffs_box", rx, dy, RightWidth, debuffsBoxH, "argb( 170, 26, 11, 5 )", Rim);
-        Header(sb, "debuffs_header", rx, dy, RightWidth, "Debuffs");
+        Header(sb, "debuffs_header", rx, dy, RightWidth, DeathRecapClientLang.T("Debuffs", "减益"));
         Label(sb, "\t", "debuffs_toggle", rx + RightWidth - 60, dy + 1, 48, SectionHeader, "MiddleRight", "Fonts.NormalSC", Gold, "[-]");
         Label(sb, "\t", "debuffs_none", rx + 16, dy + SectionHeader + 12, RightWidth - 40, 24, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
         sb.AppendLine("\tbegin Frame");
@@ -1095,11 +1245,12 @@ public sealed class DeathRecapClientMod : IClientMod
         y += 8;
 
         int killingY = y;
-        Label(sb, "\t", "killing_blow_label", Pad, y, Inner, 26, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 230, 90, 80 )");
-        y += 26;
-        Label(sb, "\t", "footer_label", Pad, y, Inner, 20, "MiddleCentre", "Fonts.Small", "rgb( 138, 124, 104 )", FooterText);
-        y += 20;
-        Label(sb, "\t", "credit_label", Pad, y, Inner, 18, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", "<smaller>{mod by shefskii}");
+        Label(sb, "\t", "killing_blow_label", Pad, y, Inner, 30, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 230, 90, 80 )");
+        // The zh-Hans glyphs are taller than their box, so every footer row keeps its own height plus 6 px of air.
+        y += 36;
+        Label(sb, "\t", "footer_label", Pad, y, Inner, 26, "MiddleCentre", "Fonts.Small", "rgb( 138, 124, 104 )", FooterText);
+        y += 30;
+        Label(sb, "\t", "credit_label", Pad, y, Inner, 22, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", DeathRecapClientLang.T("<smaller>{mod by shefskii}", "<smaller>{模组作者：shefskii}"));
 
         // Hover cells: invisible and mouse-enabled, each exactly over its visible box, after everything they cover so the
         // game's hit test reports them (not the labels or bars inside).
@@ -1107,7 +1258,7 @@ public sealed class DeathRecapClientMod : IClientMod
             Zone(sb, $"type_zone_{i}", lx + 6, typesTop + (i * TypeRow) + 2, LeftWidth - 12, TypeRow - 4);
         for (int i = 0; i < Rows; i++)
             Zone(sb, $"attacker_row_{i}", rx + 6, attackersTop + (i * AttackerRow), RightWidth - 12, AttackerRow - 2);
-        Zone(sb, "killing_blow_zone", Pad, killingY, Inner, 26);
+        Zone(sb, "killing_blow_zone", Pad, killingY, Inner, 30);
 
         // Reuse one picture and one hover target per visible position.
         for (int k = 0; k < SlotsPerRow; k++)
@@ -1133,11 +1284,18 @@ public sealed class DeathRecapClientMod : IClientMod
         // Description box, last so it draws over everything (headhunterqol's look): parked until hovered.
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = tip_box;");
+        sb.AppendLine("\t\tlocation = 0, -100000;");
         sb.AppendLine($"\t\tsize = {TipWidth}, {TipHeight(TipMaxLines)};");
-        sb.AppendLine("\t\tvisible = false;");
-        sb.AppendLine("\t\tbackground_colour = argb( 248, 12, 9, 8 );");
+        sb.AppendLine("\t\tbackground_colour = argb( 255, 8, 6, 5 );");
         sb.AppendLine($"\t\tpixel_border_colour = {Rim};");
         sb.AppendLine("\t\tmouse_enabled = false;"); // click-through: never hides the cell under it from the hit test
+        // Opaque plate behind the text, resized with the box in ShowTip: the frame's own fill did not paint.
+        sb.AppendLine("\t\tbegin Frame");
+        sb.AppendLine("\t\t\tid = tip_backdrop;");
+        sb.AppendLine("\t\t\tlocation = 1, 1;");
+        sb.AppendLine($"\t\t\tsize = {TipWidth - 2}, {TipHeight(TipMaxLines) - 2};");
+        sb.AppendLine("\t\t\tbackground_colour = argb( 255, 6, 4, 4 );");
+        sb.AppendLine("\t\tend");
         Label(sb, "\t\t", "tip_title", TipPadX, TipPadY, TipWidth - (TipPadX * 2), TipTitleHeight, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
         for (int k = 0; k < TipMaxLines; k++)
             Label(sb, "\t\t", $"tip_line_{k}", TipPadX, TipPadY + TipTitleHeight + TipTitleGap + (k * TipLineHeight), TipWidth - (TipPadX * 2), TipLineHeight, "MiddleLeft", "Fonts.Small", "rgb( 136, 136, 255 )");
