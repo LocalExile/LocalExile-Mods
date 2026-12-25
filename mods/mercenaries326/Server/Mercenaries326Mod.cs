@@ -384,9 +384,10 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             _ => zh ? "原版客户端" : "Vanilla client"
         };
         var entries = ActiveExiles(player);
-        // 中文这一行用功能描述式名称（「允许传奇胸甲」而不是 uniqueBodyArmour）。
-        // 这十项里 oathOfFealty / goldenGlory 等是 3.26 佣兵的被动天赋名，官方简体译名本轮没有权威源，
-        // 所以这里只描述作用、不冒充官方译名；英文那一行保留原始配置键，两者都是玩家可见文案，不是命令。
+        // The zh-Hans line uses descriptive names instead of the raw config keys.
+        // oathOfFealty / goldenGlory and the rest are 3.26 mercenary passives whose official zh-Hans names have no
+        // authoritative source here, so the Chinese labels describe the effect instead of claiming the official term;
+        // the en line keeps the raw config keys. Both lines are player-facing text, not commands.
         string settingsLine = zh
             ? $"设置：允许传奇胸甲={OnOff(s.AllowUniqueBodyArmour, zh)}；全区域刷新={OnOff(s.SpawnInAllZones, zh)}；" +
               $"地图佣兵等级随玩家={OnOff(s.ScaleMapMercenaryLevelToPlayer, zh)}；贵族之血伤害惩罚={OnOff(s.EnableNobleBloodDamagePenalty, zh)}；效忠誓言={OnOff(s.EnableOathOfFealty, zh)}；" +
