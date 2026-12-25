@@ -22,7 +22,8 @@ public sealed class DeathRecapClientMod : IClientMod
     const int TitleHeight = 36;
     const int SectionHeader = 32;
     const int TypeRow = 60;
-    const int AttackerRow = 50;
+    // One line per attacker now (name + share); 56 keeps the zh-Hans line box clear of its neighbours.
+    const int AttackerRow = 56;
     const int IconSize = 32; // MonsterResistanceIcon* sprites are 32x32
     const int AttackersHeight = SectionHeader + 6 + (DeathRecapProtocol.AttackerRows * AttackerRow) + 6;
     const int SlotSize = 66; // 1.66x larger debuff icon box
@@ -650,10 +651,10 @@ public sealed class DeathRecapClientMod : IClientMod
             int idx = _attackerScroll + i;
             var a = r?.Attackers.ElementAtOrDefault(idx);
             Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(DeathRecapClientLang.MonsterName(a.Name), 21)}"));
-            Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{a.Damage:N0} ({Pct(a.Damage, r!.TotalDamage)}%)"));
-            Set(_attackerSub[i], a is null ? "" : zh
-                ? string.Create(c, $"{Split(a, zh)}  ·  {a.Hits} 次命中")
-                : string.Create(c, $"{Split(a, zh)}  ·  {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"));
+            // One line per attacker: the name on the left and its share of the damage on the right. The damage
+            // amount, the damage types and the hit count stay in the hover tooltip, where there is room for them.
+            Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{Pct(a.Damage, r!.TotalDamage)}%"));
+            Set(_attackerSub[i], "");
         }
 
         if (_attackerScrollThumb is { } thumb)
@@ -1181,10 +1182,9 @@ public sealed class DeathRecapClientMod : IClientMod
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
-            // Name left, damage right, then type split and hits: each a single line, nothing wraps.
-            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 3, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 3, 130, 22, "MiddleRight", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_sub_{i}", rx + 28, ry + 25, RightWidth - 56, 20, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
+            // Name left, share right; both single line. Details live in the hover tooltip.
+            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 8, RightWidth - 172, 26, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
+            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 8, 130, 26, "MiddleRight", "Fonts.SmallNormalSC", Gold);
         }
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = attacker_scroll_track;");
