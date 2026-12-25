@@ -9,7 +9,9 @@ internal static class IdolsClientLang
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
     static int _generation;
     static long _nextProbe; // TickCount64 gate: the fallback row scan runs at most once per 2 s
+    static int _retries;
     const long RetryMs = 2000;
+    const int MaxRetries = 120;
     static readonly object StateGate = new();
 
     internal static void Init(IClientContext context)
@@ -20,6 +22,7 @@ internal static class IdolsClientLang
             Interlocked.Increment(ref _generation);
             Volatile.Write(ref _state, 0);
             Interlocked.Exchange(ref _nextProbe, 0);
+            Volatile.Write(ref _retries, 0);
         }
     }
 
@@ -31,6 +34,7 @@ internal static class IdolsClientLang
             Interlocked.Increment(ref _generation);
             Volatile.Write(ref _state, 0);
             Interlocked.Exchange(ref _nextProbe, 0);
+            Volatile.Write(ref _retries, 0);
         }
     }
 
@@ -59,15 +63,17 @@ internal static class IdolsClientLang
                 || trimmed.Equals("Simplified Chinese", StringComparison.OrdinalIgnoreCase))
             { Publish(generation, 2); return true; }
             bool english = trimmed.Length == 0 || trimmed.Equals("English", StringComparison.OrdinalIgnoreCase)
-                || trimmed.Equals("en", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("en-", StringComparison.OrdinalIgnoreCase);
+                || trimmed.Equals("en", StringComparison.OrdinalIgnoreCase)
+                || (trimmed.Length > 3 && (trimmed.StartsWith("en-", StringComparison.OrdinalIgnoreCase)
+                    || trimmed.StartsWith("en_", StringComparison.OrdinalIgnoreCase)) && trimmed[3] is not ('-' or '_'));
             if (!english)
             {
                 // Another language (e.g. zh-Hant, ja, ko) is a firm non-Chinese answer; no need to scan rows.
                 Publish(generation, 1); return false;
             }
             var baseTypes = tables.GetTable("BaseItemTypes");
-            if (baseTypes is null) return false;
-            bool any = false, sawSimplified = false;
+            if (baseTypes is null) return RetryOrFallback(generation);
+            bool any = false, sawSimplified = false, sawTraditional = false, sawOtherScript = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
@@ -75,20 +81,33 @@ internal static class IdolsClientLang
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
                 string? name = row.GetString("Name");
                 if (string.IsNullOrEmpty(name)) continue;
+                any = true;
                 foreach (char ch in name)
                 {
-                    if (IsSimplifiedOnly(ch)) { sawSimplified = true; break; }
+                    if (IsKanaOrHangul(ch)) sawOtherScript = true;
+                    else if (IsTraditionalOnly(ch)) sawTraditional = true;
+                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
-                any = true;
-                if (sawSimplified) break;
+                if (sawOtherScript || sawTraditional) break;
             }
             if (!any) return false;
-            // A Simplified-only glyph settles the question; no Traditional-only veto, matching deathrecap.
-            bool result = sawSimplified;
+            // Kana/Hangul and Traditional-only glyphs veto Japanese, Korean and Traditional Chinese clients:
+            // some Japanese Shinjitai glyphs also appear in the Simplified-only list.
+            bool result = sawSimplified && !sawTraditional && !sawOtherScript;
             Publish(generation, result ? 2 : 1);
             return result;
         }
         catch { return false; }
+    }
+
+    static bool RetryOrFallback(int generation)
+    {
+        lock (StateGate)
+        {
+            if (Volatile.Read(ref _generation) != generation) return false;
+            if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
+        }
+        return false;
     }
 
     static void Publish(int generation, int state)
@@ -99,6 +118,12 @@ internal static class IdolsClientLang
         }
     }
 
+    static bool IsKanaOrHangul(char ch) =>
+        (ch >= '\u3040' && ch <= '\u30FF') || (ch >= '\u31F0' && ch <= '\u31FF')
+        || (ch >= '\uAC00' && ch <= '\uD7AF') || (ch >= '\u1100' && ch <= '\u11FF')
+        || (ch >= '\u3130' && ch <= '\u318F') || (ch >= '\uFFA0' && ch <= '\uFFDC');
+
+    static bool IsTraditionalOnly(char ch) => "變質聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語繁".IndexOf(ch) >= 0;
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
     internal static string T(string en, string zh) => IsZh() ? zh : en;
 }

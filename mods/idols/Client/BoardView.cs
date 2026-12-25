@@ -49,6 +49,7 @@ internal sealed class BoardView : IDisposable
         if (_state is not null)
         {
             SetEffects(_state.ActiveModSummary);
+            Status(_state.StatusMessage, !_state.Succeeded);
         }
         _guidance = default; // BoardInput.Frame reapplies the localized hover guidance on its next pass
         if (_hover is not null)
