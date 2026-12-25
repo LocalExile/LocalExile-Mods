@@ -22,6 +22,16 @@
         { "value": "flasks", "label": "Flasks" },
         { "value": "league", "label": "League tabs (Delve, Blight, Delirium, Ultimatum)" }
       ]
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of /deposit chat replies, usage and error messages, and the command help text (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is logged by ModSettings, rejected by the settings schema and falls back to \"en\". Both the command help text and chat replies refresh on the next mod load or reload."
     }
   }
 }
