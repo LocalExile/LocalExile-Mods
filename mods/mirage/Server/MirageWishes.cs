@@ -91,11 +91,13 @@ static class MirageWishes
     const int OasisSpots = 6, MaxRisk = 12, MaxCroaks = 10, MaxTitans = 3, TitanBosses = 2;
     const double OasisRadius = 12, BuffSeconds = 6, BuffEverySeconds = 2;
 
-    sealed class State(InstanceState instance)
+    sealed class State
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
-        public readonly HashSet<uint> Anomalous = Ids(instance, KeyAnomalous);   // Zarokh's monsters (a Kelari sigil's gold)
-        public readonly HashSet<uint> Reborn = Ids(instance, KeyReborn);         // risen once already (Wish for Rebirth)
+        public readonly HashSet<uint> Anomalous = [];   // Zarokh's monsters (a Kelari sigil's gold)
+        public string? AnomalousRaw;
+        public readonly HashSet<uint> Reborn = [];      // risen once already (Wish for Rebirth)
+        public string? RebornRaw;
         public volatile MirageSource.WishSelection? Wishes;                      // cached chosen wishes + distinct djinn ids
         public volatile int AnomalyGold = int.MinValue;                          // cached Kelari/map anomaly gold +%
         public SharedObject? Fountain;
@@ -123,8 +125,15 @@ static class MirageWishes
 
     static HashSet<uint> ParseIds(string? raw) => ParseIds(raw, out _);
 
-    static HashSet<uint> Ids(InstanceState instance, string key) =>
-        ParseIds(instance.ContentState.GetValueOrDefault(key));
+    static void Refresh(InstanceState instance, string key, HashSet<uint> set, ref string? cachedRaw)
+    {
+        instance.ContentState.TryGetValue(key, out string? raw);
+        if (ReferenceEquals(raw, cachedRaw)) return;
+        cachedRaw = raw;
+        set.Clear();
+        if (string.IsNullOrEmpty(raw)) return;
+        foreach (uint id in ParseIds(raw)) set.Add(id);
+    }
 
     static void MergeId(InstanceState instance, string key, uint id)
     {
@@ -139,7 +148,7 @@ static class MirageWishes
 
     static readonly ConditionalWeakTable<InstanceState, State> States = new();
 
-    static State StateOf(InstanceState instance) => States.GetValue(instance, i => new State(i));
+    static State StateOf(InstanceState instance) => States.GetValue(instance, _ => new State());
 
     /// <summary>An instance's fountain object, if this load made it (for blocking each arrival).</summary>
     public static SharedObject? FountainOf(InstanceState instance) =>
@@ -256,17 +265,26 @@ static class MirageWishes
     }
 
     /// <summary>The Zarokh monsters' ids of the instance (a Kelari sigil gives them more gold).</summary>
-    public static ICollection<uint> AnomalyIds(InstanceState instance) => StateOf(instance).Anomalous;
+    public static ICollection<uint> AnomalyIds(InstanceState instance)
+    {
+        var state = StateOf(instance);
+        lock (state.Anomalous)
+        {
+            Refresh(instance, KeyAnomalous, state.Anomalous, ref state.AnomalousRaw);
+            return state.Anomalous;
+        }
+    }
 
     /// <summary>Merges one newly spawned Zarokh monster id into the instance's ContentState via CAS without calling
-    /// StateOf(instance), and updates the current load's State if one exists, so a reload during SpawnPack neither
+    /// StateOf(instance), and refreshes the current load's State if one exists, so a reload during SpawnPack neither
     /// loses ids, leaves a new load stale, clobbers new-load writes, nor leaks a State.</summary>
     public static void KeepAnomaly(InstanceState instance, uint id)
     {
         if (id == 0) return;
         MergeId(instance, KeyAnomalous, id);
         if (States.TryGetValue(instance, out var current))
-            lock (current.Anomalous) current.Anomalous.Add(id);
+            lock (current.Anomalous)
+                Refresh(instance, KeyAnomalous, current.Anomalous, ref current.AnomalousRaw);
     }
 
     static void KeepReborn(InstanceState instance, uint id)
@@ -274,7 +292,8 @@ static class MirageWishes
         if (id == 0) return;
         MergeId(instance, KeyReborn, id);
         if (States.TryGetValue(instance, out var current))
-            lock (current.Reborn) current.Reborn.Add(id);
+            lock (current.Reborn)
+                Refresh(instance, KeyReborn, current.Reborn, ref current.RebornRaw);
     }
 
     // ── Building: the wishes' monsters (once per instance) and the fountain (each load of the mod) ─────────────
@@ -493,8 +512,11 @@ static class MirageWishes
         var rng = AreaRng(player);
         bool rise;
         lock (state.Reborn)
+        {
+            Refresh(instance, KeyReborn, state.Reborn, ref state.RebornRaw);
             rise = rebirth > 0 && monster.Rarity != MonsterRarity.Unique && variety.Row != Volatile
                 && !state.Reborn.Contains(monster.ObjectId) && rng.Next(100) < rebirth;
+        }
         bool release = pursuit > 0 && variety.Row != Volatile && rng.Next(100) < pursuit;
         if (rise || release) After(kill, instance, state, monster, variety, rise, release);
     }
@@ -517,11 +539,10 @@ static class MirageWishes
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
                 if (rise)
                 {
-                    // Kept as it is added (before it can die), so a risen monster never rises again.
-                    uint risen = await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
+                    // Kept as it is added (before post-add awaits or death), so a reload/exception never loses the id.
+                    await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
                         placement: MonsterPlacement.Established, instanceOwned: true,
-                        owned: (id, _) => { lock (state.Reborn) state.Reborn.Add(id); });
-                    if (risen != 0) KeepReborn(instance, risen);
+                        owned: (id, _) => KeepReborn(instance, id));
                     if (!MirageMod.IsCurrent(generation)) return;
                 }
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
@@ -553,7 +574,11 @@ static class MirageWishes
         if (horizons != 0) roll.MapRelated *= Math.Max(0, 1 + horizons / 100.0);
         var state = StateOf(instance);
         bool anomalous;
-        lock (state.Anomalous) anomalous = roll.Monster.ObjectId != 0 && state.Anomalous.Contains(roll.Monster.ObjectId);
+        lock (state.Anomalous)
+        {
+            Refresh(instance, KeyAnomalous, state.Anomalous, ref state.AnomalousRaw);
+            anomalous = roll.Monster.ObjectId != 0 && state.Anomalous.Contains(roll.Monster.ObjectId);
+        }
         MirageAfarud.Drops(roll, mirage: true, astral: anomalous);
         PinnacleDrops(roll);
         var wishes = state.Wishes;

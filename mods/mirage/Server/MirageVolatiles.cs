@@ -38,9 +38,18 @@ static class MirageVolatiles
     public static bool Is(MonsterCatalog.Variety variety) => variety.Row == Row;
 
     /// <summary>One volatile, scripted and watched.</summary>
-    public static Task<uint> Spawn(Player player, MonsterCatalog.Variety variety, byte level, (int X, int Y) at) =>
-        SpawnMonster(player, variety, level, MonsterRarity.Normal, at.X, at.Y, log: false, alone: false, scripted: true,
-            placement: MonsterPlacement.Established, instanceOwned: true, owned: Owned(player.Instance));
+    public static Task<uint> Spawn(Player player, MonsterCatalog.Variety variety, byte level, (int X, int Y) at,
+        Action<uint, SpawnedMonster>? alsoOwned = null)
+    {
+        var herdOwned = Owned(player.Instance);
+        Action<uint, SpawnedMonster> owned = alsoOwned is null ? herdOwned : (id, m) =>
+        {
+            herdOwned(id, m);
+            alsoOwned(id, m);
+        };
+        return SpawnMonster(player, variety, level, MonsterRarity.Normal, at.X, at.Y, log: false, alone: false, scripted: true,
+            placement: MonsterPlacement.Established, instanceOwned: true, owned: owned);
+    }
 
     /// <summary>The spawn's callback that adds a volatile to its instance's herd.</summary>
     public static Action<uint, SpawnedMonster> Owned(InstanceState instance) => (id, _) =>

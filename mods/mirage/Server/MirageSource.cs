@@ -99,7 +99,11 @@ static class MirageSource
     static string Get(InstanceState instance, string key) => instance.ContentState.GetValueOrDefault(key) ?? "";
     static int GetInt(InstanceState instance, string key) => int.TryParse(Get(instance, key), out int v) ? v : 0;
     static bool Placed(InstanceState instance) => Get(instance, KeyPlaced) == "1";
-    static bool Freed(InstanceState instance) => Get(instance, KeySpawned) == "1" && GetInt(instance, KeyGuards) <= 0;
+    static bool Freed(InstanceState instance) =>
+        Get(instance, KeySpawned) == "1"
+        && instance.ContentState.TryGetValue(KeyGuards, out var raw)
+        && int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int guards)
+        && guards <= 0;
     /// <summary>The chain of this map's mirage is broken (a mirage made again is made broken).</summary>
     public static bool Completed(InstanceState instance) => Get(instance, KeyComplete) == "1";
 
@@ -322,11 +326,9 @@ static class MirageSource
             await CreatePortal(player, state, at, Granted(instance));
             if (!MirageMod.IsCurrent(generation)) return state;
 
-            if (Get(instance, KeySpawned) != "1")
-            {
-                instance.ContentState[KeySpawned] = "1";
-                await SpawnGuards(player, instance, state, at, generation);
-            }
+            string claim = $"pending:{Guid.NewGuid():N}";
+            if (instance.ContentState.TryAdd(KeySpawned, claim))
+                await SpawnGuards(player, instance, state, at, generation, claim);
             if (MirageMod.IsCurrent(generation) && !player.Closed && !player.LeavingArea
                 && state.Initiator is not null && state.Portal is not null)
                 state.Built = true;
@@ -341,20 +343,22 @@ static class MirageSource
         finally { state.Gate.Release(); }
     }
 
-    static async Task SpawnGuards(Player player, InstanceState instance, State state, (int X, int Y) at, long generation)
+    static async Task SpawnGuards(Player player, InstanceState instance, State state, (int X, int Y) at, long generation, string claim)
     {
         byte level = Level(player);
         var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), GuardSalt);
-        bool allAttempted = true;
+        bool allAttempted = false;
         int guardCount = 0;
         try
         {
             if (Monsters.Find(MirageData.CaptiveGuard) is { Supported: true } guard)
+            {
+                bool stopped = false;
                 for (int i = 0; i < MirageData.CaptiveGuards; i++)
                 {
                     if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation))
                     {
-                        allAttempted = false;
+                        stopped = true;
                         break;
                     }
                     double angle = Math.PI * 2 * i / MirageData.CaptiveGuards + rng.NextDouble() * 0.5;
@@ -363,16 +367,30 @@ static class MirageSource
                         placement: MonsterPlacement.Established, instanceOwned: true);
                     if (id != 0) lock (state.Guards) state.Guards.Add(id);
                 }
+                allAttempted = !stopped;
+            }
+            else
+            {
+                allAttempted = true;
+            }
         }
         finally
         {
             // The count is what really lives: no guards (or none left after an error) frees the captive at once.
-            // Skip writing on a stale load, and avoid writing "0" after an early break before all guards were attempted.
+            // On an early break before any guard spawned, release KeySpawned so a subsequent entry retries cleanly.
             lock (state.Guards)
             {
                 guardCount = state.Guards.Count;
-                if (MirageMod.IsCurrent(generation) && (allAttempted || guardCount > 0))
-                    instance.ContentState[KeyGuards] = guardCount.ToString(CultureInfo.InvariantCulture);
+                if (!allAttempted && guardCount == 0)
+                {
+                    instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeySpawned, claim));
+                }
+                else
+                {
+                    if (MirageMod.IsCurrent(generation) && (allAttempted || guardCount > 0))
+                        instance.ContentState[KeyGuards] = guardCount.ToString(CultureInfo.InvariantCulture);
+                    instance.ContentState.TryUpdate(KeySpawned, "1", claim);
+                }
             }
         }
         if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
@@ -403,6 +421,12 @@ static class MirageSource
         if (Packs.Find(packId) is not { } pack) return 0;
         var members = AreaPopulation.AtPacks([(pack, at.X, at.Y, MonsterRarity.Normal)], (x, y) => layout.WalkableFor(x, y, 1),
             v => Monsters.Find(v.ToString()) is { Supported: true }, rng.Next());
+        Action<uint, SpawnedMonster>? owned = onSpawned is null ? null : (id, _) =>
+        {
+            if (id == 0) return;
+            try { onSpawned(id); }
+            catch (Exception e) { MirageMod.Log($"{CharacterName(player)}: SpawnPack callback failed for {packId} monster {id}: {e.GetType().Name}: {e.Message}"); }
+        };
         int spawned = 0;
         foreach (var m in members)
         {
@@ -411,17 +435,12 @@ static class MirageSource
             if (attempted is not null) lock (attempted) attempted.Add(variety.Row);
             // An Opulent Volatile runs from the player instead of fighting (MirageVolatiles).
             uint id = MirageVolatiles.Is(variety)
-                ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y))
+                ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y), owned)
                 : await SpawnMonster(player, variety, level, m.Rarity < atLeast ? atLeast : m.Rarity, m.X, m.Y, log: false,
-                    alone: false, placement: MonsterPlacement.Established, instanceOwned: true);
+                    alone: false, placement: MonsterPlacement.Established, instanceOwned: true, owned: owned);
             if (id == 0) continue;
             spawned++;
             if (rows is not null) lock (rows) rows.Add(variety.Row);
-            if (onSpawned is not null)
-            {
-                try { onSpawned(id); }
-                catch (Exception e) { MirageMod.Log($"{CharacterName(player)}: SpawnPack callback failed for {packId} monster {id}: {e.GetType().Name}: {e.Message}"); }
-            }
         }
         return spawned;
     }
