@@ -214,7 +214,7 @@ internal sealed class NativeBridgeProtocol
         if (!Version.TryParse(core, out Version? parsed)) return false;
         // Strict 3-part SemVer: Version.TryParse also accepts "1.3.0.0", whose revision makes a
         // 1.3.0-alpha client look newer than 1.3.0 and bypasses the prerelease gate.
-        if (parsed.Revision >= 0 || parsed.Build >= 0) return false;
+        if (parsed.Revision >= 0 || parsed.Build < 0) return false;
         string[] parts = core.Split('.');
         if (parts.Length != 3 || parts.Any(p => p.Length == 0 || (p.Length > 1 && p[0] == '0'))) return false;
         version = parsed;
