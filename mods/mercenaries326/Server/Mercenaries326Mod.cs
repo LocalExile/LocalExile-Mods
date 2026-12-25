@@ -89,11 +89,10 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             _bridge.HandleAsync(player, payload, RefreshState, RequestExile));
         GameEvents.PlayerLeaving.Add(id, OnPlayerLeaving);
 
+        // Command usage is EN-only: ChatCommands shares one Usage string with /commands, /com and the CLI
+        // JSON, and ShortUsage splits on the ASCII " (" separator, which fullwidth parentheses defeat.
         GameEvents.Command(id, "merc326",
-            // The usage text is captured once at Load; it follows the server setting until the next reload.
-            MercenaryLang.Zh
-                ? "/merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]]（3.26 佣兵：状态与原版客户端的替代功能）"
-                : "/merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]] (3.26 Mercenaries status & vanilla client fallbacks)",
+            "/merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]] (3.26 Mercenaries status & vanilla client fallbacks)",
             HandleCommand);
 
         // Immediately apply updated stats and push state to already-connected players (e.g. on hot reload / setting change).
