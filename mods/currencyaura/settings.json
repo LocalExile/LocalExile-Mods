@@ -76,7 +76,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of /currencyaura chat replies, usage and save-error messages, and the localized command usage string (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is logged, rejected by the settings schema and falls back to \"en\". Both the command usage string and chat replies refresh on the next mod load or reload."
+      "description": "The language of /currencyaura chat replies, usage and save-error messages, and the localized command usage string (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is logged by ModSettings and falls back to \"en\". Both the command usage string and chat replies refresh on the next mod load or reload."
     }
   }
 }

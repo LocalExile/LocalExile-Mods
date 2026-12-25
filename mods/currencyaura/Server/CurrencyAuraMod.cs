@@ -26,6 +26,8 @@ public sealed class CurrencyAuraMod : IMod
     const string Usage = "/currencyaura [on|off|radius <5-100>|delay on|off|<seconds>|cards on|off|scarabs on|off|fragments on|off|skip <item>|unskip <item>]";
     const string UsageZh = "/currencyaura [on|off|radius <5-100>|delay on|off|<秒数>|cards on|off|scarabs on|off|fragments on|off|skip <物品>|unskip <物品>]";
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Player, Seen> seen = new();
+    // 多个 /currencyaura 同时到达时串行执行读取快照、保存与回写，避免后写覆盖先写。
+    readonly SemaphoreSlim commandGate = new(1, 1);
     IModContext mod = null!;
     volatile Choices choices = null!;
     // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value while
@@ -168,6 +170,13 @@ public sealed class CurrencyAuraMod : IMod
 
     async Task Command(Player player, string[] args)
     {
+        await commandGate.WaitAsync();
+        try { await CommandLocked(player, args); }
+        finally { commandGate.Release(); }
+    }
+
+    async Task CommandLocked(Player player, string[] args)
+    {
         var c = choices;
         bool isZh = IsSimplifiedChinese(c.Language);
         string action = args.Length == 0 ? "" : args[0].ToLowerInvariant();
@@ -175,7 +184,7 @@ public sealed class CurrencyAuraMod : IMod
         {
             "" => c,
             "on" or "off" => c with { Enabled = action == "on" },
-            "radius" when args.Length > 1 && int.TryParse(args[1], out int r) => Clamp(c with { Radius = r }),
+            "radius" when args.Length > 1 && int.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) => Clamp(c with { Radius = r }),
             "delay" when OnOff(args) is bool on => c with { Delay = on },
             "delay" when args.Length > 1 && double.TryParse(args[1], NumberStyles.Float,
                 CultureInfo.InvariantCulture, out double d) => Clamp(c with { Delay = true, DelaySeconds = d }),
