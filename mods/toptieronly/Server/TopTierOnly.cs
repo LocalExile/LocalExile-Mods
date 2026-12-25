@@ -83,9 +83,9 @@ public sealed class TopTierOnlyMod : IMod
 
         Toggle("tto_toggle", "Status", "启用状态", s => s.ModBase.Enabled,
             (s, value) => s with { ModBase = s.ModBase with { Enabled = value } });
-        Toggle("tto_items", "Currency tiers", "通货品阶", s => s.ModBase.CraftItems,
+        Toggle("tto_items", "Currency tiers", "通货等阶", s => s.ModBase.CraftItems,
             (s, value) => s with { ModBase = s.ModBase with { CraftItems = value } });
-        Toggle("tto_drops", "Ground tiers", "掉落品阶", s => s.ModBase.ApplyToGroundDrops,
+        Toggle("tto_drops", "Ground tiers", "掉落等阶", s => s.ModBase.ApplyToGroundDrops,
             (s, value) => s with { ModBase = s.ModBase with { ApplyToGroundDrops = value } });
         Toggle("tto_maxroll", "Currency rolls", "通货词缀数值", s => s.MaxRolls.MaxRollsCurrency,
             (s, value) => s with { MaxRolls = s.MaxRolls with { MaxRollsCurrency = value } });
@@ -103,19 +103,20 @@ public sealed class TopTierOnlyMod : IMod
             (s, value) => s with { Exclude = s.Exclude with { ExcludeMaps = value } });
     }
 
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+    // mod.Settings<SettingsModel>() during Load(), logs any rejected value and falls back to "en".
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     static string State(bool zh, bool value) => zh ? (value ? "开" : "关") : (value ? "ON" : "OFF");
 
-    string RenderStatus(SettingsModel s)
+    static string RenderStatus(SettingsModel s)
     {
         bool zh = IsSimplifiedChinese(s.Language);
         return zh ? string.Join('\n',
         "仅顶级",
         $"启用状态：{State(zh, s.ModBase.Enabled)} (/tto_toggle)",
-        $"通货品阶：{State(zh, s.ModBase.CraftItems)} (/tto_items)",
-        $"掉落品阶：{State(zh, s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
+        $"通货等阶：{State(zh, s.ModBase.CraftItems)} (/tto_items)",
+        $"掉落等阶：{State(zh, s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
         $"通货词缀数值：{State(zh, s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
         $"掉落词缀数值：{State(zh, s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
         $"工艺台：{State(zh, s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
