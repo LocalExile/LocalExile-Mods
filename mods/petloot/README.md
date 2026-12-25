@@ -50,6 +50,7 @@ Waypoint edits the defaults and rules declared in `settings.json`. User changes 
 `data/mods/petloot.json`, so updating this mod preserves them. Chat commands save separate profiles keyed by account,
 league and character; another player's choices are unaffected. A character's first command snapshots the current
 defaults. Reset that profile to follow future default changes again. Keep this user's settings file private.
+After editing `data/mods/petloot.json` by hand, run `/mod_reload petloot` (or restart the server) to apply it.
 
 The server checks the pet and the item again when collecting. The same pet then goes straight to the closest eligible drop
 from its current position, within the character's pickup radius. If another player picks up the target first, the pet can
@@ -59,7 +60,8 @@ switch to another drop. Once no eligible drop remains, it returns to ordinary pe
 
 The `/petloot` replies, usage and error messages default to English. Set the `language` setting to `zh-Hans` for
 Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example
-`zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged and falls back to `en` when the settings are read. This is a server-only mod:
+`zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged and falls back to `en` when the settings are read. Saving a toggle
+normalizes the stored `language` to `en` or `zh-Hans`. This is a server-only mod:
 logs stay in English. In `/petloot nearby`, raw item names and metadata ids stay in English. The `/petloot` and
 `/petloot list` replies localize the `单项规则：` heading and the `最低 n` / `禁止` rule values, while item names inside
 rules stay as entered; the usage string registered with `GameEvents.Command` (shown in `/commands` help) stays English.

@@ -34,7 +34,6 @@ public sealed class PetLootMod : IMod
     IModContext mod = null!;
     Choices choices = null!;
     volatile bool zh;
-    string T(string en, string zh) => this.zh ? zh : en;
 
     sealed class RunState
     {

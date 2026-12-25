@@ -140,7 +140,7 @@
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
       "label": "Language",
-      "description": "The language of /petloot's chat replies, usage and error messages (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema and falls back to \"en\"."
+      "description": "The language of /petloot's chat replies, usage and error messages (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema, logged, and falls back to \"en\"."
     }
   }
 }
