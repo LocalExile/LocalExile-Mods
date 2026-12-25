@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using System.Collections.Frozen;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Core.Protocol.Login;
+using DamageType = GameServer.Core.World.DamageType;
 
 static partial class GmCommandsRules
 {
@@ -18,6 +19,28 @@ static partial class GmCommandsRules
             items.NextRevision(PlayerInventories.Cursor), [held.Id], [changed]), $"0x00bf cursor: item {held.Id} {what}");
         await player.Commands!.Reply(localizedReply ?? what);
     }
+
+    /// <summary>The zh-Hans damage-type label for a /hit reply.</summary>
+    internal static string DamageTypeZh(DamageType type) => type switch
+    {
+        DamageType.Physical => "物理",
+        DamageType.Fire => "火焰",
+        DamageType.Cold => "冰霜",
+        DamageType.Lightning => "闪电",
+        DamageType.Chaos => "混沌",
+        _ => type.ToString(),
+    };
+
+    /// <summary>The zh-Hans mitigation label for a /hit reply; the Gateway's SyntheticEnemyHit.Mitigation is English.</summary>
+    internal static string MitigationZh(string mitigation) => mitigation
+        .Replace("physical damage reduction", "物理伤害减免")
+        .Replace("elemental damage reduction", "元素伤害减免")
+        .Replace("resistance", "抗性")
+        .Replace("armour", "护甲")
+        .Replace("avoidance", "闪避")
+        .Replace("immunity", "免疫")
+        .Replace("; ", "；")
+        .Replace(" + ", " + ");
 
     /// <summary>The held item's states for a zh-Hans reply: ItemStates.Describe is English-only in the Gateway.</summary>
     internal static string DescribeItemStates(Item item, bool zh)

@@ -1301,7 +1301,12 @@ static class GmCommands
                 await SendPlayerMana(player, $"0x01b1 player mana {hit.Mana} ({(long)hit.Mana - hit.ManaBefore:+0;-0})");
             if (life == 0)
                 await PlayerDied(player, $"0x0055 death screen ({player.Character.League ?? "?"} league, dev hit)");
-            await player.Commands!.Reply(GmLang.T($"{type}: {amount} → {dealt} after {mitigation}; life {life}/{player.PlayerMaxLife}", $"{type}：{amount} → {dealt}（经 {mitigation} 减免后）；生命 {life}/{player.PlayerMaxLife}") +
+            bool zhHit = GmLang.Zh;
+            string hitType = zhHit ? GmCommandsRules.DamageTypeZh(type) : type.ToString();
+            string hitMit = zhHit ? GmCommandsRules.MitigationZh(mitigation) : mitigation;
+            await player.Commands!.Reply((zhHit
+                ? $"{hitType}：{amount} → {dealt}（经 {hitMit} 减免后）；生命 {life}/{player.PlayerMaxLife}"
+                : $"{type}: {amount} → {dealt} after {mitigation}; life {life}/{player.PlayerMaxLife}") +
                 (hit.Mana != hit.ManaBefore ? GmLang.T($", mana {hit.Mana} ({(long)hit.Mana - hit.ManaBefore:+0;-0})", $"，魔力 {hit.Mana}（{(long)hit.Mana - hit.ManaBefore:+0;-0}）") : "") + (GmLang.Zh ? "。" : "."));
         })
         .Add("suppression", "/suppression (Spell Suppression chance, roll and damage reduction)", async _ =>
@@ -1309,7 +1314,7 @@ static class GmCommands
             var (chance, effect, lucky, unlucky) = Suppression(player);
             double effective = DamageModel.EffectiveSuppressionChance(chance, lucky, unlucky);
             await player.Commands!.Reply((GmLang.Zh ? $"法术压制：{chance}% 几率（上限 {DamageModel.SpellSuppressionChanceCap}%，实际 {effective:0.#}%" : $"Spell Suppression: {chance}% chance (cap {DamageModel.SpellSuppressionChanceCap}%, effective {effective:0.#}%") +
-                GmLang.T($"{(lucky ? ", lucky" : "")}{(unlucky ? ", unlucky" : "")}), {effect}% less damage on a suppressed spell hit.", $"{(lucky ? "，幸运" : "")}{(unlucky ? "，不幸" : "")}），被压制的法术命中伤害降低 {effect}%。"));
+                GmLang.T($"{(lucky ? ", lucky" : "")}{(unlucky ? ", unlucky" : "")}), {effect}% less damage on a suppressed spell hit.", $"{(lucky ? "，幸运" : "")}{(unlucky ? "，不幸" : "")}），被压制的法术命中伤害更少 {effect}%。"));
         })
         .Add("suppression_luck", "/suppression_luck <lucky|unlucky|off> (dev: force a lucky/unlucky suppression roll)", async args =>
         {
