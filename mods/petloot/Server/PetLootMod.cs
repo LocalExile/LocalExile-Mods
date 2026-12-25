@@ -303,19 +303,35 @@ public sealed class PetLootMod : IMod
             { await player.Commands!.Reply(L("Unknown option. /petloot lists commands and current rules.", "未知选项。/petloot 会列出命令与当前规则。")); return; }
 
             await Release(player, state); // no pending target survives pause or a filter change
-            if (!mod.Lifetime.IsActive) return;
             string? saveError = null;
+            var next = choices;
+            bool changed = false;
+            bool inactive = false;
             lock (choicesGate)
             {
+                if (!mod.Lifetime.IsActive) { inactive = true; }
+                else
+                {
                 var profiles = new Dictionary<string, Profile>(choices.Profiles);
                 if (action == "reset") profiles.Remove(Key(player)); else profiles[Key(player)] = profile;
-                var next = choices with { Profiles = profiles };
-                try { mod.SaveSettings(next); choices = next; }
-                catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { saveError = e.Message; }
+                next = choices with { Profiles = profiles };
+                changed = true;
+                }
+            }
+            if (inactive) return;
+            if (changed)
+            {
+                try { mod.SaveSettings(next); }
+                catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+                {
+                    mod.Log($"/petloot settings were not saved: {e.Message}");
+                    saveError = "settings were not saved";
+                }
+                if (saveError is null) lock (choicesGate) { if (mod.Lifetime.IsActive) choices = next; }
             }
             if (saveError is not null)
             {
-                await player.Commands!.Reply(isZh ? $"宠物拾取：保存失败（{saveError}）。" : $"Pet Loot: not saved ({saveError}).");
+                await player.Commands!.Reply(isZh ? "宠物拾取：保存失败，未更改设置。" : "Pet Loot: not saved; settings were left unchanged.");
                 return;
             }
             await player.Commands!.Reply(isZh
