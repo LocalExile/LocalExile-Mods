@@ -65,7 +65,7 @@ public sealed class VaalGemMaxMod : IMod
                 {
                     if (!mod.Lifetime.IsActive) return Task.CompletedTask;
                     next = !get(_settings);
-                    var updated = set(_settings, next);
+                    var updated = set(_settings, next) with { Language = IsSimplifiedChinese(_settings.Language) ? "zh-Hans" : "en" };
                     mod.SaveSettings(updated);
                     _settings = updated;
                 }
@@ -125,12 +125,13 @@ public sealed class VaalGemMaxMod : IMod
             ? result with { Quality = 23 } : result;
     }
 
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+    // mod.Settings<SettingsModel>() during Load(), logs any rejected value and falls back to "en".
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     static string State(bool value, bool zh) => zh ? (value ? "已开启" : "已关闭") : (value ? "ON" : "OFF");
 
-    string RenderStatus(SettingsModel s)
+    static string RenderStatus(SettingsModel s)
     {
         bool zh = IsSimplifiedChinese(s.Language);
         return zh ? string.Join('\n',
