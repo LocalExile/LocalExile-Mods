@@ -246,6 +246,7 @@ public sealed class NecropolisClientMod : IClientMod
     readonly List<ActiveTagWeightLine> _cachedActiveTagWeights = [];
     string _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
     bool _localizedCachesReady = true;
+    bool _ownerStateReady;
 
     bool _simInFlight;
     long _simInFlightSinceTicks;
@@ -843,7 +844,7 @@ public sealed class NecropolisClientMod : IClientMod
                 NecropolisText.Set(NecropolisText.English, imguiIds: true);
                 NecropolisText.Log = null;
 
-                lock (_stateLock) ResetOwnerScopedStateLocked();
+                lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: false);
 
                 detachCtx = _ctx;
                 _ctx = null;
@@ -867,11 +868,11 @@ public sealed class NecropolisClientMod : IClientMod
 
     void OnHandshakeCompleted(LocalExile.Client.Sdk.Protocol.ServerHandshake _)
     {
+        if (_unloading) return;
         lock (_fontLock)
         {
             if (_unloading) return;
-            _simInFlight = false;
-            _simInFlightSinceTicks = 0;
+            lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: true);
         }
         RequestState();
     }
@@ -879,17 +880,20 @@ public sealed class NecropolisClientMod : IClientMod
     // Caller holds _fontLock -> _stateLock. The next state snapshot repopulates the player's
     // actual settings; until then keep only the raw language selection and use safe defaults
     // for every per-character/account/league field and every cache derived from them.
-    void ResetOwnerScopedStateLocked()
+    void ResetOwnerScopedStateLocked(bool preserveLanguage)
     {
         MorgueStateSyncMsg previous = _state;
         _state = new MorgueStateSyncMsg(
             [], [], null, [], "Auto", ["Auto"],
-            Language: previous.Language,
-            DisplayLanguage: previous.DisplayLanguage);
+            Language: preserveLanguage ? previous.Language : NecropolisText.English,
+            DisplayLanguage: preserveLanguage ? previous.DisplayLanguage : null);
 
         _open = false;
         _activeTab = 0;
+        _hideoutWidgetDismissed = false;
         _moreFiltersExpanded = false;
+        _sortMode = LockerSortMode.Default;
+        _sortDescending = true;
         _searchQuery = string.Empty;
         _corpseFilterIndex = 0;
         _baseTagFilterIndex = 0;
@@ -914,8 +918,12 @@ public sealed class NecropolisClientMod : IClientMod
         _expandedFilterGroups.Clear();
         _cachedDeleteMatchCount = 0;
         _deleteMatchCountDirty = true;
+        _confirmBeforeDelete = true;
 
         _suppressEscapeUntilTicks = 0;
+        _suppressDragDropUntilLmbUp = false;
+        _mouseX = 0;
+        _mouseY = 0;
         ResetDragAndPaintState();
         _morgueRect = default;
         _widgetRect = default;
@@ -930,9 +938,19 @@ public sealed class NecropolisClientMod : IClientMod
         _expandedStackKeys.Clear();
         _cachedCoffinsRef = null;
         _lockerCacheDirty = true;
+        _cachedCorpseFilter = -1;
+        _cachedBaseTagFilter = -1;
+        _cachedModTypeFilter = -1;
+        _cachedMoreFilter = string.Empty;
+        _cachedSearch = string.Empty;
+        _cachedMaxModChars = -1;
+        _cachedMaxSidebarChars = -1;
+        _cachedSortMode = (LockerSortMode)(-1);
+        _cachedSortDescending = false;
         _cachedBuriedMap.Clear();
         _cachedBufferSet.Clear();
         _localizedCachesReady = true;
+        _ownerStateReady = false;
         RebuildPreviewCaches(null);
         _cachedSimulation = null;
         _cachedSimMetaSummary = string.Empty;
@@ -951,7 +969,7 @@ public sealed class NecropolisClientMod : IClientMod
         lock (_fontLock)
         {
             if (_unloading) return;
-            lock (_stateLock) ResetOwnerScopedStateLocked();
+            lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: true);
         }
         RequestState();
     }
@@ -1639,9 +1657,11 @@ public sealed class NecropolisClientMod : IClientMod
         bool autoDel = snap.AutoDeleteEnabled;
         ui.PushStyleColor(OverlayStyleColor.Text, OverlayColors.Rgba(244, 152, 128));
         ui.PushStyleColor(OverlayStyleColor.CheckMark, OverlayColors.Rgba(235, 86, 92));
+        ui.BeginDisabled(!_ownerStateReady);
         bool autoDelClicked = ui.Checkbox(NecropolisText.T("Auto-Delete Filtered Coffins##tab_autodel"), ref autoDel);
+        ui.EndDisabled();
         ui.PopStyleColor(2);
-        if (autoDelClicked)
+        if (autoDelClicked && _ownerStateReady)
         {
             List<string> rules = snap.AutoDeleteRules is { Count: > 0 } ? [.. snap.AutoDeleteRules] : [.. _autoDeleteRulesDraft];
             int minLvl = snap.AutoDeleteMinItemLevel > 0 ? snap.AutoDeleteMinItemLevel : _autoDeleteMinLevelDraft;
@@ -1660,7 +1680,9 @@ public sealed class NecropolisClientMod : IClientMod
             ui.PushStyleColor(OverlayStyleColor.Border, OverlayColors.Rgba(220, 102, 86, 230));
             ui.PushStyleVar(OverlayStyleVar.FrameBorderSize, 1.2f);
             string filterBtnText = NecropolisText.T(btnLabel);
+            ui.BeginDisabled(!_ownerStateReady);
             bool filterBtnClicked = ui.Button(filterBtnText, FitWidth(ui, filterBtnText, 215f), FitHeight(ui, 26f));
+            ui.EndDisabled();
             ui.PopStyleVar();
             ui.PopStyleColor(3);
             if (filterBtnClicked)
@@ -3198,6 +3220,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (!_simStale) RebuildSimulationCaches(msg.Preview);
         }
         _localizedCachesReady = true;
+        _ownerStateReady = true;
     }
 
     static long ComputeCraftConfigSignature(MorgueStateSyncMsg msg)
@@ -4346,6 +4369,7 @@ public sealed class NecropolisClientMod : IClientMod
 
     void ScheduleAutoDeleteSync(double delaySec = 0.28)
     {
+        if (!_ownerStateReady) return;
         _hasPendingAutoDeleteSync = true;
         _autoDeleteSyncDueTicks = Stopwatch.GetTimestamp() + (long)(delaySec * Stopwatch.Frequency);
     }
@@ -4356,6 +4380,7 @@ public sealed class NecropolisClientMod : IClientMod
             return;
         _hasPendingAutoDeleteSync = false;
         _autoDeleteSyncDueTicks = 0;
+        if (!_ownerStateReady) return;
         bool enabled;
         lock (_stateLock) enabled = _state.AutoDeleteEnabled;
         SendAction(new MorgueSetAutoDeleteFilterMsg(enabled, [.. _autoDeleteRulesDraft], _autoDeleteMinLevelDraft), NecropolisProtocol.MsgSetAutoDeleteFilter);
