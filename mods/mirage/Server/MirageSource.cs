@@ -99,11 +99,14 @@ static class MirageSource
     static string Get(InstanceState instance, string key) => instance.ContentState.GetValueOrDefault(key) ?? "";
     static int GetInt(InstanceState instance, string key) => int.TryParse(Get(instance, key), out int v) ? v : 0;
     static bool Placed(InstanceState instance) => Get(instance, KeyPlaced) == "1";
+    static bool TryGetGuards(InstanceState instance, out int guards)
+    {
+        guards = 0;
+        return instance.ContentState.TryGetValue(KeyGuards, out var raw)
+            && int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out guards);
+    }
     static bool Freed(InstanceState instance) =>
-        Get(instance, KeySpawned) == "1"
-        && instance.ContentState.TryGetValue(KeyGuards, out var raw)
-        && int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int guards)
-        && guards <= 0;
+        Get(instance, KeySpawned) == "1" && TryGetGuards(instance, out int guards) && guards <= 0;
     /// <summary>The chain of this map's mirage is broken (a mirage made again is made broken).</summary>
     public static bool Completed(InstanceState instance) => Get(instance, KeyComplete) == "1";
 
@@ -219,7 +222,7 @@ static class MirageSource
         int seed = MirageRandom.Seed(area.Seed, OfferSalt);
         var offer = MirageData.Offer(seed, tuning.WishChoices, [], [], Level(player));
         instance.ContentState[KeyAt] = $"{at.X},{at.Y}";
-        instance.ContentState[KeyGuards] = MirageData.CaptiveGuards.ToString();
+        instance.ContentState[KeyGuards] = MirageData.CaptiveGuards.ToString(CultureInfo.InvariantCulture);
         instance.ContentState[KeySeed] = seed.ToString();
         instance.ContentState[KeyRounds] = tuning.WishRounds.ToString();
         instance.ContentState[KeyChoices] = tuning.WishChoices.ToString();
@@ -292,9 +295,9 @@ static class MirageSource
         // A guard whose death the mod did not hear (it died while the mod was reloading) must not keep her bound.
         if (!Freed(instance) && Get(instance, KeySpawned) == "1")
         {
-            int before = GetInt(instance, KeyGuards);
+            bool hadGuards = TryGetGuards(instance, out int before);
             int left = Recount(player, instance, state);
-            if (left != before)
+            if (!hadGuards || left != before)
             {
                 await GuardsLeft(player, instance, state, left);
                 if (left == 0) return;
@@ -330,7 +333,8 @@ static class MirageSource
             if (instance.ContentState.TryAdd(KeySpawned, claim))
                 await SpawnGuards(player, instance, state, at, generation, claim);
             if (MirageMod.IsCurrent(generation) && !player.Closed && !player.LeavingArea
-                && state.Initiator is not null && state.Portal is not null)
+                && state.Initiator is not null && state.Portal is not null
+                && Get(instance, KeySpawned) == "1")
                 state.Built = true;
             return state;
         }
@@ -348,6 +352,7 @@ static class MirageSource
         byte level = Level(player);
         var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), GuardSalt);
         bool allAttempted = false;
+        int spawnedCount = 0;
         int guardCount = 0;
         try
         {
@@ -365,7 +370,16 @@ static class MirageSource
                     var cell = MirageObjects.Walkable(player, (at.X + (int)Math.Round(Math.Cos(angle) * 9), at.Y + (int)Math.Round(Math.Sin(angle) * 9)));
                     await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
                         placement: MonsterPlacement.Established, instanceOwned: true,
-                        owned: (id, _) => { if (id != 0) lock (state.Guards) state.Guards.Add(id); });
+                        owned: (id, _) =>
+                        {
+                            if (id == 0) return;
+                            lock (state.Guards)
+                            {
+                                state.Guards.Add(id);
+                                spawnedCount++;
+                            }
+                        },
+                        ownedCurrent: () => MirageMod.IsCurrent(generation));
                 }
                 allAttempted = !stopped;
             }
@@ -381,14 +395,14 @@ static class MirageSource
             lock (state.Guards)
             {
                 guardCount = state.Guards.Count;
-                if (!allAttempted && guardCount == 0)
+                if (!allAttempted && spawnedCount == 0)
                 {
                     instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeySpawned, claim));
                 }
                 else
                 {
-                    if (MirageMod.IsCurrent(generation) && (allAttempted || guardCount > 0))
-                        instance.ContentState[KeyGuards] = guardCount.ToString(CultureInfo.InvariantCulture);
+                    int synced = TryGetGuards(instance, out int stored) ? Math.Min(guardCount, stored) : guardCount;
+                    instance.ContentState[KeyGuards] = synced.ToString(CultureInfo.InvariantCulture);
                     instance.ContentState.TryUpdate(KeySpawned, "1", claim);
                 }
             }
@@ -404,7 +418,7 @@ static class MirageSource
         {
             var rows = new List<int>();
             await SpawnPack(player, MirageAfarud.RidanPack, (x, y), level, rng, generation, rows: rows);
-            if (rows.Contains(MirageAfarud.Ridan))
+            if (MirageMod.IsCurrent(generation) && rows.Contains(MirageAfarud.Ridan))
                 MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the map at ({x}, {y})");
         }
     }
@@ -470,7 +484,7 @@ static class MirageSource
                 || state.Guards.Count == 0 && alive > 0 && kill.Monster.VarietyId == GuardVariety() && (id == 0 || state.Seen.Add(id));
             if (!mine) return;
             left = Math.Max(0, alive - 1);
-            instance.ContentState[KeyGuards] = left.ToString();
+            instance.ContentState[KeyGuards] = left.ToString(CultureInfo.InvariantCulture);
         }
         await GuardsLeft(player, instance, state, left);
     }
@@ -514,8 +528,8 @@ static class MirageSource
                         if (m.Variety?.Id == variety && MonsterLiving(m)) state.Guards.Add(id);
                     left = state.Guards.Count;
                 }
-                left = Math.Min(left, GetInt(instance, KeyGuards));
-                instance.ContentState[KeyGuards] = left.ToString();
+                if (TryGetGuards(instance, out int stored)) left = Math.Min(left, stored);
+                instance.ContentState[KeyGuards] = left.ToString(CultureInfo.InvariantCulture);
                 return left;
             }
         }

@@ -141,8 +141,10 @@ static class MirageWishes
         string text = id.ToString(CultureInfo.InvariantCulture);
         instance.ContentState.AddOrUpdate(key, text, (_, existing) =>
         {
+            if (string.IsNullOrEmpty(existing)) return text;
             var merged = ParseIds(existing, out bool clean);
-            return merged.Add(id) || !clean ? string.Join(',', merged) : existing;
+            if (!merged.Add(id)) return clean ? existing : string.Join(',', merged);
+            return clean ? existing + "," + text : string.Join(',', merged);
         });
     }
 
@@ -264,17 +266,6 @@ static class MirageWishes
         return result;
     }
 
-    /// <summary>The Zarokh monsters' ids of the instance (a Kelari sigil gives them more gold).</summary>
-    public static ICollection<uint> AnomalyIds(InstanceState instance)
-    {
-        var state = StateOf(instance);
-        lock (state.Anomalous)
-        {
-            Refresh(instance, KeyAnomalous, state.Anomalous, ref state.AnomalousRaw);
-            return state.Anomalous;
-        }
-    }
-
     /// <summary>Merges one newly spawned Zarokh monster id into the instance's ContentState via CAS without calling
     /// StateOf(instance), and refreshes the current load's State if one exists, so a reload during SpawnPack neither
     /// loses ids, leaves a new load stale, clobbers new-load writes, nor leaks a State.</summary>
@@ -391,20 +382,25 @@ static class MirageWishes
             Once("ridan", "Ridan is not supported");
             return;
         }
-        if (!instance.ContentState.TryAdd(KeyRidanSpawned, "1")) return;
+        string claim = $"pending:{Guid.NewGuid():N}";
+        if (!instance.ContentState.TryAdd(KeyRidanSpawned, claim)) return;
         var cell = plan[roaming].At;
         var rows = new List<int>();
         var attempted = new List<int>();
+        bool threw = false;
         try
         {
             await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), generation,
                 rows: rows, attempted: attempted);
         }
+        catch { threw = true; throw; }
         finally
         {
             if (rows.Contains(Ridan)) MirageSource.RidanCame(mirage);
-            else if (rows.Count == 0 && (!attempted.Contains(Ridan) || MirageMod.IsCurrent(generation)))
-                instance.ContentState.TryRemove(KeyRidanSpawned, out _);
+            if (rows.Count == 0 && (!attempted.Contains(Ridan) || (!threw && MirageMod.IsCurrent(generation))))
+                instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyRidanSpawned, claim));
+            else
+                instance.ContentState.TryUpdate(KeyRidanSpawned, "1", claim);
         }
         if (!MirageMod.IsCurrent(generation)) return;
         if (rows.Contains(Ridan))
@@ -540,9 +536,11 @@ static class MirageWishes
                 if (rise)
                 {
                     // Kept as it is added (before post-add awaits or death), so a reload/exception never loses the id.
-                    await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
+                    uint risen = await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
                         placement: MonsterPlacement.Established, instanceOwned: true,
-                        owned: (id, _) => KeepReborn(instance, id));
+                        owned: (id, _) => KeepReborn(instance, id),
+                        ownedCurrent: () => MirageMod.IsCurrent(generation));
+                    if (risen != 0) KeepReborn(instance, risen);
                     if (!MirageMod.IsCurrent(generation)) return;
                 }
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
@@ -816,7 +814,8 @@ static class MirageWishes
                         try
                         {
                             id = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
-                                placement: MonsterPlacement.Established, instanceOwned: true);
+                                placement: MonsterPlacement.Established, instanceOwned: true,
+                                ownedCurrent: () => MirageMod.IsCurrent(generation));
                         }
                         catch { threw = true; throw; }
                         finally
