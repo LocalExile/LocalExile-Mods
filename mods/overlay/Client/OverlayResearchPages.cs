@@ -731,6 +731,7 @@ public sealed partial class OverlayClientMod
         if (_activeStepIdx >= _activeChecklist.Steps.Count) _activeStepIdx = 0;
         string committedNote = _activeChecklist.Steps.Count > 0 ? _activeChecklist.Steps[_activeStepIdx].Note : "";
         _stepNoteInput = savedStep is not null && _activeChecklist.Steps.Count > _activeStepIdx
+            && string.Equals(_activeChecklist.Id, savedDoc, StringComparison.Ordinal)
             && string.Equals(_activeChecklist.Steps[_activeStepIdx].Id, savedStep, StringComparison.Ordinal)
             ? unsavedNote : committedNote;
         _stepNoteForce.Arm();

@@ -75,18 +75,18 @@ internal static class OverlayClientLang
             long now = Environment.TickCount64;
             try
             {
-                var tables = _context?.Game.DatTables;
-                if (tables is null) return Retry();
                 // The fallback scan is expensive; throttle any attempt that cannot resolve yet, including failures.
                 long next = Volatile.Read(ref _nextScanAtMs);
                 if (now < next) return false;
                 Volatile.Write(ref _nextScanAtMs, now + ScanRetryMs);
+                var tables = _context?.Game.DatTables;
+                if (tables is null) return Retry();
                 string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
                 if (IsSimplifiedLanguage(lang)) { Volatile.Write(ref _state, 2); return true; }
                 if (!(lang.Length == 0 || IsEnglishTag(lang)))
                 { Volatile.Write(ref _state, 1); return false; }
 
-                // The fallback row scan is expensive; throttle retries and latch English after the cap.
+                // The fallback row scan is expensive; latch English after the cap.
                 var baseTypes = tables.GetTable("BaseItemTypes");
                 if (baseTypes is null) return Retry();
                 bool any = false, sawSimplified = false, sawTraditional = false, sawOtherScript = false;

@@ -768,6 +768,11 @@ public sealed partial class OverlayClientMod : IClientMod
                 return true;
             }
         }
+        else
+        {
+            _cjkFontPendingScale = 0;
+            _cjkFontPendingAtMs = 0;
+        }
         if (!_cjkFont.IsValid || wantsAnotherSize)
         {
             if (now >= _cjkFontRetryAtMs)
@@ -1117,7 +1122,7 @@ public sealed partial class OverlayClientMod : IClientMod
                     }
                     finally
                     {
-                        if (popped && _cjkFont.IsValid) ui.PushFont(_cjkFont, _cjkFontScale);
+                        if (popped) ui.PushFont(_cjkFont, _cjkFontScale);
                     }
                     if (drawError is not null)
                     {
