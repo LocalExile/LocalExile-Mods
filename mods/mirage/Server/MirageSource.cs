@@ -878,7 +878,8 @@ static class MirageSource
         {
             CopyOf = new InstanceCopy(instance, player.Seed)
             {
-                ExtraStats = MirageWishes.WithScarabs(player, MirageData.MirageStats(wishes, MirageTuning.For(instance.KeptAreaStats)), player.Seed),
+                ExtraStats = MirageMaps.WithEmpowered(instance.KeptAreaStats,
+                    MirageWishes.WithScarabs(player, MirageData.MirageStats(wishes, MirageTuning.For(instance.KeptAreaStats)), player.Seed)),
             },
             LoadingScreen = MirageData.MirageLoadingScreen,
             // The map stays while the Mirage does, however long the players stay in it.

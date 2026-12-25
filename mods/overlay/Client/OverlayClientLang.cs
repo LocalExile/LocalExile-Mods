@@ -36,6 +36,7 @@ internal static class OverlayClientLang
     {
         string l = (lang ?? string.Empty).Trim();
         return string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
             || (l.Length > "zh-Hans-".Length && l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) && l["zh-Hans-".Length] != '-');
@@ -86,6 +87,7 @@ internal static class OverlayClientLang
                         else if (IsTraditionalOnly(ch)) sawTraditional = true;
                         else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                     }
+                    if (sawOtherScript || sawTraditional) break;
                 }
                 if (!any) return false;
                 bool result = sawSimplified && !sawTraditional && !sawOtherScript;
@@ -110,7 +112,7 @@ internal static class OverlayClientLang
         || (ch >= '\uAC00' && ch <= '\uD7AF')
         || (ch >= '\u1100' && ch <= '\u11FF')
         || (ch >= '\u3130' && ch <= '\u318F')
-        || (ch >= '\uFFA0' && ch <= '\uFFDC');
+        || (ch >= '\uFF65' && ch <= '\uFFDC');
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
     static bool IsTraditionalOnly(char ch) => "貨質變聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語簡".IndexOf(ch) >= 0;
