@@ -146,6 +146,8 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (ReferenceEquals(Volatile.Read(ref _context), context)) return;
+        Unload();
         lock (_zhGate)
         {
             Interlocked.Increment(ref _zhGeneration);
@@ -165,9 +167,10 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
-        var ctx = _context;
+        IClientContext? ctx;
         lock (_zhGate)
         {
+            ctx = _context;
             Interlocked.Increment(ref _zhGeneration);
             Volatile.Write(ref _zhState, 0);
             _zhRetries = 0;
