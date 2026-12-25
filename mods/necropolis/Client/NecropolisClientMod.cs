@@ -843,40 +843,7 @@ public sealed class NecropolisClientMod : IClientMod
                 NecropolisText.Set(NecropolisText.English, imguiIds: true);
                 NecropolisText.Log = null;
 
-                lock (_stateLock)
-                {
-                    _open = false;
-                    _suppressEscapeUntilTicks = 0;
-                    ResetDragAndPaintState();
-                    _showAutoDeleteFilterWindow = false;
-                    _showDeleteCoffinsWindow = false;
-                    ClearStatusToast();
-                    _morgueRect = default;
-                    _widgetRect = default;
-                    _autoDeleteFilterRect = default;
-                    _deleteWindowRect = default;
-                    lock (_toastLock) _coffinToasts.Clear();
-                    _activeToastsScratch.Clear();
-                    _dragBonusSourcesScratch.Clear();
-                    _cachedStacks.Clear();
-                    _cachedBuriedMap.Clear();
-                    _cachedBufferSet.Clear();
-                    _cachedActiveMods.Clear();
-                    _cachedActiveTagWeights.Clear();
-                    _cachedSimMoreLikely.Clear();
-                    _cachedSimLessLikely.Clear();
-                    _cachedSimulation = null;
-                    _cachedSimMetaSummary = string.Empty;
-                    _cachedGlobalTierHintText = NecropolisText.T("Tier Rating: +0 (all tiers possible)");
-                    _localizedCachesReady = true;
-                    _simInFlight = false;
-                    _simInFlightSinceTicks = 0;
-                    _simStale = false;
-                    _lastSimSignature = 0;
-                    _expandedStackKeys.Clear();
-                    _selectedLockerIds.Clear();
-                    _cachedCoffinsRef = null;
-                }
+                lock (_stateLock) ResetOwnerScopedStateLocked();
 
                 detachCtx = _ctx;
                 _ctx = null;
@@ -909,57 +876,82 @@ public sealed class NecropolisClientMod : IClientMod
         RequestState();
     }
 
+    // Caller holds _fontLock -> _stateLock. The next state snapshot repopulates the player's
+    // actual settings; until then keep only the raw language selection and use safe defaults
+    // for every per-character/account/league field and every cache derived from them.
+    void ResetOwnerScopedStateLocked()
+    {
+        MorgueStateSyncMsg previous = _state;
+        _state = new MorgueStateSyncMsg(
+            [], [], null, [], "Auto", ["Auto"],
+            Language: previous.Language,
+            DisplayLanguage: previous.DisplayLanguage);
+
+        _open = false;
+        _activeTab = 0;
+        _moreFiltersExpanded = false;
+        _searchQuery = string.Empty;
+        _corpseFilterIndex = 0;
+        _baseTagFilterIndex = 0;
+        _modTypeFilterIndex = 0;
+        _moreFilterTag = "All";
+        _selectedLockerId = 0;
+        _selectedStackKey = null;
+        _selectedLockerIds.Clear();
+        _selectedArchetypeIndex = 0;
+        _lastStatus = null;
+
+        _showAutoDeleteFilterWindow = false;
+        _showDeleteCoffinsWindow = false;
+        _autoDeleteRulesDraft.Clear();
+        _autoDeleteMinLevelDraft = 0;
+        _cachedAutoDeleteMinLevelLabel = "";
+        _autoDeleteSearch = string.Empty;
+        _hasPendingAutoDeleteSync = false;
+        _autoDeleteSyncDueTicks = 0;
+        _deleteFilterRules.Clear();
+        _deleteSearch = string.Empty;
+        _expandedFilterGroups.Clear();
+        _cachedDeleteMatchCount = 0;
+        _deleteMatchCountDirty = true;
+
+        _suppressEscapeUntilTicks = 0;
+        ResetDragAndPaintState();
+        _morgueRect = default;
+        _widgetRect = default;
+        _autoDeleteFilterRect = default;
+        _deleteWindowRect = default;
+        lock (_toastLock) _coffinToasts.Clear();
+        _activeToastsScratch.Clear();
+        _dragBonusSourcesScratch.Clear();
+        ClearStatusToast();
+
+        _cachedStacks.Clear();
+        _expandedStackKeys.Clear();
+        _cachedCoffinsRef = null;
+        _lockerCacheDirty = true;
+        _cachedBuriedMap.Clear();
+        _cachedBufferSet.Clear();
+        _localizedCachesReady = true;
+        RebuildPreviewCaches(null);
+        _cachedSimulation = null;
+        _cachedSimMetaSummary = string.Empty;
+        _cachedSimMoreLikely.Clear();
+        _cachedSimLessLikely.Clear();
+        _simInFlight = false;
+        _simInFlightSinceTicks = 0;
+        _simStale = false;
+        _lastSimSignature = 0;
+        UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
+    }
+
     void OnAreaEntered(AreaEventArgs _)
     {
         if (_unloading) return;
         lock (_fontLock)
         {
             if (_unloading) return;
-            lock (_stateLock)
-            {
-                // Local row IDs can be reused by the next account or league.
-                _open = _showAutoDeleteFilterWindow = _showDeleteCoffinsWindow = false;
-                _hasPendingAutoDeleteSync = false;
-                _selectedLockerIds.Clear();
-                _selectedLockerId = 0;
-                _selectedStackKey = null;
-                _deleteFilterRules.Clear();
-                _autoDeleteRulesDraft.Clear();
-                ResetDragAndPaintState();
-                lock (_toastLock) _coffinToasts.Clear();
-                ClearStatusToast();
-                _state = _state with
-                {
-                    LockerCoffins = [],
-                    BuriedGraves = [],
-                    Preview = null,
-                    RewardTray = [],
-                    SelectedArchetype = "Auto",
-                    AvailableArchetypes = ["Auto"],
-                    StatusToast = null,
-                    InventoryCoffinCount = 0,
-                    Simulation = null,
-                };
-                // The cleared state must not leave presentation caches belonging to the
-                // previous character/account/league behind.
-                _localizedCachesReady = true;
-                RebuildPreviewCaches(null);
-                _cachedSimulation = null;
-                _cachedSimMetaSummary = string.Empty;
-                _cachedSimMoreLikely.Clear();
-                _cachedSimLessLikely.Clear();
-                _cachedBuriedMap.Clear();
-                _cachedBufferSet.Clear();
-                _cachedStacks.Clear();
-                _cachedCoffinsRef = null;
-                _lockerCacheDirty = true;
-                _deleteMatchCountDirty = true;
-                _lastStatus = null;
-                _simInFlight = false;
-                _simInFlightSinceTicks = 0;
-                _simStale = false;
-                _lastSimSignature = 0;
-            }
+            lock (_stateLock) ResetOwnerScopedStateLocked();
         }
         RequestState();
     }
@@ -2882,8 +2874,7 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PopStyleColor(2);
         ui.EndDisabled();
 
-        if (_simInFlight && (Stopwatch.GetTimestamp() - _simInFlightSinceTicks) > (long)(5.0 * Stopwatch.Frequency))
-            _simInFlight = false;
+        ExpireSimulationRequestIfNeeded();
 
         bool canEstimate = snap.BuriedGraves.Count > 0
             && snap.RewardTray.Count == 0
@@ -2896,7 +2887,9 @@ public sealed class NecropolisClientMod : IClientMod
         {
             _simInFlight = true;
             _simInFlightSinceTicks = Stopwatch.GetTimestamp();
-            _simStale = false;
+            // A request is not a result: keep the old validity flag until a new simulation
+            // arrives. If this request times out, stale state must not pretend the cleared
+            // presentation lists are an empty-but-current result.
             string? arch = snap.AvailableArchetypes.ElementAtOrDefault(_selectedArchetypeIndex);
             SendAction(new MorgueEstimateCraftResultMsg(arch), NecropolisProtocol.MsgEstimateCraftResult);
         }
@@ -3174,6 +3167,7 @@ public sealed class NecropolisClientMod : IClientMod
         if (msg.Simulation is { } sim)
         {
             _simInFlight = false;
+            _simInFlightSinceTicks = 0;
             _simStale = false;
             _lastSimSignature = simSig;
             _cachedSimulation = sim;
@@ -3182,6 +3176,7 @@ public sealed class NecropolisClientMod : IClientMod
         else if (msg.BuriedGraves.Count == 0 || msg.RewardTray.Count > 0)
         {
             _simInFlight = false;
+            _simInFlightSinceTicks = 0;
             _simStale = false;
             _lastSimSignature = 0;
             _cachedSimulation = null;
@@ -3195,9 +3190,11 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 _simStale = true;
                 _simInFlight = false;
+                _simInFlightSinceTicks = 0;
             }
             // Presentation caches were cleared on a language change. Rebuild them in the
-            // now-matching language from the retained simulation, even when it is not stale.
+            // now-matching language from the retained simulation only when it is not stale;
+            // stale results stay hidden until a fresh estimate arrives.
             if (!_simStale) RebuildSimulationCaches(msg.Preview);
         }
         _localizedCachesReady = true;
@@ -4322,6 +4319,17 @@ public sealed class NecropolisClientMod : IClientMod
         {
             ui.PopStyleVar(6);
             ui.PopStyleColor(pushed);
+        }
+    }
+
+    void ExpireSimulationRequestIfNeeded()
+    {
+        if (_simInFlight && (Stopwatch.GetTimestamp() - _simInFlightSinceTicks) > (long)(5.0 * Stopwatch.Frequency))
+        {
+            // A timed-out request produces no new result. Do not clear _simStale here:
+            // whether the retained simulation matches the current grid is unchanged.
+            _simInFlight = false;
+            _simInFlightSinceTicks = 0;
         }
     }
 
