@@ -1008,7 +1008,8 @@ static class GmCommands
             if (ItemsFor(player).Mods.Find(args[0]) is not { } mod) { await player.Commands!.Reply(GmLang.T($"No mod \"{args[0]}\" in Mods.dat", $"Mods.dat 中没有词缀 \"{args[0]}\"")); return; }
             var values = args[1..].Select(int.Parse).ToList();
             var added = mod.With(section ?? mod.DefaultSection, values, Random.Shared);
-            await ChangeHeldItem(player, i => i with { Mods = [.. i.Mods, added] }, $"+ {ItemsFor(player).Mods.Describe(added)}");
+            await ChangeHeldItem(player, i => i with { Mods = [.. i.Mods, added] }, $"+ {ItemsFor(player).Mods.Describe(added)}",
+                localizedReply: GmLang.Zh ? $"已添加词缀 + {ItemsFor(player).Mods.Describe(added)}" : null);
         })
         .Add("roll", "/roll <magic|rare> [item level] (new affixes and name for the held item)", async args =>
         {
@@ -1050,10 +1051,16 @@ static class GmCommands
         .Add("item_state", "/item_state [corrupted|mirrored|split|synthesised|shaper|elder|crusader|redeemer|hunter|warlord|clear …] (switches them on the held item; without a state, shows them)", async args =>
         {
             if (ItemsOf(player).Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
-            if (args.Length == 0) { await player.Commands!.Reply(ItemStates.Describe(held.Item)); return; }
+            if (args.Length == 0)
+            {
+                bool zhState = GmLang.Zh;
+                await player.Commands!.Reply(zhState ? DescribeItemStates(held.Item, true) : ItemStates.Describe(held.Item));
+                return;
+            }
             var result = args.Aggregate(held.Item, (item, state) => ItemStates.Toggle(item, state) ?? throw new ArgumentException((GmLang.Zh ? $"没有状态 {state}" : $"no state {state}")));
             await ChangeHeldItem(player, i => args.Aggregate(i, (item, state) => ItemStates.Toggle(item, state)!),
-                ItemStates.Describe(result), args.Any(ItemStates.NeedsMods) ? "Mods" : "Base");
+                ItemStates.Describe(result), args.Any(ItemStates.NeedsMods) ? "Mods" : "Base",
+                localizedReply: GmLang.Zh ? DescribeItemStates(result, true) : null);
         })
         .Add("rarity", "/rarity <normal|magic|rare|unique> [unid] (the held item)", async args =>
         {
@@ -1199,7 +1206,7 @@ static class GmCommands
             await ClearAzmeriClass(keep: row.Index);
             if (azmeri.Length > 0) await SetQuestFlags(player, azmeri);
             await player.Commands!.Reply(GmLang.T($"Descendancy selected - {row.Name} (row {row.Index})", $"已选择 Descendancy —— {row.Name}（行 {row.Index}）") +
-                (azmeri.Length > 0 ? GmLang.T(" with its Azmeri flags", "，含其阿兹梅里旗标") : "") + GmLang.T(". Reloading the area to show its tree.", "。正在重新载入区域以显示天赋树。"));
+                (azmeri.Length > 0 ? GmLang.T(" with its Azmeri flags", "，含其阿兹莫里旗标") : "") + GmLang.T(". Reloading the area to show its tree.", "。正在重新载入区域以显示天赋树。"));
             await ChangeArea(player, new PendingTransfer(player.Layout.Hash, 0, false), $"descendancy {row.Name}");
         })
         .Add("gold", "/gold <amount> (dev: add gold, or take it with a negative amount; the account's, saved)", async args =>

@@ -19,6 +19,31 @@ static partial class GmCommandsRules
         await player.Commands!.Reply(localizedReply ?? what);
     }
 
+    /// <summary>The held item's states for a zh-Hans reply: ItemStates.Describe is English-only in the Gateway.</summary>
+    internal static string DescribeItemStates(Item item, bool zh)
+    {
+        var states = new List<string>();
+        if (item.Corrupted) states.Add(zh ? "已腐化" : "corrupted");
+        if (item.Mirrored) states.Add(zh ? "已镜像" : "mirrored");
+        if (item.Split) states.Add(zh ? "已分裂" : "split");
+        if (item.Synthesised) states.Add(zh ? "已合成" : "synthesised");
+        foreach (ItemInfluence influence in Enum.GetValues<ItemInfluence>())
+        {
+            if (influence == ItemInfluence.None || !item.Influences.HasFlag(influence)) continue;
+            states.Add(zh ? influence switch
+            {
+                ItemInfluence.Shaper => "塑界者",
+                ItemInfluence.Elder => "裂界者",
+                ItemInfluence.Crusader => "圣战者",
+                ItemInfluence.Redeemer => "救赎者",
+                ItemInfluence.Hunter => "狩猎者",
+                ItemInfluence.Warlord => "督军",
+                _ => influence.ToString().ToLowerInvariant(),
+            } : influence.ToString().ToLowerInvariant());
+        }
+        return states.Count == 0 ? (zh ? "没有物品状态" : "No item states") : (zh ? "物品状态：" : "Item states: ") + string.Join(zh ? "、" : ", ", states);
+    }
+
     internal static ModSection? ParseSection(string text) => text.ToLowerInvariant() switch
     {
         "implicit" or "imp" => ModSection.Implicit,
