@@ -110,7 +110,7 @@ public sealed class MirageMod : IMod, IDisposable
         {
             var rebuild = present.TryRemove(player, out _)
                 && (MirageSource.NeedsBuild(player) || MirageRealm.NeedsBuild(player))
-                ? Rebuild(player.Instance) : null;
+                ? Rebuild(player.Instance, generation) : null;
             Func<Player, double, Task>?[] work = [rebuild, MirageRealm.Watch(player), MirageWishes.Watch(player), MirageVolatiles.Watch(player)];
             var all = work.OfType<Func<Player, double, Task>>().ToArray();
             if (all.Length <= 1) return all.FirstOrDefault();
@@ -219,10 +219,9 @@ public sealed class MirageMod : IMod, IDisposable
     }
 
     /// <summary>Area work that builds the player's encounter once, in the area's frame after this tick.</summary>
-    static Func<Player, double, Task> Rebuild(object? instance)
+    static Func<Player, double, Task> Rebuild(object? instance, long generation)
     {
         int started = 0;
-        long generation = MirageMod.Generation;
         return (player, seconds) =>
         {
             if (Volatile.Read(ref started) != 0) return Task.CompletedTask;
@@ -246,10 +245,10 @@ public sealed class MirageMod : IMod, IDisposable
                 {
                     if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
                         || !ReferenceEquals(player.Instance, instance)) return;
-                    await MirageSource.Entered(player, arrival: false);
+                    bool pending = await MirageSource.Entered(player, arrival: false);
                     if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
                         || !ReferenceEquals(player.Instance, instance)) return;
-                    retry = MirageSource.NeedsBuild(player) && MirageSource.WasSpawnPending(player);
+                    retry = pending && MirageSource.NeedsBuild(player);
                     await MirageRealm.Entered(player, arrival: false);
                 }
                 finally

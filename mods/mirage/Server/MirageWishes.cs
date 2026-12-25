@@ -536,11 +536,17 @@ static class MirageWishes
                 if (rise)
                 {
                     // Kept as it is added (before post-add awaits or death), so a reload/exception never loses the id.
+                    int kept = 0;
+                    void Keep(uint id)
+                    {
+                        if (id == 0 || Interlocked.Exchange(ref kept, 1) != 0) return;
+                        KeepReborn(instance, id);
+                    }
                     uint risen = await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
                         placement: MonsterPlacement.Established, instanceOwned: true,
-                        owned: (id, _) => KeepReborn(instance, id),
+                        owned: (id, _) => Keep(id),
                         ownedCurrent: () => MirageMod.IsCurrent(generation));
-                    if (risen != 0) KeepReborn(instance, risen);
+                    Keep(risen);
                     if (!MirageMod.IsCurrent(generation)) return;
                 }
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;

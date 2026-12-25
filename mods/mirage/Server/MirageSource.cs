@@ -78,7 +78,6 @@ static class MirageSource
         public readonly object WishLock = new();
         public volatile WishSelection? Wishes;
         public bool Built;
-        public bool SpawnPending;
         public SharedObject? Initiator;
         public SharedObject? Portal;
         public readonly HashSet<uint> Guards = [];
@@ -164,10 +163,6 @@ static class MirageSource
     /// <summary>Another load holds the guard-spawn claim for this instance; retry once it resolves.</summary>
     public static bool HasPendingSpawn(Player player) =>
         Holds(player) && Get(player.Instance, KeySpawned).StartsWith("pending:", StringComparison.Ordinal);
-
-    /// <summary>The last build stopped while another load held the guard-spawn claim.</summary>
-    public static bool WasSpawnPending(Player player) =>
-        Holds(player) && States.TryGetValue(player.Instance, out var state) && state.SpawnPending;
 
     /// <summary>The map instance whose mirage this is, while it lives.</summary>
     public static InstanceState? SourceOf(ulong mirage)
@@ -289,12 +284,13 @@ static class MirageSource
 
     /// <param name="arrival">False when the mod builds again for a player already in the area (after a reload): the
     /// client keeps the region it was sent on arrival.</param>
-    public static async Task Entered(Player player, bool arrival = true)
+    /// <returns>True when this call stopped while another load held the guard-spawn claim.</returns>
+    public static async Task<bool> Entered(Player player, bool arrival = true)
     {
-        if (!Holds(player)) return;
+        if (!Holds(player)) return false;
         var instance = player.Instance;
-        var state = await Build(player, instance);
-        if (state is null) return;
+        var (state, spawnPending) = await Build(player, instance);
+        if (state is null) return spawnPending;
         if (state.Initiator is { } initiator) MirageObjects.Block(player, initiator);
         if (state.Portal is { } portal) MirageObjects.Block(player, portal);
         // The region (op 0): the djinn at the captive's point; the same mask its Mirage gets.
@@ -308,14 +304,15 @@ static class MirageSource
             if (Recount(player, instance, state) is int left && (!hadGuards || left != before))
             {
                 await GuardsLeft(player, instance, state, left);
-                if (left == 0) return;
+                if (left == 0) return spawnPending;
             }
         }
         if (Freed(instance)) await ShowVarashta(player, instance, state, greet: true);
         if (Completed(instance) && Get(instance, KeyTold) != "1") _ = Settle(ChainBrokenLine(player, instance, state));
+        return spawnPending;
     }
 
-    static async Task<State?> Build(Player player, InstanceState instance)
+    static async Task<(State? State, bool SpawnPending)> Build(Player player, InstanceState instance)
     {
         var state = States.GetValue(instance, _ => new State());
         long generation = MirageMod.Generation;
@@ -323,8 +320,8 @@ static class MirageSource
         try
         {
             if (state.Built || !MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
-                || !ReferenceEquals(player.Instance, instance)) return state;
-            if (At(instance) is not { } at) return null;
+                || !ReferenceEquals(player.Instance, instance)) return (state, false);
+            if (At(instance) is not { } at) return (null, false);
 
             int stage = Completed(instance) ? Get(instance, KeyTold) == "1" ? 3 : 2 : Granted(instance) ? 1 : 0;
             int warlock = Freed(instance) ? 4 : GetInt(instance, KeyGuards);
@@ -333,29 +330,37 @@ static class MirageSource
                     ("activated", stage), ("warlock", warlock)) is { } initiator
                 && await MirageObjects.Create(player, initiator, $"Mirage: the captive djinn at ({at.X}, {at.Y})"))
                 state.Initiator = initiator;
-            if (!MirageMod.IsCurrent(generation)) return state;
+            if (!MirageMod.IsCurrent(generation)) return (state, false);
             // 3.30 makes the portal with the captive, closed (not targetable); the wish opens it.
             await CreatePortal(player, state, at, Granted(instance));
-            if (!MirageMod.IsCurrent(generation)) return state;
+            if (!MirageMod.IsCurrent(generation)) return (state, false);
 
             string claim = $"pending:{Guid.NewGuid():N}";
-            if (instance.ContentState.TryAdd(KeySpawned, claim)
-                || Get(instance, KeySpawned) is "" && instance.ContentState.TryAdd(KeySpawned, claim))
-                await SpawnGuards(player, instance, state, at, generation, claim);
-            string spawned = Get(instance, KeySpawned);
-            state.SpawnPending = spawned.StartsWith("pending:", StringComparison.Ordinal);
+            string spawned = "";
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                if (instance.ContentState.TryAdd(KeySpawned, claim)
+                    || instance.ContentState.TryUpdate(KeySpawned, claim, ""))
+                {
+                    await SpawnGuards(player, instance, state, at, generation, claim);
+                    spawned = Get(instance, KeySpawned);
+                    break;
+                }
+                spawned = Get(instance, KeySpawned);
+                if (spawned.Length != 0) break;
+            }
+            bool spawnPending = spawned.StartsWith("pending:", StringComparison.Ordinal);
             if (MirageMod.IsCurrent(generation) && !player.Closed && !player.LeavingArea
                 && state.Initiator is not null && state.Portal is not null
                 && spawned == "1")
                 state.Built = true;
-            return state;
+            return (state, spawnPending);
         }
         catch (Exception e) when (e is not (IOException or ObjectDisposedException or OperationCanceledException))
         {
             state.Built = false;
-            state.SpawnPending = false;
             MirageMod.Log($"{CharacterName(player)}: the captive djinn could not be built: {e}");
-            return state;
+            return (state, false);
         }
         finally { state.Gate.Release(); }
     }
@@ -381,18 +386,20 @@ static class MirageSource
                     }
                     double angle = Math.PI * 2 * i / MirageData.CaptiveGuards + rng.NextDouble() * 0.5;
                     var cell = MirageObjects.Walkable(player, (at.X + (int)Math.Round(Math.Cos(angle) * 9), at.Y + (int)Math.Round(Math.Sin(angle) * 9)));
-                    await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
-                        placement: MonsterPlacement.Established, instanceOwned: true,
-                        owned: (id, _) =>
+                    int recorded = 0;
+                    void RecordGuard(uint guardId)
+                    {
+                        if (guardId == 0 || Interlocked.Exchange(ref recorded, 1) != 0) return;
+                        lock (state.Guards)
                         {
-                            if (id == 0) return;
-                            lock (state.Guards)
-                            {
-                                state.Guards.Add(id);
-                                spawnedCount++;
-                            }
-                        },
+                            if (state.Guards.Add(guardId)) spawnedCount++;
+                        }
+                    }
+                    uint id = await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
+                        placement: MonsterPlacement.Established, instanceOwned: true,
+                        owned: (spawnedId, _) => RecordGuard(spawnedId),
                         ownedCurrent: () => MirageMod.IsCurrent(generation));
+                    RecordGuard(id);
                 }
                 allAttempted = !stopped && !player.Closed && !player.LeavingArea && MirageMod.IsCurrent(generation);
             }
@@ -421,7 +428,9 @@ static class MirageSource
             }
         }
         if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
-        if (guardCount == 0) MirageMod.Log($"{CharacterName(player)}: the captive's guards could not be spawned; she is free");
+        if (guardCount == 0)
+            MirageMod.Log($"{CharacterName(player)}: {(spawnedCount > 0 ? "the captive's guards are already dead"
+                : "the captive's guards could not be spawned")}; she is free");
         else if (state.Initiator is { } initiator && guardCount != MirageData.CaptiveGuards)
             await MirageObjects.SetStates(player, initiator, ("warlock", guardCount));
         if (player.Closed || player.LeavingArea || !MirageMod.IsCurrent(generation)) return;
@@ -464,7 +473,8 @@ static class MirageSource
             uint id = MirageVolatiles.Is(variety)
                 ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y), owned)
                 : await SpawnMonster(player, variety, level, m.Rarity < atLeast ? atLeast : m.Rarity, m.X, m.Y, log: false,
-                    alone: false, placement: MonsterPlacement.Established, instanceOwned: true, owned: owned);
+                    alone: false, placement: MonsterPlacement.Established, instanceOwned: true, owned: owned,
+                    ownedCurrent: () => MirageMod.IsCurrent(generation));
             if (id == 0) continue;
             spawned++;
             if (rows is not null) lock (rows) rows.Add(variety.Row);
@@ -538,8 +548,10 @@ static class MirageSource
                 else
                 {
                     if (variety is null) return null;
+                    var found = new List<uint>();
                     foreach (var (id, m) in area.Monsters.Concat(area.DormantMonsters))
-                        if (m.Variety?.Id == variety && MonsterLiving(m)) state.Guards.Add(id);
+                        if (m.Variety?.Id == variety && MonsterLiving(m)) found.Add(id);
+                    state.Guards.UnionWith(found);
                     left = state.Guards.Count;
                 }
                 if (TryGetGuards(instance, out int stored)) left = Math.Min(left, stored);
