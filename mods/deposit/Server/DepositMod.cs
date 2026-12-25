@@ -3,7 +3,10 @@
 // full tab stops only what doesn't fit. Gear, items no chosen special tab holds and the keep list stay.
 public sealed class DepositMod : IMod
 {
-    public sealed record Choices(List<string> Keep, List<string> Tabs, string? Language = "en");
+    public sealed record Choices(List<string> Keep, List<string> Tabs)
+    {
+        public string? Language { get; init; } = "en";
+    }
     const int Reach = 30;    // cells from the stash
     const string Usage = "/deposit [keep|keep add <item>|keep remove <item>] (at your stash: currency, cards, essences ... go to their special tabs)";
     const string UsageZh = "/deposit [keep|keep add <item>|keep remove <item>] (站在仓库旁：通货、命运卡、精华等会自动存入对应的特殊仓库页)";
@@ -39,8 +42,8 @@ public sealed class DepositMod : IMod
 
     async Task Run(Player player, string[] args)
     {
-        var c = Current();
-        bool isZh = IsSimplifiedChinese(c.Language);
+        var c = Current(); // Current() has already normalized Language to "en" or "zh-Hans"
+        bool isZh = c.Language == "zh-Hans";
         if (args.Length > 0 && args[0].Equals("keep", StringComparison.OrdinalIgnoreCase))
         {
             if (args.Length > 2 && args[1].ToLowerInvariant() is "add" or "remove")
