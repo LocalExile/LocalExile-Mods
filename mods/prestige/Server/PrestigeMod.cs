@@ -14,15 +14,33 @@ public sealed class PrestigeMod : IMod, IDisposable
 
     readonly ConditionalWeakTable<Player, Selection> selections = new();
     PrestigeSettings settings = new();
-    internal static volatile bool Zh;
-    internal static string T(string en, string zh) => Zh ? zh : en;
+    static volatile bool _zh;
+    static object? _languageOwner;
+
+    /// <summary>The server chat reply language of the loaded instance.</summary>
+    internal static bool Zh => _zh;
+
+    /// <summary>Sets the reply language and records the owning instance so an overlapping reload cannot clear it.</summary>
+    internal static void OwnLanguage(object token, bool simplifiedChinese)
+    {
+        _languageOwner = token;
+        _zh = simplifiedChinese;
+    }
+
+    /// <summary>Clears the reply language only while <paramref name="token"/> is still the owner.</summary>
+    internal static void ReleaseLanguage(object token)
+    {
+        if (!ReferenceEquals(_languageOwner, token)) return;
+        _zh = false;
+        _languageOwner = null;
+    }
     Action<string> log = _ => { };
 
     public void Load(IModContext mod)
     {
         settings = mod.Settings<PrestigeSettings>();
         PrestigeRules.ValidateSettings(settings);
-        Zh = IsSimplifiedChinese(settings.Language);
+        OwnLanguage(this, IsSimplifiedChinese(settings.Language));
         log = mod.Log;
         var owner = mod.Manifest.Id;
         PrestigePanel.Register(owner, settings.RankShimmer);
@@ -32,7 +50,7 @@ public sealed class PrestigeMod : IMod, IDisposable
         PrestigeBonuses.Register(owner);
     }
 
-    public void Dispose() => Zh = false;
+    public void Dispose() => ReleaseLanguage(this);
 
     Task Command(Player player, string[] args)
     {

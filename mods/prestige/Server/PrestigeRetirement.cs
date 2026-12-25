@@ -17,21 +17,34 @@ public static class PrestigeRetirement
         save.QuestFlags?.Contains(Quests.EndGameAvailable) == true &&
         (save.ModuleData?.ContainsKey(CampaignSkip) != true || save.ModuleData.ContainsKey(SkipInPreviousLife));
 
-    public static string? InventoryRefusal(Player player, bool? language = null)
+    /// <summary>Original single-argument refusal check (server language); kept binary-compatible for precompiled callers.</summary>
+    public static string? InventoryRefusal(Player player) => InventoryRefusal(player, PrestigeMod.Zh);
+
+    /// <summary>Refusal check with an explicit reply language (<c>true</c> = Simplified Chinese).</summary>
+    public static string? InventoryRefusal(Player player, bool zh)
     {
-        bool zh = language ?? PrestigeMod.Zh;
         if (player.Character.Name is not { } name || CharacterSaves.Load(name) is not { } save)
             return zh ? "该角色没有可转生的存档周目。" : "The character has no saved life to retire.";
         var catalog = Game.ItemsFor(player);
         return InventoryRefusal(save, StarterKit(catalog, player.Character.ClassRow), catalog, zh);
     }
 
-    public static string? Check(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool? language = null) =>
-        Evaluate(player, settings, expectedRank, choice, apply: false, language ?? PrestigeMod.Zh);
+    /// <summary>Original four-argument check (server language); kept binary-compatible for precompiled callers.</summary>
+    public static string? Check(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice) =>
+        Check(player, settings, expectedRank, choice, PrestigeMod.Zh);
+
+    /// <summary>Check with an explicit reply language (<c>true</c> = Simplified Chinese).</summary>
+    public static string? Check(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool zh) =>
+        Evaluate(player, settings, expectedRank, choice, apply: false, zh);
+
+    /// <summary>Original four-argument apply (server language); kept binary-compatible for precompiled callers.</summary>
+    public static string? Apply(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice) =>
+        Apply(player, settings, expectedRank, choice, PrestigeMod.Zh);
 
     // Only the final-save CharacterAtRest subscriber calls Apply. An area transfer never enters this path.
-    public static string? Apply(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool? language = null) =>
-        Evaluate(player, settings, expectedRank, choice, apply: true, language ?? PrestigeMod.Zh);
+    /// <summary>Apply with an explicit reply language (<c>true</c> = Simplified Chinese).</summary>
+    public static string? Apply(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool zh) =>
+        Evaluate(player, settings, expectedRank, choice, apply: true, zh);
 
     static string? Evaluate(Player player, PrestigeSettings settings, int expectedRank, PrestigeReward choice, bool apply, bool zh)
     {
