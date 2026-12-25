@@ -29,7 +29,12 @@ internal sealed class NativeBridgeProtocol
     sealed class ClientStatus
     {
         public bool HasPlugin;
+        /// <summary>The client half's version from its handshake, or null when the handshake did not name one.</summary>
+        public Version? ClientVersion;
     }
+
+    /// <summary>The first client half that understands the structured <c>killingBlow</c> payload.</summary>
+    static readonly Version FirstStructuredRecap = new(1, 3, 0);
 
     readonly ConditionalWeakTable<Player, ClientStatus> _clients = new();
     long _sequence;
@@ -55,7 +60,12 @@ internal sealed class NativeBridgeProtocol
         if (string.Equals(channel, SystemChannel, StringComparison.Ordinal)
             && string.Equals(messageType, ClientHandshakeType, StringComparison.Ordinal))
         {
-            _clients.GetOrCreateValue(player).HasPlugin = ParseHasPlugin(payloadJson);
+            var status = _clients.GetOrCreateValue(player);
+            status.HasPlugin = ParseHasPlugin(payloadJson, out Version? clientVersion);
+            status.ClientVersion = clientVersion;
+            // The 1.3.0 payload carries killingBlow as an object; an older client half would fail to parse it, so
+            // keep that client on chat until it is updated.
+            if (status.ClientVersion is { } version && version < FirstStructuredRecap) status.HasPlugin = false;
             if (!HasExternalGatewayBus())
                 await SendEnvelopeAsync(player, SystemChannel, ServerHandshakeType, SerializeServerHandshakeJson(),
                     "0x02c9 LECE ServerHandshake (0xA0)").ConfigureAwait(false);
@@ -131,8 +141,9 @@ internal sealed class NativeBridgeProtocol
             Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 deathrecap recap");
     }
 
-    static bool ParseHasPlugin(string payloadJson)
+    static bool ParseHasPlugin(string payloadJson, out Version? version)
     {
+        version = null;
         try
         {
             using var doc = JsonDocument.Parse(payloadJson);
@@ -152,6 +163,8 @@ internal sealed class NativeBridgeProtocol
                     && idProp.ValueKind == JsonValueKind.String
                     && string.Equals(idProp.GetString(), DeathRecapProtocol.ModId, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (TryGetPropertyIgnoreCase(entry, "version", out var versionProp) && versionProp.ValueKind == JsonValueKind.String
+                        && Version.TryParse(versionProp.GetString(), out Version? parsed)) version = parsed;
                     return true;
                 }
             }
