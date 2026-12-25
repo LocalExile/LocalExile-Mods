@@ -32,8 +32,8 @@ internal static class PrestigeClientLang
     {
         lock (Gate)
         {
-            Interlocked.Increment(ref _generation);
             _context = null;
+            Interlocked.Increment(ref _generation);
             Volatile.Write(ref _state, 0);
             Interlocked.Exchange(ref _nextScanTicks, 0);
             Interlocked.Exchange(ref _lastWarnTicks, 0);
@@ -60,10 +60,16 @@ internal static class PrestigeClientLang
         long generation = Interlocked.Read(ref _generation);
         IClientContext? context = _context;
         if (context is null) return false;
+        // Throttle every attempt, including a null DatTables or an exception: a frame-rate caller must not
+        // exhaust MaxRetries in a couple of seconds. Retry() counts only attempts that passed this gate.
+        long now = Environment.TickCount64;
+        long previous = Interlocked.Read(ref _nextScanTicks);
+        if (now < previous || Interlocked.CompareExchange(ref _nextScanTicks, now + ScanBackoffMs, previous) != previous)
+            return false;
         try
         {
             var tables = context.Game.DatTables;
-            if (tables is null) return Retry(generation, context, true);
+            if (tables is null) return Retry(generation, context);
             string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
             if (IsSimplifiedLanguage(lang))
             {
@@ -76,17 +82,13 @@ internal static class PrestigeClientLang
                 return false;
             }
             // The BaseItemTypes scan is the expensive fallback while the language name stays inconclusive
-            // (empty, or English by default even though localized tables may be mounted). Throttle it so a
-            // frame-rate caller never turns it into a per-frame parse, and warn only as often as it retries.
-            long now = Environment.TickCount64;
-            long previous = Interlocked.Read(ref _nextScanTicks);
-            if (now < previous || Interlocked.CompareExchange(ref _nextScanTicks, now + ScanBackoffMs, previous) != previous)
-                return false;
+            // (empty, or English by default even though localized tables may be mounted). The gate above
+            // limits it to one attempt per backoff window, and warns only as often as it retries.
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null)
             {
                 WarnThrottled(context, "[prestige] BaseItemTypes is unavailable; keeping the English caption.", generation);
-                return Retry(generation, context, false);
+                return Retry(generation, context);
             }
             bool any = false, sawSimplified = false, sawTraditional = false, otherScript = false;
             foreach (IDatRow row in baseTypes.Rows)
@@ -108,7 +110,7 @@ internal static class PrestigeClientLang
             if (!any)
             {
                 WarnThrottled(context, "[prestige] BaseItemTypes has no currency rows to detect the language from.", generation);
-                return Retry(generation, context, false);
+                return Retry(generation, context);
             }
             bool result = sawSimplified && !sawTraditional && !otherScript;
             Commit(generation, result ? 2 : 1, context);
@@ -117,7 +119,7 @@ internal static class PrestigeClientLang
         catch (Exception e)
         {
             WarnThrottled(context, $"[prestige] language detection failed: {e.Message}", generation);
-            return Retry(generation, context, true);
+            return Retry(generation, context);
         }
     }
 
@@ -127,16 +129,12 @@ internal static class PrestigeClientLang
         || (l.Length > 3 && (l.StartsWith("en-", StringComparison.OrdinalIgnoreCase) || l.StartsWith("en_", StringComparison.OrdinalIgnoreCase))
             && l[3] is not ('-' or '_'));
 
-    static bool Retry(long generation, IClientContext context, bool throttled)
+    static bool Retry(long generation, IClientContext context)
     {
         lock (Gate)
         {
             if (Interlocked.Read(ref _generation) != generation || !ReferenceEquals(_context, context)) return false;
-            if (throttled)
-            {
-                if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
-            }
-            else if (_retries == 0) _retries = 1;
+            if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
         }
         return false;
     }
