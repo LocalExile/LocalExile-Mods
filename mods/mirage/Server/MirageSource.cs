@@ -363,9 +363,9 @@ static class MirageSource
                     }
                     double angle = Math.PI * 2 * i / MirageData.CaptiveGuards + rng.NextDouble() * 0.5;
                     var cell = MirageObjects.Walkable(player, (at.X + (int)Math.Round(Math.Cos(angle) * 9), at.Y + (int)Math.Round(Math.Sin(angle) * 9)));
-                    uint id = await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
-                        placement: MonsterPlacement.Established, instanceOwned: true);
-                    if (id != 0) lock (state.Guards) state.Guards.Add(id);
+                    await SpawnMonster(player, guard, level, MonsterRarity.Rare, cell.X, cell.Y, alone: false,
+                        placement: MonsterPlacement.Established, instanceOwned: true,
+                        owned: (id, _) => { if (id != 0) lock (state.Guards) state.Guards.Add(id); });
                 }
                 allAttempted = !stopped;
             }
