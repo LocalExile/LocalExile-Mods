@@ -48,14 +48,15 @@ public sealed class VaalGemMaxMod : IMod
             ctx.Result = ApplyCustomCorruption(catalog, gem, original, result, settings);
         });
 
-        GameEvents.Command(id, "vgm", "/vgm - Show Vaal Gem Max settings / 显示[瓦尔宝石满配]设置",
+        GameEvents.Command(id, "vgm", "/vgm (Show Vaal Gem Max settings / 显示[瓦尔宝石满配]设置)",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string command, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, command, $"/{command} - Toggle {labelEn} / 切换{labelZh}", (conn, args) =>
+            GameEvents.Command(id, command, $"/{command} (Toggle {labelEn} / 切换{labelZh})", (conn, args) =>
             {
-                // 每次调用只取一次 SettingsModel 快照，语言、当前值和新值都来自这一份快照，避免热重载切换语言后的错配。
+                // One SettingsModel snapshot per call: language, current value and new value all come from it,
+                // so a reload that changes the language cannot mix two snapshots in one reply.
                 bool zh;
                 string reply;
                 lock (_settingsLock)
@@ -63,16 +64,19 @@ public sealed class VaalGemMaxMod : IMod
                     if (!mod.Lifetime.IsActive) return Task.CompletedTask;
                     var snapshot = _settings;
                     zh = IsSimplifiedChinese(snapshot.Language);
-                    if (args.Length != 0) return conn.Commands!.Reply(zh ? $"用法：/{command}" : $"Usage: /{command}");
-                    if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
-                        return conn.Commands!.Reply(zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
-                    bool next = !get(snapshot);
-                    var updated = set(snapshot, next) with { Language = zh ? "zh-Hans" : "en" };
-                    mod.SaveSettings(updated);
-                    _settings = updated;
-                    reply = zh
-                        ? $"[瓦尔宝石满配] {labelZh}：{State(next, zh)}。"
-                        : $"[Vaal Gem Max] {labelEn} {State(next, zh)}.";
+                    if (args.Length != 0) reply = zh ? $"用法：/{command}" : $"Usage: /{command}";
+                    else if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
+                        reply = zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.";
+                    else
+                    {
+                        bool next = !get(snapshot);
+                        var updated = set(snapshot, next) with { Language = zh ? "zh-Hans" : "en" };
+                        mod.SaveSettings(updated);
+                        _settings = updated;
+                        reply = zh
+                            ? $"[瓦尔宝石满配] {labelZh}：{State(next, zh)}。"
+                            : $"[Vaal Gem Max] {labelEn} {State(next, zh)}.";
+                    }
                 }
                 return conn.Commands!.Reply(reply);
             });

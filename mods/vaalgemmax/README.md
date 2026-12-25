@@ -32,9 +32,9 @@ Configured via Waypoint or `data/mods/vaalgemmax.json`:
 | `forceLevel21` | `bool` | `true` | Sets corrupted gem to `MaxLevel + 1` (e.g., Level 21). |
 | `forceQuality23` | `bool` | `true` | Sets corrupted gem quality to `23%`. |
 | `forceVaalVariant` | `bool` | `true` | Converts supported gems to their Vaal variant. |
-| `language` | `choice` | `en` | Language of `/vgm` and `/vgm_*` replies, usage and loopback errors, and command help lines: `en` or `zh-Hans`. |
+| `language` | `choice` | `en` | Language of `/vgm` and `/vgm_*` replies, usage and loopback errors: `en` or `zh-Hans`. The `/commands` help lines are always bilingual English/Chinese and do not follow this setting. |
 
-After editing `data/mods/vaalgemmax.json` by hand, run `/mod_reload vaalgemmax` (or restart the server) to apply it.
+LocalExile watches `data/mods/vaalgemmax.json` and reloads the mod when the file changes; `/mod_reload vaalgemmax` also reloads it.
 
 ## Compatibility
 
@@ -42,9 +42,9 @@ After editing `data/mods/vaalgemmax.json` by hand, run `/mod_reload vaalgemmax` 
 
 ## Language
 
-Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting
+Server chat replies, usage and loopback errors default to English. Set the `language` setting
 to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other
 tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-hans`) is logged and falls back to `en` when the settings are read. Saving a toggle
-normalizes the stored `language` to `en` or `zh-Hans`.
-This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in
+normalizes `language` to `en` or `zh-Hans`; because `en` is the default, `ModSettings.Saved` omits it from the saved file.
+The `/commands` help lines are unconditionally bilingual: `/vgm` and each `/vgm_*` entry contain English and Chinese, with an ASCII ` (` before the explanation so `ShortUsage` trims it. This is a server-only mod: only its server chat replies and errors are localized; logs and item data stay in
 English, and the mod metadata in `mod.json` and `settings.json` stays English.
