@@ -51,11 +51,11 @@ internal static class IdolsClientLang
             if (prior == claimed) break;
             claimed = prior;
         }
+        int generation = Volatile.Read(ref _generation);
         try
         {
-            int generation = Volatile.Read(ref _generation);
             var tables = Volatile.Read(ref _context)?.Game.DatTables;
-            if (tables is null) return false;
+            if (tables is null) return RetryOrFallback(generation);
             string lang = tables.ActiveLanguage ?? "";
             string trimmed = lang.Trim();
             if (trimmed.Equals("zh-Hans", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("zh-CN", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
@@ -90,14 +90,14 @@ internal static class IdolsClientLang
                 }
                 if (sawOtherScript || sawTraditional) break;
             }
-            if (!any) return false;
+            if (!any) return RetryOrFallback(generation);
             // Kana/Hangul and Traditional-only glyphs veto Japanese, Korean and Traditional Chinese clients:
             // some Japanese Shinjitai glyphs also appear in the Simplified-only list.
             bool result = sawSimplified && !sawTraditional && !sawOtherScript;
             Publish(generation, result ? 2 : 1);
             return result;
         }
-        catch { return false; }
+        catch { return RetryOrFallback(generation); }
     }
 
     static bool RetryOrFallback(int generation)
