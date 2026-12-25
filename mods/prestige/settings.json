@@ -75,7 +75,7 @@
         { "value": "en", "label": "English" },
         { "value": "zh-Hans", "label": "Simplified Chinese" }
       ],
-      "label": "Language", "description": "The language of /prestige chat replies, command help and preview/confirmation messages (English by default; only en and zh-Hans are accepted; other tags are rejected by ModSettings and fall back to en)."
+      "label": "Language", "description": "The language of /prestige chat replies, preview/confirmation messages and runtime usage/error replies (English by default; the /commands help line stays English; only en and zh-Hans are accepted; other tags are rejected by ModSettings and fall back to en)."
     }
   }
 }

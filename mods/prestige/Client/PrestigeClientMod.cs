@@ -14,6 +14,7 @@ public sealed class PrestigeClientMod : IClientMod
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (this.context is not null) Unload();
         this.context = context;
         PrestigeClientLang.Init(context);
         panel = new PrestigePanel(context);
@@ -35,11 +36,12 @@ public sealed class PrestigeClientMod : IClientMod
 
     void RequestRank()
     {
+        if (context is not { } ctx || panel is null) return;
         // A late answer from the previous area or character must never relabel the current sheet.
         long request = Random.Shared.NextInt64(1, long.MaxValue);
         Volatile.Write(ref currentRequest, request);
-        panel?.SetRank(null, false);
-        context!.Net.Send(request, "RankRequest");
+        panel.SetRank(null, false);
+        ctx.Net.Send(request, "RankRequest");
     }
 
     void Leave(string? _)

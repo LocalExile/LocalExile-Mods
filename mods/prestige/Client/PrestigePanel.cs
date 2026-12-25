@@ -332,9 +332,9 @@ internal sealed class PrestigePanel(IClientContext context) : IDisposable
 
         public void OnFrame(float deltaSeconds)
         {
+            if ((!animate && !clearWhenVisible) || row is null) return;
             bool zh = CaptionSnapshot().Zh;
             if (captionZh != zh) ApplyCaption(zh);
-            if ((!animate && !clearWhenVisible) || row is null) return;
             if (!paused)
             {
                 elapsed += deltaSeconds;

@@ -2,7 +2,7 @@
 
 Prestige Rebirth is an opt-in softcore league. Retire an exile with Navali in Karui Shores to start the same character on the Twilight Strand with a new class starter kit. Each retirement earns one rank and a choice of a permanent character bonus or league gold.
 
-Prestige 0.1.2 supports LocalExile 0.7.1-beta. To install a local package, close the game, stop the servers in Waypoint and extract the zip. Open **Waypoint → Mods → ⋮ → Install from folder…** and select the folder containing `mod.json`, `prestige.dll` and `prestige.Client.dll`. Waypoint installs both parts. Start the game through Waypoint.
+Prestige 0.3.4 supports LocalExile 0.7.1-beta through 0.10.0-beta (the full list is in `mod.json`). To install a local package, close the game, stop the servers in Waypoint and extract the zip. Open **Waypoint → Mods → ⋮ → Install from folder…** and select the folder containing `mod.json`, `prestige.dll` and `prestige.Client.dll`. Waypoint installs both parts. Start the game through Waypoint.
 
 With LECE 1.6.0 or later enabled on game build 3.29.3d, press **C** (keyboard and mouse) to see **Prestige Rank** between the area name and Life. A broad gold highlight moves slowly across the caption, inspired by the Aureate foil on reliquary items. The number stays steady. The line appears only in prestige-enabled leagues. It shows **Prestige Rank 0** before your first retirement and reads your completed retirements from the Book of Lives when you enter an area. Players using the standard client can type `/prestige` to see their rank in chat.
 
@@ -68,4 +68,4 @@ Credit: evrydayjunglist. The icon depicts a bronze ouroboros around the Book of 
 
 ## Language
 
-Server chat replies, command help and preview/confirmation messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. The Prestige Rank caption and other client-side labels follow the game client's detected language independently of this server setting.
+Server chat replies, preview/confirmation messages and runtime usage/error replies default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. The `/commands` help line registered at load stays English. The Prestige Rank caption and other client-side labels follow the game client's detected language independently of this server setting.
