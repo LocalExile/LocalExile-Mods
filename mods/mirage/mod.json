@@ -3,14 +3,29 @@
   "name": "Mirage",
   "description": "The Mirage league (3.28): Faridun's captive djinn, Wishes and mirage areas in maps, in every league and Standard.",
   "author": "ShadowGhost31",
-  "version": "0.2.1",
+  "version": "0.2.10",
   "compatibleClientVersions": [
-    "0.9.0-beta",
-    "0.9.1-beta"
+    "0.10.0-beta"
   ],
   "kind": "feature",
   "depends": [
     "Game"
   ],
-  "leagues": "all"
+  "leagues": "all",
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.8.0 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3c",
+      "3.29.3d"
+    ],
+    "assembly": "mirage.Client.dll",
+    "rawAccess": true,
+    "rawAccessJustification": "Pre/post hook chains on the 3.29 map-device validator (FUN_141d53480) and its MapEnchantmentFaridunOverrun enchant probe (FUN_1424b5140) to allow Empowered Mirage maps in every league without changing the current area's league category (which would hide the Deepwater world-panel pin in Allflame).",
+    "serverHalf": {
+      "id": "mirage",
+      "minVersion": "0.2.10",
+      "supportsGracefulFallback": true
+    }
+  }
 }
