@@ -96,6 +96,7 @@ static partial class SurvivorsRewards
     /// </summary>
     internal static async Task SurvivorsUniqueReport(Player player)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         var uniques = UniquesFor(player).All;
         var catalog = ItemsFor(player);
         int creatable = 0, equipment = 0, withStats = 0, missingRows = 0, unsupported = 0;
@@ -113,7 +114,7 @@ static partial class SurvivorsRewards
             if (absent > 0)
             {
                 missingRows++;
-                if (missing.Count < 12) missing.Add(SurvivorsLang.T($"{definition.Name} ({absent})", $"{definition.Name}（{absent}）"));
+                if (missing.Count < 12) missing.Add(SurvivorsLang.T(() => $"{definition.Name} ({absent})", () => $"{definition.Name}（{absent}）"));
             }
             var global = ItemModStats.Global([item], catalog.Mods, Stats);
             var local = ItemModStats.Local(item, catalog.Mods);
@@ -224,6 +225,7 @@ static partial class SurvivorsRewards
 
     internal static async Task SurvivorsOfferIfDue(Player player, SurvivorsRun run, IReadOnlyList<SurvivorsSkill> catalog)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         if (StateOf(player).Ownership is not { Current: true } ownership || !ReferenceEquals(ownership.Run, run)) return;
         // A run that was stopped or replaced while this call was in flight must not deal an offer into the next run's
         // state (it would stop the clock for a window the next run cannot close).
@@ -320,7 +322,7 @@ static partial class SurvivorsRewards
         // The window only shows gem icons; the chat line names the skill each upgrade is for and the supports a skill
         // is missing, so a pick is never a guess.
         if (player.Commands is { } commands)
-            await commands.Reply(SurvivorsLang.T("--- Upgrades ---:\n", "--- 升级 ---\n") + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
+            await commands.Reply(SurvivorsLang.T(() => "--- Upgrades ---:\n", () => "--- 升级 ---\n") + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
     }
 
     /// <summary>A click in the level-up window (C→S 0x88/0x8a). False when the id is not one of its choices.</summary>
@@ -339,6 +341,7 @@ static partial class SurvivorsRewards
     /// <summary>Applies one choice (the window's click or `/survivors pick`), closes the window and deals the next one.</summary>
     internal static async Task<bool> ApplySurvivorsChoice(Player player, SurvivorsChoice choice)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         if (StateOf(player).Ownership is not { Current: true } ownership) return false;
         bool zh = SurvivorsLang.Zh;
         var run = ownership.Run;
@@ -346,7 +349,7 @@ static partial class SurvivorsRewards
         for (int i = 0; i < run.Offer.Count; i++) if (run.Offer[i] == choice) { index = i + 1; break; }
         SurvivorsChoice chosen = null!;
         if (index == 0 || !ownership.Commit(() => run.TryChoose(index, out chosen)) || chosen is null) return false;
-        string name = SurvivorsLang.T("a skill", "一个技能");
+        string name = SurvivorsLang.T(() => "a skill", () => "一个技能");
         Item? unique = null;
         if (StateOf(player).SurvivorsOffer is { } offeredNow)
             foreach (var (id, c) in offeredNow)
