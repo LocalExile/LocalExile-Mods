@@ -68,11 +68,6 @@ internal static class IdolsClientLang
                     else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
                 any = true;
-                foreach (char ch in name)
-                {
-                    if (IsTraditionalOnly(ch)) sawTraditional = true;
-                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
-                }
             }
             if (!any) return false;
             bool result = sawSimplified && !sawTraditional;

@@ -26,7 +26,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of [Idols] chat replies, /idols help text, StatusMessage, board toasts, placement refusals and Idol names (English by default). Only "en" and "zh-Hans" are accepted; any other tag is rejected by ModSettings and falls back to "en". The client interface follows the game client's detected language. A change takes effect on the next mod reload."
+      "description": "The language of [Idols] chat replies, /idols help text, StatusMessage, board toasts, placement refusals and Idol names (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by ModSettings and falls back to \"en\". The client interface follows the game client's detected language. A change takes effect on the next mod reload."
     }
   }
 }

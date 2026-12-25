@@ -298,9 +298,25 @@ internal sealed class BoardView : IDisposable
         // LECE caches a 580 VU tooltip window, which may have been mounted before the panel.
         // Keep the entire card in the clear space beside it, even with that older z-order.
         bool zh = IdolsClientLang.IsZh();
+        // Localize the same per-line prefixes for both the narrow-screen list and the rich tooltip.
+        string[] LocalizedLines()
+        {
+            var list = new List<string>(item.ModLines.Length);
+            foreach (string line in item.ModLines)
+            {
+                if (line.StartsWith("Limited to ", StringComparison.Ordinal))
+                    list.Add(zh ? "仅限：" + line["Limited to ".Length..] : line);
+                else if (line.StartsWith("仅限", StringComparison.Ordinal))
+                    list.Add(zh ? "仅限：" + line.TrimStart('仅', '限').TrimStart('：', ':') : "Limited to " + line.TrimStart('仅', '限').TrimStart('：', ':'));
+                else if (line.StartsWith("Unidentified — identify to activate modifiers on maps.", StringComparison.Ordinal))
+                    list.Add(zh ? "未鉴定——鉴定后其词缀才能在开启的地图上生效。" : line);
+                else list.Add(line);
+            }
+            return [.. list];
+        }
         if (_screenWidth < 1580)
         {
-            SetEffects(item.ModLines, item.Name);
+            SetEffects(LocalizedLines(), item.Name);
             return;
         }
         var rarity = (ItemRarity)item.Rarity;
@@ -309,24 +325,12 @@ internal sealed class BoardView : IDisposable
         if (item.Name != item.BaseName) lines.Add(new(item.BaseName, color));
         string statusLabel = item.Identified ? (zh ? "已鉴定" : "Identified") : (zh ? "未鉴定" : "Unidentified");
         lines.Add(new($"{item.Width}x{item.Height}   ·   {statusLabel}", Muted));
-        bool isLimit = false;
-        foreach (string line in item.ModLines)
+        string[] modLines = LocalizedLines();
+        for (int i = 0; i < modLines.Length; i++)
         {
-            string display = line;
-            if (line.StartsWith("Limited to ", StringComparison.Ordinal))
-            {
-                isLimit = true;
-                display = (zh ? "仅限：" : "Limited to ") + line["Limited to ".Length..];
-            }
-            else if (line.StartsWith("仅限", StringComparison.Ordinal))
-            {
-                isLimit = true;
-                display = (zh ? "仅限：" : "Limited to ") + line[2..];
-            }
-            else if (line.StartsWith("Unidentified — identify to activate modifiers on maps.", StringComparison.Ordinal))
-            {
-                display = zh ? "未鉴定——鉴定后其词缀才能在开启的地图上生效。" : "Unidentified — identify to activate modifiers on maps.";
-            }
+            string display = modLines[i];
+            // Only the "Limited to" line uses the muted bone colour; every other modifier keeps its rarity colour.
+            bool isLimit = display.StartsWith(zh ? "仅限：" : "Limited to ", StringComparison.Ordinal);
             lines.Add(new(display, isLimit ? Bone : item.Identified ? Magic : Red));
         }
         lines.Add(new(zh ? "右键点击放回背包。" : "Right-click to return to Inventory.", Muted));
