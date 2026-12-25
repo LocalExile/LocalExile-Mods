@@ -41,7 +41,10 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     int _zhState; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
     int _zhGeneration;
     long _zhNextAttempt;
+    int _zhRetries;
+    readonly object _zhGate = new();
     const long ZhRetryMs = 2000;
+    const int MaxZhRetries = 120;
 
     static bool IsSimplifiedClientLanguage(string? lang)
     {
@@ -54,63 +57,81 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
         return l.Length > prefix.Length && l.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && l[prefix.Length] != '-';
     }
 
-    static bool HasKanaOrHangul(string text)
+    static bool HasKanaOrHangul(char ch)
     {
-        foreach (char ch in text)
-        {
-            if (ch is >= '\u3040' and <= '\u30ff' or >= '\u3130' and <= '\u318f' or >= '\uac00' and <= '\ud7af'
-                or >= '\u31f0' and <= '\u31ff' or >= '\uff65' and <= '\uffdc') return true;
-        }
-        return false;
+        return ch is >= '\u3040' and <= '\u30ff' or >= '\u3130' and <= '\u318f' or >= '\uac00' and <= '\ud7af'
+            or >= '\u31f0' and <= '\u31ff' or >= '\uff65' and <= '\uffdc';
     }
 
     bool IsZh()
     {
-        int state = Volatile.Read(ref _zhState);
-        if (state != 0) return state == 2;
-        long now = Environment.TickCount64;
-        if (now < Interlocked.Read(ref _zhNextAttempt)) return false;
-        Interlocked.Exchange(ref _zhNextAttempt, now + ZhRetryMs);
-        int generation = Volatile.Read(ref _zhGeneration);
-        try
+        lock (_zhGate)
         {
-            var context = _context;
-            var tables = context?.Game.DatTables;
-            if (tables is null) return false;
-            string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
-            if (IsSimplifiedClientLanguage(lang)) { PublishZh(generation, 2); return true; }
-            bool english = lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase)
-                || lang.Equals("en", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase);
-            if (!english)
+            int state = Volatile.Read(ref _zhState);
+            if (state != 0) return state == 2;
+            long now = Environment.TickCount64;
+            long claimed = Interlocked.Read(ref _zhNextAttempt);
+            while (true)
             {
-                PublishZh(generation, 1); return false;
+                if (now < claimed) return false;
+                long prior = Interlocked.CompareExchange(ref _zhNextAttempt, now + ZhRetryMs, claimed);
+                if (prior == claimed) break;
+                claimed = prior;
             }
-            // LECE's ActiveLanguage may still say "English" while a Chinese table set is mounted: scan the currency
-            // rows in BaseItemTypes and only latch English once the scan actually saw rows and none were Simplified.
-            var baseTypes = tables.GetTable("BaseItemTypes");
-            if (baseTypes is null) return false;
-            bool any = false, sawSimplified = false, sawTraditional = false, otherScript = false;
-            foreach (IDatRow row in baseTypes.Rows)
+            int generation = Volatile.Read(ref _zhGeneration);
+            try
             {
-                string? id = row.GetString("Id");
-                if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
-                    || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
-                string? name = row.GetString("Name");
-                if (string.IsNullOrEmpty(name)) continue;
-                any = true;
-                foreach (char ch in name)
+                var context = _context;
+                var tables = context?.Game.DatTables;
+                if (tables is null) return RetryZh(generation);
+                string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
+                if (IsSimplifiedClientLanguage(lang)) { PublishZh(generation, 2); return true; }
+                if (!IsEnglishLanguage(lang))
                 {
-                    if (HasKanaOrHangul(ch.ToString())) otherScript = true;
-                    else if (IsTraditionalOnly(ch)) sawTraditional = true;
-                    else if (IsSimplifiedOnly(ch)) sawSimplified = true;
+                    PublishZh(generation, 1); return false;
                 }
+                // LECE's ActiveLanguage may still say "English" while a Chinese table set is mounted: scan the currency
+                // rows in BaseItemTypes and only latch English once the scan actually saw rows and none were Simplified.
+                var baseTypes = tables.GetTable("BaseItemTypes");
+                if (baseTypes is null) return RetryZh(generation);
+                bool any = false, sawSimplified = false, sawTraditional = false, otherScript = false;
+                foreach (IDatRow row in baseTypes.Rows)
+                {
+                    string? id = row.GetString("Id");
+                    if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
+                        || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                    string? name = row.GetString("Name");
+                    if (string.IsNullOrEmpty(name)) continue;
+                    any = true;
+                    foreach (char ch in name)
+                    {
+                        if (HasKanaOrHangul(ch)) otherScript = true;
+                        else if (IsTraditionalOnly(ch)) sawTraditional = true;
+                        else if (IsSimplifiedOnly(ch)) sawSimplified = true;
+                    }
+                    if (otherScript || sawTraditional) break;
+                }
+                if (!any) return RetryZh(generation);
+                bool result = sawSimplified && !sawTraditional && !otherScript;
+                PublishZh(generation, result ? 2 : 1);
+                return result;
             }
-            if (!any) return false;
-            bool result = sawSimplified && !sawTraditional && !otherScript;
-            PublishZh(generation, result ? 2 : 1);
-            return result;
+            catch { return RetryZh(generation); }
         }
-        catch { return false; }
+    }
+
+    static bool IsEnglishLanguage(string l) =>
+        l.Length == 0
+        || l.Equals("English", StringComparison.OrdinalIgnoreCase)
+        || l.Equals("en", StringComparison.OrdinalIgnoreCase)
+        || (l.Length > 3 && (l.StartsWith("en-", StringComparison.OrdinalIgnoreCase) || l.StartsWith("en_", StringComparison.OrdinalIgnoreCase))
+            && l[3] is not ('-' or '_'));
+
+    bool RetryZh(int generation)
+    {
+        if (Volatile.Read(ref _zhGeneration) != generation || _context is null) return false;
+        if (++_zhRetries > MaxZhRetries) Volatile.Write(ref _zhState, 1);
+        return false;
     }
 
     void PublishZh(int generation, int state)
@@ -125,10 +146,14 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _context = context;
-        Volatile.Write(ref _zhState, 0);
-        Interlocked.Increment(ref _zhGeneration);
-        Interlocked.Exchange(ref _zhNextAttempt, 0);
+        lock (_zhGate)
+        {
+            Interlocked.Increment(ref _zhGeneration);
+            _context = context;
+            Volatile.Write(ref _zhState, 0);
+            _zhRetries = 0;
+            Interlocked.Exchange(ref _zhNextAttempt, 0);
+        }
         _unloading = false;
         context.TrackDisposable(context.Net.On<LoadoutsState>(state => OnGameThread(() => Show(state))));
         context.Game.Screens.ScreenChanged += OnScreenChanged;
@@ -140,13 +165,20 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
-        Volatile.Write(ref _zhState, 0);
-        if (_context is { } ctx) ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
+        var ctx = _context;
+        lock (_zhGate)
+        {
+            Interlocked.Increment(ref _zhGeneration);
+            Volatile.Write(ref _zhState, 0);
+            _zhRetries = 0;
+            Interlocked.Exchange(ref _zhNextAttempt, 0);
+            _context = null;
+        }
+        if (ctx is not null) ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
         Clear();
         ClearInventoryTabs();
         _state = null;
         _renaming = null;
-        _context = null;
     }
 
     void OnScreenChanged(ScreenChangedEventArgs e)

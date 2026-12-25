@@ -39,18 +39,20 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
     IModContext? _mod;
     readonly ClientBridge _bridge = new();
     readonly ConditionalWeakTable<Player, SemaphoreSlim> _gates = new();
+    readonly object _languageOwner = new();
 
     public void Load(IModContext mod)
     {
         _mod = mod;
-        try { LoadoutLang.Zh = IsSimplifiedChinese(mod.Settings<LoadoutChoices>()?.Language); }
+        bool zh = false;
+        try { zh = IsSimplifiedChinese(mod.Settings<LoadoutChoices>()?.Language); }
         catch (Exception e)
         {
-            LoadoutLang.Zh = false;
             _mod.Log($"language setting could not be read: {e.Message}");
         }
+        LoadoutLang.Own(_languageOwner, zh);
         GameEvents.Command(mod.Manifest.Id, "tree",
-            LoadoutLang.T("/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)", "/tree [list | <n|name> | rename [<n|name>] <name>]（3 套天赋与装备配置）"),
+            zh ? "/tree [list | <n|name> | rename [<n|name>] <name>]（3 套天赋与装备配置）" : "/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)",
             (player, args) => Run(player, args));
         GameEvents.Packet(InstanceRulesets.ActionId).Add(mod.Manifest.Id, async (player, message) =>
         {
@@ -83,21 +85,21 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
             {
                 outcome = args.FirstOrDefault()?.ToLowerInvariant() switch
                 {
-                    null or "list" => List(player, store),
-                    "rename" => Rename(player, store, args[1..]),
-                    _ => await Switch(player, store, string.Join(' ', args)),
+                    null or "list" => List(player, store, zh),
+                    "rename" => Rename(player, store, args[1..], zh),
+                    _ => await Switch(player, store, string.Join(' ', args), zh),
                 };
                 if (!player.LeavingArea) await Reply(player, outcome);
             }
             if (_bridge.HasClient(player))
-                await _bridge.SendState(player, store.Active, store.Trees.Select(t => t.Name), outcome);
+                await _bridge.SendState(player, store.Active, store.Trees.Select(t => t.Name), message: null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException
             or JsonException or FormatException or OverflowException or KeyNotFoundException
             or InvalidOperationException or AscendancyRuleException)
         {
             Log($"Loadout error for {player.Character.Id}: {e}");
-            await Reply(player, LoadoutLang.T("Loadout operation failed. Check the Gateway log before retrying.", "配置操作失败。重试前请查看 Gateway 日志。"));
+            await Reply(player, zh ? "配置操作失败。重试前请查看 Gateway 日志。" : "Loadout operation failed. Check the Gateway log before retrying.");
         }
         finally { gate.Release(); }
     }
@@ -167,9 +169,8 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
         return store;
     }
 
-    static string List(Player player, LoadoutStore store)
+    static string List(Player player, LoadoutStore store, bool zh)
     {
-        bool zh = LoadoutLang.Zh;
         byte baseClass = (byte)SkillsFor(player).ClassFor(player.Character.ClassRow).IntegerId;
         var choices = Ascendancies.Choices(baseClass);
         var lines = new List<string> { zh ? "天赋树（/tree <n|name> 切换）：" : "Passive trees (/tree <n|name> to switch):" };
@@ -197,14 +198,14 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
         return i >= 0 ? i : null;
     }
 
-    string Rename(Player player, LoadoutStore store, string[] args)
+    string Rename(Player player, LoadoutStore store, string[] args, bool zh)
     {
-        if (args.Length == 0) return LoadoutLang.T("Usage: /tree rename [<n|name>] <new name>", "用法：/tree rename [<n|name>] <新名称>");
+        if (args.Length == 0) return zh ? "用法：/tree rename [<n|name>] <新名称>" : "Usage: /tree rename [<n|name>] <new name>";
         int index = store.Active;
         string name = string.Join(' ', args).Trim();
         if (args.Length > 1 && int.TryParse(args[0], out _))
         {
-            if (Find(store, args[0]) is not int picked) return LoadoutLang.T("Choose tree 1, 2 or 3.", "请选择天赋 1、2 或 3。");
+            if (Find(store, args[0]) is not int picked) return zh ? "请选择天赋 1、2 或 3。" : "Choose tree 1, 2 or 3.";
             index = picked;
             name = string.Join(' ', args[1..]).Trim();
         }
@@ -219,31 +220,32 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
                 }
         }
         if (!PassiveLoadoutsProtocol.ValidName(name))
-            return LoadoutLang.T("Use up to 32 letters, digits, spaces, hyphens or underscores, including a letter. List and rename are reserved.", "最多 32 个字符，可用字母、数字、空格、连字符或下划线，且至少包含一个字母。list 和 rename 为保留名。");
+            return zh
+                ? "最多 32 个字符，可用字母、数字、空格、连字符或下划线，且至少包含一个字母。首个词为 list 或 rename 时视为保留名。"
+                : "Use up to 32 letters, digits, spaces, hyphens or underscores, including a letter. A first word of list or rename is reserved.";
         if (store.Trees.Where((_, i) => i != index).Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            return LoadoutLang.T("That name is already in use.", "该名称已被使用。");
+            return zh ? "该名称已被使用。" : "That name is already in use.";
         string old = store.Trees[index].Name;
-        if (old == name) return LoadoutLang.T("That tree already has this name.", "该天赋树已经叫这个名字。");
+        if (old == name) return zh ? "该天赋树已经叫这个名字。" : "That tree already has this name.";
         store.Trees[index].Name = name;
         LoadoutFiles.For(player).Commit(player, store);
-        return LoadoutLang.T($"Tree {index + 1} \"{old}\" is now \"{name}\".", $"天赋 {index + 1} \"{old}\" 已更名为 \"{name}\"。");
+        return zh ? $"天赋 {index + 1}「{old}」已更名为「{name}」。" : $"Tree {index + 1} \"{old}\" is now \"{name}\".";
     }
 
-    async Task<string> Switch(Player player, LoadoutStore store, string which)
+    async Task<string> Switch(Player player, LoadoutStore store, string which, bool zh)
     {
-        if (Find(store, which) is not int index) return LoadoutLang.T($"No tree \"{which}\". /tree lists them.", $"没有名为 \"{which}\" 的天赋树。/tree 可列出全部。");
-        if (index == store.Active) return LoadoutLang.T($"\"{store.Trees[index].Name}\" is the active tree already.", $"\"{store.Trees[index].Name}\" 已是当前天赋树。");
+        if (Find(store, which) is not int index) return zh ? $"没有名为「{which}」的天赋树。/tree 可列出全部。" : $"No tree \"{which}\". /tree lists them.";
+        if (index == store.Active) return zh ? $"「{store.Trees[index].Name}」已是当前天赋树。" : $"\"{store.Trees[index].Name}\" is the active tree already.";
         var target = store.Trees[index];
-        bool zh = LoadoutLang.Zh;
         if (player.PlayerLife == 0 || HardcoreProgressBlocked(player)) return zh ? "死亡时无法切换。" : "Cannot switch while dead.";
         if (player.Trade is not null || ItemsOf(player).Items(PlayerInventories.Cursor).Count != 0 || ItemsOf(player).Offered().Count != 0)
-            return LoadoutLang.T("Empty the cursor and finish trading before switching.", "切换前请先清空鼠标上的物品并结束交易。");
+            return zh ? "切换前请先清空鼠标上的物品并结束交易。" : "Empty the cursor and finish trading before switching.";
         LoadoutRefusal? error;
         try { error = await Apply(player, store, index); }
         catch (Exception e) when (store.Active != index && e is (AscendancyRuleException or PassiveProgressConflictException))
         {
             // These core exceptions are English diagnostics; keep the English text for the log and for English replies.
-            error = new LoadoutRefusal(e.Message, "未满足该天赋树的切换条件。");
+            error = new LoadoutRefusal(e.Message, $"未满足该天赋树的切换条件：{e.Message}");
         }
         // The log always gets the English text; the player gets the same specific reason in their language.
         Log($"{CharacterName(player)}: switch to tree {index + 1} \"{target.Name}\": " +
@@ -374,7 +376,7 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
                     return Refusal("remove unidentified, reserved, stolen, locked or transformed items before switching.", "切换前请先取下未鉴定、预留、被盗、锁定或已转化的物品。");
                 foreach (var jewel in currentRow)
                     if (PassiveJewelRefusal(player, jewel.X, jewel.Y, jewel.Item) is { } why)
-                        return new LoadoutRefusal(why, $"珠宝「{catalog.ByHash(jewel.Item.TypeHash)?.Name ?? "未知"}」无法放入该插槽，请先处理它再切换。");
+                        return new LoadoutRefusal(why, $"珠宝「{catalog.ByHash(jewel.Item.TypeHash)?.Name ?? "未知"}」无法放入该插槽（{why}），请先处理它再切换。");
                 var leaving = Snapshot(player, store.Trees[store.Active].Name);
                 if (leaving.Passives.Any(n => tree.Find(n) is { IsMastery: true } && !leaving.Masteries.ContainsKey(n)))
                     return Refusal("choose a mastery effect or refund the incomplete mastery first.", "请先选择专精效果，或退还尚未完成的专精。");
@@ -516,12 +518,11 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
         return null;
     }
 
-    volatile bool _disposed;
+    int _disposed;
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        LoadoutLang.Zh = false;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        LoadoutLang.Release(_languageOwner);
     }
 
 }
