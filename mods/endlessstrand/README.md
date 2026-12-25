@@ -15,7 +15,7 @@ Since 0.3: the Forge's Crafting tab steers the Strand's non-unique gear drops (s
 It brings its own league, **Endless Strand** (own characters and stash). Make a new character there.
 
 ## Needs
-- LocalExile **0.9.1-beta** with the `InstancePacks` hook and the league rules `GemVendorsFollowLevel`, `QuestRewardsAtAnyNpc`,
+- LocalExile **0.9.1-beta, 0.10.0-beta** with the `InstancePacks` hook and the league rules `GemVendorsFollowLevel`, `QuestRewardsAtAnyNpc`,
   `AscendancyChoiceInHideout` (LocalExile pull request #2181), and the Smuggler's Cache fix (#2182).
 - LocalExile-ClientExtender (LECE) **1.6.0 or newer** for the windows (HUD, picks, Forge, Prestige, Endless, help).
   Waypoint builds the client part with the mod. Without it the league still runs but you won't see them.

@@ -9,17 +9,19 @@ namespace LocalExile.Mods.Mirage;
 /// The Mirage's region, FaridunRules op 0: the captive's point and a bit mask over the area's half-tile grid
 /// ((2·tiles wide + 1) × (2·tiles high + 1) points, 11.5 cells apart, LSB first by rows, as an LZ4 block). The client draws
 /// the djinn at the point and the region's golden border; in a Mirage (map_is_djinn_recreated_area) it also shades and
-/// blocks the ground outside. 3.30 sends one mask on the map and in its Mirage, about a fifth of the grid: whole rooms
-/// around the captive, with the map's strongboxes and essences. Here: the points nearest the captive by walking distance,
-/// up to a share of the walkable ones, grown by one point with closed holes filled, then joined to each strongbox and
-/// essence monolith of the instance.
+/// blocks the ground outside. The retail rule is a walkable-space budget: flood fill walkable terrain until the region
+/// holds about a third of the map's walkable cells (not a literal radius, and not the whole map on narrow layouts).
+/// Here: the points nearest the captive by walking distance are taken until their walkable cells reach that budget, then
+/// nearby strongboxes/essences and the exit portal are stamped locally (never paths across the map).
 /// </summary>
 static class MirageRegion
 {
     const int Tile = 23;
-    /// <summary>The share of the walkable points the region takes, and the least it takes.</summary>
-    const double Share = 0.4;
-    const int Least = 400;
+    /// <summary>The share of the map's walkable cells the region takes, and its floor in walkable cells.</summary>
+    const double Share = 1.0 / 3.0;
+    const int LeastCells = 400;
+    /// <summary>How many half-tile steps (~11.5 cells each) an encounter or portal may lie outside the budget to be joined.</summary>
+    const int JoinReach = 2;
 
     public sealed class Region
     {
@@ -31,6 +33,10 @@ static class MirageRegion
         public required bool[] Open;
         /// <summary>Walking distance from the captive's point (ortho 2, diagonal 3), or -1 out of reach.</summary>
         public required int[] Dist;
+        /// <summary>Walkable grid cells in the map and covered by the region's points.</summary>
+        public int WalkableCells, CoveredCells;
+        /// <summary>Walkable grid cells nearest each point (by rows), for recounting <see cref="CoveredCells"/> after Join.</summary>
+        public required int[] Weight;
         /// <summary>An Empowered Mirage: every point the captive's point reaches, and no ground closed.</summary>
         public bool Whole;
         public bool Joined;
@@ -84,6 +90,18 @@ static class MirageRegion
                         }
                     }
             }
+        // Walkable cells, weighted to the nearest point so the budget is counted in terrain cells, not grid points.
+        var weight = new int[w * h];
+        int walkableCells = 0;
+        for (int y = 0; y < layout.GridH; y++)
+            for (int x = 0; x < layout.GridW; x++)
+            {
+                if (!walkable(x, y)) continue;
+                int i = (int)Math.Round(x * 2.0 / Tile), j = (int)Math.Round(y * 2.0 / Tile);
+                if ((uint)i >= (uint)w || (uint)j >= (uint)h) continue;
+                weight[j * w + i]++;
+                walkableCells++;
+            }
         int start = Nearest(open, w, h, point);
         if (start < 0) return null;
 
@@ -118,19 +136,43 @@ static class MirageRegion
                 }
         }
 
-        int budget = whole ? order.Count : Math.Min(order.Count, Math.Max(Least, (int)(order.Count * Share)));
         var inside = new bool[w * h];
-        int last = -1;
-        for (int k = 0; k < order.Count; k++)
+        if (whole)
         {
-            int c = order[k];
-            if (k >= budget && dist[c] != last) break;
-            inside[c] = true;
-            last = dist[c];
+            foreach (int c in order) inside[c] = true;
+            var fullIn = Grow(inside, w, h);
+            Fill(fullIn, w, h);
+            return new Region
+            {
+                W = w, H = h, Point = point, In = fullIn, Open = open, Dist = dist,
+                WalkableCells = walkableCells, CoveredCells = CountCovered(fullIn, weight, walkableCells), Weight = weight, Whole = true,
+            };
         }
-        var region = new Region { W = w, H = h, Point = point, In = Grow(inside, w, h), Open = open, Dist = dist, Whole = whole };
-        Fill(region.In, w, h);
-        return region;
+        int budget = Math.Clamp((int)Math.Round(walkableCells * Share), Math.Min(LeastCells, walkableCells), walkableCells);
+        int covered = 0;
+        bool added = false;
+        foreach (int c in order)
+        {
+            if (added && covered >= budget) break;
+            inside[c] = true;
+            added = true;
+            covered += weight[c];
+        }
+        Fill(inside, w, h);
+        return new Region
+        {
+            W = w, H = h, Point = point, In = inside, Open = open, Dist = dist,
+            WalkableCells = walkableCells, CoveredCells = CountCovered(inside, weight, walkableCells),
+            Weight = weight, Whole = false,
+        };
+    }
+
+    static int CountCovered(bool[] inside, int[] weight, int walkableCells)
+    {
+        int covered = 0;
+        for (int c = 0; c < inside.Length; c++)
+            if (inside[c]) covered += weight[c];
+        return Math.Min(covered, walkableCells);
     }
 
     /// <summary>The open point nearest the wanted cell (a ring search), or -1.</summary>
@@ -199,54 +241,90 @@ static class MirageRegion
         }
     }
 
-    /// <summary>Joins each point to the region: the walk to it from the region's edge, and the points around it.</summary>
-    static void Join(Region region, IEnumerable<(int X, int Y)> points)
+    /// <summary>
+    /// Stamps the points around nearby encounters and mandatory Mirage anchors into the region. Nearby encounters are
+    /// joined only within <see cref="JoinReach"/> open-point steps of the budgeted region, so a distant encounter never
+    /// pulls a corridor across the whole map. Mandatory anchors (the chain, anomalies, exit portal and sub-area entrances)
+    /// are always joined without that cap. Whole-map Empowered regions already contain every reachable point.
+    /// </summary>
+    static (int Joined, HashSet<int> NearbyJoined) Join(Region region, IReadOnlyList<(int X, int Y)> nearby,
+        IReadOnlyList<(int X, int Y)> mandatory)
+    {
+        var joinedNearby = new HashSet<int>();
+        if (region.Whole)
+        {
+            int wholeJoined = 0;
+            foreach (var at in mandatory)
+            {
+                if (Inside(region, at) && Surrounded(region, at)) continue;
+                if (Stamp(region, at)) wholeJoined++;
+            }
+            if (wholeJoined > 0) Fill(region.In, region.W, region.H);
+            region.CoveredCells = CountCovered(region.In, region.Weight, region.WalkableCells);
+            return (wholeJoined, joinedNearby);
+        }
+        int w = region.W, h = region.H;
+        var from = new int[w * h];
+        var step = new int[w * h];
+        Array.Fill(from, -2);
+        Array.Fill(step, -1);
+        var queue = new Queue<int>();
+        for (int c = 0; c < w * h; c++)
+            if (region.In[c]) { from[c] = -1; step[c] = 0; queue.Enqueue(c); }
+        while (queue.TryDequeue(out int c))
+        {
+            int ci = c % w, cj = c / w;
+            for (int dj = -1; dj <= 1; dj++)
+                for (int di = -1; di <= 1; di++)
+                {
+                    int ni = ci + di, nj = cj + dj;
+                    if ((di == 0 && dj == 0) || (uint)ni >= (uint)w || (uint)nj >= (uint)h) continue;
+                    if (di != 0 && dj != 0 && (!region.Open[cj * w + ni] || !region.Open[nj * w + ci])) continue;
+                    int n = nj * w + ni;
+                    if (step[n] >= 0 || !region.Open[n]) continue;
+                    step[n] = step[c] + 1;
+                    from[n] = c;
+                    queue.Enqueue(n);
+                }
+        }
+        bool JoinTarget((int X, int Y) at, int maxStep)
+        {
+            int ai = (int)Math.Round(at.X * 2.0 / Tile), aj = (int)Math.Round(at.Y * 2.0 / Tile);
+            if ((uint)ai >= (uint)w || (uint)aj >= (uint)h) return false;
+            if (Inside(region, at) && Surrounded(region, at)) return false;
+            int target = Nearest(region.Open, w, h, at);
+            bool reachable = target >= 0 && step[target] >= 0 && step[target] <= maxStep;
+            if (!reachable && maxStep != int.MaxValue) return false;
+            if (reachable)
+                for (int c = target; c >= 0 && !region.In[c]; c = from[c]) region.In[c] = true;
+            return Stamp(region, at);
+        }
+        int joined = 0;
+        for (int i = 0; i < nearby.Count; i++)
+            if (JoinTarget(nearby[i], JoinReach))
+            {
+                joined++;
+                joinedNearby.Add(i);
+            }
+        foreach (var at in mandatory)
+            if (JoinTarget(at, int.MaxValue)) joined++;
+        Fill(region.In, w, h);
+        region.CoveredCells = CountCovered(region.In, region.Weight, region.WalkableCells);
+        return (joined, joinedNearby);
+    }
+
+    static bool Stamp(Region region, (int X, int Y) at)
     {
         int w = region.W, h = region.H;
-        bool changed = false;
-        foreach (var at in points)
-        {
-            if (Inside(region, at) && Surrounded(region, at)) continue;
-            int target = Nearest(region.Open, w, h, at);
-            var path = new bool[w * h];
-            if (target >= 0 && !region.In[target])
+        int ti = (int)Math.Round(at.X * 2.0 / Tile), tj = (int)Math.Round(at.Y * 2.0 / Tile);
+        if ((uint)ti >= (uint)w || (uint)tj >= (uint)h) return false;
+        for (int dj = -1; dj <= 1; dj++)
+            for (int di = -1; di <= 1; di++)
             {
-                // Breadth first from every point in the region, over the open points, to the target.
-                var from = new int[w * h];
-                Array.Fill(from, -2);
-                var queue = new Queue<int>();
-                for (int c = 0; c < w * h; c++)
-                    if (region.In[c]) { from[c] = -1; queue.Enqueue(c); }
-                while (queue.TryDequeue(out int c) && c != target)
-                {
-                    int ci = c % w, cj = c / w;
-                    for (int dj = -1; dj <= 1; dj++)
-                        for (int di = -1; di <= 1; di++)
-                        {
-                            int ni = ci + di, nj = cj + dj;
-                            if ((di == 0 && dj == 0) || (uint)ni >= (uint)w || (uint)nj >= (uint)h) continue;
-                            int n = nj * w + ni;
-                            if (from[n] != -2 || !region.Open[n]) continue;
-                            from[n] = c;
-                            queue.Enqueue(n);
-                        }
-                }
-                if (from[target] != -2)
-                    for (int c = target; c >= 0 && !region.In[c]; c = from[c]) path[c] = true;
+                int ni = ti + di, nj = tj + dj;
+                if ((uint)ni < (uint)w && (uint)nj < (uint)h) region.In[nj * w + ni] = true;
             }
-            int ti = (int)Math.Round(at.X * 2.0 / Tile), tj = (int)Math.Round(at.Y * 2.0 / Tile);
-            for (int dj = -2; dj <= 2; dj++)
-                for (int di = -2; di <= 2; di++)
-                {
-                    int ni = ti + di, nj = tj + dj;
-                    if ((uint)ni < (uint)w && (uint)nj < (uint)h) path[nj * w + ni] = true;
-                }
-            var grown = Grow(path, w, h);
-            for (int c = 0; c < grown.Length; c++)
-                if (grown[c]) region.In[c] = true;
-            changed = true;
-        }
-        if (changed) Fill(region.In, w, h);
+        return true;
     }
 
     static bool Surrounded(Region region, (int X, int Y) at)
@@ -359,13 +437,16 @@ static class MirageRegion
             {
                 var encounters = Encounters(instance).ToList();
                 var entrances = SubAreas(instance, region);
-                var points = encounters.Select(e => e.At).Concat(entrances).Concat(also).ToList();
-                Join(region, points);
+                var mandatory = entrances.Concat(also).ToList();
+                var (joined, joinedNearby) = Join(region, encounters.Select(e => e.At).ToList(), mandatory);
                 region.Joined = true;
                 int count = region.In.Count(b => b);
-                string kinds = string.Join(", ", encounters.GroupBy(e => e.Key).Select(g => $"{g.Key} {g.Count()}"));
+                int share = region.WalkableCells > 0 ? region.CoveredCells * 100 / region.WalkableCells : 0;
+                string kinds = string.Join(", ", encounters.Where((_, i) => joinedNearby.Contains(i))
+                    .GroupBy(e => e.Key).Select(g => $"{g.Key} {g.Count()}"));
                 MirageMod.Log($"{CharacterName(player)}: the {(region.Whole ? "Empowered " : "")}Mirage's region in {player.Layout.Id} around ({point.X}, {point.Y}): "
-                    + $"{count} of {region.W}×{region.H} points ({count * 100 / region.In.Length}%), {points.Count} point(s) joined"
+                    + $"{count} of {region.W}×{region.H} points ({count * 100 / region.In.Length}%), "
+                    + $"{region.CoveredCells}/{region.WalkableCells} walkable cells ({share}%), {joined} point(s) joined"
                     + (kinds.Length > 0 ? $" ({kinds})" : ""));
             }
             if (region.Payload is null)
@@ -396,21 +477,42 @@ static class MirageRegion
         var layout = player.Layout;
         int w = region.W, h = region.H;
         var core = new List<int>();
+        var interior = new List<int>();
         for (int j = 1; j < h - 1; j++)
             for (int i = 1; i < w - 1; i++)
             {
                 int c = j * w + i;
-                if (!region.Open[c] || region.Dist[c] < 0 || !Surrounded(region, (Cell(i), Cell(j)))) continue;
+                if (!region.Open[c] || region.Dist[c] < 0 || !region.In[c]) continue;
                 if (!layout.WalkableFor(Cell(i), Cell(j), 3)) continue;
                 core.Add(c);
+                if (Surrounded(region, (Cell(i), Cell(j)))) interior.Add(c);
             }
+        if (core.Count == 0)
+            for (int j = 1; j < h - 1; j++)
+                for (int i = 1; i < w - 1; i++)
+                {
+                    int c = j * w + i;
+                    if (region.Open[c] && region.Dist[c] >= 0 && region.In[c] && layout.WalkableFor(Cell(i), Cell(j), 1))
+                        core.Add(c);
+                }
+        // Prefer points with a full 3x3 point margin so the chain's anchors stay inside; in a narrow region whose mask
+        // is only a corridor, any open point in the region still works (the client's border leaves a margin around it).
         var spots = new List<(int X, int Y)>();
         if (count <= 0 || core.Count == 0) return spots;
-        int far = core.Max(c => region.Dist[c]);
-        var chain = core.Where(c => region.Dist[c] >= far * 6 / 10).ToList();
+        var primary = interior.Count > 0 ? interior : core;
+        int far = primary.Max(c => region.Dist[c]);
+        var chain = primary.Where(c => region.Dist[c] >= far * 6 / 10).ToList();
         int pick = chain[rng.Next(chain.Count)];
         spots.Add((Cell(pick % w), Cell(pick / w)));
-        var rest = core.OrderBy(_ => rng.Next()).ToList();
+        List<int> rest;
+        if (interior.Count > 0)
+        {
+            var inside = interior.ToHashSet();
+            rest = interior.OrderBy(_ => rng.Next())
+                .Concat(core.Where(c => !inside.Contains(c)).OrderBy(_ => rng.Next()))
+                .ToList();
+        }
+        else rest = core.OrderBy(_ => rng.Next()).ToList();
         for (double spacing = 70; spots.Count < count && spacing >= 12; spacing *= 0.75)
             foreach (int c in rest)
             {

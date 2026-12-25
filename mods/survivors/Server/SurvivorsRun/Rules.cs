@@ -452,14 +452,14 @@ static partial class SurvivorsRunRules
                 linkedRun.Link(index, support);
                 if (SurvivorsComputeCast(player, linkedRun, skill, 1, index, roster) is not { } with) continue;
                 await player.Commands!.Reply(zh
-                    ? $"{matrixSupports[support].Name}: " +
+                    ? $"{matrixSupports[support].Name}：" +
                       $"间隔 {bare.Interval:0.00}->{with.Interval:0.00}，" +
                       $"半径 {bare.Profile?.Radius:0.#}->{with.Profile?.Radius:0.#}，" +
                       $"速度 {bare.Profile?.Speed:0.#}->{with.Profile?.Speed:0.#}，" +
                       $"暴击率 {bare.Shot?.CriticalChance / 100.0:0.##}->{with.Shot?.CriticalChance / 100.0:0.##}%，" +
                       $"偷取 {bare.Shot?.Leech.Life.MinTotal:0.#}->{with.Shot?.Leech.Life.MinTotal:0.#}，" +
                       $"命中 {bare.Shot?.Hit} -> {with.Shot?.Hit}"
-                    : $"{matrixSupports[support].Name}：" +
+                    : $"{matrixSupports[support].Name}: " +
                       $"interval {bare.Interval:0.00}->{with.Interval:0.00}, " +
                       $"radius {bare.Profile?.Radius:0.#}->{with.Profile?.Radius:0.#}, " +
                       $"speed {bare.Profile?.Speed:0.#}->{with.Profile?.Speed:0.#}, " +
