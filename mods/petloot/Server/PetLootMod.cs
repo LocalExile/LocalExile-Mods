@@ -30,6 +30,7 @@ public sealed class PetLootMod : IMod
         "Regal Orb", "Blessed Orb", "Vaal Orb", "Gemcutter's Prism", "Glassblower's Bauble"
     };
     readonly object choicesGate = new();
+    readonly SemaphoreSlim saveGate = new(1, 1);
     readonly ConditionalWeakTable<Player, RunState> states = new();
     IModContext mod = null!;
     Choices choices = null!;
@@ -274,71 +275,73 @@ public sealed class PetLootMod : IMod
                 await player.Commands!.Reply(nearby.Length == 0 ? L("No nearby items.", "附近没有物品。") : string.Join("\n", nearby.Select(i => $"{i.Type.Name} x{i.Item.Item.StackSize}: {i.Type.Id}")));
                 return;
             }
-            if (action is "on" or "off" or "toggle")
-                profile = profile with { Enabled = action == "on" || action == "toggle" && !profile.Enabled };
-            else if (action is "gold" or "common" && args.Length == 2 && args[1] is "on" or "off")
-                profile = action == "gold" ? profile with { Gold = args[1] == "on" } : profile with { CommonCurrency = args[1] == "on" };
-            else if (action == "range" && args.Length == 2 && int.TryParse(args[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int range) && range is >= 5 and <= 100)
-                profile = profile with { Range = range };
-            else if (action == "speed")
+            // Serialize read-modify-save-commit across players so two concurrent commands cannot lose
+            // each other's profile updates; choicesGate stays a fast in-memory gate for readers.
+            await saveGate.WaitAsync();
+            try
             {
-                if (args.Length != 2 || !double.TryParse(args[1], System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out double speed) || !double.IsFinite(speed) || speed is < .25 or > 10)
-                { await player.Commands!.Reply(L("Use /petloot speed <0.25-10>; 1 is normal, 2 is double speed.", "用法：/petloot speed <0.25-10>；1 为正常速度，2 为两倍速。")); return; }
-                profile = profile with { MovementSpeed = speed };
-            }
-            else if (action is "allow" or "block" or "remove" && args.Length > 1)
-            {
-                int minimum = 1, end = args.Length;
-                if (action == "allow" && args.Length > 2 && int.TryParse(args[^1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed)) { minimum = parsed; end--; }
-                string name = string.Join(" ", args.Skip(1).Take(end - 1)).Trim().Trim('"');
-                if (name.Length == 0 || minimum is < 1 or > 65535)
-                { await player.Commands!.Reply(L("Use /petloot allow <item name or metadata> [1-65535].", "用法：/petloot allow <物品名或元数据 ID> [1-65535]。")); return; }
-                var rules = new Dictionary<string, int>(profile.Rules, StringComparer.OrdinalIgnoreCase);
-                if (action == "remove") rules.Remove(name);
-                else rules[name] = action == "block" ? 0 : minimum;
-                profile = profile with { Rules = rules };
-            }
-            else if (action != "reset")
-            { await player.Commands!.Reply(L("Unknown option. /petloot lists commands and current rules.", "未知选项。/petloot 会列出命令与当前规则。")); return; }
-
-            await Release(player, state); // no pending target survives pause or a filter change
-            string? saveError = null;
-            var next = choices;
-            bool changed = false;
-            bool inactive = false;
-            lock (choicesGate)
-            {
-                if (!mod.Lifetime.IsActive) { inactive = true; }
-                else
+                lock (choicesGate)
                 {
-                var profiles = new Dictionary<string, Profile>(choices.Profiles);
-                if (action == "reset") profiles.Remove(Key(player)); else profiles[Key(player)] = profile;
-                next = choices with { Profiles = profiles };
-                changed = true;
+                    if (!mod.Lifetime.IsActive) return;
+                    profile = ProfileOf(player);
                 }
-            }
-            if (inactive) return;
-            if (changed)
-            {
+                if (action is "on" or "off" or "toggle")
+                    profile = profile with { Enabled = action == "on" || action == "toggle" && !profile.Enabled };
+                else if (action is "gold" or "common" && args.Length == 2 && args[1] is "on" or "off")
+                    profile = action == "gold" ? profile with { Gold = args[1] == "on" } : profile with { CommonCurrency = args[1] == "on" };
+                else if (action == "range" && args.Length == 2 && int.TryParse(args[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int range) && range is >= 5 and <= 100)
+                    profile = profile with { Range = range };
+                else if (action == "speed")
+                {
+                    if (args.Length != 2 || !double.TryParse(args[1], System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out double speed) || !double.IsFinite(speed) || speed is < .25 or > 10)
+                    { await player.Commands!.Reply(L("Use /petloot speed <0.25-10>; 1 is normal, 2 is double speed.", "用法：/petloot speed <0.25-10>；1 为正常速度，2 为两倍速。")); return; }
+                    profile = profile with { MovementSpeed = speed };
+                }
+                else if (action is "allow" or "block" or "remove" && args.Length > 1)
+                {
+                    int minimum = 1, end = args.Length;
+                    if (action == "allow" && args.Length > 2 && int.TryParse(args[^1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed)) { minimum = parsed; end--; }
+                    string name = string.Join(" ", args.Skip(1).Take(end - 1)).Trim().Trim('"');
+                    if (name.Length == 0 || minimum is < 1 or > 65535)
+                    { await player.Commands!.Reply(L("Use /petloot allow <item name or metadata> [1-65535].", "用法：/petloot allow <物品名或元数据 ID> [1-65535]。")); return; }
+                    var rules = new Dictionary<string, int>(profile.Rules, StringComparer.OrdinalIgnoreCase);
+                    if (action == "remove") rules.Remove(name);
+                    else rules[name] = action == "block" ? 0 : minimum;
+                    profile = profile with { Rules = rules };
+                }
+                else if (action != "reset")
+                { await player.Commands!.Reply(L("Unknown option. /petloot lists commands and current rules.", "未知选项。/petloot 会列出命令与当前规则。")); return; }
+
+                await Release(player, state); // no pending target survives pause or a filter change
+                string? saveError = null;
+                Choices next;
+                lock (choicesGate)
+                {
+                    if (!mod.Lifetime.IsActive) return;
+                    var profiles = new Dictionary<string, Profile>(choices.Profiles);
+                    if (action == "reset") profiles.Remove(Key(player)); else profiles[Key(player)] = profile;
+                    next = choices with { Profiles = profiles };
+                }
                 try { mod.SaveSettings(next); }
                 catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
                 {
                     mod.Log($"/petloot settings were not saved: {e.Message}");
                     saveError = "settings were not saved";
                 }
-                if (saveError is null) lock (choicesGate) { if (mod.Lifetime.IsActive) choices = next; }
+                if (saveError is not null)
+                {
+                    await player.Commands!.Reply(isZh ? "宠物拾取：保存失败，未更改设置。" : "Pet Loot: not saved; settings were left unchanged.");
+                    return;
+                }
+                lock (choicesGate) { if (mod.Lifetime.IsActive) choices = next; }
+                await player.Commands!.Reply(isZh
+                    ? (action == "reset" ? "宠物拾取：该角色已恢复使用服务器默认设置。"
+                        : $"宠物拾取已为 {Program.CharacterName(player)} 保存：{(profile.Enabled ? "已开启" : "已暂停")}。使用 /petloot list 查看。")
+                    : (action == "reset" ? "Pet Loot: this character now uses the server defaults."
+                        : $"Pet Loot saved for {Program.CharacterName(player)}: {(profile.Enabled ? "on" : "paused")}. /petloot list"));
             }
-            if (saveError is not null)
-            {
-                await player.Commands!.Reply(isZh ? "宠物拾取：保存失败，未更改设置。" : "Pet Loot: not saved; settings were left unchanged.");
-                return;
-            }
-            await player.Commands!.Reply(isZh
-                ? (action == "reset" ? "宠物拾取：该角色已恢复使用服务器默认设置。"
-                    : $"宠物拾取已为 {Program.CharacterName(player)} 保存：{(profile.Enabled ? "已开启" : "已暂停")}。使用 /petloot list 查看。")
-                : (action == "reset" ? "Pet Loot: this character now uses the server defaults."
-                    : $"Pet Loot saved for {Program.CharacterName(player)}: {(profile.Enabled ? "on" : "paused")}. /petloot list"));
+            finally { saveGate.Release(); }
         }
         finally { state.Gate.Release(); }
     }
