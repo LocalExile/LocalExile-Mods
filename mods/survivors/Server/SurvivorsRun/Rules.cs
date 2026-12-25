@@ -300,9 +300,9 @@ static partial class SurvivorsRunRules
                     $"x{SurvivorsRules.BossLifeRatio(stage),5:0.00}  +{SurvivorsRules.BossExperience(stage),4}  {rank}");
             }
             if (roster is { } area)
-                lines.Add((zh ? 
-                    $"区域 {SurvivorsAreaName(player.Layout.Id)}：{area.Varieties.Count} 个阶级，起始锚点 " +
-                    $"{area.WeaponDamage} 生命，顶级 {area.TopLife} 生命，首领 0 阶 {Math.Round(SurvivorsPoolTop(area, 0) * SurvivorsRules.BossLifeRatio(0))} 生命。" : 
+                lines.Add((zh ?
+                    $"区域 {SurvivorsAreaName(player.Layout.Id)}：{area.Varieties.Count} 个等阶，起始锚点 " +
+                    $"{area.WeaponDamage} 生命，顶级 {area.TopLife} 生命，首领 0 阶 {Math.Round(SurvivorsPoolTop(area, 0) * SurvivorsRules.BossLifeRatio(0))} 生命。" :
                     $"Area {SurvivorsAreaName(player.Layout.Id)}: tiers {area.Varieties.Count}, opening anchor " +
                     $"{area.WeaponDamage} life, top {area.TopLife} life, boss 0 {Math.Round(SurvivorsPoolTop(area, 0) * SurvivorsRules.BossLifeRatio(0))} life."));
             await player.Commands!.Reply(string.Join('\n', lines));
@@ -529,10 +529,10 @@ static partial class SurvivorsRunRules
             }
             offer = "\n" + string.Join("\n", lines);
         }
-        await player.Commands!.Reply((zh ? 
+        await player.Commands!.Reply((zh ?
             $"--- 幸存者 ---\n{SurvivorsClock(run.Elapsed)}，阶段 {StateOf(player).Stage + 1}/{SurvivorsLevels.Length}，" +
             $"击杀 {run.Kills}，对局等级 {run.Level}，技能 {run.Skills.Count} 个，待选 {run.PendingChoices} 项，" +
-            $"怪群数量上限 {run.TargetAlive}/{run.MaxAlive}。" + offer : 
+            $"怪群数量上限 {run.TargetAlive}/{run.MaxAlive}。" + offer :
             $"--- Survivors ---\n{SurvivorsClock(run.Elapsed)}, stage {StateOf(player).Stage + 1}/{SurvivorsLevels.Length}, " +
             $"{run.Kills} kills, run level {run.Level}, {run.Skills.Count} skill(s), {run.PendingChoices} choice(s) waiting, " +
             $"horde up to {run.TargetAlive} of {run.MaxAlive}." + offer));

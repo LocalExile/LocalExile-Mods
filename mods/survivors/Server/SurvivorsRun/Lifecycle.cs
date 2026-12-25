@@ -17,6 +17,7 @@ static partial class SurvivorsRunRules
 
     internal static async Task TransferResolved(Player player, PendingTransfer transfer, ControlResponse response)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         if (!PendingRuns.TryRemove(player, out var carry)) return;
         if (response.Ok)
         {
