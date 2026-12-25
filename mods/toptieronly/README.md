@@ -65,11 +65,11 @@ Settings can be edited directly in **Waypoint** (under the mod's settings panel)
 - **`maxRolls.maxImplicitRolls`** (`bool`, default: `true`): Maximizes numeric rolls on Implicit modifiers.
 - **`maxRolls.maxBasePercentile`** (`bool`, default: `true`): Maximizes base defence percentile rolls (`DefenceBaseRoll = 31`) when using a Sacred Orb, and on ground drops when ground loot options are active.
 - **`exclude.excludeMaps`** (`bool`, default: `true`): Excludes Maps from all rules.
-- **`language`** (`choice`, default: `en`): Language of `/tto` and `/tto_*` replies, usage and loopback errors, and command help lines: `en` or `zh-Hans`.
+- **`language`** (`choice`, default: `en`): Language of `/tto` and `/tto_*` replies, usage and loopback errors: `en` or `zh-Hans`. The `/commands` help lines are always bilingual English/Chinese and do not follow this setting.
 
-Chat toggles apply immediately and are saved to `data/mods/toptieronly.json`. After editing the file by hand, run `/mod_reload toptieronly` (or restart the server) to apply it.
+Chat toggles apply immediately and are saved to `data/mods/toptieronly.json`. LocalExile watches that file and reloads the mod when it changes; `/mod_reload toptieronly` also reloads it.
 
 ## Language
 
-Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected and logged by `ModSettings` when the mod reads
-its settings in `Load()`, and falls back to `en`. This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in English.
+Server chat replies, usage and loopback errors default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected and logged by `ModSettings` when the mod reads
+its settings in `Load()`, and falls back to `en`. The `/commands` help lines are unconditionally bilingual: `/tto` and each `/tto_*` entry contain English and Chinese, with an ASCII ` (` before the explanation so `ShortUsage` trims it. This is a server-only mod: only its server chat replies and errors are localized; logs and item data stay in English.
