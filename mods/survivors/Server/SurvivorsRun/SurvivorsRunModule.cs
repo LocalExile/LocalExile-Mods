@@ -13,7 +13,7 @@ public sealed class SurvivorsRunModule : IModule
         SurvivorsRunRules.Lifetime = module.Lifetime;
         GameEvents.Command(module.Manifest.Id, "survivors", SurvivorsLang.T(
             "/survivors [start | stop | pick <1-6> | status] (Survivors league)",
-            "/survivors [start | stop | pick <1-6> | status]（幸存者联赛）"), SurvivorsRunRules.SurvivorsCommand);
+            "/survivors [start | stop | pick <1-6> | status] (幸存者联赛)"), SurvivorsRunRules.SurvivorsCommand);
         GameEvents.PlayerEntered.Add(module.Manifest.Id, player => SurvivorsRunRules.EnterArea(player));
         GameEvents.PlayerLeaving.Add(module.Manifest.Id, (player, reason) =>
         {
