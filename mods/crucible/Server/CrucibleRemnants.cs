@@ -45,7 +45,7 @@ public static class CrucibleRemnants
         if (catalog.Find(remnantId) is not { Supported: true } remnantBase)
         {
             await PlayerOf(player).Tell(CrucibleLang.Zh
-                ? $"无法打开{(uber ? "太古" : "原始")}晶簇：{remnantId} 不可用。"
+                ? $"无法打开{(uber ? "水晶矿簇" : "火岩矿簇")}：{remnantId} 不可用。"
                 : $"Cannot open {type.Name}: {remnantId} is unavailable.");
             return true;
         }
@@ -59,8 +59,8 @@ public static class CrucibleRemnants
         if (free is not var (tx, ty))
         {
             await PlayerOf(player).Tell(CrucibleLang.Zh
-            ? $"背包空间不足，无法打开{(uber ? "太古" : "原始")}晶簇。"
-            : "Not enough inventory space to open the Geode.");
+                ? $"背包空间不足，无法打开{(uber ? "水晶矿簇" : "火岩矿簇")}。"
+                : $"Not enough inventory space to open {type.Name}.");
             return true;
         }
 
