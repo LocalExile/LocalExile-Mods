@@ -12,6 +12,7 @@ public sealed class MirageMod : IMod, IDisposable
     internal static MirageSettings Settings { get; private set; } = new();
     static Action<string>? _log;
     static volatile IModuleLifetime? _lifetime;
+    Action<string>? _logSink;
 
     internal static void Log(string message) => _log?.Invoke(message);
 
@@ -25,9 +26,11 @@ public sealed class MirageMod : IMod, IDisposable
     {
         string id = mod.Manifest.Id;
         var lifetime = mod.Lifetime;
+        long generation = lifetime.Generation;
         _lifetime = lifetime;
         Settings = MirageSettings.Clamp(mod.Settings<MirageSettings>());
-        _log = mod.Log;
+        _logSink = mod.Log;
+        _log = _logSink;
 
         mod.Lifetime.Own(GameEvents.AreaRuleset.Add(id, MirageSource.Ruleset));
         mod.Lifetime.Own(GameEvents.AreaPopulated.Add(id, area =>
@@ -64,8 +67,10 @@ public sealed class MirageMod : IMod, IDisposable
             || await MirageWishes.Use(player, use, requestedAt) || await MirageReflection.Use(player, use, requestedAt)));
         mod.Lifetime.Own(GameEvents.PortalBlocked.Add(id, MirageSource.IsMirage));
         mod.Lifetime.Own(GameEvents.TravelRefusal.Add(id, MirageRealm.Refusal));
-        mod.Lifetime.Own(GameEvents.GrantedSkills.Add(id, MirageRealm.Skills));
-        mod.Lifetime.Own(GameEvents.GroundItemPreparing.Add(id, MirageMaps.Prepare));
+        mod.Lifetime.Own(GameEvents.GrantedSkills.Add(id, player => MirageRealm.Skills(player, generation)));
+        mod.Lifetime.Own(GameEvents.SkillBarBuilding.Add(id,
+            (player, ids) => MirageRealm.OnSkillBarBuilding(player, ids, generation)));
+        mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageMaps.Drops));
         // The wishes' effects LocalExile does not apply itself (MirageWishes).
         mod.Lifetime.Own(MirageWishes.Overlay(id));
         mod.Lifetime.Own(GameEvents.Drops.Add(id, MirageWishes.Drops));
@@ -91,6 +96,9 @@ public sealed class MirageMod : IMod, IDisposable
         // Only the players already in an area now: later arrivals build through AreaGenerated / PlayerEntered.
         var present = new System.Collections.Concurrent.ConcurrentDictionary<Player, byte>(
             global::Program.Instances.Snapshot().SelectMany(i => i.InGamePlayers()).Select(p => KeyValuePair.Create(p, (byte)0)));
+        foreach (var player in present.Keys)
+            if (!player.Closed && !player.LeavingArea && MirageSource.IsMirage(player))
+                _ = MirageSource.Settle(RefreshSkills(player, generation));
         // In a mirage, each frame also watches for a player near one of Zarokh's anomalies and renews the wishes' buffs.
         mod.Lifetime.Own(GameEvents.AreaTick.Add(id, player =>
         {
@@ -106,6 +114,11 @@ public sealed class MirageMod : IMod, IDisposable
         mod.Lifetime.Own(new Cleanup(() =>
         {
             if (ReferenceEquals(_lifetime, lifetime)) _lifetime = null;
+            var inMirage = global::Program.Instances.Snapshot()
+                .SelectMany(i => i.InGamePlayers())
+                .Where(p => !p.Closed && !p.LeavingArea && MirageSource.IsMirage(p))
+                .Distinct()
+                .ToList();
             MirageSource.Clear();
             MirageRealm.Clear();
             MirageRegion.Clear();
@@ -114,14 +127,82 @@ public sealed class MirageMod : IMod, IDisposable
             MirageProvidence.Clear();
             MirageReflection.Clear();
             MirageVolatiles.Clear();
+            foreach (var player in inMirage) _ = MirageSource.Settle(RefreshSkills(player, unloadModId: id));
         }));
 
         mod.Log($"Mirage: a captive djinn in {(Settings.mirage_chance == MirageTuning.GameChance
             ? "the game's share of maps (5% of the Atlas's, 8% of older ones)" : $"{Settings.mirage_chance}% of maps")}; {MirageTuning.For(null)}; "
-            + $"{Settings.empowered_chance}% of dropped maps are Empowered Mirage maps");
+            + $"{Settings.empowered_chance}% of maps dropped by Astral-touched Mirage map bosses are Empowered Mirage maps");
     }
 
-    public void Dispose() => _log = null;
+    public void Dispose()
+    {
+        if (ReferenceEquals(_log, _logSink)) _log = null;
+        _logSink = null;
+    }
+
+    /// <summary>Refreshes the actor skill list (0x2bc) and skill bar (0x0053) on the player's area frame, adding or
+    /// removing the Mirage return skill after a reload or disable. A reload refresh is generation-gated, and an
+    /// unload refresh checks the host's shared loaded-mod state, which survives the reload's new load context.</summary>
+    static Task RefreshSkills(Player player, long? generation = null, string? unloadModId = null)
+    {
+        bool LocalValid() => !player.Closed && !player.LeavingArea;
+        bool StillValid() => LocalValid() && (generation is long g
+            ? IsCurrent(g)
+            : unloadModId is { Length: > 0 } && !Program.ServerMods.IsLoaded(unloadModId));
+        var area = player.Area;
+        if (!StillValid() || !ReferenceEquals(player.Area, area)) return Task.CompletedTask;
+        return player.Frames.Run(async () =>
+        {
+            if (!StillValid() || !ReferenceEquals(player.Area, area)) return;
+            await SendSkills(player);
+            if (!StillValid() || !ReferenceEquals(player.Area, area)) return;
+            if (!HasEmptyBar(player)) return;
+            // 0x02bc is queued into the current frame; wait past it before sending the unqueued 0x0053 clear.
+            await AreaDelay(player, (2 * FrameMs + 16) / 1000.0);
+            if (!StillValid() || !ReferenceEquals(player.Area, area)) return;
+            await Send(player, [], "0x0053 skill bar clear after Mirage unload",
+                still: () => LocalValid() && ReferenceEquals(player.Area, area)
+                    && (generation is long g2 ? IsCurrent(g2) : true),
+                atGate: () =>
+                {
+                    if (!LocalValid() || !ReferenceEquals(player.Area, area)) return null;
+                    if (generation is long g3 && !IsCurrent(g3)) return null;
+                    // Re-read bindings, weapon set and extra skills immediately before the packet is built: a reload or
+                    // a player change during the delay must not be overwritten by a stale empty 0x0053. When
+                    // WorldOutput.Started is true, Send(Player, ...) runs atGate synchronously on the frame thread
+                    // (not under SendGate), matching Skills.SendSkillBar; the generation/ExtraSkills checks gate it.
+                    return NeedsBarClear(player, out var ids, out ushort attackInPlace, out ushort mask52)
+                        ? InstanceProtocol.SkillBar(ids, attackInPlace, mask52) : null;
+                });
+        });
+    }
+
+    static bool HasEmptyBar(Player player)
+    {
+        if (CharacterSaves.Load(CharacterName(player)) is not { } save) return false;
+        byte weaponSet = ItemsOf(player).WeaponSet;
+        return CharacterSaves.SkillBarForSet(save, weaponSet).Count == 0
+            && GameEvents.ExtraSkills(player).Count == 0;
+    }
+
+    // SkillBarRecord is null for a character with no saved bar and no extra skills; still clear a bar the removed Mirage
+    // return skill may have been sent on.
+    static bool NeedsBarClear(Player player, out ushort[] ids, out ushort attackInPlace, out ushort mask52)
+    {
+        ids = [];
+        attackInPlace = 0;
+        mask52 = 0;
+        if (CharacterSaves.Load(CharacterName(player)) is not { } save) return false;
+        byte weaponSet = ItemsOf(player).WeaponSet;
+        var saved = CharacterSaves.SkillBarForSet(save, weaponSet);
+        if (saved.Count > 0 || GameEvents.ExtraSkills(player).Count > 0) return false;
+        ids = SkillBarIds(player, saved);
+        var (savedAip, savedMask) = CharacterSaves.SkillBarOptions(save, weaponSet);
+        attackInPlace = savedAip ?? AttackInPlaceDefaults(player, ids);
+        mask52 = savedMask ?? 0;
+        return true;
+    }
 
     static async Task Killed(MonsterKill kill)
     {
