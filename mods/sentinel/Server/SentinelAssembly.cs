@@ -127,14 +127,14 @@ internal static class SentinelAssembly
                 if (args.Length < 2 || !int.TryParse(args[0], out int a) || !int.TryParse(args[1], out int b))
                 {
                     await Tell(player, zh
-                        ? "哨兵合成：右键点击一颗能量核心或重组装置，然后输入 /assemble <a> <b>，参数为列表中的两个编号。"
+                        ? "哨兵合成：右键点击一颗能量核心或重组器，然后输入 /assemble <a> <b>，参数为列表中的两个编号。"
                         : "Sentinel Assembly: right-click a Power Core or a Recombinator, then /assemble <a> <b> with two numbers from its list.");
                     return;
                 }
                 if (!Sessions.TryGetValue(player, out var session))
                 {
                     await Tell(player, zh
-                        ? "哨兵合成：请先右键点击一颗能量核心或重组装置。"
+                        ? "哨兵合成：请先右键点击一颗能量核心或重组器。"
                         : "Sentinel Assembly: right-click a Power Core or a Recombinator first.");
                     return;
                 }
@@ -192,7 +192,7 @@ internal static class SentinelAssembly
             bool sent = await SentinelBridge.Send(player, nameof(SentinelAssemblyOpen), w =>
             {
                 w.WriteString("sessionToken", session.Token);
-                w.WriteString("title", ForSentinels(kind) && zh ? "哨兵合成" : type.Name);
+                w.WriteString("title", zh ? (ForSentinels(kind) ? "哨兵合成" : type.Name) : (ForSentinels(kind) ? "Sentinel Assembly" : type.Name));
                 w.WriteString("description", description);
                 // The item's own directions ("Right click this item...") are done once the window is open.
                 string coreName = type.Name;
@@ -275,11 +275,15 @@ internal static class SentinelAssembly
 
     static string Detail(ItemCatalog catalog, Item item, bool zh)
     {
-        string level = zh ? $"物品等级 {item.ItemLevel}" : $"Item Level {item.ItemLevel}";
+        string level = zh
+            ? string.Create(CultureInfo.InvariantCulture, $"物品等级 {item.ItemLevel}")
+            : string.Create(CultureInfo.InvariantCulture, $"Item Level {item.ItemLevel}");
         if (SentinelItems.DroneOf(catalog, item) is not { } drone) return level;
         int max = SentinelItems.MaxCharges(item, catalog.Mods, drone);
         int left = SentinelItems.ChargesLeft(item, catalog.Mods, drone);
-        return zh ? $"{level}，充能 {left}/{max}" : $"{level}, Charges {left}/{max}";
+        return zh
+            ? string.Create(CultureInfo.InvariantCulture, $"{level}，充能 {left}/{max}")
+            : string.Create(CultureInfo.InvariantCulture, $"{level}, Charges {left}/{max}");
     }
 
     /// <summary>The name the client shows: magic affix names around the base, a rare item's two name words.</summary>

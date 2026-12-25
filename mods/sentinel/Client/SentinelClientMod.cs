@@ -24,7 +24,6 @@ public sealed class SentinelClientMod : IClientMod
 
     IClientContext? _context;
     IUiWindow? _window;
-    static readonly HashSet<string> RegisteredAffixes = new(StringComparer.Ordinal);
     SentinelAssemblyOpen? _active;
     int _first;
     int _second;
@@ -32,7 +31,6 @@ public sealed class SentinelClientMod : IClientMod
     int _loadCount;
     volatile bool _busy;
     volatile bool _unloading;
-    volatile bool _affixNamesRegistered;
 
     public void Load(IClientContext context)
     {
@@ -40,54 +38,10 @@ public sealed class SentinelClientMod : IClientMod
         _unloading = false;
         _context = context;
         SentinelClientLang.Init(context);
-        RegisteredAffixes.Clear();
-        _affixNamesRegistered = false;
-        EnsureLocalizedAffixNames(context);
         context.TrackDisposable(context.Net.On<SentinelAssemblyOpen>(o => DispatchOnGameThread(() => HandleOpen(o))));
         context.TrackDisposable(context.Net.On<SentinelAssemblyResult>(r => DispatchOnGameThread(() => HandleResult(r))));
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
         context.Game.Lifecycle.Disconnected += OnDisconnected;
-    }
-
-    void EnsureLocalizedAffixNames(IClientContext context)
-    {
-        if (_affixNamesRegistered || !SentinelClientLang.IsZh()) return;
-        _affixNamesRegistered = RegisterLocalizedAffixNames(context);
-    }
-
-    /// <summary>Declares each not-yet-registered Sentinel affix name once, without duplicating rows or disposables.</summary>
-    bool RegisterLocalizedAffixNames(IClientContext context)
-    {
-        try
-        {
-            int applied = 0;
-            var registered = new List<string>();
-            foreach ((string id, string zh) in SentinelAffixNames.Chinese)
-            {
-                if (RegisteredAffixes.Contains(id)) continue;
-                if (!context.Game.Content.TryResolveRow("Mods", id, out ContentRowEntry? row) || row is null) continue;
-                try
-                {
-                    context.TrackDisposable(context.Game.Content.DeclareDatRow(new DatRowDeclaration(
-                        TableName: "Mods", EntryKey: id, Fields: new Dictionary<string, object?> { ["Name"] = zh })));
-                    RegisteredAffixes.Add(id);
-                    registered.Add(id);
-                    applied++;
-                }
-                catch (InvalidOperationException)
-                {
-                    // Already declared by another mod or an earlier load; never declare the same row twice.
-                    RegisteredAffixes.Add(id);
-                }
-            }
-            if (applied > 0) context.Logger.Info($"[sentinel] localized {applied} of {SentinelAffixNames.Chinese.Count} Sentinel affix names for Chinese");
-            return registered.Count == SentinelAffixNames.Chinese.Count;
-        }
-        catch (Exception ex)
-        {
-            context.Logger.Warn($"[sentinel] localized affix names could not be applied: {ex.Message}");
-            return false;
-        }
     }
 
     public void Unload()
@@ -100,23 +54,20 @@ public sealed class SentinelClientMod : IClientMod
         }
         CloseWindow("unload", touchNative: true);
         _context = null;
-        RegisteredAffixes.Clear();
-        _affixNamesRegistered = false;
         SentinelClientLang.Reset();
     }
 
-    void OnAreaLeft(string _) => DispatchOnGameThread(() => CloseWindow("area left", touchNative: true), registerAffixes: false);
+    void OnAreaLeft(string _) => DispatchOnGameThread(() => CloseWindow("area left", touchNative: true));
 
-    void OnDisconnected(string? _) => DispatchOnGameThread(() => CloseWindow("disconnected", touchNative: false), registerAffixes: false);
+    void OnDisconnected(string? _) => DispatchOnGameThread(() => CloseWindow("disconnected", touchNative: false));
 
-    void DispatchOnGameThread(Action action, bool registerAffixes = true)
+    void DispatchOnGameThread(Action action)
     {
         var context = _context;
         if (_unloading || context is null) return;
         void Run()
         {
-            if (_unloading || _context is null) return;
-            if (registerAffixes) EnsureLocalizedAffixNames(context);
+            if (_unloading || !ReferenceEquals(_context, context)) return;
             try { action(); }
             catch (Exception ex) { context.Logger.Warn($"[sentinel] assembly handler failed: {ex.Message}"); }
         }
@@ -249,9 +200,10 @@ public sealed class SentinelClientMod : IClientMod
 
     static void ApplyStaticLocalization(IUiWindow window)
     {
-        void Set(string id, string en, string zh)
+        bool zh = SentinelClientLang.IsZh();
+        void Set(string id, string en, string zhText)
         {
-            if (window.Find<IUiControl>(id) is { } control) control.Text = SentinelClientLang.IsZh() ? zh : en;
+            if (window.Find<IUiControl>(id) is { } control) control.Text = zh ? zhText : en;
         }
         Set("title_label", "Sentinel Assembly", "哨兵合成");
         Set("description_label", "Combines two Sentinels of the same type.", "将两枚同类型的哨兵合成为一枚。");

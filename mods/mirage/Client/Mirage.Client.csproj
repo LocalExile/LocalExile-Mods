@@ -1,0 +1,48 @@
+<Project>
+  <!-- Optional LECE client half of the mirage mod: builds mirage.Client.dll. It lets the 3.29 client open
+       MapEnchantmentFaridunOverrun maps in any league without changing the current area's league category.
+       Needs the client SDK, one of: NativeModsRoot (a LocalExile-ClientExtender checkout), ClientSdkFeed (a folder
+       holding a LocalExile.Client.Sdk 1.8.x .nupkg) or ClientSdkDll (an installed LocalExile.Client.Sdk.dll, e.g.
+       <LocalExile>/Client/nativemods-host/). With none, restore and build do nothing. -->
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>LocalExile.Mods.Mirage.Client</RootNamespace>
+    <AssemblyName>mirage.Client</AssemblyName>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <NativeModsRoot Condition="'$(NativeModsRoot)' == '' and Exists('$(MSBuildThisFileDirectory)../../../../LocalExile-ClientExtender/src/LocalExile.Client.Sdk/LocalExile.Client.Sdk.csproj')">$(MSBuildThisFileDirectory)../../../../LocalExile-ClientExtender/</NativeModsRoot>
+    <NativeModsRoot Condition="'$(NativeModsRoot)' == '' and Exists('$(MSBuildThisFileDirectory)../../../../NativeMods/src/LocalExile.Client.Sdk/LocalExile.Client.Sdk.csproj')">$(MSBuildThisFileDirectory)../../../../NativeMods/</NativeModsRoot>
+    <NativeModsDir Condition="'$(NativeModsRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NativeModsRoot)'))</NativeModsDir>
+    <_SdkProjectPath Condition="'$(NativeModsDir)' != ''">$(NativeModsDir)src/LocalExile.Client.Sdk/LocalExile.Client.Sdk.csproj</_SdkProjectPath>
+    <_ClientSdk Condition="'$(ClientSdkFeed)' != ''">package</_ClientSdk>
+    <_ClientSdk Condition="'$(_ClientSdk)' == '' and '$(_SdkProjectPath)' != '' and Exists('$(_SdkProjectPath)')">project</_ClientSdk>
+    <_ClientSdk Condition="'$(_ClientSdk)' == '' and '$(ClientSdkDll)' != '' and Exists('$(ClientSdkDll)')">dll</_ClientSdk>
+
+    <EnableDefaultItems Condition="'$(_ClientSdk)' == ''">false</EnableDefaultItems>
+    <RestoreAdditionalProjectSources Condition="'$(_ClientSdk)' == 'package'">$(RestoreAdditionalProjectSources);$(ClientSdkFeed)</RestoreAdditionalProjectSources>
+    <OutputPath Condition="'$(ModClientOutput)' != ''">$(ModClientOutput)</OutputPath>
+    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' != '' and '$(_ClientSdk)' != ''">$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))Client/Mods/mirage/</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_ClientSdk)' != ''">
+    <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="[1.8.0,2.0.0)" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <Reference Include="LocalExile.Client.Sdk" Condition="'$(_ClientSdk)' == 'dll'"><HintPath>$(ClientSdkDll)</HintPath><Private>false</Private></Reference>
+
+    <None Include="../mod.json" Link="mod.json" Condition="Exists('../mod.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../settings.json" Link="settings.json" Condition="Exists('../settings.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup Condition="'$(_ClientSdk)' == ''">
+    <BuildDependsOn />
+  </PropertyGroup>
+</Project>
