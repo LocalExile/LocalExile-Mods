@@ -617,7 +617,10 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             var t = r?.Types.ElementAtOrDefault(i);
             int taken = t?.Taken ?? 0, mitigated = t?.Mitigated ?? 0, overTime = t?.OverTime ?? 0;
-            Set(_typeMain[i], string.Create(c, $"{taken:N0} {DeathRecapProtocol.TypeName(i, zh)}"));
+            // zh-Hans puts the type name first and the amount after it; English keeps upstream's order.
+            Set(_typeMain[i], zh
+                ? string.Create(c, $"{DeathRecapProtocol.TypeName(i, zh)} {taken:N0}")
+                : string.Create(c, $"{taken:N0} {DeathRecapProtocol.TypeName(i, zh)}"));
             Set(_typeDot[i], overTime > 0
                 ? zh ? string.Create(c, $"持续 {overTime:N0}") : string.Create(c, $"{overTime:N0} DoT")
                 : "");
@@ -1027,7 +1030,9 @@ public sealed class DeathRecapClientMod : IClientMod
     void HideTip()
     {
         _hovered = null;
-        if (_tipBox is { } tip) { tip.Visible = false; tip.SetPosition(0f, Parked); }
+        // Stays visible and parked far above the panel: a frame that starts hidden did not paint its fill when
+        // it was shown, which let the list behind bleed through the tooltip text.
+        if (_tipBox is { } tip) tip.SetPosition(0f, Parked);
     }
 
     /// <summary>Seeds the pixel→UI-unit ratio from LECE's camera viewport size (cross-platform, no Win32 P/Invoke).</summary>
@@ -1277,9 +1282,8 @@ public sealed class DeathRecapClientMod : IClientMod
         // Description box, last so it draws over everything (headhunterqol's look): parked until hovered.
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = tip_box;");
-        sb.AppendLine("\t\tlocation = 0, 0;");
+        sb.AppendLine("\t\tlocation = 0, -100000;");
         sb.AppendLine($"\t\tsize = {TipWidth}, {TipHeight(TipMaxLines)};");
-        sb.AppendLine("\t\tvisible = false;");
         sb.AppendLine("\t\tbackground_colour = argb( 255, 8, 6, 5 );");
         sb.AppendLine($"\t\tpixel_border_colour = {Rim};");
         sb.AppendLine("\t\tmouse_enabled = false;"); // click-through: never hides the cell under it from the hit test
