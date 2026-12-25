@@ -71,7 +71,7 @@ public sealed class PrestigeMod : IMod, IDisposable
         int required = PrestigeRules.RequiredLevel(settings, rank);
         string header = zh
             ? $"编年史家娜瓦莉 —— 当前转生等级 {history.Rank}。下一阶：等级 {rank}，需要等级 {required}。你当前 {level} 级。"
-              + (settings.RequireKitava ? $" 本周目第十章奇塔弗：{(kitava ? "已完成" : "未完成")}。" : "")
+              + (settings.RequireKitava ? $"本周目第十章奇塔弗：{(kitava ? "已完成" : "未完成")}。" : "")
             : $"Navali, the Chronicler — prestige rank {history.Rank}. Next: rank {rank} at level {required}. You are level {level}."
               + (settings.RequireKitava ? $" Act 10 Kitava this life: {(kitava ? "complete" : "required")}." : "");
         await Reply(player, header);
