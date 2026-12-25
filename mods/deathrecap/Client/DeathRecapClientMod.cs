@@ -656,7 +656,7 @@ public sealed class DeathRecapClientMod : IClientMod
         string hits = r is { Hits: > 0 }
             ? zh ? string.Create(c, $"命中 {r.Hits}") : string.Create(c, $"Hits {r.Hits}")
             : "";
-        Set(_attackerScrollLabel, scroll.Length > 0 && hits.Length > 0 ? $"{scroll}  ·  {hits}" : scroll + hits);
+        Set(_attackerScrollLabel, scroll.Length > 0 && hits.Length > 0 ? $"{scroll} · {hits}" : scroll + hits);
 
         for (int i = 0; i < Rows; i++)
         {
@@ -943,8 +943,8 @@ public sealed class DeathRecapClientMod : IClientMod
         tip.Visible = true;
         tip.SetSize(TipWidth, TipHeight(count));
         // The box's own .ui fill does not paint in game (only its border shows), so the list behind bled through
-        // the title and the lines: paint the fill at runtime and keep the opaque plate sized with the box.
-        tip.SetBackgroundColorRgba(0xFF080605);
+        // the title and the lines: an opaque plate behind the text is sized with the box. No runtime colour setter
+        // here — that API is newer than the SDK range this mod supports.
         if (_tipBackdrop is { } backdrop) backdrop.SetSize(TipWidth - 2, TipHeight(count) - 2);
         tip.SetPosition(0f, 0f);
         UiRect at = tip.Rect, panel = _frame.Rect;
@@ -1102,7 +1102,7 @@ public sealed class DeathRecapClientMod : IClientMod
     static string BuildMarkup()
     {
         int columnsHeight = Math.Max(SectionHeader + 6 + (5 * TypeRow) + 6, AttackersHeight + 10 + DebuffsHeight);
-        int height = Pad + TitleHeight + 30 + 14 + columnsHeight + 12 + 26 + 20 + 18 + Pad - 8;
+        int height = Pad + TitleHeight + 30 + 14 + columnsHeight + 12 + 36 + 30 + 22 + Pad - 8;
 
         var sb = new StringBuilder(24576);
         sb.AppendLine("// Death Recap window (3.29.3d)");
@@ -1196,8 +1196,9 @@ public sealed class DeathRecapClientMod : IClientMod
         // Attackers (numbered, wheel-scrollable with a thin PoE orange scrollbar when > 4 attackers).
         Box(sb, "attackers_box", rx, y, RightWidth, AttackersHeight, "argb( 170, 26, 11, 5 )", Rim);
         Header(sb, "attackers_header", rx, y, RightWidth, DeathRecapClientLang.T("Attackers", "攻击者"));
-        // Wide enough for "1-4/27  ·  命中 34"; the header text left of it has room for the count only.
-        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 214, y + 2, 204, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
+        // Wide enough for "1-4/27 · 命中 34" on one line at the zh-Hans font size; the header text left of it
+        // has room for the count only.
+        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 244, y + 2, 234, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
@@ -1244,11 +1245,12 @@ public sealed class DeathRecapClientMod : IClientMod
         y += 8;
 
         int killingY = y;
-        Label(sb, "\t", "killing_blow_label", Pad, y, Inner, 26, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 230, 90, 80 )");
-        y += 26;
-        Label(sb, "\t", "footer_label", Pad, y, Inner, 20, "MiddleCentre", "Fonts.Small", "rgb( 138, 124, 104 )", FooterText);
-        y += 20;
-        Label(sb, "\t", "credit_label", Pad, y, Inner, 18, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", DeathRecapClientLang.T("<smaller>{mod by shefskii}", "<smaller>{模组作者：shefskii}"));
+        Label(sb, "\t", "killing_blow_label", Pad, y, Inner, 30, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 230, 90, 80 )");
+        // The zh-Hans glyphs are taller than their box, so every footer row keeps its own height plus 6 px of air.
+        y += 36;
+        Label(sb, "\t", "footer_label", Pad, y, Inner, 26, "MiddleCentre", "Fonts.Small", "rgb( 138, 124, 104 )", FooterText);
+        y += 30;
+        Label(sb, "\t", "credit_label", Pad, y, Inner, 22, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", DeathRecapClientLang.T("<smaller>{mod by shefskii}", "<smaller>{模组作者：shefskii}"));
 
         // Hover cells: invisible and mouse-enabled, each exactly over its visible box, after everything they cover so the
         // game's hit test reports them (not the labels or bars inside).
@@ -1256,7 +1258,7 @@ public sealed class DeathRecapClientMod : IClientMod
             Zone(sb, $"type_zone_{i}", lx + 6, typesTop + (i * TypeRow) + 2, LeftWidth - 12, TypeRow - 4);
         for (int i = 0; i < Rows; i++)
             Zone(sb, $"attacker_row_{i}", rx + 6, attackersTop + (i * AttackerRow), RightWidth - 12, AttackerRow - 2);
-        Zone(sb, "killing_blow_zone", Pad, killingY, Inner, 26);
+        Zone(sb, "killing_blow_zone", Pad, killingY, Inner, 30);
 
         // Reuse one picture and one hover target per visible position.
         for (int k = 0; k < SlotsPerRow; k++)
