@@ -16,7 +16,9 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
     const double WindowSeconds = 10;
     const double DebuffRefreshSeconds = 0.5; // non-lethal debuff snapshot cadence (lethal hits snapshot immediately)
-    static string Usage => DeathRecapLang.T("/recap (your last death: damage taken by type and by attacker)", "/recap（你上一次死亡：按类型与攻击者统计的承受伤害）");
+    // Command usage is EN-only: ChatCommands shares one Usage string with /commands, /com and the CLI
+    // JSON, and ShortUsage splits on the ASCII " (" separator, which fullwidth parentheses defeat.
+    static string Usage => "/recap (your last death: damage taken by type and by attacker)";
 
     // DeathRecapProtocol.Types order: Physical, Fire, Cold, Lightning, Chaos.
     static readonly DamageType[] Order = [DamageType.Physical, DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos];
