@@ -65,16 +65,17 @@ internal sealed class NativeBridgeProtocol
             && string.Equals(messageType, ClientHandshakeType, StringComparison.Ordinal))
         {
             var status = _clients.GetOrCreateValue(player);
-            status.HasPlugin = ParseHasPlugin(payloadJson, out Version? clientVersion, out string? clientPrerelease);
-            status.ClientVersion = clientVersion;
-            status.ClientPrerelease = clientPrerelease;
+            bool hasPlugin = ParseHasPlugin(payloadJson, out Version? clientVersion, out string? clientPrerelease);
             // The 1.3.0 payload carries killingBlow as an object; an older client half would fail to parse it, so
             // keep that client on chat until it is updated. Fail closed: without a parseable version we cannot tell
             // whether the client understands the structured payload, so it stays on chat only.
-            status.SupportsStructuredRecap = status.ClientVersion is { } version
+            bool supportsStructured = clientVersion is { } version
                 && (version > FirstStructuredRecap
-                    || version == FirstStructuredRecap && string.IsNullOrEmpty(status.ClientPrerelease));
-            if (!status.SupportsStructuredRecap) status.HasPlugin = false;
+                    || version == FirstStructuredRecap && string.IsNullOrEmpty(clientPrerelease));
+            status.ClientVersion = clientVersion;
+            status.ClientPrerelease = clientPrerelease;
+            status.SupportsStructuredRecap = supportsStructured;
+            status.HasPlugin = hasPlugin && supportsStructured;
             if (!HasExternalGatewayBus())
                 await SendEnvelopeAsync(player, SystemChannel, ServerHandshakeType, SerializeServerHandshakeJson(),
                     "0x02c9 LECE ServerHandshake (0xA0)").ConfigureAwait(false);
@@ -211,6 +212,11 @@ internal sealed class NativeBridgeProtocol
             core = core[..dash];
         }
         if (!Version.TryParse(core, out Version? parsed)) return false;
+        // Strict 3-part SemVer: Version.TryParse also accepts "1.3.0.0", whose revision makes a
+        // 1.3.0-alpha client look newer than 1.3.0 and bypasses the prerelease gate.
+        if (parsed.Revision >= 0 || parsed.Build >= 0) return false;
+        string[] parts = core.Split('.');
+        if (parts.Length != 3 || parts.Any(p => p.Length == 0 || (p.Length > 1 && p[0] == '0'))) return false;
         version = parsed;
         return true;
     }

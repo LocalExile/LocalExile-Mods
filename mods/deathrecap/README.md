@@ -1,4 +1,4 @@
-# Death Recap
+﻿# Death Recap
 
 A Path of Exile 2–style **Death Summary** panel for Path of Exile 1, by **shefskii**.
 
