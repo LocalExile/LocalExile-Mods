@@ -39,20 +39,27 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     volatile bool _unloading;
 
     int _zhState; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
+    int _zhGeneration;
+    long _zhNextAttempt;
+    const long ZhRetryMs = 2000;
 
-    static bool IsSimplifiedClientLanguage(string? lang) =>
-        (lang ?? string.Empty).Trim() is var l
-        && (string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
+    static bool IsSimplifiedClientLanguage(string? lang)
+    {
+        string l = (lang ?? string.Empty).Trim();
+        if (string.Equals(l, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-Hans", StringComparison.OrdinalIgnoreCase)
             || string.Equals(l, "zh-CN", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)
-            || (l.StartsWith("zh-Hans-", StringComparison.OrdinalIgnoreCase) && l.Length > "zh-Hans-".Length));
+            || string.Equals(l, "zh-SG", StringComparison.OrdinalIgnoreCase)) return true;
+        const string prefix = "zh-Hans-";
+        return l.Length > prefix.Length && l.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && l[prefix.Length] != '-';
+    }
 
     static bool HasKanaOrHangul(string text)
     {
         foreach (char ch in text)
         {
-            if (ch is >= '\u3040' and <= '\u30ff' or >= '\uac00' and <= '\ud7af') return true;
+            if (ch is >= '\u3040' and <= '\u30ff' or >= '\u3130' and <= '\u318f' or >= '\uac00' and <= '\ud7af'
+                or >= '\u31f0' and <= '\u31ff' or >= '\uff65' and <= '\uffdc') return true;
         }
         return false;
     }
@@ -61,26 +68,28 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
     {
         int state = Volatile.Read(ref _zhState);
         if (state != 0) return state == 2;
+        long now = Environment.TickCount64;
+        if (now < Interlocked.Read(ref _zhNextAttempt)) return false;
+        Interlocked.Exchange(ref _zhNextAttempt, now + ZhRetryMs);
+        int generation = Volatile.Read(ref _zhGeneration);
         try
         {
-            var tables = _context?.Game.DatTables;
+            var context = _context;
+            var tables = context?.Game.DatTables;
             if (tables is null) return false;
             string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
-            if (IsSimplifiedClientLanguage(lang)) { Volatile.Write(ref _zhState, 2); return true; }
-            if (lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase)
-                || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+            if (IsSimplifiedClientLanguage(lang)) { PublishZh(generation, 2); return true; }
+            bool english = lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase)
+                || lang.Equals("en", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase);
+            if (!english)
             {
-                // Only latch English after the BaseItemTypes scan succeeds; a transient table failure
-                // must not permanently poison language detection.
-                var ready = tables.GetTable("BaseItemTypes");
-                if (ready is null) return false;
-                Volatile.Write(ref _zhState, 1);
-                return false;
+                PublishZh(generation, 1); return false;
             }
-            if (HasKanaOrHangul(lang)) { Volatile.Write(ref _zhState, 1); return false; }
+            // LECE's ActiveLanguage may still say "English" while a Chinese table set is mounted: scan the currency
+            // rows in BaseItemTypes and only latch English once the scan actually saw rows and none were Simplified.
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
-            bool sawSimplified = false, sawTraditional = false;
+            bool any = false, sawSimplified = false, sawTraditional = false, otherScript = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
@@ -88,17 +97,26 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
                 string? name = row.GetString("Name");
                 if (string.IsNullOrEmpty(name)) continue;
+                any = true;
                 foreach (char ch in name)
                 {
-                    if (IsTraditionalOnly(ch)) sawTraditional = true;
+                    if (HasKanaOrHangul(ch.ToString())) otherScript = true;
+                    else if (IsTraditionalOnly(ch)) sawTraditional = true;
                     else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
             }
-            bool result = sawSimplified && !sawTraditional;
-            Volatile.Write(ref _zhState, result ? 2 : 1);
+            if (!any) return false;
+            bool result = sawSimplified && !sawTraditional && !otherScript;
+            PublishZh(generation, result ? 2 : 1);
             return result;
         }
         catch { return false; }
+    }
+
+    void PublishZh(int generation, int state)
+    {
+        if (Volatile.Read(ref _zhGeneration) == generation && _context is not null)
+            Volatile.Write(ref _zhState, state);
     }
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
@@ -109,6 +127,8 @@ public sealed class PassiveLoadoutsClientMod : IClientMod
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         Volatile.Write(ref _zhState, 0);
+        Interlocked.Increment(ref _zhGeneration);
+        Interlocked.Exchange(ref _zhNextAttempt, 0);
         _unloading = false;
         context.TrackDisposable(context.Net.On<LoadoutsState>(state => OnGameThread(() => Show(state))));
         context.Game.Screens.ScreenChanged += OnScreenChanged;
