@@ -88,7 +88,8 @@ public sealed class DeathRecapClientMod : IClientMod
 
     // Hover description box, as headhunterqol's: gold title, blue lines.
     const int TipWidth = 450, TipMaxLines = 6, TipPadX = 12, TipPadY = 10, TipTitleHeight = 28, TipTitleGap = 4, TipLineHeight = 24, TipBottomPad = 12;
-    const int TipMaxChars = 38; // keeps every line on a single row at TipWidth so labels never wrap and overlap
+    // 38 ASCII columns keeps a line on one row at TipWidth (9 px per column); CJK glyphs count as two columns.
+    const int TipMaxChars = 38;
     const int KillingBlowMaxChars = 60;
     static int TipHeight(int lines) => TipPadY + TipTitleHeight + (lines > 0 ? TipTitleGap + (lines * TipLineHeight) : 0) + TipBottomPad;
     const float Parked = -100000f;
@@ -260,7 +261,8 @@ public sealed class DeathRecapClientMod : IClientMod
         bool hadButton = _button is not null;
         RegisterLocalizedChrome(ctx);
         if (wasOpen) { Close(); Open(requestLatest: false); }
-        if (hadButton) { CloseButton(); OpenButton(); }
+        // The recap button is chrome only: rebuilding it on a language flip must not send a fresh DeathRecapRequest.
+        if (hadButton) { CloseButton(); OpenButton(requestLatest: false); }
     }
 
     public void Unload()
@@ -402,7 +404,7 @@ public sealed class DeathRecapClientMod : IClientMod
         }
     }
 
-    void OpenButton()
+    void OpenButton(bool requestLatest = true)
     {
         if (_context is not { } ctx || ctx.Game.Screens.GetPanelControl(GamePanel.Hud) is not { } hud) return;
         IUiWindow window = ctx.Game.Ui.CreateWindowInto(hud, DeathRecapProtocol.ButtonUiPath, DeathRecapProtocol.ButtonWindowId);
@@ -415,7 +417,7 @@ public sealed class DeathRecapClientMod : IClientMod
         }
         _button = window;
         _buttonFrame = frame;
-        ctx.Net.Send(new DeathRecapRequest());
+        if (requestLatest) ctx.Net.Send(new DeathRecapRequest());
         // The native Button's Clicked when the SDK exposes it as IButton; otherwise the rect fallback in OnMouse toggles.
         _recapButton = window.Find<IButton>("recap_button");
         if (_recapButton is not null) _recapButton.Clicked += ToggleFromClick;
@@ -820,7 +822,7 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
-            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage)), IsDebuff: false));
+            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
         }
         string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName);
         if (_killingZone is { } zone && killingText.Length > KillingBlowMaxChars)
@@ -879,10 +881,9 @@ public sealed class DeathRecapClientMod : IClientMod
         ShowTip(tip.Title, tip.Lines, hit.Cell.Rect, styleDamageTypes: hit.IsDebuff);
     }
 
-    static string[] AttackerLines(DeathRecapAttacker a, int total)
+    static string[] AttackerLines(DeathRecapAttacker a, int total, bool zh)
     {
         var c = CultureInfo.InvariantCulture;
-        bool zh = DeathRecapClientLang.IsZh();
         var lines = new List<string>
         {
             zh
@@ -938,27 +939,67 @@ public sealed class DeathRecapClientMod : IClientMod
 
     /// <summary>Splits any long tooltip line at word boundaries into separate label slots so no fixed-height label ever
     /// wraps vertically onto its neighbours.</summary>
-    static List<string> WrapLines(IReadOnlyList<string> lines, int maxChars, int maxLines)
+    /// <summary>Approximate advance of a character at the tooltip's font in ASCII columns: CJK / fullwidth glyphs
+    /// take two columns, ASCII one. The fixed-width labels wrap vertically if a line is wider than the box.</summary>
+    static float ColumnWidth(char ch) => ch >= 0x2E80 ? 2f : 1f;
+
+    static float LineColumns(string text)
+    {
+        float w = 0f;
+        foreach (char ch in text) w += ColumnWidth(ch);
+        return w;
+    }
+
+    // Cut position (0-based count of chars kept) that fits maxColumns display columns; for ASCII words prefer the
+    // last space inside the window so words are not split.
+    static int FitColumns(string s, int maxColumns, bool preferWordBoundary)
+    {
+        int take = 0;
+        float used = 0f;
+        while (take < s.Length)
+        {
+            float w = ColumnWidth(s[take]);
+            if (used + w > maxColumns) break;
+            used += w;
+            take++;
+        }
+        if (take == 0) take = 1; // always make progress even on an over-wide glyph
+        if (preferWordBoundary && take < s.Length)
+        {
+            int cut = s.LastIndexOf(' ', take);
+            if (cut > 0) take = cut;
+        }
+        return take;
+    }
+
+    /// <summary>Splits any long tooltip line into separate label slots so no fixed-height label ever wraps
+    /// vertically onto its neighbours. Widths are measured in font columns (CJK = 2, ASCII = 1), not UTF-16 chars,
+    /// so Chinese lines are not crowded into the fixed-width box.</summary>
+    static List<string> WrapLines(IReadOnlyList<string> lines, int maxColumns, int maxLines)
     {
         var result = new List<string>(Math.Min(lines.Count + 2, maxLines));
         foreach (string raw in lines)
         {
             if (result.Count >= maxLines) break;
             string s = raw.Trim();
-            while (s.Length > maxChars && result.Count < maxLines)
+            while (LineColumns(s) > maxColumns && result.Count < maxLines)
             {
-                int cut = s.LastIndexOf(' ', maxChars);
-                if (cut <= 0) cut = maxChars;
-                result.Add(s[..cut].TrimEnd());
-                s = s[cut..].TrimStart();
+                int take = FitColumns(s, maxColumns, preferWordBoundary: true);
+                result.Add(s[..take].TrimEnd());
+                s = s[take..].TrimStart();
             }
             if (s.Length > 0 && result.Count < maxLines) result.Add(s);
         }
         return result;
     }
 
-    static string Clip(string text, int maxChars) =>
-        text.Length <= maxChars ? text : text[..(maxChars - 1)].TrimEnd() + "…";
+    static string Clip(string text, int maxColumns)
+    {
+        if (LineColumns(text) <= maxColumns) return text;
+        int keep = text.Length > 0 ? FitColumns(text, maxColumns - 1, preferWordBoundary: false) : 0;
+        if (keep >= text.Length) keep = text.Length - 1;
+        return text[..keep].TrimEnd() + "…";
+    }
 
     void HideTip()
     {

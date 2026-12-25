@@ -48,10 +48,11 @@ public sealed class DeathRecapMod : IMod, IDisposable
     readonly ConcurrentDictionary<string, DeathRecapNotification> _lastRecaps = new(StringComparer.Ordinal);
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
+    readonly object _languageOwner = new();
 
     public void Load(IModContext mod)
     {
-        DeathRecapLang.Zh = DeathRecapProtocol.IsSimplifiedChinese(mod.Settings<Choices>().Language);
+        DeathRecapLang.Own(_languageOwner, DeathRecapProtocol.IsSimplifiedChinese(mod.Settings<Choices>()?.Language));
         string id = mod.Manifest.Id;
         _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnHit));
         _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnDamageOverTime));
@@ -86,7 +87,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         _bridge.Clear();
         _states.Clear();
         _lastRecaps.Clear();
-        DeathRecapLang.Zh = false;
+        DeathRecapLang.Release(_languageOwner);
     }
 
     static int TypeIndex(DamageType type) => type switch
@@ -563,6 +564,16 @@ public sealed class DeathRecapMod : IMod, IDisposable
         return string.Join(' ', parts);
     }
 
+    // Formatted separately with the explicit InvariantCulture: a nested interpolation inside string.Create(c, ...)
+    // would otherwise format the inner value with the current culture instead of c.
+    static string OverTimeSuffix(int overTime, bool zh)
+    {
+        if (overTime <= 0) return "";
+        return zh
+            ? string.Create(CultureInfo.InvariantCulture, $"，其中 {overTime:N0} 为持续伤害")
+            : string.Create(CultureInfo.InvariantCulture, $", {overTime:N0} over time");
+    }
+
     /// <summary>The recap as chat lines (the /recap command, and the panel's content for a client without LECE).</summary>
     internal static IEnumerable<string> Describe(DeathRecapNotification r)
     {
@@ -574,8 +585,8 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (r.TotalDamage == 0 && r.Hits == 0) { yield return zh ? "最近 10 秒内没有伤害记录。" : "No damage recorded in the last 10 seconds."; yield break; }
         yield return (zh ? "承受伤害：" : "Damage taken: ") + string.Join(zh ? "、" : ", ", r.Types.Select((t, i) => (t, i)).Where(x => x.t.Taken > 0 || x.t.Mitigated > 0).Select(x =>
             zh
-                ? string.Create(c, $"{DeathRecapProtocol.TypeName(x.i, zh)} {x.t.Taken:N0}（减免 {x.t.Mitigated:N0}{(x.t.OverTime > 0 ? $"，其中 {x.t.OverTime:N0} 为持续伤害" : "")}）")
-                : string.Create(c, $"{x.t.Type} {x.t.Taken:N0} ({x.t.Mitigated:N0} mitigated{(x.t.OverTime > 0 ? $", {x.t.OverTime:N0} over time" : "")})")));
+                ? string.Create(c, $"{DeathRecapProtocol.TypeName(x.i, zh)} {x.t.Taken:N0}（减免 {x.t.Mitigated:N0}{OverTimeSuffix(x.t.OverTime, zh)}）")
+                : string.Create(c, $"{x.t.Type} {x.t.Taken:N0} ({x.t.Mitigated:N0} mitigated{OverTimeSuffix(x.t.OverTime, zh)})")));
         foreach (var a in r.Attackers)
             yield return zh
                 ? string.Create(c, $"  {a.Name}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次")

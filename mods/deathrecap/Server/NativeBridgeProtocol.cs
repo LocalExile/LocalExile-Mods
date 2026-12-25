@@ -31,6 +31,8 @@ internal sealed class NativeBridgeProtocol
         public bool HasPlugin;
         /// <summary>The client half's version from its handshake, or null when the handshake did not name one.</summary>
         public Version? ClientVersion;
+        /// <summary>Whether the handshake named a version at or above <see cref="FirstStructuredRecap"/>.</summary>
+        public bool SupportsStructuredRecap;
     }
 
     /// <summary>The first client half that understands the structured <c>killingBlow</c> payload.</summary>
@@ -64,8 +66,10 @@ internal sealed class NativeBridgeProtocol
             status.HasPlugin = ParseHasPlugin(payloadJson, out Version? clientVersion);
             status.ClientVersion = clientVersion;
             // The 1.3.0 payload carries killingBlow as an object; an older client half would fail to parse it, so
-            // keep that client on chat until it is updated.
-            if (status.ClientVersion is { } version && version < FirstStructuredRecap) status.HasPlugin = false;
+            // keep that client on chat until it is updated. Fail closed: without a parseable version we cannot tell
+            // whether the client understands the structured payload, so it stays on chat only.
+            status.SupportsStructuredRecap = status.ClientVersion is { } version && version >= FirstStructuredRecap;
+            if (!status.SupportsStructuredRecap) status.HasPlugin = false;
             if (!HasExternalGatewayBus())
                 await SendEnvelopeAsync(player, SystemChannel, ServerHandshakeType, SerializeServerHandshakeJson(),
                     "0x02c9 LECE ServerHandshake (0xA0)").ConfigureAwait(false);
@@ -74,7 +78,11 @@ internal sealed class NativeBridgeProtocol
 
         if (!string.Equals(channel, ModChannel, StringComparison.Ordinal) || messageType != nameof(DeathRecapRequest))
             return false;
-        _clients.GetOrCreateValue(player).HasPlugin = true;
+        // A request only from a client whose handshake proved it understands the structured payload; a request
+        // must never lift the handshake downgrade (fail closed for old or unidentified clients).
+        var requester = _clients.GetOrCreateValue(player);
+        if (!requester.SupportsStructuredRecap) return false;
+        requester.HasPlugin = true;
         if (lastRecap(player) is { } last)
             await SendRecapAsync(player, last).ConfigureAwait(false);
         return true;
@@ -164,7 +172,7 @@ internal sealed class NativeBridgeProtocol
                     && string.Equals(idProp.GetString(), DeathRecapProtocol.ModId, StringComparison.OrdinalIgnoreCase))
                 {
                     if (TryGetPropertyIgnoreCase(entry, "version", out var versionProp) && versionProp.ValueKind == JsonValueKind.String
-                        && Version.TryParse(versionProp.GetString(), out Version? parsed)) version = parsed;
+                        && TryParseVersion(versionProp.GetString(), out Version? parsed)) version = parsed;
                     return true;
                 }
             }
@@ -174,6 +182,19 @@ internal sealed class NativeBridgeProtocol
         {
             return false;
         }
+    }
+
+    /// <summary>Parses a client half's version, accepting prerelease/build suffixes such as 1.3.0-beta or 1.3.0+abc.</summary>
+    internal static bool TryParseVersion(string? text, out Version? version)
+    {
+        version = null;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        string core = text.Trim();
+        int cut = core.IndexOfAny(['-', '+']);
+        if (cut >= 0) core = core[..cut];
+        if (!Version.TryParse(core, out Version? parsed)) return false;
+        version = parsed;
+        return true;
     }
 
     static bool TryGetPropertyIgnoreCase(JsonElement obj, string name, out JsonElement value)

@@ -48,7 +48,7 @@ Edit it in Waypoint's mod settings or in `data/mods/deathrecap.json`; the file i
 
 Server chat replies default to English; `"language": "zh-Hans"` switches them to Simplified Chinese. Logs and packet labels stay English in both modes.
 
-The panel follows the **game client's** detected language instead of the server setting, so a Chinese client shows a Chinese panel even on a server set to `en`. Detection reads the client's `BaseItemTypes` table once and caches the answer; until the tables are loaded the panel shows English.
+The panel follows the **game client's** detected language instead of the server setting, so a Chinese client shows a Chinese panel even on a server set to `en`. Detection reads the client's `BaseItemTypes` table and caches the answer; while the tables are not loaded yet (or an attempt throws) it retries at most once every 2 seconds and shows English meanwhile, and repeated fruitless attempts latch English for the session.
 
 - **Simplified Chinese only.** A Traditional Chinese client falls back to the English panel (there is no `zh-Hant` translation), and so does an unrecognized client language.
 - **Monster names:** the panel maps each attacker's English variety name through `MonsterVarieties` in the client language, while chat replies keep the English name, because the chat line comes from the server.

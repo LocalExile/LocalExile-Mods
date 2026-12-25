@@ -17,23 +17,38 @@ internal static class DeathRecapClientLang
     static int _state;      // 0 = undecided, 1 = English/non-Chinese, 2 = Simplified Chinese
     static int _generation; // bumped by Init/Reset: an in-flight scan must not publish a decision they dropped
     static long _nextProbe; // TickCount64 gate for the next detection attempt
+    /// <summary>Failed detection attempts that threw; after <see cref="MaxScanFailures"/> the client latches English.</summary>
+    static int _probeFailures;
+    const int MaxScanFailures = 5;
+
+    // Serializes Init/Reset against Publish: the generation check and the state write happen in one critical section,
+    // so a scan that started before a reload can never overwrite the reset state afterwards.
+    static readonly object StateGate = new();
 
     internal static void Init(IClientContext context)
     {
-        Volatile.Write(ref _context, context);
-        Interlocked.Increment(ref _generation);
-        Volatile.Write(ref _state, 0);
-        Interlocked.Exchange(ref _nextProbe, 0);
-        ResetCaches();
+        lock (StateGate)
+        {
+            Volatile.Write(ref _context, context);
+            Interlocked.Increment(ref _generation);
+            Volatile.Write(ref _state, 0);
+            _probeFailures = 0;
+            Interlocked.Exchange(ref _nextProbe, 0);
+            ResetCaches();
+        }
     }
 
     internal static void Reset()
     {
-        Volatile.Write(ref _context, null);
-        Interlocked.Increment(ref _generation);
-        Volatile.Write(ref _state, 0);
-        Interlocked.Exchange(ref _nextProbe, 0);
-        ResetCaches();
+        lock (StateGate)
+        {
+            Volatile.Write(ref _context, null);
+            Interlocked.Increment(ref _generation);
+            Volatile.Write(ref _state, 0);
+            _probeFailures = 0;
+            Interlocked.Exchange(ref _nextProbe, 0);
+            ResetCaches();
+        }
     }
 
     internal static void ResetCaches()
@@ -58,8 +73,15 @@ internal static class DeathRecapClientLang
         if (state != 0) return state == 2;
 
         long now = Environment.TickCount64;
-        if (now < Interlocked.Read(ref _nextProbe)) return false;
-        Interlocked.Exchange(ref _nextProbe, now + RetryIntervalMs);
+        // Compare-exchange: only one thread may start a scan; concurrent callers keep seeing English until it finishes.
+        long claimed = Interlocked.Read(ref _nextProbe);
+        while (true)
+        {
+            if (now < claimed) return false;
+            long prior = Interlocked.CompareExchange(ref _nextProbe, now + RetryIntervalMs, claimed);
+            if (prior == claimed) break;
+            claimed = prior;
+        }
         int generation = Volatile.Read(ref _generation);
         try
         {
@@ -81,6 +103,9 @@ internal static class DeathRecapClientLang
                 any = true;
                 foreach (char ch in name)
                     if (IsSimplifiedOnly(ch)) { sawSimplified = true; break; }
+                // Simplified-only glyphs are disjoint from the traditional set: one hit settles the question,
+                // no need to walk the remaining rows.
+                if (sawSimplified) break;
             }
             if (!any) return false;
             // The simplified and traditional glyph sets are disjoint, so a simplified client reports at least one
@@ -89,12 +114,21 @@ internal static class DeathRecapClientLang
             Publish(generation, sawSimplified ? 2 : 1);
             return sawSimplified;
         }
-        catch { return false; }
+        catch
+        {
+            // A table that throws on every walk must not keep the scan hot (it is retried every RetryIntervalMs
+            // until the failure cap latches English for this session).
+            if (++_probeFailures >= MaxScanFailures) Publish(generation, 1);
+            return false;
+        }
     }
 
     static void Publish(int generation, int state)
     {
-        if (Volatile.Read(ref _generation) == generation) Volatile.Write(ref _state, state);
+        lock (StateGate)
+        {
+            if (Volatile.Read(ref _generation) == generation) Volatile.Write(ref _state, state);
+        }
     }
 
     /// <summary>A Simplified Chinese client language: the mod's own <c>zh-Hans</c>, the client's name
@@ -140,10 +174,12 @@ internal static class DeathRecapClientLang
         {
             if (_monsterNamesUnavailable) return englishName;
             if (Environment.TickCount64 < Interlocked.Read(ref _monsterNextAttempt)) return englishName;
+            int generation = Volatile.Read(ref _generation);
             lock (MonsterGate)
             {
                 if (_monsterNames is { } cached) return Lookup(cached, englishName);
                 if (_monsterNamesUnavailable) return englishName;
+                if (Volatile.Read(ref _generation) != generation) return englishName;
                 int attempt = ++_monsterAttempts;
                 try
                 {
@@ -151,7 +187,7 @@ internal static class DeathRecapClientLang
                     IDatTable? simplified = tables?.GetTable("MonsterVarieties", "Simplified Chinese");
                     IDatTable? zh = simplified ?? tables?.GetTable("MonsterVarieties", "Traditional Chinese");
                     IDatTable? en = tables?.GetTable("MonsterVarieties", "English");
-                    if (zh is null || en is null) return Retry(attempt, englishName);
+                    if (zh is null || en is null) return Retry(generation, attempt, englishName);
                     var zhById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (IDatRow row in zh.Rows)
                     {
@@ -168,14 +204,15 @@ internal static class DeathRecapClientLang
                         if (zhById.TryGetValue(id, out string? localized) && !string.IsNullOrWhiteSpace(localized))
                             built.TryAdd(name.Trim(), simplified is not null ? localized.Trim() : DeathRecapT2S.Convert(localized.Trim()));
                     }
-                    if (built.Count == 0) return Retry(attempt, englishName);
+                    if (built.Count == 0) return Retry(generation, attempt, englishName);
+                    if (Volatile.Read(ref _generation) != generation) return englishName;
                     _monsterNames = built;
                     Volatile.Read(ref _context)?.Logger.Info($"[deathrecap] Chinese monster display names mapped: {built.Count}");
                     return Lookup(built, englishName);
                 }
                 catch (Exception)
                 {
-                    return Retry(attempt, englishName);
+                    return Retry(generation, attempt, englishName);
                 }
             }
         }
@@ -187,8 +224,11 @@ internal static class DeathRecapClientLang
 
     /// <summary>An empty or missing table may still load later, so retry after a pause; only repeated fruitless scans
     /// latch English names for the session.</summary>
-    static string Retry(int attempt, string englishName)
+    static string Retry(int generation, int attempt, string englishName)
     {
+        // Only the generation that started this scan may push the next-attempt timestamp forward: a Reset/Init
+        // that happened meanwhile must not be delayed by a stale scan.
+        if (Volatile.Read(ref _generation) != generation) return englishName;
         if (attempt >= MonsterScanAttempts) _monsterNamesUnavailable = true;
         else Interlocked.Exchange(ref _monsterNextAttempt, Environment.TickCount64 + RetryIntervalMs);
         return englishName;
