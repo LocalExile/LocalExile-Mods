@@ -21,8 +21,8 @@ internal static class Mercenaries326ClientLang
     {
         lock (Gate)
         {
-            Interlocked.Increment(ref _generation);
             Volatile.Write(ref _context, context);
+            Interlocked.Increment(ref _generation);
             Volatile.Write(ref _state, 0);
             Volatile.Write(ref _retries, 0);
             Interlocked.Exchange(ref _nextProbe, 0);
@@ -33,8 +33,8 @@ internal static class Mercenaries326ClientLang
     {
         lock (Gate)
         {
-            Interlocked.Increment(ref _generation);
             Volatile.Write(ref _context, null);
+            Interlocked.Increment(ref _generation);
             Volatile.Write(ref _state, 0);
             Volatile.Write(ref _retries, 0);
             Interlocked.Exchange(ref _nextProbe, 0);
