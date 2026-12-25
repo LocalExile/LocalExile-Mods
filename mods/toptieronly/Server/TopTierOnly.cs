@@ -27,15 +27,16 @@ public sealed class TopTierOnlyMod : IMod
         bool ExcludeMaps = true
     );
 
-    sealed record SettingsModel(ModBaseGroup ModBase, MaxRollsGroup MaxRolls, ExcludeGroup Exclude);
+    sealed record SettingsModel(ModBaseGroup ModBase, MaxRollsGroup MaxRolls, ExcludeGroup Exclude, string? Language = "en");
 
     readonly ConditionalWeakTable<Player, InventoryItem> _bench = new();
     readonly object _settingsLock = new();
-    volatile SettingsModel _settings = null!;
+    volatile SettingsModel _settings = new(new(), new(), new());
 
     public void Load(IModContext mod)
     {
-        _settings = mod.Settings<SettingsModel>();
+        var loaded = mod.Settings<SettingsModel>();
+        _settings = loaded;
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
@@ -54,63 +55,96 @@ public sealed class TopTierOnlyMod : IMod
         });
         GameEvents.MessagesHandled.Add(id, AfterMessages);
 
-        GameEvents.Command(id, "tto", "/tto - Show Top Tier Only settings",
+        GameEvents.Command(id, "tto", "/tto (Show Top Tier Only settings / 显示[仅顶级]设置)",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
-        void Toggle(string name, string label, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
+        void Toggle(string name, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, name, $"/{name} - Toggle {label}", (conn, args) =>
+            GameEvents.Command(id, name, $"/{name} (Toggle {labelEn} / 切换{labelZh})", (conn, args) =>
             {
-                if (args.Length != 0) return conn.Commands!.Reply($"Usage: /{name}");
-                if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
-                    return conn.Commands!.Reply("Only a local connection can change server settings.");
-                bool next;
+                // One SettingsModel snapshot per call: language, current value and new value all come from it,
+                // so a reload that changes the language cannot mix two snapshots in one reply.
+                bool zh;
+                string reply;
                 lock (_settingsLock)
                 {
                     if (!mod.Lifetime.IsActive) return Task.CompletedTask;
-                    next = !get(_settings);
-                    var updated = set(_settings, next);
-                    mod.SaveSettings(updated);
-                    _settings = updated;
+                    var snapshot = _settings;
+                    zh = IsSimplifiedChinese(snapshot.Language);
+                    if (args.Length != 0) reply = zh ? $"用法：/{name}" : $"Usage: /{name}";
+                    else if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
+                        reply = zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.";
+                    else
+                    {
+                        bool next = !get(snapshot);
+                        var updated = set(snapshot, next) with { Language = zh ? "zh-Hans" : "en" };
+                        mod.SaveSettings(updated);
+                        _settings = updated;
+                        reply = zh
+                            ? $"[仅顶级] {labelZh}：{State(zh, next)}。"
+                            : $"[Top Tier Only] {labelEn} {State(zh, next)}.";
+                    }
                 }
-                return conn.Commands!.Reply($"[Top Tier Only] {label} {(next ? "ON" : "OFF")}.");
+                return conn.Commands!.Reply(reply);
             });
         }
 
-        Toggle("tto_toggle", "Status", s => s.ModBase.Enabled,
+        Toggle("tto_toggle", "Status", "启用状态", s => s.ModBase.Enabled,
             (s, value) => s with { ModBase = s.ModBase with { Enabled = value } });
-        Toggle("tto_items", "Currency tiers", s => s.ModBase.CraftItems,
+        Toggle("tto_items", "Currency tiers", "通货等阶", s => s.ModBase.CraftItems,
             (s, value) => s with { ModBase = s.ModBase with { CraftItems = value } });
-        Toggle("tto_drops", "Ground tiers", s => s.ModBase.ApplyToGroundDrops,
+        Toggle("tto_drops", "Ground tiers", "掉落等阶", s => s.ModBase.ApplyToGroundDrops,
             (s, value) => s with { ModBase = s.ModBase with { ApplyToGroundDrops = value } });
-        Toggle("tto_maxroll", "Currency rolls", s => s.MaxRolls.MaxRollsCurrency,
+        Toggle("tto_maxroll", "Currency rolls", "通货词缀数值", s => s.MaxRolls.MaxRollsCurrency,
             (s, value) => s with { MaxRolls = s.MaxRolls with { MaxRollsCurrency = value } });
-        Toggle("tto_drops_maxroll", "Ground rolls", s => s.MaxRolls.MaxRollsGroundDrops,
+        Toggle("tto_drops_maxroll", "Ground rolls", "掉落词缀数值", s => s.MaxRolls.MaxRollsGroundDrops,
             (s, value) => s with { MaxRolls = s.MaxRolls with { MaxRollsGroundDrops = value } });
-        Toggle("tto_bench", "Crafting bench", s => s.MaxRolls.PerfectCraftingBench,
+        Toggle("tto_bench", "Crafting bench", "工艺台", s => s.MaxRolls.PerfectCraftingBench,
             (s, value) => s with { MaxRolls = s.MaxRolls with { PerfectCraftingBench = value } });
-        Toggle("tto_uniques", "Uniques", s => s.MaxRolls.MaxUniqueRolls,
+        Toggle("tto_uniques", "Uniques", "传奇", s => s.MaxRolls.MaxUniqueRolls,
             (s, value) => s with { MaxRolls = s.MaxRolls with { MaxUniqueRolls = value } });
-        Toggle("tto_implicits", "Implicits", s => s.MaxRolls.MaxImplicitRolls,
+        Toggle("tto_implicits", "Implicits", "固定词缀", s => s.MaxRolls.MaxImplicitRolls,
             (s, value) => s with { MaxRolls = s.MaxRolls with { MaxImplicitRolls = value } });
-        Toggle("tto_base", "Base percentile", s => s.MaxRolls.MaxBasePercentile,
+        Toggle("tto_base", "Base percentile", "基底防御百分位", s => s.MaxRolls.MaxBasePercentile,
             (s, value) => s with { MaxRolls = s.MaxRolls with { MaxBasePercentile = value } });
-        Toggle("tto_maps", "Exclude maps", s => s.Exclude.ExcludeMaps,
+        Toggle("tto_maps", "Exclude maps", "排除地图", s => s.Exclude.ExcludeMaps,
             (s, value) => s with { Exclude = s.Exclude with { ExcludeMaps = value } });
     }
 
-    static string RenderStatus(SettingsModel s) => string.Join('\n',
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+    // mod.Settings<SettingsModel>() during Load(), logs any rejected value and falls back to "en".
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
+
+    static string State(bool zh, bool value) => zh ? (value ? "开" : "关") : (value ? "ON" : "OFF");
+
+    static string RenderStatus(SettingsModel s)
+    {
+        bool zh = IsSimplifiedChinese(s.Language);
+        return zh ? string.Join('\n',
+        "仅顶级",
+        $"启用状态：{State(zh, s.ModBase.Enabled)} (/tto_toggle)",
+        $"通货等阶：{State(zh, s.ModBase.CraftItems)} (/tto_items)",
+        $"掉落等阶：{State(zh, s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
+        $"通货词缀数值：{State(zh, s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
+        $"掉落词缀数值：{State(zh, s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
+        $"工艺台：{State(zh, s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
+        $"传奇：{State(zh, s.MaxRolls.MaxUniqueRolls)} (/tto_uniques)",
+        $"固定词缀：{State(zh, s.MaxRolls.MaxImplicitRolls)} (/tto_implicits)",
+        $"基底防御百分位：{State(zh, s.MaxRolls.MaxBasePercentile)} (/tto_base)",
+        $"排除地图：{State(zh, s.Exclude.ExcludeMaps)} (/tto_maps)")
+        : string.Join('\n',
         "Top Tier Only",
-        $"Status {(s.ModBase.Enabled ? "ON" : "OFF")} (/tto_toggle)",
-        $"Currency tiers {(s.ModBase.CraftItems ? "ON" : "OFF")} (/tto_items)",
-        $"Ground tiers {(s.ModBase.ApplyToGroundDrops ? "ON" : "OFF")} (/tto_drops)",
-        $"Currency rolls {(s.MaxRolls.MaxRollsCurrency ? "ON" : "OFF")} (/tto_maxroll)",
-        $"Ground rolls {(s.MaxRolls.MaxRollsGroundDrops ? "ON" : "OFF")} (/tto_drops_maxroll)",
-        $"Crafting bench {(s.MaxRolls.PerfectCraftingBench ? "ON" : "OFF")} (/tto_bench)",
-        $"Uniques {(s.MaxRolls.MaxUniqueRolls ? "ON" : "OFF")} (/tto_uniques)",
-        $"Implicits {(s.MaxRolls.MaxImplicitRolls ? "ON" : "OFF")} (/tto_implicits)",
-        $"Base percentile {(s.MaxRolls.MaxBasePercentile ? "ON" : "OFF")} (/tto_base)",
-        $"Exclude maps {(s.Exclude.ExcludeMaps ? "ON" : "OFF")} (/tto_maps)");
+        $"Status {State(zh, s.ModBase.Enabled)} (/tto_toggle)",
+        $"Currency tiers {State(zh, s.ModBase.CraftItems)} (/tto_items)",
+        $"Ground tiers {State(zh, s.ModBase.ApplyToGroundDrops)} (/tto_drops)",
+        $"Currency rolls {State(zh, s.MaxRolls.MaxRollsCurrency)} (/tto_maxroll)",
+        $"Ground rolls {State(zh, s.MaxRolls.MaxRollsGroundDrops)} (/tto_drops_maxroll)",
+        $"Crafting bench {State(zh, s.MaxRolls.PerfectCraftingBench)} (/tto_bench)",
+        $"Uniques {State(zh, s.MaxRolls.MaxUniqueRolls)} (/tto_uniques)",
+        $"Implicits {State(zh, s.MaxRolls.MaxImplicitRolls)} (/tto_implicits)",
+        $"Base percentile {State(zh, s.MaxRolls.MaxBasePercentile)} (/tto_base)",
+        $"Exclude maps {State(zh, s.Exclude.ExcludeMaps)} (/tto_maps)");
+    }
 
     // CraftId is also reported for refused crafts. Compare against the last observed bench
     // contents and only change newly rolled crafted mods on the same item.

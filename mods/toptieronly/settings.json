@@ -78,6 +78,16 @@
           "description": "Prevents Top Tier Only and Max Roll rules from affecting Maps (/tto_maps)."
         }
       }
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of /tto and /tto_* replies, usage and loopback errors (English by default). The /commands help lines are always bilingual English/Chinese and do not follow this setting. Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by the settings schema, logged, and falls back to \"en\"."
     }
   }
 }
