@@ -208,7 +208,8 @@ public sealed class CurrencyAuraMod : IMod
             try { mod.SaveSettings(next); }
             catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
             {
-                return isZh ? $"通货光环：保存失败（{e.Message}）。" : $"Currency Aura: not saved ({e.Message}).";
+                mod.Log($"/currencyaura settings were not saved: {e.Message}");
+                return isZh ? "通货光环：保存失败，未更改设置。" : "Currency Aura: not saved; settings were left unchanged.";
             }
             if (!mod.Lifetime.IsActive) return null;
             choices = next;
