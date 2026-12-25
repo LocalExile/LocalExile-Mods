@@ -37,7 +37,6 @@ public sealed class TopTierOnlyMod : IMod
     {
         var loaded = mod.Settings<SettingsModel>();
         _settings = loaded;
-        bool zh = IsSimplifiedChinese(loaded.Language);
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
@@ -56,28 +55,33 @@ public sealed class TopTierOnlyMod : IMod
         });
         GameEvents.MessagesHandled.Add(id, AfterMessages);
 
-        GameEvents.Command(id, "tto", zh ? "/tto - 显示[仅顶级]设置" : "/tto - Show Top Tier Only settings",
+        GameEvents.Command(id, "tto", "/tto - Show Top Tier Only settings / 显示[仅顶级]设置",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string name, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, name, zh ? $"/{name} - 切换{labelZh}" : $"/{name} - Toggle {labelEn}", (conn, args) =>
+            GameEvents.Command(id, name, $"/{name} - Toggle {labelEn} / 切换{labelZh}", (conn, args) =>
             {
-                if (args.Length != 0) return conn.Commands!.Reply(zh ? $"用法：/{name}" : $"Usage: /{name}");
-                if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
-                    return conn.Commands!.Reply(zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
-                bool next;
+                // 每次调用只取一次 SettingsModel 快照，语言、当前值和新值都来自这一份快照，避免热重载切换语言后的错配。
+                bool zh;
+                string reply;
                 lock (_settingsLock)
                 {
                     if (!mod.Lifetime.IsActive) return Task.CompletedTask;
-                    next = !get(_settings);
-                    var updated = set(_settings, next) with { Language = IsSimplifiedChinese(_settings.Language) ? "zh-Hans" : "en" };
+                    var snapshot = _settings;
+                    zh = IsSimplifiedChinese(snapshot.Language);
+                    if (args.Length != 0) return conn.Commands!.Reply(zh ? $"用法：/{name}" : $"Usage: /{name}");
+                    if (!IPEndPoint.TryParse(conn.Connection.Remote, out var remote) || !IPAddress.IsLoopback(remote.Address))
+                        return conn.Commands!.Reply(zh ? "只有本机连接才能更改服务器设置。" : "Only a local connection can change server settings.");
+                    bool next = !get(snapshot);
+                    var updated = set(snapshot, next) with { Language = zh ? "zh-Hans" : "en" };
                     mod.SaveSettings(updated);
                     _settings = updated;
+                    reply = zh
+                        ? $"[仅顶级] {labelZh}：{State(zh, next)}。"
+                        : $"[Top Tier Only] {labelEn} {State(zh, next)}.";
                 }
-                return conn.Commands!.Reply(zh
-                    ? $"[仅顶级] {labelZh}：{State(zh, next)}。"
-                    : $"[Top Tier Only] {labelEn} {State(zh, next)}.");
+                return conn.Commands!.Reply(reply);
             });
         }
 
