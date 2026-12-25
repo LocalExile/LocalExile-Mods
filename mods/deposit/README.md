@@ -42,5 +42,6 @@ values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged b
 `en` when the settings are read. This is a server-only mod: logs stay in English. Edit the setting in `data/mods/deposit.json` (not the schema
 `settings.json`); LocalExile watches that file and reloads the mod when it changes, and `/mod_reload deposit` does the
 same. Both the command help text and chat replies refresh on the next load or reload; chat replies also read the current
-settings on every call. `/deposit keep add|remove` saves the settings back; `ModSettings.Saved` omits values equal to
-their default, so an unrecognized `language` value is dropped rather than written.
+settings on every call. `/deposit keep add|remove` saves the settings back; the mod normalizes an unrecognized
+`language` value to `en`, and `ModSettings.Saved` omits values equal to their default, so `en` is not written back.
+(`ModSettings.Saved` itself throws `ArgumentException` when handed an invalid schema value.)

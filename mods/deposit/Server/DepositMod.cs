@@ -19,6 +19,7 @@ public sealed class DepositMod : IMod
         ["league"] = [StashRules.Delve, StashRules.Blight, StashRules.Delirium, StashRules.Ultimatum],
     };
     IModContext mod = null!;
+    readonly SemaphoreSlim keepGate = new(1, 1);
 
     public void Load(IModContext context)
     {
@@ -29,8 +30,8 @@ public sealed class DepositMod : IMod
         GameEvents.Command(mod.Manifest.Id, "deposit", zh ? UsageZh : Usage, Run);
     }
 
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value while
-    // mod.Settings<Choices>() merges the settings during Load()/Current().
+    // settings.json offers exactly "en" and "zh-Hans". Current() normalizes any other value to "en",
+    // so ModSettings.Saved omits it as the default rather than writing the rejected tag back.
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     Choices Current()
@@ -42,29 +43,43 @@ public sealed class DepositMod : IMod
 
     async Task Run(Player player, string[] args)
     {
-        var c = Current(); // Current() has already normalized Language to "en" or "zh-Hans"
-        bool isZh = c.Language == "zh-Hans";
         if (args.Length > 0 && args[0].Equals("keep", StringComparison.OrdinalIgnoreCase))
         {
-            if (args.Length > 2 && args[1].ToLowerInvariant() is "add" or "remove")
+            string? reply = null;
+            await keepGate.WaitAsync();
+            try
             {
-                string item = string.Join(" ", args.Skip(2)).Trim().Trim('"');
-                var keep = c.Keep.Where(s => !s.Equals(item, StringComparison.OrdinalIgnoreCase)).ToList();
-                if (args[1].Equals("add", StringComparison.OrdinalIgnoreCase) && item.Length > 0) keep.Add(item);
-                c = c with { Keep = keep };
-                try { mod.SaveSettings(c); }
-                catch (ArgumentException e)
+                if (!mod.Lifetime.IsActive) return;
+                var c = Current(); // Current() has already normalized Language to "en" or "zh-Hans"
+                bool isZh = c.Language == "zh-Hans";
+                if (args.Length > 2 && args[1].ToLowerInvariant() is "add" or "remove")
                 {
-                    mod.Log($"/deposit keep was not saved: {e.Message}");
-                    await player.Commands!.Reply(isZh ? $"/deposit：保留清单保存失败（{e.Message}）。" : $"/deposit: keep list not saved ({e.Message}).");
-                    return;
+                    string item = string.Join(" ", args.Skip(2)).Trim().Trim('"');
+                    var keep = c.Keep.Where(s => !s.Equals(item, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (args[1].Equals("add", StringComparison.OrdinalIgnoreCase) && item.Length > 0) keep.Add(item);
+                    c = c with { Keep = keep };
+                    if (!mod.Lifetime.IsActive) return;
+                    try { mod.SaveSettings(c); }
+                    catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+                    {
+                        mod.Log($"/deposit keep was not saved: {e.Message}");
+                        reply = isZh ? $"/deposit：保留清单保存失败（{e.Message}）。" : $"/deposit: keep list not saved ({e.Message}).";
+                    }
+                    if (reply is null && !mod.Lifetime.IsActive) return;
+                }
+                if (reply is null)
+                {
+                    reply = isZh
+                        ? (c.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit：保留 " + string.Join("、", c.Keep) + "。")
+                        : (c.Keep.Count == 0 ? "/deposit keeps nothing." : "/deposit keeps: " + string.Join(", ", c.Keep) + ".");
                 }
             }
-            await player.Commands!.Reply(isZh
-                ? (c.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit：保留 " + string.Join("、", c.Keep) + "。")
-                : (c.Keep.Count == 0 ? "/deposit keeps nothing." : "/deposit keeps: " + string.Join(", ", c.Keep) + "."));
+            finally { keepGate.Release(); }
+            await player.Commands!.Reply(reply!);
             return;
         }
+        var c = Current(); // Current() has already normalized Language to "en" or "zh-Hans"
+        bool isZh = c.Language == "zh-Hans";
         if (args.Length > 0) { await player.Commands!.Reply(isZh ? "用法：" + UsageZh + "。" : "Use " + Usage + "."); return; }
         if (!mod.Lifetime.IsActive || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
         if (!Program.ModulesFor(player).Contains("Game")) { await player.Commands!.Reply(isZh ? "/deposit 需要 Game 模块。" : "/deposit needs the Game module."); return; }
@@ -105,4 +120,5 @@ public sealed class DepositMod : IMod
             : (moved + stayed == 0 ? "Nothing to deposit."
                 : $"Deposited {moved} stack(s)" + (stayed > 0 ? $", {stayed} didn't fit." : ".")));
     }
+
 }
