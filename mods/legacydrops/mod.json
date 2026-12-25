@@ -1,0 +1,17 @@
+{
+  "id": "legacydrops",
+  "name": "Legacy Drops",
+  "description": "Opt-in legacy and owner-directed drop policies: retired/legacy uniques on bosses, Delve/Mirage substitutes, shipping specials, Rotting Legion on Blighted maps, and half-weight quality currency.",
+  "author": "Qblolz",
+  "version": "1.0.3",
+  "compatibleClientVersions": [
+    "0.10.0-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game",
+    "Blight"
+  ],
+  "leagues": "all",
+  "enabled": false
+}
