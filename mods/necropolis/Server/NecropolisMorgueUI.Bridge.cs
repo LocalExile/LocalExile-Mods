@@ -658,7 +658,7 @@ public sealed partial class NecropolisMorgueUI
             return "该列灵柩效果";
         if (id.Contains("Corrupt", StringComparison.OrdinalIgnoreCase))
             return "腐化";
-        string clean = rawZh.Replace('—', '-').Replace('–', '-').Replace("?", "");
+        string clean = rawZh.Replace('—', '-').Replace('–', '-');
         return clean.Length > 26 ? clean[..25] + "…" : clean;
     }
 
@@ -1041,7 +1041,7 @@ public sealed partial class NecropolisMorgueUI
         {
             if (!catalog.StatIdByRow.TryGetValue(st.Stat, out string? statId))
             {
-                parts.Add($"{modId}: {st.Value}");
+                parts.Add($"{modId}: {st.Value.ToString(CultureInfo.InvariantCulture)}");
                 continue;
             }
             parts.Add(NecropolisZh.Humanize(statId, st.Value) ?? HumanizeStat(statId, st.Value));

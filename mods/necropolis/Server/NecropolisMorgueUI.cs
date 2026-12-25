@@ -11,7 +11,7 @@ namespace Necropolis;
 
 /// <summary>
 /// Necropolis Morgue UI, Undertaker Arimor hideout/dialogue integration,
-/// LECE 1.8.0 2D Morgue/Stash bridge, auto-loot, and <c>/necro_morgue</c>.
+/// LECE 1.6.0+ 2D Morgue/Stash bridge, auto-loot, and <c>/necro_morgue</c>.
 /// </summary>
 public sealed partial class NecropolisMorgueUI : IDisposable
 {
@@ -401,7 +401,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         if (summary is not null)
             await SendDetailedPreviewAsync(player, summary, topBases);
         else
-            await mp.Tell(TextFor(player, "LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue."));
+            await mp.Tell(TextFor(player, "LECE client UI is required for interactive 2D Morgue crafting. Enable LECE and use /necro_morgue or the Hideout widget."));
     }
 
     async Task SendDetailedPreviewAsync(Player player, CraftSummary s, IReadOnlyList<BasePreviewEntry> topBases)
@@ -420,8 +420,8 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             .Where(kv => Math.Abs(kv.Value) > 0.01)
             .OrderByDescending(kv => Math.Abs(kv.Value))
             .Take(8)
-            .Select(kv => $"{(zh ? NecropolisZh.TagNameForShortTag(kv.Key) : kv.Key)}: {(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
-        string tagsStr = string.Join(", ", tagEffects);
+            .Select(kv => $"{(zh ? NecropolisZh.TagNameForShortTag(kv.Key) : kv.Key)}{(zh ? "：" : ": ")}{(kv.Value > 0 ? "+" : "")}{kv.Value:0.#}%");
+        string tagsStr = string.Join(zh ? "，" : ", ", tagEffects);
         if (!string.IsNullOrEmpty(tagsStr))
             await mp.Tell(TextFor(player, $"  Tag Weights: {tagsStr}"));
 

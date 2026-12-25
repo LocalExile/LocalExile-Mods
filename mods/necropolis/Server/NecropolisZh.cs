@@ -42,6 +42,7 @@ internal static class NecropolisZh
         "one-handed axe" => "单手斧",
         "two-handed axe" => "双手斧",
         "one-handed sword" => "单手剑",
+        "thrusting one hand sword" => "细剑",
         "two-handed sword" => "双手剑",
         "staff" => "长杖",
         "warstaff" => "战杖",
