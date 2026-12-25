@@ -99,7 +99,7 @@ public static class PrestigeRules
         _ => throw new ArgumentOutOfRangeException(nameof(reward))
     };
 
-    /// <summary>Original four-argument reward check (English); kept binary-compatible for precompiled callers.</summary>
+    /// <summary>Original three-argument reward check (English); kept binary-compatible for precompiled callers.</summary>
     public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward) =>
         RewardError(settings, history, reward, zh: false);
 
@@ -121,7 +121,7 @@ public static class PrestigeRules
         return null;
     }
 
-    /// <summary>Original seven-argument retirement (English); kept binary-compatible for precompiled callers.</summary>
+    /// <summary>Original six-argument retirement (English); kept binary-compatible for precompiled callers.</summary>
     public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
         bool earnedKitava, string ascendancy, PrestigeReward reward) =>
         Retire(settings, history, actualLevel, earnedKitava, ascendancy, reward, zh: false);

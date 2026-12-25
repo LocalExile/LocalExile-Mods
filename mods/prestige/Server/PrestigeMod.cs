@@ -147,7 +147,7 @@ public sealed class PrestigeMod : IMod, IDisposable
         if (!selections.TryGetValue(player, out var selection) || !selection.Confirmed) return Task.CompletedTask;
         selections.Remove(player);
         bool zh = Zh;
-        string? why = PrestigeRetirement.Apply(player, settings, selection.Rank, selection.Reward, zh);
+        string? why = PrestigeRetirement.Apply(player, settings, selection.Rank, selection.Reward, zh: false);
         log(why is null ? $"{player.Character.Name} earned prestige rank {selection.Rank + 1} ({selection.Reward})."
             : $"{player.Character.Name} kept the previous life at rank {selection.Rank + 1} ({selection.Reward}): {why}");
         return Task.CompletedTask;

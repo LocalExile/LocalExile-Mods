@@ -6,7 +6,7 @@ namespace Prestige.Client;
 internal static class PrestigeClientLang
 {
     const long ScanBackoffMs = 5000;
-    static IClientContext? _context;
+    static volatile IClientContext? _context;
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
     static long _generation;
     static long _nextScanTicks;
@@ -19,8 +19,8 @@ internal static class PrestigeClientLang
     {
         lock (Gate)
         {
-            Interlocked.Increment(ref _generation);
             _context = context;
+            Interlocked.Increment(ref _generation);
             Volatile.Write(ref _state, 0);
             Interlocked.Exchange(ref _nextScanTicks, 0);
             Interlocked.Exchange(ref _lastWarnTicks, 0);
@@ -63,7 +63,7 @@ internal static class PrestigeClientLang
         try
         {
             var tables = context.Game.DatTables;
-            if (tables is null) return Retry(generation, context);
+            if (tables is null) return Retry(generation, context, true);
             string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
             if (IsSimplifiedLanguage(lang))
             {
@@ -86,7 +86,7 @@ internal static class PrestigeClientLang
             if (baseTypes is null)
             {
                 WarnThrottled(context, "[prestige] BaseItemTypes is unavailable; keeping the English caption.", generation);
-                return Retry(generation, context);
+                return Retry(generation, context, false);
             }
             bool any = false, sawSimplified = false, sawTraditional = false, otherScript = false;
             foreach (IDatRow row in baseTypes.Rows)
@@ -108,7 +108,7 @@ internal static class PrestigeClientLang
             if (!any)
             {
                 WarnThrottled(context, "[prestige] BaseItemTypes has no currency rows to detect the language from.", generation);
-                return Retry(generation, context);
+                return Retry(generation, context, false);
             }
             bool result = sawSimplified && !sawTraditional && !otherScript;
             Commit(generation, result ? 2 : 1, context);
@@ -117,7 +117,7 @@ internal static class PrestigeClientLang
         catch (Exception e)
         {
             WarnThrottled(context, $"[prestige] language detection failed: {e.Message}", generation);
-            return Retry(generation, context);
+            return Retry(generation, context, true);
         }
     }
 
@@ -127,12 +127,16 @@ internal static class PrestigeClientLang
         || (l.Length > 3 && (l.StartsWith("en-", StringComparison.OrdinalIgnoreCase) || l.StartsWith("en_", StringComparison.OrdinalIgnoreCase))
             && l[3] is not ('-' or '_'));
 
-    static bool Retry(long generation, IClientContext context)
+    static bool Retry(long generation, IClientContext context, bool throttled)
     {
         lock (Gate)
         {
             if (Interlocked.Read(ref _generation) != generation || !ReferenceEquals(_context, context)) return false;
-            if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
+            if (throttled)
+            {
+                if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
+            }
+            else if (_retries == 0) _retries = 1;
         }
         return false;
     }
