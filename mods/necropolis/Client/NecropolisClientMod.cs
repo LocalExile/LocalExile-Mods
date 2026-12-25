@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using LocalExile.Client.Sdk;
@@ -133,6 +134,8 @@ public sealed class NecropolisClientMod : IClientMod
 
     readonly object _stateLock = new();
     readonly object _fontLock = new();
+    readonly object _fontIoLock = new();
+    readonly ConcurrentQueue<string> _languageLogs = new();
     MorgueStateSyncMsg _state = new([], [], null, [], "Auto", ["Auto"]);
 
     readonly object _toastLock = new();
@@ -279,7 +282,9 @@ public sealed class NecropolisClientMod : IClientMod
     {
         _ctx = context;
         _unloading = false;
-        NecropolisText.Log = msg => context.Logger.Info(msg);
+        // Translation misses can happen while a renderer holds _fontLock. Queue them there;
+        // FlushLanguageLogs sends them to the host only after the lock is released.
+        NecropolisText.Log = _languageLogs.Enqueue;
 
         context.TrackDisposable(context.Net.OnGameThread<MorgueOpenMsg>(msg =>
         {
@@ -318,106 +323,130 @@ public sealed class NecropolisClientMod : IClientMod
             UpdateLanguage(msg.Language, out bool needsStateRefresh);
             if (_unloading) return;
             if (needsStateRefresh) RequestLanguageState();
-            if (msg.DisplayLanguage is not null
-                && NecropolisText.Normalize(msg.DisplayLanguage) != NecropolisText.Code)
+            bool displayLanguageMismatch = false;
+            if (msg.DisplayLanguage is not null)
+            {
+                lock (_fontLock)
+                {
+                    if (_unloading) return;
+                    displayLanguageMismatch = NecropolisText.Normalize(msg.DisplayLanguage) != NecropolisText.Code;
+                }
+            }
+            if (displayLanguageMismatch)
             {
                 // The server composed this snapshot for the other display language (the
                 // fallback request is already in flight). Keep the previous accepted state.
                 if (!needsStateRefresh) RequestLanguageState(retry: true);
                 return;
             }
+            // Renderers read the state caches while holding _fontLock. Rebuilding them under
+            // both locks closes the pre-existing renderer/state-cache race as well.
             lock (_fontLock)
             {
                 if (_unloading) return;
                 _languageRefreshAtTicks = 0;
                 _languageRefreshBackoffSeconds = 2;
-            }
-            lock (_stateLock)
-            {
-                _state = msg;
-                _selectedArchetypeIndex = Math.Max(0, msg.AvailableArchetypes.FindIndex(
-                    a => a.Equals(msg.SelectedArchetype, StringComparison.OrdinalIgnoreCase)));
-                if (_selectedLockerId != 0)
+                lock (_stateLock)
                 {
-                    var currentSel = msg.LockerCoffins.FirstOrDefault(c => c.Id == _selectedLockerId);
-                    if (currentSel is not null)
+                    if (_unloading) return;
+                    _state = msg;
+                    _selectedArchetypeIndex = Math.Max(0, msg.AvailableArchetypes.FindIndex(
+                        a => a.Equals(msg.SelectedArchetype, StringComparison.OrdinalIgnoreCase)));
+                    if (_selectedLockerId != 0)
                     {
-                        _selectedStackKey = new CoffinStackKey(
-                            currentSel.CorpseLevel, currentSel.CorpseType, currentSel.ModId, currentSel.ModText);
-                    }
-                    else if (_selectedStackKey is { } sk)
-                    {
-                        var nextInStack = msg.LockerCoffins.FirstOrDefault(c =>
-                            c.CorpseLevel == sk.CorpseLevel &&
-                            string.Equals(c.CorpseType, sk.CorpseType, StringComparison.Ordinal) &&
-                            string.Equals(c.ModId, sk.ModId, StringComparison.Ordinal) &&
-                            string.Equals(c.ModText, sk.ModText, StringComparison.Ordinal));
-                        if (nextInStack is not null)
+                        var currentSel = msg.LockerCoffins.FirstOrDefault(c => c.Id == _selectedLockerId);
+                        if (currentSel is not null)
                         {
-                            _selectedLockerId = nextInStack.Id;
+                            _selectedStackKey = new CoffinStackKey(
+                                currentSel.CorpseLevel, currentSel.CorpseType, currentSel.ModId, currentSel.ModText);
+                        }
+                        else if (_selectedStackKey is { } sk)
+                        {
+                            var nextInStack = msg.LockerCoffins.FirstOrDefault(c =>
+                                c.CorpseLevel == sk.CorpseLevel &&
+                                string.Equals(c.CorpseType, sk.CorpseType, StringComparison.Ordinal) &&
+                                string.Equals(c.ModId, sk.ModId, StringComparison.Ordinal) &&
+                                string.Equals(c.ModText, sk.ModText, StringComparison.Ordinal));
+                            if (nextInStack is not null)
+                            {
+                                _selectedLockerId = nextInStack.Id;
+                            }
+                            else
+                            {
+                                _selectedLockerId = 0;
+                                _selectedStackKey = null;
+                            }
                         }
                         else
+                        {
+                            _selectedLockerId = 0;
+                        }
+                    }
+                    if (_selectedLockerIds.Count > 0)
+                    {
+                        var valid = msg.LockerCoffins.Select(c => c.Id).ToHashSet();
+                        _selectedLockerIds.IntersectWith(valid);
+                    }
+                    if (_selectedStackKey is { } activeSk && (_selectedLockerIds.Count > 0 || _selectedLockerId != 0 || _isPaintingGraves))
+                    {
+                        bool anyInStack = false;
+                        foreach (var c in msg.LockerCoffins)
+                        {
+                            if (c.CorpseLevel == activeSk.CorpseLevel &&
+                                string.Equals(c.CorpseType, activeSk.CorpseType, StringComparison.Ordinal) &&
+                                string.Equals(c.ModId, activeSk.ModId, StringComparison.Ordinal) &&
+                                string.Equals(c.ModText, activeSk.ModText, StringComparison.Ordinal))
+                            {
+                                anyInStack = true;
+                                if (!_paintedLockerIdsThisDrag.Contains(c.Id))
+                                    _selectedLockerIds.Add(c.Id);
+                            }
+                        }
+                        if (!anyInStack)
                         {
                             _selectedLockerId = 0;
                             _selectedStackKey = null;
                         }
                     }
-                    else
+                    if (!_showAutoDeleteFilterWindow && !_hasPendingAutoDeleteSync)
                     {
-                        _selectedLockerId = 0;
-                    }
-                }
-                if (_selectedLockerIds.Count > 0)
-                {
-                    var valid = msg.LockerCoffins.Select(c => c.Id).ToHashSet();
-                    _selectedLockerIds.IntersectWith(valid);
-                }
-                if (_selectedStackKey is { } activeSk && (_selectedLockerIds.Count > 0 || _selectedLockerId != 0 || _isPaintingGraves))
-                {
-                    bool anyInStack = false;
-                    foreach (var c in msg.LockerCoffins)
-                    {
-                        if (c.CorpseLevel == activeSk.CorpseLevel &&
-                            string.Equals(c.CorpseType, activeSk.CorpseType, StringComparison.Ordinal) &&
-                            string.Equals(c.ModId, activeSk.ModId, StringComparison.Ordinal) &&
-                            string.Equals(c.ModText, activeSk.ModText, StringComparison.Ordinal))
+                        _autoDeleteRulesDraft.Clear();
+                        if (msg.AutoDeleteRules is { Count: > 0 })
                         {
-                            anyInStack = true;
-                            if (!_paintedLockerIdsThisDrag.Contains(c.Id))
-                                _selectedLockerIds.Add(c.Id);
+                            foreach (string r in msg.AutoDeleteRules)
+                                _autoDeleteRulesDraft.Add(r);
                         }
+                        UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
                     }
-                    if (!anyInStack)
-                    {
-                        _selectedLockerId = 0;
-                        _selectedStackKey = null;
-                    }
+                    RebuildStateCaches(msg);
                 }
-                if (!_showAutoDeleteFilterWindow && !_hasPendingAutoDeleteSync)
-                {
-                    _autoDeleteRulesDraft.Clear();
-                    if (msg.AutoDeleteRules is { Count: > 0 })
-                    {
-                        foreach (string r in msg.AutoDeleteRules)
-                            _autoDeleteRulesDraft.Add(r);
-                    }
-                    UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
-                }
-                RebuildStateCaches(msg);
             }
             if (!string.IsNullOrWhiteSpace(msg.StatusToast))
             {
-                _lastStatus = msg.StatusToast;
-                if (NecropolisText.On && HasChineseFont())
-                    SetStatusToast(msg.StatusToast);
-                else
+                // Serialize the dispatch with Unload without holding _fontLock while calling
+                // the host toast renderer.
+                lock (_fontIoLock)
                 {
-                    // The host toast renderer owns its font. Use it for English only; Chinese
-                    // status messages are drawn by our own font-pushed renderer below.
-                    try { context.Game.Toasts.Show("Necropolis", msg.StatusToast, ToastSeverity.Info, TimeSpan.FromSeconds(3.5)); }
-                    catch { }
+                    bool useChineseToast;
+                    lock (_fontLock)
+                    {
+                        if (_unloading) return;
+                        _lastStatus = msg.StatusToast;
+                        useChineseToast = NecropolisText.On && _zhFont.IsValid;
+                        if (useChineseToast)
+                            SetStatusToast(msg.StatusToast);
+                    }
+                    if (!useChineseToast)
+                    {
+                        if (_unloading) return;
+                        // The host toast renderer owns its font. Use it for English only; Chinese
+                        // status messages are drawn by our own font-pushed renderer below.
+                        try { context.Game.Toasts.Show("Necropolis", msg.StatusToast, ToastSeverity.Info, TimeSpan.FromSeconds(3.5)); }
+                        catch { }
+                    }
                 }
             }
+            if (!_unloading) FlushLanguageLogs(context);
         }, NecropolisProtocol.MsgMorgueState));
 
         RegisterHubTab();
@@ -505,12 +534,30 @@ public sealed class NecropolisClientMod : IClientMod
 
     void ResetLanguageCaches()
     {
-        lock (_fontLock) _glyphWarm = 0;
-        _lockerCacheDirty = true;
-        _cachedAutoDeleteMinLevelLabel = "";
-        UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
-        _lastStatus = null;
-        ClearStatusToast();
+        // The state callback writes the cache fields under _stateLock; caller holds _fontLock.
+        // Keep the single lock order _fontLock -> _stateLock -> _toastLock.
+        lock (_fontLock)
+        {
+            lock (_stateLock)
+            {
+                _glyphWarm = 0;
+                _lockerCacheDirty = true;
+                _cachedAutoDeleteMinLevelLabel = "";
+                UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
+                _lastStatus = null;
+                ClearStatusToast();
+            }
+        }
+    }
+
+    void FlushLanguageLogs(IClientContext? context)
+    {
+        while (_languageLogs.TryDequeue(out string? message))
+        {
+            if (context is null)
+                continue;
+            try { context.Logger.Info(message); } catch { }
+        }
     }
 
     void ClearStatusToast()
@@ -532,23 +579,6 @@ public sealed class NecropolisClientMod : IClientMod
         }
     }
 
-    void DestroyZhFont()
-    {
-        lock (_fontLock)
-        {
-            if (_zhFont.IsValid && _ctx is { } fontCtx)
-            {
-                try { fontCtx.Game.Overlay.DestroyFont(_zhFont); } catch { }
-            }
-            _zhFont = default;
-        }
-    }
-
-    bool HasChineseFont()
-    {
-        lock (_fontLock) return !_unloading && _zhFont.IsValid;
-    }
-
     // language is the server setting. When my font is unavailable I advertise that to the server
     // so it sends English server-composed fields too; that capability is only cleared by a real
     // setting change back to English, never by the English fallback snapshot itself.
@@ -559,82 +589,134 @@ public sealed class NecropolisClientMod : IClientMod
         bool fontLogWarn = false;
         IClientContext? logCtx = null;
 
-        lock (_fontLock)
+        // Font loading/destruction is file/host I/O, so it is serialized by _fontIoLock but
+        // never performed while holding _fontLock. Renderers keep drawing the previous
+        // language while a new font loads, and Unload waits here before it can finish.
+        lock (_fontIoLock)
         {
             if (_unloading) return;
 
             string requested = NecropolisText.Normalize(language);
-            bool rawChanged = requested != _requestedLanguage;
-            if (rawChanged)
+            bool needLoad = false;
+            OverlayFontHandle oldFont = default;
+            IClientContext? oldFontCtx = null;
+
+            lock (_fontLock)
             {
-                _requestedLanguage = requested;
-                _languageRefreshAtTicks = 0;
-                _languageRefreshBackoffSeconds = 2;
-                if (requested == NecropolisText.English)
+                if (_unloading) return;
+                logCtx = _ctx;
+
+                bool rawChanged = requested != _requestedLanguage;
+                if (rawChanged)
                 {
-                    if (!_clientCanRenderChinese) needsStateRefresh = true;
-                    _zhFontUnavailable = false;
-                    _clientCanRenderChinese = true;
-                    DestroyZhFont();
-                    _fontLang = NecropolisText.English;
+                    _requestedLanguage = requested;
+                    _languageRefreshAtTicks = 0;
+                    _languageRefreshBackoffSeconds = 2;
+                    if (requested == NecropolisText.English)
+                    {
+                        if (!_clientCanRenderChinese) needsStateRefresh = true;
+                        _zhFontUnavailable = false;
+                        _clientCanRenderChinese = true;
+                        if (_zhFont.IsValid)
+                        {
+                            oldFont = _zhFont;
+                            oldFontCtx = _ctx;
+                        }
+                        _zhFont = default;
+                        _fontLang = NecropolisText.English;
+                    }
+                }
+
+                bool wantChinese = requested == NecropolisText.Chinese && !_zhFontUnavailable;
+                if (wantChinese && _fontLang != NecropolisText.Chinese)
+                {
+                    if (_ctx is not null) needLoad = true;
+                    else wantChinese = false;
+                }
+
+                if (!needLoad)
+                {
+                    string want = wantChinese ? NecropolisText.Chinese : NecropolisText.English;
+                    if (want != NecropolisText.Code)
+                    {
+                        NecropolisText.Set(want, imguiIds: true);
+                        ResetLanguageCaches();
+                    }
                 }
             }
 
-            bool wantChinese = requested == NecropolisText.Chinese && !_zhFontUnavailable;
-            bool fontFailed = false;
-            if (wantChinese && _fontLang != NecropolisText.Chinese)
+            if (oldFont.IsValid && oldFontCtx is not null)
             {
-                if (_ctx is not { } ctx)
+                try { oldFontCtx.Game.Overlay.DestroyFont(oldFont); } catch { }
+            }
+
+            if (needLoad && logCtx is { } ctx)
+            {
+                OverlayFontHandle loaded = default;
+                bool loadFailed = false;
+                string? failureLog = null;
+                try
                 {
-                    wantChinese = false;
-                }
-                else
-                {
-                    logCtx = ctx;
-                    try
+                    loaded = ctx.Game.Overlay.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
+                    if (!loaded.IsValid)
                     {
-                        var ov = ctx.Game.Overlay;
-                        if (_zhFont.IsValid) ov.DestroyFont(_zhFont);
-                        _zhFont = default;
-                        _zhFont = ov.LoadFontFromFile("Art/2DArt/Fonts/hkyt.ttf", 13f);
-                        if (!_zhFont.IsValid)
+                        loadFailed = true;
+                        failureLog = "Necropolis Chinese font is unavailable; client display fell back to English.";
+                    }
+                }
+                catch (Exception e)
+                {
+                    loadFailed = true;
+                    loaded = default;
+                    failureLog = $"Necropolis Chinese font failed; client display fell back to English: {e.Message}";
+                }
+
+                bool published = false;
+                lock (_fontLock)
+                {
+                    if (!_unloading)
+                    {
+                        if (loadFailed || !loaded.IsValid)
                         {
-                            wantChinese = false;
-                            fontFailed = true;
                             _zhFontUnavailable = true;
                             _clientCanRenderChinese = false;
                             _fontLang = NecropolisText.Chinese;
-                            fontLog = "Necropolis Chinese font is unavailable; client display fell back to English.";
+                            fontLog = failureLog ?? "Necropolis Chinese font is unavailable; client display fell back to English.";
                             fontLogWarn = true;
+                            needsStateRefresh = true;
+                            if (NecropolisText.Code != NecropolisText.English)
+                            {
+                                NecropolisText.Set(NecropolisText.English, imguiIds: true);
+                                ResetLanguageCaches();
+                            }
                         }
                         else
                         {
+                            _zhFont = loaded;
                             _fontLang = NecropolisText.Chinese;
+                            _zhFontUnavailable = false;
                             fontLog = $"Necropolis language {NecropolisText.Chinese} font: loaded";
+                            if (NecropolisText.Code != NecropolisText.Chinese)
+                            {
+                                NecropolisText.Set(NecropolisText.Chinese, imguiIds: true);
+                                ResetLanguageCaches();
+                            }
+                            published = true;
                         }
                     }
-                    catch (Exception e)
+                }
+
+                // Unload may have set _unloading while LoadFontFromFile ran outside _fontLock.
+                // In that case it cannot see this local handle yet, so destroy it here.
+                if (!published && loaded.IsValid)
+                {
+                    try
                     {
-                        wantChinese = false;
-                        fontFailed = true;
-                        _zhFont = default;
-                        _zhFontUnavailable = true;
-                        _clientCanRenderChinese = false;
-                        _fontLang = NecropolisText.Chinese;
-                        fontLog = $"Necropolis Chinese font failed; client display fell back to English: {e.Message}";
-                        fontLogWarn = true;
+                        ctx.Game.Overlay.DestroyFont(loaded);
                     }
+                    catch { }
                 }
             }
-
-            string want = wantChinese ? NecropolisText.Chinese : NecropolisText.English;
-            bool codeChanged = want != NecropolisText.Code;
-            if (codeChanged)
-            {
-                NecropolisText.Set(want, imguiIds: true);
-                ResetLanguageCaches();
-            }
-            if (fontFailed) needsStateRefresh = true;
         }
 
         if (fontLog is not null && logCtx is not null)
@@ -642,26 +724,37 @@ public sealed class NecropolisClientMod : IClientMod
             if (fontLogWarn) logCtx.Logger.Warn(fontLog);
             else logCtx.Logger.Info(fontLog);
         }
+        FlushLanguageLogs(logCtx);
     }
 
     void DrawLocalized(IOverlayDraw ui, Action<IOverlayDraw> draw, bool warmGlyphs = true)
     {
-        if (_unloading) return;
-        lock (_fontLock)
+        IClientContext? logCtx = null;
+        try
         {
             if (_unloading) return;
-            if (!NecropolisText.On || !_zhFont.IsValid)
+            lock (_fontLock)
             {
-                draw(ui);
-                return;
+                if (_unloading) return;
+                logCtx = _ctx;
+                if (!NecropolisText.On || !_zhFont.IsValid)
+                {
+                    draw(ui);
+                    return;
+                }
+                ui.PushFont(_zhFont, 13f);
+                try
+                {
+                    if (warmGlyphs) WarmZhGlyphs(ui);
+                    draw(ui);
+                }
+                finally { ui.PopFont(); }
             }
-            ui.PushFont(_zhFont, 13f);
-            try
-            {
-                if (warmGlyphs) WarmZhGlyphs(ui);
-                draw(ui);
-            }
-            finally { ui.PopFont(); }
+        }
+        finally
+        {
+            // NecropolisText.T only enqueues during draw; deliver those logs without _fontLock held.
+            if (logCtx is not null) FlushLanguageLogs(logCtx);
         }
     }
 
@@ -702,60 +795,90 @@ public sealed class NecropolisClientMod : IClientMod
     public void Unload()
     {
         _unloading = true;
-        lock (_fontLock)
+        IClientContext? logCtx = null;
+        IClientContext? fontCtx = null;
+        IClientContext? detachCtx = null;
+        OverlayFontHandle oldFont = default;
+
+        // Lock order: _fontIoLock -> _fontLock -> _stateLock -> _toastLock. Host font calls and
+        // event unsubscriptions run after _fontLock is released, while _fontIoLock still keeps
+        // UpdateLanguage from publishing a replacement font during teardown.
+        lock (_fontIoLock)
         {
-            _hubTab = null;
-            if (_zhFont.IsValid && _ctx is { } zctx)
+            lock (_fontLock)
             {
-                try { zctx.Game.Overlay.DestroyFont(_zhFont); } catch { }
+                _hubTab = null;
+                logCtx = _ctx;
+                if (_zhFont.IsValid && _ctx is { } zctx)
+                {
+                    oldFont = _zhFont;
+                    fontCtx = zctx;
+                }
+                _zhFont = default;
+                _fontLang = "en";
+                _zhFontUnavailable = false;
+                _clientCanRenderChinese = true;
+                _requestedLanguage = string.Empty;
+                _languageRefreshAtTicks = 0;
+                _languageRefreshBackoffSeconds = 2;
+                _glyphWarm = 0;
+                NecropolisText.Set(NecropolisText.English, imguiIds: true);
+                NecropolisText.Log = null;
+
+                lock (_stateLock)
+                {
+                    _open = false;
+                    _suppressEscapeUntilTicks = 0;
+                    ResetDragAndPaintState();
+                    _showAutoDeleteFilterWindow = false;
+                    _showDeleteCoffinsWindow = false;
+                    ClearStatusToast();
+                    _morgueRect = default;
+                    _widgetRect = default;
+                    _autoDeleteFilterRect = default;
+                    _deleteWindowRect = default;
+                    lock (_toastLock) _coffinToasts.Clear();
+                    _activeToastsScratch.Clear();
+                    _dragBonusSourcesScratch.Clear();
+                    _cachedStacks.Clear();
+                    _cachedBuriedMap.Clear();
+                    _cachedBufferSet.Clear();
+                    _cachedActiveMods.Clear();
+                    _cachedActiveTagWeights.Clear();
+                    _cachedSimMoreLikely.Clear();
+                    _cachedSimLessLikely.Clear();
+                    _cachedSimulation = null;
+                    _cachedSimMetaSummary = string.Empty;
+                    _simInFlight = false;
+                    _simStale = false;
+                    _lastSimSignature = 0;
+                    _expandedStackKeys.Clear();
+                    _selectedLockerIds.Clear();
+                    _cachedCoffinsRef = null;
+                }
+
+                detachCtx = _ctx;
+                _ctx = null;
             }
-            _zhFont = default;
-            _fontLang = "en";
-            _zhFontUnavailable = false;
-            _clientCanRenderChinese = true;
-            _requestedLanguage = string.Empty;
-            _languageRefreshAtTicks = 0;
-            _languageRefreshBackoffSeconds = 2;
-            _glyphWarm = 0;
-            NecropolisText.Set(NecropolisText.English, imguiIds: true);
-            NecropolisText.Log = null;
-            _open = false;
-            _suppressEscapeUntilTicks = 0;
-            ResetDragAndPaintState();
-            _showAutoDeleteFilterWindow = false;
-            _showDeleteCoffinsWindow = false;
-            ClearStatusToast();
-            _morgueRect = default;
-            _widgetRect = default;
-            _autoDeleteFilterRect = default;
-            _deleteWindowRect = default;
-            lock (_toastLock) _coffinToasts.Clear();
-            _activeToastsScratch.Clear();
-            _dragBonusSourcesScratch.Clear();
-            _cachedStacks.Clear();
-            _cachedBuriedMap.Clear();
-            _cachedBufferSet.Clear();
-            _cachedActiveMods.Clear();
-            _cachedActiveTagWeights.Clear();
-            _cachedSimMoreLikely.Clear();
-            _cachedSimLessLikely.Clear();
-            _cachedSimulation = null;
-            _cachedSimMetaSummary = string.Empty;
-            _simInFlight = false;
-            _simStale = false;
-            _lastSimSignature = 0;
-            _expandedStackKeys.Clear();
-            _selectedLockerIds.Clear();
-            _cachedCoffinsRef = null;
-            if (_ctx is { } ctx)
+
+            if (oldFont.IsValid && fontCtx is not null)
             {
-                ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
-                ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
-                ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
-                ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
+                try { fontCtx.Game.Overlay.DestroyFont(oldFont); } catch { }
             }
-            _ctx = null;
+            if (detachCtx is { } ctx)
+            {
+                try
+                {
+                    ctx.Net.HandshakeCompleted -= OnHandshakeCompleted;
+                    ctx.Game.Lifecycle.AreaEntered -= OnAreaEntered;
+                    ctx.Game.Screens.ScreenChanged -= OnScreenChanged;
+                    ctx.Game.Overlay.ShortcutPressed -= OnOverlayShortcutPressed;
+                }
+                catch { }
+            }
         }
+
+        FlushLanguageLogs(logCtx);
     }
 
     void OnHandshakeCompleted(LocalExile.Client.Sdk.Protocol.ServerHandshake _)
@@ -767,30 +890,37 @@ public sealed class NecropolisClientMod : IClientMod
 
     void OnAreaEntered(AreaEventArgs _)
     {
-        // Local row IDs can be reused by the next account or league.
-        _open = _showAutoDeleteFilterWindow = _showDeleteCoffinsWindow = false;
-        _hasPendingAutoDeleteSync = false;
-        _selectedLockerIds.Clear();
-        _selectedLockerId = 0;
-        _selectedStackKey = null;
-        _deleteFilterRules.Clear();
-        _autoDeleteRulesDraft.Clear();
-        ResetDragAndPaintState();
-        lock (_toastLock) _coffinToasts.Clear();
-        ClearStatusToast();
-        lock (_stateLock)
-            _state = _state with
+        if (_unloading) return;
+        lock (_fontLock)
+        {
+            if (_unloading) return;
+            lock (_stateLock)
             {
-                LockerCoffins = [],
-                BuriedGraves = [],
-                Preview = null,
-                RewardTray = [],
-                SelectedArchetype = "Auto",
-                AvailableArchetypes = ["Auto"],
-                StatusToast = null,
-                InventoryCoffinCount = 0,
-                Simulation = null,
-            };
+                // Local row IDs can be reused by the next account or league.
+                _open = _showAutoDeleteFilterWindow = _showDeleteCoffinsWindow = false;
+                _hasPendingAutoDeleteSync = false;
+                _selectedLockerIds.Clear();
+                _selectedLockerId = 0;
+                _selectedStackKey = null;
+                _deleteFilterRules.Clear();
+                _autoDeleteRulesDraft.Clear();
+                ResetDragAndPaintState();
+                lock (_toastLock) _coffinToasts.Clear();
+                ClearStatusToast();
+                _state = _state with
+                {
+                    LockerCoffins = [],
+                    BuriedGraves = [],
+                    Preview = null,
+                    RewardTray = [],
+                    SelectedArchetype = "Auto",
+                    AvailableArchetypes = ["Auto"],
+                    StatusToast = null,
+                    InventoryCoffinCount = 0,
+                    Simulation = null,
+                };
+            }
+        }
         RequestState();
     }
 
@@ -989,7 +1119,10 @@ public sealed class NecropolisClientMod : IClientMod
     void DrawHideoutWidget(IOverlayDraw ui)
     {
         if (_hideoutWidgetDismissed || _unloading || _open || _ctx is null || !_ctx.Game.Screens.IsInGame)
+        {
+            _widgetRect = default;
             return;
+        }
 
         MorgueStateSyncMsg snap;
         lock (_stateLock) snap = _state;
@@ -1073,6 +1206,7 @@ public sealed class NecropolisClientMod : IClientMod
                 else if (canvas.RightClicked)
                 {
                     _hideoutWidgetDismissed = true;
+                    _widgetRect = default;
                 }
             }
 
