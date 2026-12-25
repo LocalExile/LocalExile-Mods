@@ -544,13 +544,8 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 _glyphWarm = 0;
                 _lockerCacheDirty = true;
-                _cachedGlobalTierHintText = NecropolisText.T("Tier Rating: +0 (all tiers possible)");
-                _cachedActiveMods.Clear();
-                _cachedActiveTagWeights.Clear();
-                _cachedSimMetaSummary = string.Empty;
-                _cachedSimMoreLikely.Clear();
-                _cachedSimLessLikely.Clear();
-                _cachedSimulation = null;
+                RebuildPreviewCaches(_state.Preview);
+                RebuildSimulationCaches(_state.Preview);
                 _cachedAutoDeleteMinLevelLabel = "";
                 UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
                 _lastStatus = null;
@@ -2956,27 +2951,12 @@ public sealed class NecropolisClientMod : IClientMod
         ui.EndChild();
     }
 
-    void RebuildStateCaches(MorgueStateSyncMsg msg)
+    void RebuildPreviewCaches(MorguePreviewDto? preview)
     {
-        _cachedBuriedMap.Clear();
-        _cachedBufferSet.Clear();
-        foreach (var g in msg.BuriedGraves)
-        {
-            _cachedBuriedMap[g.SlotId] = g;
-            if (g.ModId.Contains("Adjacent", StringComparison.OrdinalIgnoreCase) ||
-                g.ModId.Contains("RowEffect", StringComparison.OrdinalIgnoreCase) ||
-                g.ModId.Contains("ColumnEffect", StringComparison.OrdinalIgnoreCase) ||
-                g.ModId.Equals("ReplaceWithRandomModAOE", StringComparison.OrdinalIgnoreCase) ||
-                g.ModText.Contains("Adjacent", StringComparison.OrdinalIgnoreCase))
-            {
-                _cachedBufferSet.Add(g.SlotId);
-            }
-        }
-
         _cachedActiveMods.Clear();
         _cachedActiveTagWeights.Clear();
         _cachedGlobalTierHintText = NecropolisText.T("Tier Rating: +0 (all tiers possible)");
-        if (msg.Preview is { } p)
+        if (preview is { } p)
         {
             _cachedGlobalTierHintText = NecropolisText.T(p.GlobalTierRating > 0
                 ? $"Tier Rating: +{p.GlobalTierRating:0.#} ({p.GlobalTierCutHint ?? "removes low-tier mods"})"
@@ -3071,22 +3051,17 @@ public sealed class NecropolisClientMod : IClientMod
                     ResolvePastelTagColor(kind)));
             }
         }
+    }
 
-        _lockerCacheDirty = true;
-        _deleteMatchCountDirty = true;
-
-        long simSig = ComputeCraftConfigSignature(msg);
-        if (msg.Simulation is { } sim)
+    void RebuildSimulationCaches(MorguePreviewDto? preview)
+    {
+        if (_cachedSimulation is { } sim)
         {
-            _simInFlight = false;
-            _simStale = false;
-            _lastSimSignature = simSig;
-            _cachedSimulation = sim;
             _cachedSimMoreLikely.Clear();
             _cachedSimLessLikely.Clear();
             _cachedSimMetaSummary = string.Empty;
 
-            if (msg.Preview is { } pv &&
+            if (preview is { } pv &&
                 (pv.ExplicitModDelta != 0 || pv.FractureChancePct > 0 || pv.SplitChancePct > 0 ||
                  pv.AdditionalCopyChancePct > 0 || pv.MirrorChancePct > 0))
             {
@@ -3129,6 +3104,39 @@ public sealed class NecropolisClientMod : IClientMod
                 else
                     _cachedSimLessLikely.Add(line);
             }
+        }
+    }
+
+    void RebuildStateCaches(MorgueStateSyncMsg msg)
+    {
+        _cachedBuriedMap.Clear();
+        _cachedBufferSet.Clear();
+        foreach (var g in msg.BuriedGraves)
+        {
+            _cachedBuriedMap[g.SlotId] = g;
+            if (g.ModId.Contains("Adjacent", StringComparison.OrdinalIgnoreCase) ||
+                g.ModId.Contains("RowEffect", StringComparison.OrdinalIgnoreCase) ||
+                g.ModId.Contains("ColumnEffect", StringComparison.OrdinalIgnoreCase) ||
+                g.ModId.Equals("ReplaceWithRandomModAOE", StringComparison.OrdinalIgnoreCase) ||
+                g.ModText.Contains("Adjacent", StringComparison.OrdinalIgnoreCase))
+            {
+                _cachedBufferSet.Add(g.SlotId);
+            }
+        }
+
+        RebuildPreviewCaches(msg.Preview);
+
+        _lockerCacheDirty = true;
+        _deleteMatchCountDirty = true;
+
+        long simSig = ComputeCraftConfigSignature(msg);
+        if (msg.Simulation is { } sim)
+        {
+            _simInFlight = false;
+            _simStale = false;
+            _lastSimSignature = simSig;
+            _cachedSimulation = sim;
+            RebuildSimulationCaches(msg.Preview);
         }
         else if (msg.BuriedGraves.Count == 0 || msg.RewardTray.Count > 0)
         {
