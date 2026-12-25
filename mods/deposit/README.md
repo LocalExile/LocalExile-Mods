@@ -38,8 +38,8 @@ Editable in Waypoint's Mods panel, or in `data/mods/deposit.json`:
 
 The `/deposit` chat replies, usage and error messages, and the command help text default to English. Set the
 `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two
-values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged and falls back to `en` when the settings
-are read. This is a server-only mod: logs stay in English. Edit the setting in `data/mods/deposit.json` (not the schema
+values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged by `ModSettings` and falls back to
+`en` when the settings are read. This is a server-only mod: logs stay in English. Edit the setting in `data/mods/deposit.json` (not the schema
 `settings.json`); LocalExile watches that file and reloads the mod when it changes, and `/mod_reload deposit` does the
 same. Both the command help text and chat replies refresh on the next load or reload; chat replies also read the current
 settings on every call. `/deposit keep add|remove` saves the settings back; `ModSettings.Saved` omits values equal to

@@ -9,7 +9,7 @@ public sealed class DepositMod : IMod
     }
     const int Reach = 30;    // cells from the stash
     const string Usage = "/deposit [keep|keep add <item>|keep remove <item>] (at your stash: currency, cards, essences ... go to their special tabs)";
-    const string UsageZh = "/deposit [keep|keep add <item>|keep remove <item>] (站在仓库旁：通货、命运卡、精华等会自动存入对应的特殊仓库页)";
+    const string UsageZh = "/deposit [keep|keep add <物品>|keep remove <物品>] (站在仓库旁：通货、命运卡、精华等会自动存入对应的特殊仓库页)";
 
     // Settings' tab kinds → StashRules tab types.
     static readonly Dictionary<string, byte[]> Kinds = new(StringComparer.OrdinalIgnoreCase)
@@ -52,7 +52,13 @@ public sealed class DepositMod : IMod
                 var keep = c.Keep.Where(s => !s.Equals(item, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (args[1].Equals("add", StringComparison.OrdinalIgnoreCase) && item.Length > 0) keep.Add(item);
                 c = c with { Keep = keep };
-                mod.SaveSettings(c);
+                try { mod.SaveSettings(c); }
+                catch (ArgumentException e)
+                {
+                    mod.Log($"/deposit keep was not saved: {e.Message}");
+                    await player.Commands!.Reply(isZh ? $"/deposit：保留清单保存失败（{e.Message}）。" : $"/deposit: keep list not saved ({e.Message}).");
+                    return;
+                }
             }
             await player.Commands!.Reply(isZh
                 ? (c.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit：保留 " + string.Join("、", c.Keep) + "。")
