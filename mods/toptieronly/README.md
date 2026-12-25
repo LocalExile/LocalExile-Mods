@@ -4,7 +4,7 @@ Forces newly rolled explicit modifiers on Magic and Rare items to select the hig
 
 ## Compatibility
 
-- **LocalExile:** `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta`, `0.9.1-beta`
+- **LocalExile:** `0.7.3-beta`, `0.8.0-beta`, `0.9.0-beta`, `0.9.1-beta`, `0.10.0-beta`
 - **Dependency:** Game (for league-specific item, tier and unique data)
 - **Leagues:** All (`"leagues": "all"`)
 - **Hot Reload:** Supported (`/mod_reload toptieronly`, `/mod_disable toptieronly`)
@@ -71,4 +71,5 @@ Chat toggles apply immediately and are saved to `data/mods/toptieronly.json`. Af
 
 ## Language
 
-Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected and falls back to `en` before the mod loads. This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in English.
+Server chat replies, usage and loopback errors, and the command help lines default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is rejected and logged by `ModSettings` when the mod reads
+its settings in `Load()`, and falls back to `en`. This is a server-only mod: only its server chat replies, errors and help lines are localized; logs and item data stay in English.
