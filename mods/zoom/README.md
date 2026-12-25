@@ -38,4 +38,4 @@ Works with: 1.0.5 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta
 
 ## Language
 
-Server chat replies and the `/zoom` help text default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-Hant`) is rejected and falls back to `en` before the mod loads. Logs and packet descriptions stay in English.
+Server chat replies and the `/zoom` help text default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-Hant`) is logged and falls back to `en` when the settings are read. Edit the overrides in `data/mods/zoom.json`; LocalExile watches that file and reloads the mod when it changes, and `/mod_reload zoom` does the same. Logs and packet descriptions stay in English.
