@@ -15,17 +15,17 @@ internal static class PrestigeClientLang
     internal static void Init(IClientContext context)
     {
         Interlocked.Increment(ref _generation);
+        _context = context;
         Volatile.Write(ref _state, 0);
         Volatile.Write(ref _nextScanTicks, 0);
-        _context = context;
     }
 
     internal static void Reset()
     {
         Interlocked.Increment(ref _generation);
+        _context = null;
         Volatile.Write(ref _state, 0);
         Volatile.Write(ref _nextScanTicks, 0);
-        _context = null;
     }
 
     internal static bool IsSimplifiedLanguage(string? lang) =>
@@ -40,9 +40,10 @@ internal static class PrestigeClientLang
     {
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
+        // Read the generation first: a Reset/Init between the two reads then invalidates this scan's Commit.
+        long generation = Volatile.Read(ref _generation);
         IClientContext? context = _context;
         if (context is null) return false;
-        long generation = Volatile.Read(ref _generation);
         try
         {
             var tables = context.Game.DatTables;
