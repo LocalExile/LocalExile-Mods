@@ -15,7 +15,7 @@ public sealed class PetLootMod : IMod
     public sealed record Choices(bool Enabled, bool Gold, int Range, bool CommonCurrency,
         Dictionary<string, int> Rules, Dictionary<string, Profile> Profiles)
     {
-        public string Language { get; init; } = "en";
+        public string? Language { get; init; } = "en";
         public double MovementSpeed { get; init; } = 2;
         public bool AllCurrency { get; init; }
         public bool DivinationCards { get; init; }
@@ -251,7 +251,7 @@ public sealed class PetLootMod : IMod
             {
                 if (isZh)
                 {
-                    string rulesZh = string.Join("、", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}：{(r.Value == 0 ? "禁止" : "最低 " + r.Value)}"));
+                    string rulesZh = string.Join("、", profile.Rules.OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase).Select(r => $"{r.Key}：{(r.Value == 0 ? "禁止" : "最低 " + r.Value)}"));
                     static string OnOff(bool value) => value ? "是" : "否";
                     await player.Commands!.Reply(
                         $"宠物拾取：{(profile.Enabled ? "已开启" : "已暂停")}；金币 {OnOff(profile.Gold)}；常用通货 {OnOff(profile.CommonCurrency)}；所有通货 {OnOff(profile.AllCurrency)}；命运卡 {OnOff(profile.DivinationCards)}；地图碎片 {OnOff(profile.MapFragments)}；半径 {profile.Range}；宠物速度 {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)} 倍。\n"
@@ -260,7 +260,7 @@ public sealed class PetLootMod : IMod
                 }
                 else
                 {
-                    string rulesEn = string.Join(", ", profile.Rules.OrderBy(r => r.Key).Select(r => $"{r.Key}: {(r.Value == 0 ? "blocked" : "min " + r.Value)}"));
+                    string rulesEn = string.Join(", ", profile.Rules.OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase).Select(r => $"{r.Key}: {(r.Value == 0 ? "blocked" : "min " + r.Value)}"));
                     await player.Commands!.Reply(
                         $"Pet Loot: {(profile.Enabled ? "on" : "paused")}; gold {profile.Gold}; common currency {profile.CommonCurrency}; all currency {profile.AllCurrency}; cards {profile.DivinationCards}; fragments {profile.MapFragments}; range {profile.Range}; pet speed {profile.MovementSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)}x.\n"
                         + $"Overrides: {(rulesEn.Length == 0 ? "none" : rulesEn)}\n"
@@ -278,7 +278,7 @@ public sealed class PetLootMod : IMod
                 profile = profile with { Enabled = action == "on" || action == "toggle" && !profile.Enabled };
             else if (action is "gold" or "common" && args.Length == 2 && args[1] is "on" or "off")
                 profile = action == "gold" ? profile with { Gold = args[1] == "on" } : profile with { CommonCurrency = args[1] == "on" };
-            else if (action == "range" && args.Length == 2 && int.TryParse(args[1], out int range) && range is >= 5 and <= 100)
+            else if (action == "range" && args.Length == 2 && int.TryParse(args[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int range) && range is >= 5 and <= 100)
                 profile = profile with { Range = range };
             else if (action == "speed")
             {
@@ -290,7 +290,7 @@ public sealed class PetLootMod : IMod
             else if (action is "allow" or "block" or "remove" && args.Length > 1)
             {
                 int minimum = 1, end = args.Length;
-                if (action == "allow" && args.Length > 2 && int.TryParse(args[^1], out int parsed)) { minimum = parsed; end--; }
+                if (action == "allow" && args.Length > 2 && int.TryParse(args[^1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed)) { minimum = parsed; end--; }
                 string name = string.Join(" ", args.Skip(1).Take(end - 1)).Trim().Trim('"');
                 if (name.Length == 0 || minimum is < 1 or > 65535)
                 { await player.Commands!.Reply(L("Use /petloot allow <item name or metadata> [1-65535].", "用法：/petloot allow <物品名或元数据 ID> [1-65535]。")); return; }
@@ -303,13 +303,20 @@ public sealed class PetLootMod : IMod
             { await player.Commands!.Reply(L("Unknown option. /petloot lists commands and current rules.", "未知选项。/petloot 会列出命令与当前规则。")); return; }
 
             await Release(player, state); // no pending target survives pause or a filter change
+            if (!mod.Lifetime.IsActive) return;
+            string? saveError = null;
             lock (choicesGate)
             {
                 var profiles = new Dictionary<string, Profile>(choices.Profiles);
                 if (action == "reset") profiles.Remove(Key(player)); else profiles[Key(player)] = profile;
                 var next = choices with { Profiles = profiles };
-                mod.SaveSettings(next);
-                choices = next;
+                try { mod.SaveSettings(next); choices = next; }
+                catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { saveError = e.Message; }
+            }
+            if (saveError is not null)
+            {
+                await player.Commands!.Reply(isZh ? $"宠物拾取：保存失败（{saveError}）。" : $"Pet Loot: not saved ({saveError}).");
+                return;
             }
             await player.Commands!.Reply(isZh
                 ? (action == "reset" ? "宠物拾取：该角色已恢复使用服务器默认设置。"
