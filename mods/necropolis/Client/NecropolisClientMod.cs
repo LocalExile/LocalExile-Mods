@@ -867,7 +867,10 @@ public sealed class NecropolisClientMod : IClientMod
                     _cachedSimLessLikely.Clear();
                     _cachedSimulation = null;
                     _cachedSimMetaSummary = string.Empty;
+                    _cachedGlobalTierHintText = NecropolisText.T("Tier Rating: +0 (all tiers possible)");
+                    _localizedCachesReady = true;
                     _simInFlight = false;
+                    _simInFlightSinceTicks = 0;
                     _simStale = false;
                     _lastSimSignature = 0;
                     _expandedStackKeys.Clear();
@@ -897,8 +900,12 @@ public sealed class NecropolisClientMod : IClientMod
 
     void OnHandshakeCompleted(LocalExile.Client.Sdk.Protocol.ServerHandshake _)
     {
-        _simInFlight = false;
-        _simInFlightSinceTicks = 0;
+        lock (_fontLock)
+        {
+            if (_unloading) return;
+            _simInFlight = false;
+            _simInFlightSinceTicks = 0;
+        }
         RequestState();
     }
 
@@ -941,6 +948,13 @@ public sealed class NecropolisClientMod : IClientMod
                 _cachedSimMetaSummary = string.Empty;
                 _cachedSimMoreLikely.Clear();
                 _cachedSimLessLikely.Clear();
+                _cachedBuriedMap.Clear();
+                _cachedBufferSet.Clear();
+                _cachedStacks.Clear();
+                _cachedCoffinsRef = null;
+                _lockerCacheDirty = true;
+                _deleteMatchCountDirty = true;
+                _lastStatus = null;
                 _simInFlight = false;
                 _simInFlightSinceTicks = 0;
                 _simStale = false;
@@ -3184,7 +3198,7 @@ public sealed class NecropolisClientMod : IClientMod
             }
             // Presentation caches were cleared on a language change. Rebuild them in the
             // now-matching language from the retained simulation, even when it is not stale.
-            RebuildSimulationCaches(msg.Preview);
+            if (!_simStale) RebuildSimulationCaches(msg.Preview);
         }
         _localizedCachesReady = true;
     }
@@ -3880,6 +3894,11 @@ public sealed class NecropolisClientMod : IClientMod
     void DrawRewardTrayPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
         ui.TextColored(PoeGoldText, NecropolisText.T($"Reward Tray ({snap.RewardTray.Count})"));
+        if (!_localizedCachesReady)
+        {
+            ui.TextWrapped(NecropolisText.T("Refreshing display language..."), OverlayColors.Muted);
+            return;
+        }
         ui.SameLine();
         ui.BeginDisabled(snap.RewardTray.Count == 0);
         if (ui.SmallButton(NecropolisText.T("Claim All##necro_claim_all")))
