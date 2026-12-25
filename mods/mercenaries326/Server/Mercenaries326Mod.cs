@@ -384,12 +384,15 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             _ => zh ? "原版客户端" : "Vanilla client"
         };
         var entries = ActiveExiles(player);
+        // 中文这一行用功能描述式名称（「允许传奇胸甲」而不是 uniqueBodyArmour）。
+        // 这十项里 oathOfFealty / goldenGlory 等是 3.26 佣兵的被动天赋名，官方简体译名本轮没有权威源，
+        // 所以这里只描述作用、不冒充官方译名；英文那一行保留原始配置键，两者都是玩家可见文案，不是命令。
         string settingsLine = zh
-            ? $"设置：uniqueBodyArmour={OnOff(s.AllowUniqueBodyArmour, zh)}；spawnInAllZones={OnOff(s.SpawnInAllZones, zh)}；" +
-              $"scaleMapMercenaryLevelToPlayer={OnOff(s.ScaleMapMercenaryLevelToPlayer, zh)}；nobleBloodPenalty={OnOff(s.EnableNobleBloodDamagePenalty, zh)}；oathOfFealty={OnOff(s.EnableOathOfFealty, zh)}；" +
-              $"goldenGlory={OnOff(s.EnableGoldenGlory, zh)}；loyalBodyguard={OnOff(s.EnableLoyalBodyguard, zh)}；" +
-              $"bestowedKnighthood={OnOff(s.EnableBestowedKnighthood, zh)}；legendaryArms={OnOff(s.EnableLegendaryArmsDamageBonus, zh)}；" +
-              $"luminarySmallNodes={OnOff(s.EnableLuminarySmallNodes, zh)}"
+            ? $"设置：允许传奇胸甲={OnOff(s.AllowUniqueBodyArmour, zh)}；全区域刷新={OnOff(s.SpawnInAllZones, zh)}；" +
+              $"地图佣兵等级随玩家={OnOff(s.ScaleMapMercenaryLevelToPlayer, zh)}；贵族之血伤害惩罚={OnOff(s.EnableNobleBloodDamagePenalty, zh)}；效忠誓言={OnOff(s.EnableOathOfFealty, zh)}；" +
+              $"金色荣光={OnOff(s.EnableGoldenGlory, zh)}；忠诚保镖={OnOff(s.EnableLoyalBodyguard, zh)}；" +
+              $"受封骑士={OnOff(s.EnableBestowedKnighthood, zh)}；传奇之兵伤害加成={OnOff(s.EnableLegendaryArmsDamageBonus, zh)}；" +
+              $"光耀小点={OnOff(s.EnableLuminarySmallNodes, zh)}"
             : "Settings: " +
               $"uniqueBodyArmour={OnOff(s.AllowUniqueBodyArmour, zh)}, spawnInAllZones={OnOff(s.SpawnInAllZones, zh)}, " +
               $"scaleMapMercenaryLevelToPlayer={OnOff(s.ScaleMapMercenaryLevelToPlayer, zh)}, nobleBloodPenalty={OnOff(s.EnableNobleBloodDamagePenalty, zh)}, oathOfFealty={OnOff(s.EnableOathOfFealty, zh)}, " +
