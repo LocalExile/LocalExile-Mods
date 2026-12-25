@@ -94,7 +94,7 @@ static class SentinelClientMods
             if (m.Family == MysteryFamily) stats = stats.Select((s, i) => i == 0 ? s with { Id = Stat.SentinelTagSentinelRewardChancePermillage } : s);
             module.Lifetime.Own(ModCatalog.RegisterOverlay(owner, clone with
             {
-                Row = row.RowIndex, Id = m.Id, Hash = hash, Name = SentinelAffixNames.Localize(m.Id, m.Name, SentinelLang.Zh), GenerationType = m.GenerationType, Level = m.Level,
+                Row = row.RowIndex, Id = m.Id, Hash = hash, Name = m.Name, GenerationType = m.GenerationType, Level = m.Level,
                 Stats = stats.ToArray(), MaxLevel = 100, Families = [m.Family], ModType = m.ModType, Ranges = null,
                 // Rolled from SentinelTables318.Affixes (3.18.0's weights), not from the catalog's.
                 SpawnWeights = [], GenerationWeights = [],

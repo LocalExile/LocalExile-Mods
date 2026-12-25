@@ -35,6 +35,7 @@ public sealed class SentinelClientMod : IClientMod
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (_context is not null) return; // repeated Load without Unload is idempotent
         _unloading = false;
         _context = context;
         SentinelClientLang.Init(context);
@@ -222,7 +223,6 @@ public sealed class SentinelClientMod : IClientMod
         if (_unloading || _context is null) return false;
         if (_window is { IsOpen: true } && HasBoundControls(_window))
         {
-            ApplyStaticLocalization(_window);
             return true;
         }
         ReleaseWindow();

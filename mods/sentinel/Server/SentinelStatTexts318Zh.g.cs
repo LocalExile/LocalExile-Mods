@@ -248,8 +248,8 @@ static class SentinelStatTexts318Zh
         description
         	1 sentinel_tag_difficulty_+permillage_final_per_previous_tag
         	2
-        		1|# "每强化一个敌人，强化效果便额外提高 {}%" divide_by_ten_1dp_if_required 1 reminderstring ReminderTextEmpowerment
-        		#|-1 "每强化一个敌人，强化效果便额外降低 {}%" negate 1 divide_by_ten_1dp_if_required 1 reminderstring ReminderTextEmpowerment
+                1|# "每强化一个敌人，强化效果便总增 {}%" divide_by_ten_1dp_if_required 1 reminderstring ReminderTextEmpowerment
+                #|-1 "每强化一个敌人，强化效果便总降 {}%" negate 1 divide_by_ten_1dp_if_required 1 reminderstring ReminderTextEmpowerment
         description
         	1 sentinel_tag_divinationcards_reward_chance_permillage
         	1

@@ -186,7 +186,7 @@ internal static class SentinelAssembly
             Candidates = candidates, Window = SentinelBridge.HasWindow(player), Opened = Environment.TickCount64,
         };
         Sessions.AddOrUpdate(player, session);
-        var (description, _) = Texts(type.Row);
+        var (description, _) = Texts(type, zh);
         if (session.Window)
         {
             bool sent = await SentinelBridge.Send(player, nameof(SentinelAssemblyOpen), w =>
@@ -230,7 +230,7 @@ internal static class SentinelAssembly
     static async Task ListInChat(Player player, ItemCatalog.BaseType type, IReadOnlyList<Candidate> candidates, bool zh)
     {
         var catalog = ItemsFor(player);
-        var (_, directions) = Texts(type.Row);
+        var (_, directions) = Texts(type, zh);
         await Tell(player, zh ? $"{type.Name}：{directions}" : $"{type.Name}: {directions}");
         foreach (var c in candidates)
         {
@@ -264,12 +264,21 @@ internal static class SentinelAssembly
         await Tell(player, text);
     }
 
-    /// <summary>The CurrencyItems Description and Directions of the core.</summary>
-    static (string Description, string Directions) Texts(int baseRow)
+    /// <summary>The CurrencyItems Description and Directions of the core, localized for the window/chat.</summary>
+    static (string Description, string Directions) Texts(ItemCatalog.BaseType type, bool zh)
     {
         foreach (var row in ClientTables.TableOrEmpty("CurrencyItems"))
-            if (row.IntOrNull("BaseItemTypesKey") == baseRow)
-                return (row.Text("Description") ?? "", row.Text("Directions") ?? "");
+            if (row.IntOrNull("BaseItemTypesKey") == type.Row)
+            {
+                string description = row.Text("Description") ?? "";
+                string directions = row.Text("Directions") ?? "";
+                if (!zh) return (description, directions);
+                if (type.Name.Contains("Power Core", StringComparison.OrdinalIgnoreCase))
+                    return ("右键点击此物品，选择两枚同类型的哨兵进行合成。", "右键点击此物品，然后选择要合成的两枚哨兵。");
+                if (type.Name.Contains("Recombinator", StringComparison.OrdinalIgnoreCase))
+                    return ("右键点击此物品，选择两件同类型的物品进行重组。", "右键点击此物品，然后选择要重组的两件物品。");
+                return (description, directions);
+            }
         return ("", "");
     }
 
@@ -305,8 +314,8 @@ internal static class SentinelAssembly
                     : SentinelAffixNames.Localize(prefixDef.Id, prefixDef.Name ?? string.Empty, chinese: true);
                 string? zhSuffix = suffixDef is null ? null
                     : SentinelAffixNames.Localize(suffixDef.Id, suffixDef.Name ?? string.Empty, chinese: true);
-                zhSuffix = zhSuffix?.TrimEnd('之');
-                return string.Join(' ', new[] { zhPrefix, baseName, zhSuffix }.Where(w => !string.IsNullOrWhiteSpace(w)));
+                string zhBase = string.IsNullOrWhiteSpace(zhSuffix) ? baseName : zhSuffix + "之" + baseName;
+                return string.Join(' ', new[] { zhPrefix, zhBase }.Where(w => !string.IsNullOrWhiteSpace(w)));
             }
             return string.Join(' ', new[] { prefixDef?.Name, baseName, suffixDef?.Name }.Where(w => !string.IsNullOrWhiteSpace(w)));
         }
@@ -375,6 +384,7 @@ internal static class SentinelAssembly
 
     static async Task Window(Player player, string type, JsonElement body)
     {
+        bool zh = SentinelLang.Zh;
         string token = Text(body, "sessionToken");
         if (type == nameof(SentinelAssemblyRequest))
         {
@@ -382,7 +392,7 @@ internal static class SentinelAssembly
             // wait on "Assembling..." for good.
             if (Sessions.TryGetValue(player, out var session) && session.Token == token)
                 await Assemble(player, token, Number(body, "first"), Number(body, "second"));
-            else await SendResult(player, token, false, SentinelLang.Zh ? "哨兵合成：此窗口已过期，请重新使用能量核心。没有任何消耗。" : "Sentinel Assembly: this window has expired; use the core again. Nothing was spent.", close: true);
+            else await SendResult(player, token, false, zh ? "哨兵合成：此窗口已过期，请重新使用能量核心。没有任何消耗。" : "Sentinel Assembly: this window has expired; use the core again. Nothing was spent.", close: true);
         }
         else if (type == nameof(SentinelAssemblyCancel)) await Cancel(player, token);
         else if (type == nameof(SentinelAssemblyUnavailable))
@@ -391,7 +401,7 @@ internal static class SentinelAssembly
             {
                 session.Window = false;
                 if (ItemsFor(player).ByHash(session.CoreHash) is { } coreType)
-                    await ListInChat(player, coreType, session.Candidates, SentinelLang.Zh);
+                    await ListInChat(player, coreType, session.Candidates, zh);
             }
         }
     }
@@ -413,8 +423,9 @@ internal static class SentinelAssembly
     static async Task Cancel(Player player, string token)
     {
         if (!Sessions.TryGetValue(player, out var session) || session.Token != token) return;
+        bool zh = SentinelLang.Zh;
         Sessions.Remove(player);
-        if (!session.Window) await Tell(player, SentinelLang.Zh ? "哨兵合成：已取消。没有任何消耗。" : "Sentinel Assembly: cancelled. Nothing was spent.");
+        if (!session.Window) await Tell(player, zh ? "哨兵合成：已取消。没有任何消耗。" : "Sentinel Assembly: cancelled. Nothing was spent.");
     }
 
     static Task<bool> SendResult(Player player, string token, bool success, string text, bool close, bool whileLeaving = false) =>
@@ -481,7 +492,7 @@ internal static class SentinelAssembly
             || Refusal(player, session.Kind, slotA, zh) is not null || Refusal(player, session.Kind, slotB, zh) is not null || items.IsOffered(core.Id))
         {
             Sessions.Remove(player);
-            await Answer(player, session, false, zh ? "哨兵合成：物品被移动或更改；请重新使用核心。没有任何消耗。" : "Sentinel Assembly: an item moved or changed; use the core again. Nothing was spent.", close: true);
+            await Answer(player, session, false, zh ? "哨兵合成：物品被移动或更改；请重新使用能量核心。没有任何消耗。" : "Sentinel Assembly: an item moved or changed; use the core again. Nothing was spent.", close: true);
             return;
         }
 

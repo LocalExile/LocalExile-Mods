@@ -17,7 +17,8 @@ internal static class SentinelUniques
     /// <summary>Ours: GGG did not publish how often a Sentinel reward is a unique one.</summary>
     internal const double RewardChance = 0.03;
 
-    static string Flavor(string en, string zh) => SentinelLang.T(en, zh);
+    // The client resolves FlavourText from its own localized FlavourText.dat; the server never renders this field.
+    static string Flavor(string en, string zh) => en;
 
     /// <summary>A Cosmic Apex Sentinel's reward: one of these, rolled when it drops.</summary>
     static readonly string[] TagDrops =
