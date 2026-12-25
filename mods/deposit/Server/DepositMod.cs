@@ -63,7 +63,7 @@ public sealed class DepositMod : IMod
                     catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
                     {
                         mod.Log($"/deposit keep was not saved: {e.Message}");
-                        reply = isZh ? $"/deposit：保留清单保存失败（{e.Message}）。" : $"/deposit: keep list not saved ({e.Message}).";
+                        reply = isZh ? "/deposit：保留清单保存失败，未更改设置。" : "/deposit: keep list not saved; settings were left unchanged.";
                     }
                     if (reply is null && !mod.Lifetime.IsActive) return;
                 }
