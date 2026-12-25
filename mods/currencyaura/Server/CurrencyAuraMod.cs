@@ -9,7 +9,10 @@ using GameServer.Core.Protocol.Instance;
 public sealed class CurrencyAuraMod : IMod
 {
     public sealed record Choices(bool Enabled, int Radius, bool Cards, bool Scarabs, bool Fragments, List<string> Skip,
-        bool Delay, double DelaySeconds);
+        bool Delay, double DelaySeconds)
+    {
+        public string? Language { get; init; } = "en";
+    }
 
     // When each ground item near the player was first seen, for the pickup delay (the ground keeps no drop time).
     sealed class Seen
@@ -21,24 +24,34 @@ public sealed class CurrencyAuraMod : IMod
     const int SightCells = 60;       // about a screen: with the delay on, drops this close get their timer when they land
     const double PruneSeconds = 5;   // how often timers of items gone from the ground are dropped
     const string Usage = "/currencyaura [on|off|radius <5-100>|delay on|off|<seconds>|cards on|off|scarabs on|off|fragments on|off|skip <item>|unskip <item>]";
+    const string UsageZh = "/currencyaura [on|off|radius <5-100>|delay on|off|<秒数>|cards on|off|scarabs on|off|fragments on|off|skip <物品>|unskip <物品>]";
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Player, Seen> seen = new();
+    // Serialize the read-snapshot/save/update sequence when several /currencyaura commands arrive together.
+    readonly SemaphoreSlim commandGate = new(1, 1);
     IModContext mod = null!;
     volatile Choices choices = null!;
+    // settings.json offers exactly "en" and "zh-Hans". Clamp normalizes any other value to "en", so
+    // ModSettings.Saved omits it as the default rather than writing the rejected tag back.
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     public void Load(IModContext context)
     {
         mod = context;
-        choices = Clamp(mod.Settings<Choices>());
+        var c = Clamp(mod.Settings<Choices>());
+        choices = c;
+        bool isZh = IsSimplifiedChinese(c.Language);
         GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always(Tick));
-        GameEvents.Command(mod.Manifest.Id, "currencyaura", Usage, Command);
-        mod.Log($"currency auto-loot {(choices.Enabled ? "on" : "off")} within {choices.Radius} cells" +
-            (choices.Delay ? $", {Seconds(choices.DelaySeconds)} s after an item drops." : "."));
+        GameEvents.Command(mod.Manifest.Id, "currencyaura", isZh ? UsageZh : Usage, Command);
+        mod.Log($"currency auto-loot {(c.Enabled ? "on" : "off")} within {c.Radius} cells" +
+            (c.Delay ? $", {Seconds(c.DelaySeconds)} s after an item drops." : "."));
     }
 
     // settings.json declares the delay in 0.5 s steps from 0.5 to 15, and saving a value off that step throws.
+    // SaveSettings writes this record back: normalize Language to the exact value the choice schema accepts.
     static Choices Clamp(Choices c) => c with
     {
         Radius = Math.Clamp(c.Radius, 5, 100), Skip = c.Skip ?? [],
+        Language = IsSimplifiedChinese(c.Language) ? "zh-Hans" : "en",
         DelaySeconds = double.IsFinite(c.DelaySeconds)
             ? Math.Round(Math.Clamp(c.DelaySeconds, 0.5, 15) * 2, MidpointRounding.AwayFromZero) / 2 : 2,
     };
@@ -157,13 +170,27 @@ public sealed class CurrencyAuraMod : IMod
 
     async Task Command(Player player, string[] args)
     {
+        string? reply = null;
+        await commandGate.WaitAsync();
+        try
+        {
+            if (!mod.Lifetime.IsActive) return;
+            reply = CommandLocked(player, args);
+        }
+        finally { commandGate.Release(); }
+        if (reply is not null) await player.Commands!.Reply(reply);
+    }
+
+    string? CommandLocked(Player player, string[] args)
+    {
         var c = choices;
+        bool isZh = IsSimplifiedChinese(c.Language);
         string action = args.Length == 0 ? "" : args[0].ToLowerInvariant();
         Choices? next = action switch
         {
             "" => c,
             "on" or "off" => c with { Enabled = action == "on" },
-            "radius" when args.Length > 1 && int.TryParse(args[1], out int r) => Clamp(c with { Radius = r }),
+            "radius" when args.Length > 1 && int.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) => Clamp(c with { Radius = r }),
             "delay" when OnOff(args) is bool on => c with { Delay = on },
             "delay" when args.Length > 1 && double.TryParse(args[1], NumberStyles.Float,
                 CultureInfo.InvariantCulture, out double d) => Clamp(c with { Delay = true, DelaySeconds = d }),
@@ -173,19 +200,36 @@ public sealed class CurrencyAuraMod : IMod
             "skip" or "unskip" when args.Length > 1 => c with { Skip = Edit(c.Skip, string.Join(" ", args.Skip(1)).Trim().Trim('"'), action == "skip") },
             _ => null,
         };
-        if (next is null) { await player.Commands!.Reply("Use " + Usage + "."); return; }
+        if (next is null) return isZh ? "用法：" + UsageZh + "。" : "Use " + Usage + ".";
         // Saved first: a refused save changes nothing, so the settings in memory always match the saved ones.
-        if (next != c)
+        if (!SameChoices(next, c))
         {
+            if (!mod.Lifetime.IsActive) return null;
             try { mod.SaveSettings(next); }
-            catch (ArgumentException e) { await player.Commands!.Reply($"Currency Aura: not saved ({e.Message})."); return; }
+            catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+            {
+                mod.Log($"/currencyaura settings were not saved: {e.Message}");
+                return isZh ? "通货光环：保存失败，未更改设置。" : "Currency Aura: not saved; settings were left unchanged.";
+            }
+            if (!mod.Lifetime.IsActive) return null;
             choices = next;
         }
-        await player.Commands!.Reply($"Currency Aura: {(next.Enabled ? "on" : "off")}, radius {next.Radius} cells, " +
-            $"delay {(next.Delay ? Seconds(next.DelaySeconds) + " s" : "off")}, " +
-            $"cards {(next.Cards ? "on" : "off")}, scarabs {(next.Scarabs ? "on" : "off")}, fragments {(next.Fragments ? "on" : "off")}. " +
-            $"Skipped: {(next.Skip.Count == 0 ? "none" : string.Join(", ", next.Skip))}.");
+        return isZh
+            ? $"通货光环：{(next.Enabled ? "开" : "关")}，半径 {next.Radius} 格，" +
+              $"延迟 {(next.Delay ? Seconds(next.DelaySeconds) + " 秒" : "关")}，" +
+              $"命运卡 {(next.Cards ? "开" : "关")}，圣甲虫 {(next.Scarabs ? "开" : "关")}，碎片 {(next.Fragments ? "开" : "关")}。" +
+              $"忽略拾取：{(next.Skip.Count == 0 ? "无" : string.Join("、", next.Skip))}。"
+            : $"Currency Aura: {(next.Enabled ? "on" : "off")}, radius {next.Radius} cells, " +
+              $"delay {(next.Delay ? Seconds(next.DelaySeconds) + " s" : "off")}, " +
+              $"cards {(next.Cards ? "on" : "off")}, scarabs {(next.Scarabs ? "on" : "off")}, fragments {(next.Fragments ? "on" : "off")}. " +
+              $"Skipped: {(next.Skip.Count == 0 ? "none" : string.Join(", ", next.Skip))}.";
     }
+
+    static bool SameChoices(Choices a, Choices b) => a.Enabled == b.Enabled && a.Radius == b.Radius
+        && a.Cards == b.Cards && a.Scarabs == b.Scarabs && a.Fragments == b.Fragments
+        && a.Delay == b.Delay && a.DelaySeconds.Equals(b.DelaySeconds)
+        && string.Equals(a.Language, b.Language, StringComparison.Ordinal)
+        && a.Skip.SequenceEqual(b.Skip, StringComparer.OrdinalIgnoreCase);
 
     static List<string> Edit(List<string> list, string item, bool add)
     {

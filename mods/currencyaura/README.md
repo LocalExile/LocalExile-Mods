@@ -49,8 +49,21 @@ Editable in Waypoint's Mods panel, or in `data/mods/currencyaura.json`:
 | Scarabs (`scarabs`) | on | Also picks up scarabs |
 | Fragments and keys (`fragments`) | on | Also picks up the other fragments, Breachstones, emblems, invitations, keys, Allflame Embers and Echoes |
 | Never pick up (`skip`) | empty | Exact item names or metadata ids left on the ground |
+| Language (`language`) | `en` | Language of `/currencyaura` chat replies, usage and save-error messages, and the command usage string: `en` or `zh-Hans` |
 
 ## LocalExile versions
 
 0.7.3-beta. Version 1.2.0 uses the party loot allocation (`InstanceGround.AllocatedToOther`) added in 0.7.3-beta;
 version 1.0.2 works with 0.6.0-beta to 0.7.1-beta.
+
+## Language
+
+The `/currencyaura` chat replies, usage and save-error messages, and the command usage string default to English. Set
+the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those
+two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logged by `ModSettings` and falls back to
+`en` when the settings are read. This is a server-only mod: logs stay in English, and Waypoint labels and exception messages (`e.Message`) stay
+English. Edit the setting in `data/mods/currencyaura.json` (not the schema `settings.json`); LocalExile watches that file
+and reloads the mod when it changes, and `/mod_reload currencyaura` does the same. Both the command usage string and the
+chat replies refresh on the next load or reload. `/currencyaura <option>` saves the settings back; the mod normalizes
+an unrecognized `language` value to `en`, and `ModSettings.Saved` omits values equal to their default, so `en` is not
+written back. (`ModSettings.Saved` itself throws `ArgumentException` when handed an invalid schema value.)
