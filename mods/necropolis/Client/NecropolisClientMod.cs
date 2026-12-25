@@ -245,6 +245,7 @@ public sealed class NecropolisClientMod : IClientMod
     readonly List<ActiveModLine> _cachedActiveMods = [];
     readonly List<ActiveTagWeightLine> _cachedActiveTagWeights = [];
     string _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
+    bool _localizedCachesReady = true;
 
     bool _simInFlight;
     long _simInFlightSinceTicks;
@@ -544,8 +545,17 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 _glyphWarm = 0;
                 _lockerCacheDirty = true;
-                RebuildPreviewCaches(_state.Preview);
-                RebuildSimulationCaches(_state.Preview);
+                // _state is still the previous snapshot here. Its preview/simulation fields
+                // are already server-localized, so do not rebuild presentation caches from it
+                // in the new language. Hide the derived panels and let the next matching
+                // snapshot rebuild them; keep _cachedSimulation and its flags untouched.
+                _localizedCachesReady = false;
+                _cachedGlobalTierHintText = NecropolisText.T("Tier Rating: +0 (all tiers possible)");
+                _cachedActiveMods.Clear();
+                _cachedActiveTagWeights.Clear();
+                _cachedSimMetaSummary = string.Empty;
+                _cachedSimMoreLikely.Clear();
+                _cachedSimLessLikely.Clear();
                 _cachedAutoDeleteMinLevelLabel = "";
                 UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
                 _lastStatus = null;
@@ -923,6 +933,18 @@ public sealed class NecropolisClientMod : IClientMod
                     InventoryCoffinCount = 0,
                     Simulation = null,
                 };
+                // The cleared state must not leave presentation caches belonging to the
+                // previous character/account/league behind.
+                _localizedCachesReady = true;
+                RebuildPreviewCaches(null);
+                _cachedSimulation = null;
+                _cachedSimMetaSummary = string.Empty;
+                _cachedSimMoreLikely.Clear();
+                _cachedSimLessLikely.Clear();
+                _simInFlight = false;
+                _simInFlightSinceTicks = 0;
+                _simStale = false;
+                _lastSimSignature = 0;
             }
         }
         RequestState();
@@ -2816,6 +2838,11 @@ public sealed class NecropolisClientMod : IClientMod
     {
         ui.TextColored(PoeGoldText, NecropolisText.T("Live Preview & Craft"));
         ui.Separator();
+        if (!_localizedCachesReady)
+        {
+            ui.TextWrapped(NecropolisText.T("Refreshing display language..."), OverlayColors.Muted);
+            return;
+        }
 
         if (snap.AvailableArchetypes.Count > 0)
         {
@@ -3148,11 +3175,18 @@ public sealed class NecropolisClientMod : IClientMod
             _cachedSimMoreLikely.Clear();
             _cachedSimLessLikely.Clear();
         }
-        else if (_cachedSimulation is not null && simSig != _lastSimSignature)
+        else if (_cachedSimulation is not null)
         {
-            _simStale = true;
-            _simInFlight = false;
+            if (simSig != _lastSimSignature)
+            {
+                _simStale = true;
+                _simInFlight = false;
+            }
+            // Presentation caches were cleared on a language change. Rebuild them in the
+            // now-matching language from the retained simulation, even when it is not stale.
+            RebuildSimulationCaches(msg.Preview);
         }
+        _localizedCachesReady = true;
     }
 
     static long ComputeCraftConfigSignature(MorgueStateSyncMsg msg)
@@ -3162,7 +3196,6 @@ public sealed class NecropolisClientMod : IClientMod
 
         var hc = new HashCode();
         hc.Add(msg.SelectedArchetype, StringComparer.OrdinalIgnoreCase);
-        hc.Add(msg.Preview?.TargetCraftItemTypeName ?? string.Empty, StringComparer.OrdinalIgnoreCase);
         hc.Add(msg.Preview?.FinalItemLevel ?? 0);
         hc.Add(msg.BuriedGraves.Count);
         foreach (var g in msg.BuriedGraves)
@@ -3742,6 +3775,11 @@ public sealed class NecropolisClientMod : IClientMod
     void DrawEstimatedCraftPanel(IOverlayDraw ui, MorgueStateSyncMsg snap)
     {
         ui.TextColored(SimHeaderColor, NecropolisText.T("ESTIMATED CRAFT RESULT (SIMULATION)"));
+        if (!_localizedCachesReady)
+        {
+            ui.TextWrapped(NecropolisText.T("Refreshing display language..."), OverlayColors.Muted);
+            return;
+        }
         ui.TextWrapped(NecropolisText.T("This is just a simulation of which modifier are likely to roll on craft."), LevelMutedGray);
         bool hasResults = !_simInFlight && !_simStale && _cachedSimulation is not null;
         if (hasResults)

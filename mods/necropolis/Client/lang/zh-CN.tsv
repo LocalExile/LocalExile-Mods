@@ -132,6 +132,7 @@ ESTIMATED CRAFT RESULT (SIMULATION)	预计制作结果（模拟）
 This is just a simulation of which modifier are likely to roll on craft.	这只是对制作时可能出现哪些词缀的模拟。
 You can hover over the values to see all the chances of the tag.	将鼠标悬停在数值上可查看各标签的全部几率。
 Calculating odds...	正在计算几率……
+Refreshing display language...	正在刷新显示语言……
 Grid changed - click "Estimate Result" to recalculate.	布局已变化 - 点击“估算结果”重新计算。
 Click "Estimate Result" below Craft Item to simulate modifier odds.	点击制作物品下方的“估算结果”来模拟词缀几率。
 No boosted modifier tags on the grid.	布局中没有被加成的词缀标签。
