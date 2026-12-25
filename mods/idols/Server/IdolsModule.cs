@@ -106,12 +106,10 @@ public sealed class IdolsModule : IModule, IDisposable
                 return OnPluginHandshakeAsync(p);
             };
         });
-        GameEvents.Command(
-            id,
-            "idols",
-            IdolsLang.Zh
-                ? "/idols [status | migrate | unmigrate | clear]（打开 32 格神像板，或查看/迁移已放置的神像）"
-                : "/idols [status | migrate | unmigrate | clear] (open the 32-cell Idol Board or inspect/migrate placed Idols)",
+        // Command usage is EN-only: ChatCommands shares one Usage string with /commands, /com and the CLI
+        // JSON, and ShortUsage splits on the ASCII " (" separator, which fullwidth parentheses defeat.
+        GameEvents.Command(id, "idols",
+            "/idols [status | migrate | unmigrate | clear] (open the 32-cell Idol Board or inspect/migrate placed Idols)",
             HandleIdolsCommand);
     }
 
