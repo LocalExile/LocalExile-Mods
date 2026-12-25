@@ -90,7 +90,7 @@ public sealed class ZoomMod : IMod
             own = -1;
             try
             {
-                if (double.TryParse(Program.WorldOf(player).AccountData.Get(SavedKey), NumberStyles.Float, CultureInfo.InvariantCulture, out double saved))
+                if (double.TryParse(Program.WorldOf(player).AccountData.Get(SavedKey), NumberStyles.Float, CultureInfo.InvariantCulture, out double saved) && double.IsFinite(saved))
                     own = Math.Clamp(saved, Least, Most);
             }
             catch (Exception e) when (e is InvalidOperationException or IOException) { }
@@ -101,7 +101,7 @@ public sealed class ZoomMod : IMod
 
     async Task Follow(Player player)
     {
-        if (!player.Connection.PlayerSent || player.LeavingArea || player.Closed) return;
+        if (!_mod.Lifetime.IsActive || !player.Connection.PlayerSent || player.LeavingArea || player.Closed) return;
         double[] state = StateOf(player);
         double wanted = Wanted(player, state, _choices);
         int point;
@@ -175,6 +175,7 @@ public sealed class ZoomMod : IMod
 
     Task Command(Player player, string[] args)
     {
+        if (!_mod.Lifetime.IsActive) return Task.CompletedTask;
         double[] state = StateOf(player);
         var c = _choices;
         bool zh = IsSimplifiedChinese(c.Language);
