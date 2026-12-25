@@ -12,6 +12,7 @@ public sealed record ExileStateSync(string Session, long Generation, bool Enable
 public sealed record ExileOffer(string DisplayName, byte AttributeMask, uint WagerCost, bool IsWarrantCall, string? Refusal);
 public sealed record ExileEntry(byte AttributeMask, byte RemainingEncounters)
 {
+    public override string ToString() => Text(false);
     /// <summary>Player-facing line in the requested language. The caller's half decides the flag (server setting / client detection).</summary>
     public string Text(bool zh) => zh
         ? $"{ExileRules.NameZh(AttributeMask)}（剩余 {RemainingEncounters} 次）"

@@ -63,7 +63,7 @@ public sealed partial class Mercenaries326Mod
         long generation;
         lock (session)
         {
-            if (_disposed && enabled) return Task.CompletedTask;
+            if (Volatile.Read(ref _disposed) != 0 && enabled) return Task.CompletedTask;
             nonce = session.Value.Nonce;
             generation = session.Value.Generation = NativeBridgeProtocol.NextGeneration();
         }

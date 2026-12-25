@@ -64,7 +64,8 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
     readonly NativeBridgeProtocol _bridge = new();
     Dictionary<string, AreaMeta> _areas = new(StringComparer.OrdinalIgnoreCase);
     Settings _settings = new();
-    volatile bool _disposed;
+    readonly object _languageOwner = new();
+    int _disposed;
     Action<string> _log = _ => { };
 
     public void Load(IModContext mod)
@@ -73,7 +74,7 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         _settings = mod.Settings<Settings>();
         // The gateway validates `language` against settings.json before Load runs, so only "en"/"zh-Hans"
         // can reach here; the check below is the same strict comparison for defense in depth.
-        MercenaryLang.Zh = IsSimplifiedChinese(_settings.Language);
+        MercenaryLang.Own(_languageOwner, IsSimplifiedChinese(_settings.Language));
         _areas = LoadAreas();
 
         string id = mod.Manifest.Id;
@@ -107,11 +108,10 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         // Clear the shared switch first: late unawaited state syncs from the shutdown notify below must
         // not pick up a language this instance no longer owns.
-        MercenaryLang.Zh = false;
+        MercenaryLang.Release(_languageOwner);
         bool reloading = ModHost.AnyReloading;
         NotifyOnlinePlayers(enabled: false, reloading);
         _bridge.Clear(reloading);

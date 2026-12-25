@@ -76,6 +76,7 @@ internal sealed class ExilePanel : IDisposable
             if (_button.NativeHandle == 0) throw new InvalidOperationException("Missing native Exile button.");
             _button.SetSize(Width, Height);
             _faces = [root.Require<IUiControl>("faceNormal"), root.Require<IUiControl>("faceHover"), root.Require<IUiControl>("faceDown")];
+            if (_faces.Any(f => f.NativeHandle == 0)) throw new InvalidOperationException("Missing native Exile face control.");
             _button.Clicked += OpenDialog;
             _tooltip = _context.Game.Tooltips.AttachTooltip(_button, Tooltip);
             _button.Enabled = _snapshot?.Offer is { Refusal: null };
@@ -89,6 +90,12 @@ internal sealed class ExilePanel : IDisposable
         // Bail out before touching any control: the caption write must not run against an
         // unmounted or destroyed button/slot, and it is skipped when the text already matches.
         if (_button is null || _slot?.Control is not { } root || _snapshot?.Offer is null) return;
+        var game = _context.Game;
+        if (!game.Screens.IsPanelOpen(GamePanel.MercenaryEncounter))
+        {
+            Hide();
+            return;
+        }
         bool zh = Mercenaries326ClientLang.IsZh();
         string captionText = zh ? "放逐" : "EXILE";
         // Only marshal a change; writing the same text every frame is pure overhead.
@@ -96,12 +103,6 @@ internal sealed class ExilePanel : IDisposable
         {
             caption.Text = captionText;
             _captionText = captionText;
-        }
-        var game = _context.Game;
-        if (!game.Screens.IsPanelOpen(GamePanel.MercenaryEncounter))
-        {
-            Hide();
-            return;
         }
 
         // The 3.29 row has only ~129 units between Rematch and Hire, and its buttons overhang the
@@ -198,20 +199,25 @@ internal sealed class ExilePanel : IDisposable
             var confirm = dialog.Require<IButton>("confirm");
             var cancel = dialog.Require<IButton>("cancel");
             var slots = Enumerable.Range(0, ExileRules.Limit).Select(i => dialog.Require<IButton>($"slot{i}")).ToArray();
+            var nameLabel = dialog.Require<ILabel>("name");
+            var wagerLabel = dialog.Require<ILabel>("wager");
+            var consequenceLabel = dialog.Require<ILabel>("consequence");
+            var prompt = dialog.Require<ILabel>("prompt");
             // Validate every control this handler is about to mutate before mutating any of them.
-            if (confirm.NativeHandle == 0 || cancel.NativeHandle == 0 || slots.Any(s => s.NativeHandle == 0))
+            if (confirm.NativeHandle == 0 || cancel.NativeHandle == 0 || slots.Any(s => s.NativeHandle == 0)
+                || nameLabel.NativeHandle == 0 || wagerLabel.NativeHandle == 0
+                || consequenceLabel.NativeHandle == 0 || prompt.NativeHandle == 0)
                 throw new InvalidOperationException("Incomplete confirmation layout.");
             bool full = ExileRules.NeedsReplacement(state.Exiled, offer.AttributeMask);
             bool refresh = state.Exiled.Any(e => e.AttributeMask == offer.AttributeMask);
             byte? replace = null;
-            dialog.Require<ILabel>("name").Text = offer.DisplayName;
-            dialog.Require<ILabel>("wager").Text = zh
+            nameLabel.Text = offer.DisplayName;
+            wagerLabel.Text = zh
                 ? $"赌注 {offer.WagerCost:N0} 金币。失败将失去赌注。"
                 : $"Wager {offer.WagerCost:N0} gold. Defeat forfeits the wager.";
-            dialog.Require<ILabel>("consequence").Text = zh
+            consequenceLabel.Text = zh
                 ? $"获胜后{(refresh ? "刷新" : "放逐")} {ExileRules.NameZh(offer.AttributeMask)}，持续 {ExileRules.Duration} 次自然遭遇。"
                 : $"Win to {(refresh ? "renew" : "exile")} {ExileRules.Name(offer.AttributeMask)} for {ExileRules.Duration} natural encounters.";
-            var prompt = dialog.Require<ILabel>("prompt");
             prompt.Text = full
                 ? (zh ? "选择获胜后要替换的放逐对象" : "Choose an exile to replace on victory")
                 : (zh ? $"生效中的放逐（{state.Exiled.Length}/{ExileRules.Limit}）" : $"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})");
@@ -249,6 +255,8 @@ internal sealed class ExilePanel : IDisposable
                 _send(latest, replace);
             };
             dialog.SetSize(DialogWidth, DialogHeight);
+            if (dialog.Rect is not { Width: > 0, Height: > 0 })
+                throw new InvalidOperationException("The confirmation window has no measurable rect.");
             if (!CenterDialog(dialog))
                 throw new InvalidOperationException("Could not center the confirmation.");
             ApplyStaticDialogText(dialog, zh);
@@ -266,7 +274,9 @@ internal sealed class ExilePanel : IDisposable
     {
         void Set(string id, string text)
         {
-            if (dialog.Find<IUiControl>(id) is { NativeHandle: not 0 } control) control.Text = text;
+            if (dialog.Find<IUiControl>(id) is not { NativeHandle: not 0 } control)
+                throw new InvalidOperationException($"Missing static dialog control {id}.");
+            control.Text = text;
         }
         Set("title", zh ? "放逐决斗" : "Exile Duel");
         Set("recruit", zh ? "此决斗不会给予招募、物品或令状。" : "This duel grants no recruit, item or Warrant.");

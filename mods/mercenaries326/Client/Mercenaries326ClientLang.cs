@@ -19,20 +19,26 @@ internal static class Mercenaries326ClientLang
 
     internal static void Init(IClientContext context)
     {
-        Interlocked.Increment(ref _generation);
-        Volatile.Write(ref _context, context);
-        Volatile.Write(ref _state, 0);
-        Volatile.Write(ref _retries, 0);
-        Interlocked.Exchange(ref _nextProbe, 0);
+        lock (Gate)
+        {
+            Interlocked.Increment(ref _generation);
+            Volatile.Write(ref _context, context);
+            Volatile.Write(ref _state, 0);
+            Volatile.Write(ref _retries, 0);
+            Interlocked.Exchange(ref _nextProbe, 0);
+        }
     }
 
     internal static void Reset()
     {
-        Interlocked.Increment(ref _generation);
-        Volatile.Write(ref _context, null);
-        Volatile.Write(ref _state, 0);
-        Volatile.Write(ref _retries, 0);
-        Interlocked.Exchange(ref _nextProbe, 0);
+        lock (Gate)
+        {
+            Interlocked.Increment(ref _generation);
+            Volatile.Write(ref _context, null);
+            Volatile.Write(ref _state, 0);
+            Volatile.Write(ref _retries, 0);
+            Interlocked.Exchange(ref _nextProbe, 0);
+        }
     }
 
     internal static bool IsSimplifiedLanguage(string? lang)
@@ -55,23 +61,26 @@ internal static class Mercenaries326ClientLang
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
         long now = Environment.TickCount64;
-        if (now < Interlocked.Read(ref _nextProbe)) return false;
-        Interlocked.Exchange(ref _nextProbe, now + RetryMs);
+        long claimed = Interlocked.Read(ref _nextProbe);
+        while (true)
+        {
+            if (now < claimed) return false;
+            long prior = Interlocked.CompareExchange(ref _nextProbe, now + RetryMs, claimed);
+            if (prior == claimed) break;
+            claimed = prior;
+        }
+        int generation = Volatile.Read(ref _generation);
         try
         {
-            // Read the generation BEFORE the context snapshot: a Reset/Init in between invalidates this scan.
-            int generation = Volatile.Read(ref _generation);
+            // The generation was read BEFORE the context snapshot: a Reset/Init in between invalidates this scan.
             var tables = Volatile.Read(ref _context)?.Game.DatTables;
             if (tables is null) return RetryOrFallback(generation);
             string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
             if (IsSimplifiedLanguage(lang)) { Publish(generation, 2); return true; }
-            bool english = lang.Length == 0 || lang.Equals("English", StringComparison.OrdinalIgnoreCase)
-                || lang.Equals("en", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase)
-                || lang.StartsWith("en_", StringComparison.OrdinalIgnoreCase);
-            if (!english) { Publish(generation, 1); return false; }
+            if (!IsEnglishLanguage(lang)) { Publish(generation, 1); return false; }
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return RetryOrFallback(generation);
-            bool any = false, sawSimplified = false, sawTraditional = false;
+            bool any = false, sawSimplified = false, sawTraditional = false, sawOtherScript = false;
             foreach (IDatRow row in baseTypes.Rows)
             {
                 string? id = row.GetString("Id");
@@ -85,19 +94,26 @@ internal static class Mercenaries326ClientLang
                 {
                     // Kana anywhere means the client is Japanese (some Shinjitai glyphs equal Simplified forms);
                     // Hangul means Korean. Neither is Simplified Chinese.
-                    if (IsKanaOrHangul(ch)) { sawTraditional = true; break; }
+                    if (IsKanaOrHangul(ch)) { sawOtherScript = true; break; }
                     if (IsTraditionalOnly(ch)) sawTraditional = true;
                     else if (IsSimplifiedOnly(ch)) sawSimplified = true;
                 }
-                if (sawTraditional) break;
+                if (sawTraditional || sawOtherScript) break;
             }
             if (!any) return RetryOrFallback(generation);
-            bool result = sawSimplified && !sawTraditional;
+            bool result = sawSimplified && !sawTraditional && !sawOtherScript;
             Publish(generation, result ? 2 : 1);
             return result;
         }
-        catch { return false; }
+        catch { return RetryOrFallback(generation); }
     }
+
+    static bool IsEnglishLanguage(string l) =>
+        l.Length == 0
+        || l.Equals("English", StringComparison.OrdinalIgnoreCase)
+        || l.Equals("en", StringComparison.OrdinalIgnoreCase)
+        || (l.Length > 3 && (l.StartsWith("en-", StringComparison.OrdinalIgnoreCase) || l.StartsWith("en_", StringComparison.OrdinalIgnoreCase))
+            && l[3] is not ('-' or '_'));
 
     // Publish only if no Init/Reset happened while this scan was in flight.
     static void Publish(int generation, int value)
@@ -112,8 +128,11 @@ internal static class Mercenaries326ClientLang
     // Tables are not loaded yet: retry a bounded number of scans, then fall back to English permanently.
     static bool RetryOrFallback(int generation)
     {
-        if (Interlocked.Increment(ref _retries) > MaxRetries)
-            Publish(generation, 1);
+        lock (Gate)
+        {
+            if (Volatile.Read(ref _generation) != generation || Volatile.Read(ref _context) is null) return false;
+            if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
+        }
         return false;
     }
 
@@ -123,7 +142,8 @@ internal static class Mercenaries326ClientLang
         || (ch >= 0xAC00 && ch <= 0xD7AF)       // Hangul syllables
         || (ch >= 0x1100 && ch <= 0x11FF)       // Hangul Jamo
         || (ch >= 0x3130 && ch <= 0x318F)       // Hangul Compatibility Jamo
-        || (ch >= 0xFF65 && ch <= 0xFF9F);      // Halfwidth Katakana
+        || (ch >= 0xFF65 && ch <= 0xFF9F)       // Halfwidth Katakana
+        || (ch >= 0xFFA0 && ch <= 0xFFDC);      // Halfwidth Hangul Jamo
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
     static bool IsTraditionalOnly(char ch) => "貨質變聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語簡".IndexOf(ch) >= 0;
