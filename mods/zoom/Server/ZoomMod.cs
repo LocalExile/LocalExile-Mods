@@ -56,7 +56,8 @@ public sealed class ZoomMod : IMod
     sealed record Choices(double Level, double Step, string Language = "en");
 
     volatile Choices _choices = new(1.6, 0.2);
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+    // mod.Settings<Choices>() during Load(), logs any rejected value and falls back to "en".
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
     volatile IModContext _mod = null!;
     int _refused;
@@ -71,7 +72,7 @@ public sealed class ZoomMod : IMod
         // A tick only runs once the area is ready on the client, and catches every way the level can differ from what the
         // client has: a new area, a /zoom, a changed setting, the mod switched on.
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, _) => Follow(player)));
-        GameEvents.Command(id, "zoom", zh ? "/zoom [1 到 3 | out | in | off | default]（镜头拉远程度；1 为游戏默认视角）" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
+        GameEvents.Command(id, "zoom", zh ? "/zoom [1 到 3 | out | in | off | default] (镜头拉远程度；1 为游戏默认视角)" : "/zoom [1 to 3 | out | in | off | default] (how far back the camera stands; 1 is the game's own view)", Command);
         mod.Log($"level {Text(c.Level)} for players who have not picked one");
     }
 
@@ -80,7 +81,7 @@ public sealed class ZoomMod : IMod
     static double[] StateOf(Player player) => States.GetValue(player, _ => new double[3]);
 
     /// <summary>The level this player gets: their own (/zoom, kept with the account), else the setting.</summary>
-    double Wanted(Player player, double[] state)
+    static double Wanted(Player player, double[] state, Choices c)
     {
         double own;
         lock (state) own = state[2];
@@ -95,14 +96,14 @@ public sealed class ZoomMod : IMod
             catch (Exception e) when (e is InvalidOperationException or IOException) { }
             lock (state) if (state[2] == 0) state[2] = own; else own = state[2];
         }
-        return own > 0 ? own : Math.Clamp(_choices.Level, Least, Most);
+        return own > 0 ? own : Math.Clamp(c.Level, Least, Most);
     }
 
     async Task Follow(Player player)
     {
         if (!player.Connection.PlayerSent || player.LeavingArea || player.Closed) return;
         double[] state = StateOf(player);
-        double wanted = Wanted(player, state);
+        double wanted = Wanted(player, state, _choices);
         int point;
         lock (state)
         {
@@ -177,7 +178,7 @@ public sealed class ZoomMod : IMod
         double[] state = StateOf(player);
         var c = _choices;
         bool zh = IsSimplifiedChinese(c.Language);
-        double now = Wanted(player, state);
+        double now = Wanted(player, state, c);
         string word = args.Length == 1 ? args[0].ToLowerInvariant() : "";
         double? level = word switch
         {
@@ -197,7 +198,7 @@ public sealed class ZoomMod : IMod
         if (word == "default")
         {
             Save(player, state, null);
-            double target = Wanted(player, state);
+            double target = Wanted(player, state, c);
             return player.Commands!.Reply(zh ? $"缩放 {Text(target)}" : $"Zoom {Text(target)}");
         }
         if (level is not { } picked || double.IsNaN(picked))
