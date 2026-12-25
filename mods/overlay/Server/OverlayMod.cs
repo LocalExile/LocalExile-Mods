@@ -30,7 +30,9 @@ public sealed class OverlayMod : IMod, IDisposable
         public string Language { get; set; } = "en";
     }
 
-    static string ChatUsage => OverlayLang.T("/overlay (show area/position summary and LECE overlay bridge status)", "/overlay（显示区域/位置摘要与 LECE 覆盖层桥接状态）");
+    // Command usage is EN-only: ChatCommands shares one Usage string with /commands, /com and the CLI
+    // JSON, and ShortUsage splits on the ASCII " (" separator, which fullwidth parentheses defeat.
+    static string ChatUsage => "/overlay (show area/position summary and LECE overlay bridge status)";
     const int MaxMinimapGridDim = 2048;
     const int MaxChunkJsonBytes = 48_000;
     const int MaxMinimapCacheEntries = 16;
