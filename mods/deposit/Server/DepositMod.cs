@@ -50,28 +50,30 @@ public sealed class DepositMod : IMod
             try
             {
                 if (!mod.Lifetime.IsActive) return;
-                var c = Current(); // Current() has already normalized Language to "en" or "zh-Hans"
-                bool isZh = c.Language == "zh-Hans";
+                // Named apart from Run's own c/isZh below: C# forbids an inner block to reuse an
+                // enclosing method-scope local name (CS0136), and the runtime compile failed on it.
+                var keepSettings = Current(); // Current() has already normalized Language to "en" or "zh-Hans"
+                bool keepZh = keepSettings.Language == "zh-Hans";
                 if (args.Length > 2 && args[1].ToLowerInvariant() is "add" or "remove")
                 {
                     string item = string.Join(" ", args.Skip(2)).Trim().Trim('"');
-                    var keep = c.Keep.Where(s => !s.Equals(item, StringComparison.OrdinalIgnoreCase)).ToList();
-                    if (args[1].Equals("add", StringComparison.OrdinalIgnoreCase) && item.Length > 0) keep.Add(item);
-                    c = c with { Keep = keep };
+                    var kept = keepSettings.Keep.Where(s => !s.Equals(item, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (args[1].Equals("add", StringComparison.OrdinalIgnoreCase) && item.Length > 0) kept.Add(item);
+                    keepSettings = keepSettings with { Keep = kept };
                     if (!mod.Lifetime.IsActive) return;
-                    try { mod.SaveSettings(c); }
+                    try { mod.SaveSettings(keepSettings); }
                     catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
                     {
                         mod.Log($"/deposit keep was not saved: {e.Message}");
-                        reply = isZh ? "/deposit：保留清单保存失败，未更改设置。" : "/deposit: keep list not saved; settings were left unchanged.";
+                        reply = keepZh ? "/deposit：保留清单保存失败，未更改设置。" : "/deposit: keep list not saved; settings were left unchanged.";
                     }
                     if (reply is null && !mod.Lifetime.IsActive) return;
                 }
                 if (reply is null)
                 {
-                    reply = isZh
-                        ? (c.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit：保留 " + string.Join("、", c.Keep) + "。")
-                        : (c.Keep.Count == 0 ? "/deposit keeps nothing." : "/deposit keeps: " + string.Join(", ", c.Keep) + ".");
+                    reply = keepZh
+                        ? (keepSettings.Keep.Count == 0 ? "/deposit：保留清单为空。" : "/deposit：保留 " + string.Join("、", keepSettings.Keep) + "。")
+                        : (keepSettings.Keep.Count == 0 ? "/deposit keeps nothing." : "/deposit keeps: " + string.Join(", ", keepSettings.Keep) + ".");
                 }
             }
             finally { keepGate.Release(); }
