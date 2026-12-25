@@ -815,12 +815,13 @@ static class MirageWishes
                         {
                             id = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
                                 placement: MonsterPlacement.Established, instanceOwned: true,
+                                owned: (_, _) => { },
                                 ownedCurrent: () => MirageMod.IsCurrent(generation));
                         }
                         catch { threw = true; throw; }
                         finally
                         {
-                            if (id == 0 && !threw && MirageMod.IsCurrent(generation))
+                            if (id == 0 && !threw)
                                 instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyTerrorBoss, claim));
                             else
                                 instance.ContentState.TryUpdate(KeyTerrorBoss, "1", claim);

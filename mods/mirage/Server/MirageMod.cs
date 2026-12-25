@@ -103,7 +103,10 @@ public sealed class MirageMod : IMod, IDisposable
         // In a mirage, each frame also watches for a player near one of Zarokh's anomalies and renews the wishes' buffs.
         mod.Lifetime.Own(GameEvents.AreaTick.Add(id, player =>
         {
-            var rebuild = present.TryRemove(player, out _) && (MirageSource.NeedsBuild(player) || MirageRealm.NeedsBuild(player)) ? Rebuild() : null;
+            var rebuild = present.TryGetValue(player, out _)
+                && !MirageSource.HasPendingSpawn(player)
+                && present.TryRemove(player, out _)
+                && (MirageSource.NeedsBuild(player) || MirageRealm.NeedsBuild(player)) ? Rebuild(present) : null;
             Func<Player, double, Task>?[] work = [rebuild, MirageRealm.Watch(player), MirageWishes.Watch(player), MirageVolatiles.Watch(player)];
             var all = work.OfType<Func<Player, double, Task>>().ToArray();
             if (all.Length <= 1) return all.FirstOrDefault();
@@ -212,7 +215,7 @@ public sealed class MirageMod : IMod, IDisposable
     }
 
     /// <summary>Area work that builds the player's encounter once, in the area's frame after this tick.</summary>
-    static Func<Player, double, Task> Rebuild()
+    static Func<Player, double, Task> Rebuild(System.Collections.Concurrent.ConcurrentDictionary<Player, byte> present)
     {
         int started = 0;
         long generation = MirageMod.Generation;
@@ -223,6 +226,9 @@ public sealed class MirageMod : IMod, IDisposable
                 {
                     if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea || player.Instance is null) return;
                     await MirageSource.Entered(player, arrival: false);
+                    if (MirageMod.IsCurrent(generation) && !player.Closed && !player.LeavingArea
+                        && MirageSource.NeedsBuild(player) && MirageSource.WasSpawnPending(player))
+                        present.TryAdd(player, 0);
                     if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea || player.Instance is null) return;
                     await MirageRealm.Entered(player, arrival: false);
                 }));
