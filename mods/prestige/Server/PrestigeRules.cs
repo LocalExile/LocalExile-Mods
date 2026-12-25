@@ -114,7 +114,9 @@ public static class PrestigeRules
     public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
         bool earnedKitava, string ascendancy, PrestigeReward reward, bool zh = false)
     {
-        string? reason = Eligibility(settings, history, actualLevel, earnedKitava, zh) ?? RewardError(settings, history, reward, zh);
+        // Eligibility/RewardError text is user-facing and may be localized; the exception message is a diagnostic
+        // that goes to the server log, so it always uses the English reason.
+        string? reason = Eligibility(settings, history, actualLevel, earnedKitava) ?? RewardError(settings, history, reward);
         if (reason is not null) throw new InvalidOperationException("Prestige eligibility check failed: " + reason);
         int rank = history.Rank + 1, required = RequiredLevel(settings, rank);
         var life = new PrestigeLife(rank, actualLevel, required, string.IsNullOrWhiteSpace(ascendancy) ? "Unascended" : ascendancy,

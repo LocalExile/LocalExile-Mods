@@ -13,6 +13,7 @@ public sealed class PrestigeClientMod : IClientMod
 
     public void Load(IClientContext context)
     {
+        ArgumentNullException.ThrowIfNull(context);
         this.context = context;
         PrestigeClientLang.Init(context);
         panel = new PrestigePanel(context);
