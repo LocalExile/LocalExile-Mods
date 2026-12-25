@@ -64,4 +64,5 @@ two values; any other tag (for example `zh-CN`, `zh-SG` or `zh-Hans-CN`) is logg
 are read. This is a server-only mod: logs stay in English, and Waypoint labels and exception messages (`e.Message`) stay
 English. Edit the setting in `data/mods/currencyaura.json` (not the schema `settings.json`); LocalExile watches that file
 and reloads the mod when it changes, and `/mod_reload currencyaura` does the same. Both the command usage string and the
-chat replies refresh on the next load or reload.
+chat replies refresh on the next load or reload. `/currencyaura <option>` saves the settings back; `ModSettings.Saved`
+omits values equal to their default, so an unrecognized `language` value is dropped rather than written.
