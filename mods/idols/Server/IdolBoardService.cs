@@ -15,13 +15,21 @@ internal static class IdolBoardService
         Player player,
         string statusMessage,
         bool succeeded = true,
-        bool openPanel = false)
+        bool openPanel = false) =>
+        BuildSync(player, statusMessage, succeeded, openPanel, IdolsLang.Zh);
+
+    internal static IdolBoardStateSync BuildSync(
+        Player player,
+        string statusMessage,
+        bool succeeded,
+        bool openPanel,
+        bool zh)
     {
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
 
-        PlacedIdolItem[] placed = SnapshotBoard(items, catalog);
-        InventoryIdolItem[] inventory = SnapshotInventoryIdols(items, catalog);
+        PlacedIdolItem[] placed = SnapshotBoard(items, catalog, zh);
+        InventoryIdolItem[] inventory = SnapshotInventoryIdols(items, catalog, zh);
         int legacyCount = items.Items(IdolRules.Row).Count(i => IdolRules.IsIdol(catalog.ByHash(i.Item.TypeHash)));
         int occupied = IdolBoardGeometry.CountOccupiedCells(placed);
 
@@ -44,13 +52,15 @@ internal static class IdolBoardService
             MainInventoryId: PlayerInventories.InventoryId(PlayerInventories.MainInventory));
     }
 
-    public static string? MutationRefusal(Player player) =>
-        player.Closed || player.LeavingArea ? (IdolsLang.Zh ? "请等待区域切换完成。" : "Wait until you finish changing areas.")
-        : player.Trade is not null || player.Sale is not null ? (IdolsLang.Zh ? "移动神像前请先完成交易或出售。" : "Finish trading or selling before moving Idols.")
+    public static string? MutationRefusal(Player player) => MutationRefusal(player, IdolsLang.Zh);
+
+    internal static string? MutationRefusal(Player player, bool zh) =>
+        player.Closed || player.LeavingArea ? (zh ? "请等待区域切换完成。" : "Wait until you finish changing areas.")
+        : player.Trade is not null || player.Sale is not null ? (zh ? "移动神像前请先完成交易或出售。" : "Finish trading or selling before moving Idols.")
         : null;
 
-    static (IdolBoardStateSync, IdolBoardToast) Reject(Player player, string reason) =>
-        (BuildSync(player, reason, succeeded: false), new IdolBoardToast(IdolsLang.Zh ? "神像板" : "Idol Board", reason, "Warning"));
+    static (IdolBoardStateSync, IdolBoardToast) Reject(Player player, string reason, bool zh) =>
+        (BuildSync(player, reason, succeeded: false, openPanel: false, zh: zh), new IdolBoardToast(zh ? "神像板" : "Idol Board", reason, "Warning"));
 
     public static Task<(IdolBoardStateSync Sync, IdolBoardToast? Toast)> PlaceIdolAsync(Player player, PlaceIdolRequest request) =>
         MoveAsync(player, request.ItemId, PlayerInventories.Row(request.SourceInventoryId), IdolRules.BoardRow,
@@ -73,7 +83,7 @@ internal static class IdolBoardService
             || to is not (PlayerInventories.MainInventory or PlayerInventories.ExpandedInventory or IdolRules.BoardRow)
             || (from == to) != reposition
             || ((from == PlayerInventories.ExpandedInventory || to == PlayerInventories.ExpandedInventory) && player.ExpandedInventoryMode != 1))
-            return Reject(player, zh ? "无效的神像背包。" : "Invalid Idol inventory.");
+            return Reject(player, zh ? "无效的神像背包。" : "Invalid Idol inventory.", zh);
 
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
@@ -84,7 +94,7 @@ internal static class IdolBoardService
         // A normal return commits. Complete every check before removing the single source item.
         string? error = Saves.Atomically<string?>(() =>
         {
-            if (MutationRefusal(player) is { } busy) return busy;
+            if (MutationRefusal(player, zh) is { } busy) return busy;
             if (items.RowOf(itemId) != from || items.Items(from).FirstOrDefault(i => i.Id == itemId) is not { } found)
                 return zh ? "该神像已不在它原来的背包中。" : "That Idol is no longer in its original inventory.";
             if (catalog.ByHash(found.Item.TypeHash) is not { } type || !IdolRules.IsIdol(type))
@@ -94,9 +104,9 @@ internal static class IdolBoardService
             if (to == IdolRules.BoardRow)
             {
                 if (col is not int c || row is not int r) return zh ? "请选择一个板格。" : "Choose a board cell.";
-                if (!IdolBoardGeometry.CanPlace(c, r, type.Width, type.Height, SnapshotBoard(items, catalog),
-                        out string reason, reposition ? itemId : null, chinese: zh)) return reason;
-                if (IdolRules.LimitRefusal(items, found.Item, IdolRules.IsIdolRow(from) ? found : null) is { } limit)
+                if (!IdolBoardGeometry.CanPlace(c, r, type.Width, type.Height, SnapshotBoard(items, catalog, zh),
+                        out string reason, reposition ? itemId : null, zh)) return reason;
+                if (IdolRules.LimitRefusal(items, found.Item, IdolRules.IsIdolRow(from) ? found : null, zh) is { } limit)
                     return limit;
                 (x, y) = (c, r);
             }
@@ -123,18 +133,18 @@ internal static class IdolBoardService
                 (x, y) = (c, r);
             }
 
-            name = IdolRules.DisplayNameOf(found.Item, type, catalog.Mods);
+            name = IdolRules.DisplayNameOf(found.Item, type, catalog.Mods, zh);
             if (items.Remove(from, itemId) is not { } taken) return zh ? "该神像已不可用。" : "That Idol is no longer available.";
             moved = items.Put(to, taken with { X = checked((byte)x), Y = checked((byte)y) });
             return null;
         });
 
-        if (error is not null || moved is null) return Reject(player, error ?? (zh ? "无法移动该神像。" : "Could not move that Idol."));
+        if (error is not null || moved is null) return Reject(player, error ?? (zh ? "无法移动该神像。" : "Could not move that Idol."), zh);
         await PublishMove(player, from, to, [moved]).ConfigureAwait(false);
         string status = to != IdolRules.BoardRow ? (zh ? $"已将{name}放回背包。" : $"Returned {name} to Inventory.")
             : !moved.Item.Identified ? (zh ? "请鉴定此神像以激活它的地图词缀。" : "Identify this Idol to activate its map modifiers.")
             : reposition ? (zh ? $"已移动{name}。" : $"Moved {name}.") : (zh ? $"已放置{name}。" : $"Placed {name}.");
-        return (BuildSync(player, status), null);
+        return (BuildSync(player, status, succeeded: true, openPanel: false, zh: zh), null);
     }
 
     // Remove before adding so the client never sees the same ID in two inventories.
@@ -158,7 +168,10 @@ internal static class IdolBoardService
             await Change(PlayerInventories.MainInventory, [], []).ConfigureAwait(false);
     }
 
-    public static async Task<(int Moved, int Remaining, IdolBoardStateSync Sync, IdolBoardToast Toast)> MigrateLegacyToBoardAsync(Player player)
+    public static Task<(int Moved, int Remaining, IdolBoardStateSync Sync, IdolBoardToast Toast)> MigrateLegacyToBoardAsync(Player player) =>
+        MigrateLegacyToBoardAsync(player, IdolsLang.Zh);
+
+    internal static async Task<(int Moved, int Remaining, IdolBoardStateSync Sync, IdolBoardToast Toast)> MigrateLegacyToBoardAsync(Player player, bool zh)
     {
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
@@ -166,10 +179,9 @@ internal static class IdolBoardService
         var addedToBoard = new List<InventoryItem>();
         int remaining = 0;
 
-        if (MutationRefusal(player) is { } busy)
+        if (MutationRefusal(player, zh) is { } busy)
         {
-            bool busyZh = IdolsLang.Zh;
-            return (0, 0, BuildSync(player, busy, succeeded: false), new IdolBoardToast(busyZh ? "神像迁移" : "Idol Migration", busy, "Warning"));
+            return (0, 0, BuildSync(player, busy, succeeded: false, openPanel: false, zh: zh), new IdolBoardToast(zh ? "神像迁移" : "Idol Migration", busy, "Warning"));
         }
         Saves.Atomically(() =>
         {
@@ -181,7 +193,7 @@ internal static class IdolBoardService
                 .ThenBy(x => x.Entry.X)
                 .ToList();
 
-            var boardList = SnapshotBoard(items, catalog).ToList();
+            var boardList = SnapshotBoard(items, catalog, zh).ToList();
             foreach (var (entry, baseType) in legacy)
             {
                 if (items.RowOf(entry.Id) != IdolRules.Row)
@@ -197,7 +209,7 @@ internal static class IdolBoardService
                     continue;
                 }
 
-                if (IdolRules.LimitRefusal(items, entry.Item, replaced: entry) is not null)
+                if (IdolRules.LimitRefusal(items, entry.Item, entry, zh) is not null)
                 {
                     remaining++;
                     continue;
@@ -212,7 +224,7 @@ internal static class IdolBoardService
 
                 InventoryItem placed = items.Put(IdolRules.BoardRow, taken with { X = (byte)free.Value.Col, Y = (byte)free.Value.Row });
                 addedToBoard.Add(placed);
-                boardList.Add(ToPlacedItem(placed, baseType, catalog));
+                boardList.Add(ToPlacedItem(placed, baseType, catalog, zh));
             }
         });
 
@@ -221,7 +233,6 @@ internal static class IdolBoardService
 
         string message;
         string severity;
-        bool zh = IdolsLang.Zh;
         if (addedToBoard.Count == 0 && remaining == 0)
         {
             message = zh ? "4x5 异界图鉴侧栏中没有可迁移的神像。" : "No Idols found in the 4x5 Atlas side panel to migrate.";
@@ -242,10 +253,13 @@ internal static class IdolBoardService
             severity = "Warning";
         }
 
-        return (addedToBoard.Count, remaining, BuildSync(player, message, succeeded: addedToBoard.Count > 0 || remaining == 0), new IdolBoardToast(zh ? "神像迁移" : "Idol Migration", message, severity));
+        return (addedToBoard.Count, remaining, BuildSync(player, message, succeeded: addedToBoard.Count > 0 || remaining == 0, openPanel: false, zh: zh), new IdolBoardToast(zh ? "神像迁移" : "Idol Migration", message, severity));
     }
 
-    public static async Task<IdolBoardStateSync> ClearBoardAsync(Player player, bool toLegacy)
+    public static Task<IdolBoardStateSync> ClearBoardAsync(Player player, bool toLegacy) =>
+        ClearBoardAsync(player, toLegacy, IdolsLang.Zh);
+
+    internal static async Task<IdolBoardStateSync> ClearBoardAsync(Player player, bool toLegacy, bool zh)
     {
         var items = ItemsOf(player);
         var catalog = ItemsFor(player);
@@ -255,8 +269,8 @@ internal static class IdolBoardService
         var returned = new List<InventoryItem>();
         int remaining = 0;
 
-        if (MutationRefusal(player) is { } busy)
-            return BuildSync(player, busy, succeeded: false);
+        if (MutationRefusal(player, zh) is { } busy)
+            return BuildSync(player, busy, succeeded: false, openPanel: false, zh: zh);
         Saves.Atomically(() =>
         {
             var boardItems = items.Items(IdolRules.BoardRow)
@@ -296,28 +310,27 @@ internal static class IdolBoardService
         if (returned.Count > 0)
             await PublishMove(player, IdolRules.BoardRow, destination, returned).ConfigureAwait(false);
 
-        bool zh = IdolsLang.Zh;
         string target = toLegacy ? (zh ? "异界图鉴侧栏" : "the Atlas side panel") : (zh ? "背包" : "Inventory");
         string status = returned.Count == 0 && remaining == 0
             ? (zh ? "板上没有神像。" : "There are no Idols on the board.")
             : (zh ? $"已将 {returned.Count} 个神像移到{target}。" : $"Moved {returned.Count} Idol(s) to {target}.")
               + (remaining > 0 ? (zh ? $"另有 {remaining} 个留在板上。" : $" {remaining} stayed on the board.") : "");
-        return BuildSync(player, status, succeeded: returned.Count > 0 || remaining == 0);
+        return BuildSync(player, status, succeeded: returned.Count > 0 || remaining == 0, openPanel: false, zh: zh);
     }
 
-    static PlacedIdolItem[] SnapshotBoard(PlayerInventories items, ItemCatalog catalog)
+    static PlacedIdolItem[] SnapshotBoard(PlayerInventories items, ItemCatalog catalog, bool zh)
     {
         var result = new List<PlacedIdolItem>();
         foreach (InventoryItem entry in items.Items(IdolRules.BoardRow))
         {
             if (catalog.ByHash(entry.Item.TypeHash) is not { } baseType || !IdolRules.IsIdol(baseType)) continue;
-            result.Add(ToPlacedItem(entry, baseType, catalog));
+            result.Add(ToPlacedItem(entry, baseType, catalog, zh));
         }
         result.Sort(static (a, b) => a.Row != b.Row ? a.Row.CompareTo(b.Row) : a.Col.CompareTo(b.Col));
         return [.. result];
     }
 
-    static InventoryIdolItem[] SnapshotInventoryIdols(PlayerInventories items, ItemCatalog catalog)
+    static InventoryIdolItem[] SnapshotInventoryIdols(PlayerInventories items, ItemCatalog catalog, bool zh)
     {
         var result = new List<InventoryIdolItem>();
         ReadOnlySpan<byte> rows = [PlayerInventories.MainInventory, PlayerInventories.ExpandedInventory];
@@ -335,13 +348,13 @@ internal static class IdolBoardService
                     Row: entry.Y,
                     Width: baseType.Width,
                     Height: baseType.Height,
-                    Name: IdolRules.DisplayNameOf(entry.Item, baseType, catalog.Mods),
+                    Name: IdolRules.DisplayNameOf(entry.Item, baseType, catalog.Mods, zh),
                     BaseName: baseType.Name,
                     Rarity: (int)entry.Item.Rarity,
                     Identified: entry.Item.Identified,
                     IconPath: IdolRules.IconPathOf(entry.Item, baseType),
                     ModLines: IdolRules.FormatItemModLines(entry.Item, catalog),
-                    PlacementRefusal: IdolRules.LimitRefusal(items, entry.Item)));
+                    PlacementRefusal: IdolRules.LimitRefusal(items, entry.Item, null, zh)));
             }
         }
         result.Sort(static (a, b) =>
@@ -351,14 +364,14 @@ internal static class IdolBoardService
         return [.. result];
     }
 
-    static PlacedIdolItem ToPlacedItem(InventoryItem entry, ItemCatalog.BaseType baseType, ItemCatalog catalog) =>
+    static PlacedIdolItem ToPlacedItem(InventoryItem entry, ItemCatalog.BaseType baseType, ItemCatalog catalog, bool zh) =>
         new(
             ItemId: entry.Id,
             Col: entry.X,
             Row: entry.Y,
             Width: baseType.Width,
             Height: baseType.Height,
-            Name: IdolRules.DisplayNameOf(entry.Item, baseType, catalog.Mods),
+            Name: IdolRules.DisplayNameOf(entry.Item, baseType, catalog.Mods, zh),
             BaseName: baseType.Name,
             Rarity: (int)entry.Item.Rarity,
             Identified: entry.Item.Identified,

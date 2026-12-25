@@ -49,8 +49,8 @@ internal sealed class BoardView : IDisposable
         if (_state is not null)
         {
             SetEffects(_state.ActiveModSummary);
-            Status(_state.StatusMessage, !_state.Succeeded);
         }
+        _guidance = default; // BoardInput.Frame reapplies the localized hover guidance on its next pass
         if (_hover is not null)
         {
             var hover = _hover;
@@ -307,7 +307,7 @@ internal sealed class BoardView : IDisposable
                 if (line.StartsWith("Limited to ", StringComparison.Ordinal))
                     list.Add(zh ? "仅限：" + line["Limited to ".Length..] : line);
                 else if (line.StartsWith("仅限", StringComparison.Ordinal))
-                    list.Add(zh ? "仅限：" + line.TrimStart('仅', '限').TrimStart('：', ':') : "Limited to " + line.TrimStart('仅', '限').TrimStart('：', ':'));
+                    list.Add(zh ? "仅限：" + line.TrimStart('仅', '限').TrimStart('：', ':').TrimStart() : "Limited to " + line.TrimStart('仅', '限').TrimStart('：', ':').TrimStart());
                 else if (line.StartsWith("Unidentified — identify to activate modifiers on maps.", StringComparison.Ordinal))
                     list.Add(zh ? "未鉴定——鉴定后其词缀才能在开启的地图上生效。" : line);
                 else list.Add(line);
@@ -330,7 +330,8 @@ internal sealed class BoardView : IDisposable
         {
             string display = modLines[i];
             // Only the "Limited to" line uses the muted bone colour; every other modifier keeps its rarity colour.
-            bool isLimit = display.StartsWith(zh ? "仅限：" : "Limited to ", StringComparison.Ordinal);
+            bool isLimit = i == 0 && item.Identified && (ItemRarity)item.Rarity == ItemRarity.Unique
+                && display.StartsWith(zh ? "仅限：" : "Limited to ", StringComparison.Ordinal);
             lines.Add(new(display, isLimit ? Bone : item.Identified ? Magic : Red));
         }
         lines.Add(new(zh ? "右键点击放回背包。" : "Right-click to return to Inventory.", Muted));

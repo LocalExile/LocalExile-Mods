@@ -144,12 +144,12 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
             return;
         }
 
+        bool zh = IdolsClientLang.IsZh();
         if (Contains(_grid, x, y))
         {
             var (col, row) = Cell(_grid, x, y);
             var item = At(col, row);
             view.Hover(item);
-            bool zh = IdolsClientLang.IsZh();
             if (item is not null)
             {
                 view.Guidance(Describe(item), zh ? "点击或拖动以移动。右键点击可放回。" : "Click or drag to move. Right-click to return.");
@@ -162,7 +162,7 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
             }
         }
         view.Hover(null);
-        bool zhDefault = IdolsClientLang.IsZh();
+        bool zhDefault = zh;
         view.Guidance(zhDefault ? "从背包中拖动神像。Ctrl+点击可转移。" : "Drag an Idol from Inventory. Ctrl-click to transfer.",
             inventory is null ? (zhDefault ? "按 I 打开背包以放置神像。" : "Open Inventory (I) to place Idols.") :
             _bag == default ? (zhDefault ? "将鼠标悬停在背包中的神像上以定位背包。" : "Hover an Idol in Inventory to locate the bag.") : (zhDefault ? "只有已鉴定的神像才会影响地图。" : "Only identified Idols affect maps."));
@@ -271,7 +271,7 @@ internal sealed class BoardInput(IGameServices game, BoardView view, Action<Plac
         if (board)
         {
             if (!IdolBoardGeometry.CanPlace(c, r, item.Width, item.Height, _state.Placed, out string reason,
-                    item is InventoryIdolItem ? null : item.ItemId, chinese: IdolsClientLang.IsZh()))
+                    item is InventoryIdolItem ? null : item.ItemId, zh))
                 error = reason;
             else if (item is InventoryIdolItem bagItem) error = bagItem.PlacementRefusal;
         }

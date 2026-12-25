@@ -15,7 +15,8 @@ public sealed class IdolsModule : IModule, IDisposable
     sealed record Choices(bool EnableAtlasTree, double DropRate, string Language = "en");
 
     readonly NativeBridgeProtocol _bridge = new();
-    bool _disposed;
+    readonly object _languageOwner = new();
+    int _disposed;
 
     public static void LoadData() => IdolRules.LoadGameData();
 
@@ -23,8 +24,8 @@ public sealed class IdolsModule : IModule, IDisposable
     public void Load(IModuleContext module)
     {
         LoadData();
-        var choices = module.Settings<Choices>();
-        IdolsLang.Zh = IsSimplifiedChinese(choices.Language);
+        var choices = module.Settings<Choices>() ?? new Choices(false, 1);
+        IdolsLang.Own(_languageOwner, IsSimplifiedChinese(choices.Language));
         string id = module.Manifest.Id;
         module.Lifetime.Own(new CleanupAction(_bridge.Clear));
 
@@ -45,16 +46,17 @@ public sealed class IdolsModule : IModule, IDisposable
         GameEvents.InventoryPlacementRefusal.Add(id, p =>
         {
             if (!IdolRules.IsIdolRow(p.Row)) return null;
+            bool zh = IdolsLang.Zh;
             if (ItemsFor(p.Player).ByHash(p.Item.TypeHash) is not { } type || !IdolRules.IsIdol(type))
-                return IdolsLang.Zh ? "只有神像可以放入神像背包。" : "Only Idols go in the Idol inventory.";
+                return zh ? "只有神像可以放入神像背包。" : "Only Idols go in the Idol inventory.";
             if (p.Row == IdolRules.BoardRow)
             {
-                if (IdolBoardService.MutationRefusal(p.Player) is { } busy) return busy;
+                if (IdolBoardService.MutationRefusal(p.Player, zh) is { } busy) return busy;
                 // Native placement has already resolved overlaps and the possible swap.
-                if (!IdolBoardGeometry.CanPlace(p.X, p.Y, type.Width, type.Height, [], out var reason, chinese: IdolsLang.Zh))
+                if (!IdolBoardGeometry.CanPlace(p.X, p.Y, type.Width, type.Height, [], out var reason, null, zh))
                     return reason;
             }
-            return IdolRules.LimitRefusal(ItemsOf(p.Player), p.Item, p.Replaced);
+            return IdolRules.LimitRefusal(ItemsOf(p.Player), p.Item, p.Replaced, zh);
         });
 
         GameEvents.MapOpening.Add(id, request =>
@@ -115,10 +117,9 @@ public sealed class IdolsModule : IModule, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _bridge.Clear();
-        if (IdolsLang.Zh) IdolsLang.Zh = false;
+        IdolsLang.Release(_languageOwner);
     }
 
     static bool IsSimplifiedChinese(string? language) =>
@@ -202,7 +203,7 @@ public sealed class IdolsModule : IModule, IDisposable
 
             case IdolBoardProtocol.MigrateLegacyRequestType:
             {
-                var (_, _, sync, toast) = await IdolBoardService.MigrateLegacyToBoardAsync(player).ConfigureAwait(false);
+                var (_, _, sync, toast) = await IdolBoardService.MigrateLegacyToBoardAsync(player, zh).ConfigureAwait(false);
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
                 await _bridge.SendToastAsync(player, toast).ConfigureAwait(false);
                 break;
@@ -217,7 +218,7 @@ public sealed class IdolsModule : IModule, IDisposable
 
         if (string.Equals(sub, "migrate", StringComparison.OrdinalIgnoreCase))
         {
-            var (_, _, sync, toast) = await IdolBoardService.MigrateLegacyToBoardAsync(player).ConfigureAwait(false);
+            var (_, _, sync, toast) = await IdolBoardService.MigrateLegacyToBoardAsync(player, zh).ConfigureAwait(false);
             if (_bridge.IsPluginReady(player))
             {
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
@@ -230,7 +231,7 @@ public sealed class IdolsModule : IModule, IDisposable
         bool toLegacy = string.Equals(sub, "unmigrate", StringComparison.OrdinalIgnoreCase);
         if (toLegacy || string.Equals(sub, "clear", StringComparison.OrdinalIgnoreCase))
         {
-            var sync = await IdolBoardService.ClearBoardAsync(player, toLegacy).ConfigureAwait(false);
+            var sync = await IdolBoardService.ClearBoardAsync(player, toLegacy, zh).ConfigureAwait(false);
             if (_bridge.IsPluginReady(player))
             {
                 await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
@@ -241,7 +242,7 @@ public sealed class IdolsModule : IModule, IDisposable
 
         if (string.IsNullOrEmpty(sub) && _bridge.IsPluginReady(player))
         {
-            var sync = IdolBoardService.BuildSync(player, string.Empty, succeeded: true, openPanel: true);
+            var sync = IdolBoardService.BuildSync(player, string.Empty, succeeded: true, openPanel: true, zh: zh);
             await _bridge.SendBoardSyncAsync(player, sync).ConfigureAwait(false);
             return;
         }
@@ -285,7 +286,7 @@ public sealed class IdolsModule : IModule, IDisposable
         if (explainClient && !_bridge.IsPluginReady(player))
         {
             string hint = boardCount > 0
-                ? (zh ? "[神像] 提示：使用异界图鉴界面左侧栏（4x5）放置神像，使用 /idols unmigrate 把 32 格板上的神像移回 4x5，或启用 LECE 使用 32 格神像板。" : "[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), use /idols unmigrate to move 32-cell board Idols back to 4x5, or enable LECE for the 32-cell Idol Board.")
+                ? (zh ? "[神像] 提示：使用异界图鉴界面左侧栏（4x5）放置神像，使用 /idols unmigrate 将 32 格板上的神像移回 4x5，或启用 LECE 使用 32 格神像板。" : "[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), use /idols unmigrate to move 32-cell board Idols back to 4x5, or enable LECE for the 32-cell Idol Board.")
                 : (zh ? "[神像] 提示：使用异界图鉴界面左侧栏（4x5）放置神像，或启用可选的 LECE 客户端组件以使用完整的 32 格神像板。" : "[Idols] Tip: place Idols in the Atlas screen's left side panel (4x5), or enable the optional LECE client half for the full 32-cell Idol Board.");
             await Client.For(player).SendChat(hint).ConfigureAwait(false);
         }
