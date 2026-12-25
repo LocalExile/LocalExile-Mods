@@ -28,11 +28,13 @@ internal sealed class NativeBridgeProtocol
 
     sealed class ClientStatus
     {
-        public bool HasPlugin;
+        public volatile bool HasPlugin;
         /// <summary>The client half's version from its handshake, or null when the handshake did not name one.</summary>
-        public Version? ClientVersion;
+        public volatile Version? ClientVersion;
+        /// <summary>The prerelease identifier from a SemVer client version, or null for a release.</summary>
+        public volatile string? ClientPrerelease;
         /// <summary>Whether the handshake named a version at or above <see cref="FirstStructuredRecap"/>.</summary>
-        public bool SupportsStructuredRecap;
+        public volatile bool SupportsStructuredRecap;
     }
 
     /// <summary>The first client half that understands the structured <c>killingBlow</c> payload.</summary>
@@ -63,12 +65,15 @@ internal sealed class NativeBridgeProtocol
             && string.Equals(messageType, ClientHandshakeType, StringComparison.Ordinal))
         {
             var status = _clients.GetOrCreateValue(player);
-            status.HasPlugin = ParseHasPlugin(payloadJson, out Version? clientVersion);
+            status.HasPlugin = ParseHasPlugin(payloadJson, out Version? clientVersion, out string? clientPrerelease);
             status.ClientVersion = clientVersion;
+            status.ClientPrerelease = clientPrerelease;
             // The 1.3.0 payload carries killingBlow as an object; an older client half would fail to parse it, so
             // keep that client on chat until it is updated. Fail closed: without a parseable version we cannot tell
             // whether the client understands the structured payload, so it stays on chat only.
-            status.SupportsStructuredRecap = status.ClientVersion is { } version && version >= FirstStructuredRecap;
+            status.SupportsStructuredRecap = status.ClientVersion is { } version
+                && (version > FirstStructuredRecap
+                    || version == FirstStructuredRecap && string.IsNullOrEmpty(status.ClientPrerelease));
             if (!status.SupportsStructuredRecap) status.HasPlugin = false;
             if (!HasExternalGatewayBus())
                 await SendEnvelopeAsync(player, SystemChannel, ServerHandshakeType, SerializeServerHandshakeJson(),
@@ -149,9 +154,10 @@ internal sealed class NativeBridgeProtocol
             Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 deathrecap recap");
     }
 
-    static bool ParseHasPlugin(string payloadJson, out Version? version)
+    static bool ParseHasPlugin(string payloadJson, out Version? version, out string? prerelease)
     {
         version = null;
+        prerelease = null;
         try
         {
             using var doc = JsonDocument.Parse(payloadJson);
@@ -172,7 +178,11 @@ internal sealed class NativeBridgeProtocol
                     && string.Equals(idProp.GetString(), DeathRecapProtocol.ModId, StringComparison.OrdinalIgnoreCase))
                 {
                     if (TryGetPropertyIgnoreCase(entry, "version", out var versionProp) && versionProp.ValueKind == JsonValueKind.String
-                        && TryParseVersion(versionProp.GetString(), out Version? parsed)) version = parsed;
+                        && TryParseVersion(versionProp.GetString(), out Version? parsed, out string? parsedPrerelease))
+                    {
+                        version = parsed;
+                        prerelease = parsedPrerelease;
+                    }
                     return true;
                 }
             }
@@ -184,14 +194,22 @@ internal sealed class NativeBridgeProtocol
         }
     }
 
-    /// <summary>Parses a client half's version, accepting prerelease/build suffixes such as 1.3.0-beta or 1.3.0+abc.</summary>
-    internal static bool TryParseVersion(string? text, out Version? version)
+    /// <summary>Parses a SemVer client half version, separating build metadata and a prerelease suffix.</summary>
+    internal static bool TryParseVersion(string? text, out Version? version, out string? prerelease)
     {
         version = null;
+        prerelease = null;
         if (string.IsNullOrWhiteSpace(text)) return false;
         string core = text.Trim();
-        int cut = core.IndexOfAny(['-', '+']);
-        if (cut >= 0) core = core[..cut];
+        int build = core.IndexOf('+');
+        if (build >= 0) core = core[..build];
+        int dash = core.IndexOf('-');
+        if (dash >= 0)
+        {
+            prerelease = core[(dash + 1)..];
+            if (prerelease.Length == 0) return false;
+            core = core[..dash];
+        }
         if (!Version.TryParse(core, out Version? parsed)) return false;
         version = parsed;
         return true;

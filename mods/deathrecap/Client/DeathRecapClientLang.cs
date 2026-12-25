@@ -118,8 +118,17 @@ internal static class DeathRecapClientLang
         {
             // A table that throws on every walk must not keep the scan hot (it is retried every RetryIntervalMs
             // until the failure cap latches English for this session).
-            if (++_probeFailures >= MaxScanFailures) Publish(generation, 1);
+            RecordProbeFailure(generation);
             return false;
+        }
+    }
+
+    static void RecordProbeFailure(int generation)
+    {
+        lock (StateGate)
+        {
+            if (Volatile.Read(ref _generation) != generation) return;
+            if (++_probeFailures >= MaxScanFailures) Volatile.Write(ref _state, 1);
         }
     }
 

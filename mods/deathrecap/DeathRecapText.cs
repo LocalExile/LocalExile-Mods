@@ -103,7 +103,7 @@ public static class DeathRecapText
 
     public static (string Name, string[] Lines) LocalizeDebuff(DeathRecapDebuff debuff, bool zh)
     {
-        if (!zh) return (debuff.Name, [.. debuff.Lines]);
+        if (!zh) return (debuff.Name ?? string.Empty, [.. debuff.Lines]);
         string name = string.IsNullOrEmpty(debuff.Name) ? debuff.Name ?? string.Empty : TranslateName(debuff.Name);
         var lines = new string[debuff.Lines.Count];
         for (int i = 0; i < lines.Length; i++) lines[i] = TranslateLine(debuff.Lines[i]);

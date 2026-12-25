@@ -825,7 +825,7 @@ public sealed class DeathRecapClientMod : IClientMod
             RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
         }
         string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName);
-        if (_killingZone is { } zone && killingText.Length > KillingBlowMaxChars)
+        if (_killingZone is { } zone && LineColumns(killingText) > KillingBlowMaxChars)
             RegisterHoverCell(new HoverCell(zone, "killing blow", () => (zh ? "致命一击" : "Killing blow", [killingText]), IsDebuff: false));
     }
 
@@ -937,36 +937,45 @@ public sealed class DeathRecapClientMod : IClientMod
         tip.SetPosition(x - at.X, y - at.Y);
     }
 
-    /// <summary>Splits any long tooltip line at word boundaries into separate label slots so no fixed-height label ever
-    /// wraps vertically onto its neighbours.</summary>
     /// <summary>Approximate advance of a character at the tooltip's font in ASCII columns: CJK / fullwidth glyphs
     /// take two columns, ASCII one. The fixed-width labels wrap vertically if a line is wider than the box.</summary>
-    static float ColumnWidth(char ch) => ch >= 0x2E80 ? 2f : 1f;
+    static float ColumnWidth(Rune rune)
+    {
+        int v = rune.Value;
+        var category = Rune.GetUnicodeCategory(rune);
+        if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format) return 0f;
+        if (v is >= 0x1100 and <= 0x115F || v is 0x2329 or 0x232A) return 2f;
+        if (v is >= 0x2E80 and <= 0xA4CF && v != 0x303F) return 2f;
+        if (v is >= 0xAC00 and <= 0xD7A3 || v is >= 0xF900 and <= 0xFAFF) return 2f;
+        if (v is >= 0xFE30 and <= 0xFE4F || v is >= 0xFF00 and <= 0xFF60 || v is >= 0xFFE0 and <= 0xFFE6) return 2f;
+        if (v is >= 0x1F300 and <= 0x1FAFF || v is >= 0x20000 and <= 0x3FFFD) return 2f;
+        return 1f;
+    }
 
     static float LineColumns(string text)
     {
         float w = 0f;
-        foreach (char ch in text) w += ColumnWidth(ch);
+        foreach (Rune rune in text.EnumerateRunes()) w += ColumnWidth(rune);
         return w;
     }
 
-    // Cut position (0-based count of chars kept) that fits maxColumns display columns; for ASCII words prefer the
-    // last space inside the window so words are not split.
+    // UTF-16 cut position that fits maxColumns display columns, always on a Rune boundary; for ASCII words prefer
+    // the last space inside the window so words are not split.
     static int FitColumns(string s, int maxColumns, bool preferWordBoundary)
     {
         int take = 0;
         float used = 0f;
-        while (take < s.Length)
+        foreach (Rune rune in s.EnumerateRunes())
         {
-            float w = ColumnWidth(s[take]);
+            float w = ColumnWidth(rune);
             if (used + w > maxColumns) break;
             used += w;
-            take++;
+            take += rune.Utf16SequenceLength;
         }
-        if (take == 0) take = 1; // always make progress even on an over-wide glyph
+        if (take == 0 && s.Length > 0) take = s.EnumerateRunes().First().Utf16SequenceLength; // always make progress
         if (preferWordBoundary && take < s.Length)
         {
-            int cut = s.LastIndexOf(' ', take);
+            int cut = s.LastIndexOf(' ', take - 1);
             if (cut > 0) take = cut;
         }
         return take;
@@ -996,8 +1005,8 @@ public sealed class DeathRecapClientMod : IClientMod
     static string Clip(string text, int maxColumns)
     {
         if (LineColumns(text) <= maxColumns) return text;
-        int keep = text.Length > 0 ? FitColumns(text, maxColumns - 1, preferWordBoundary: false) : 0;
-        if (keep >= text.Length) keep = text.Length - 1;
+        int keep = text.Length > 0 ? FitColumns(text, Math.Max(1, maxColumns - 1), preferWordBoundary: false) : 0;
+        if (keep >= text.Length) return "…";
         return text[..keep].TrimEnd() + "…";
     }
 
