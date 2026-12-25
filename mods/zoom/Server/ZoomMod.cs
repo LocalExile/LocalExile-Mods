@@ -53,7 +53,7 @@ public sealed class ZoomMod : IMod
         }
     }
 
-    sealed record Choices(double Level, double Step, string Language = "en");
+    sealed record Choices(double Level, double Step, string? Language = "en");
 
     volatile Choices _choices = new(1.6, 0.2);
     // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
@@ -201,7 +201,7 @@ public sealed class ZoomMod : IMod
             double target = Wanted(player, state, c);
             return player.Commands!.Reply(zh ? $"缩放 {Text(target)}" : $"Zoom {Text(target)}");
         }
-        if (level is not { } picked || double.IsNaN(picked))
+        if (level is not { } picked || !double.IsFinite(picked))
             return player.Commands!.Reply(zh
                 ? $"/zoom <1 到 3>、/zoom out、/zoom in、/zoom off 或 /zoom default。当前缩放：{Text(now)}"
                 : $"/zoom <1 to 3>, /zoom out, /zoom in, /zoom off or /zoom default. Now: zoom {Text(now)}");
