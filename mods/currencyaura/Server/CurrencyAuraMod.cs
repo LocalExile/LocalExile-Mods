@@ -26,12 +26,12 @@ public sealed class CurrencyAuraMod : IMod
     const string Usage = "/currencyaura [on|off|radius <5-100>|delay on|off|<seconds>|cards on|off|scarabs on|off|fragments on|off|skip <item>|unskip <item>]";
     const string UsageZh = "/currencyaura [on|off|radius <5-100>|delay on|off|<秒数>|cards on|off|scarabs on|off|fragments on|off|skip <物品>|unskip <物品>]";
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Player, Seen> seen = new();
-    // 多个 /currencyaura 同时到达时串行执行读取快照、保存与回写，避免后写覆盖先写。
+    // Serialize the read-snapshot/save/update sequence when several /currencyaura commands arrive together.
     readonly SemaphoreSlim commandGate = new(1, 1);
     IModContext mod = null!;
     volatile Choices choices = null!;
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value while
-    // mod.Settings<Choices>() merges the settings during Load().
+    // settings.json offers exactly "en" and "zh-Hans". Clamp normalizes any other value to "en", so
+    // ModSettings.Saved omits it as the default rather than writing the rejected tag back.
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     public void Load(IModContext context)
@@ -170,12 +170,18 @@ public sealed class CurrencyAuraMod : IMod
 
     async Task Command(Player player, string[] args)
     {
+        string? reply = null;
         await commandGate.WaitAsync();
-        try { await CommandLocked(player, args); }
+        try
+        {
+            if (!mod.Lifetime.IsActive) return;
+            reply = CommandLocked(player, args);
+        }
         finally { commandGate.Release(); }
+        if (reply is not null) await player.Commands!.Reply(reply);
     }
 
-    async Task CommandLocked(Player player, string[] args)
+    string? CommandLocked(Player player, string[] args)
     {
         var c = choices;
         bool isZh = IsSimplifiedChinese(c.Language);
@@ -194,19 +200,20 @@ public sealed class CurrencyAuraMod : IMod
             "skip" or "unskip" when args.Length > 1 => c with { Skip = Edit(c.Skip, string.Join(" ", args.Skip(1)).Trim().Trim('"'), action == "skip") },
             _ => null,
         };
-        if (next is null) { await player.Commands!.Reply(isZh ? "用法：" + UsageZh + "。" : "Use " + Usage + "."); return; }
+        if (next is null) return isZh ? "用法：" + UsageZh + "。" : "Use " + Usage + ".";
         // Saved first: a refused save changes nothing, so the settings in memory always match the saved ones.
-        if (next != c)
+        if (!SameChoices(next, c))
         {
+            if (!mod.Lifetime.IsActive) return null;
             try { mod.SaveSettings(next); }
-            catch (ArgumentException e)
+            catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
             {
-                await player.Commands!.Reply(isZh ? $"通货光环：保存失败（{e.Message}）。" : $"Currency Aura: not saved ({e.Message}).");
-                return;
+                return isZh ? $"通货光环：保存失败（{e.Message}）。" : $"Currency Aura: not saved ({e.Message}).";
             }
+            if (!mod.Lifetime.IsActive) return null;
             choices = next;
         }
-        await player.Commands!.Reply(isZh
+        return isZh
             ? $"通货光环：{(next.Enabled ? "开" : "关")}，半径 {next.Radius} 格，" +
               $"延迟 {(next.Delay ? Seconds(next.DelaySeconds) + " 秒" : "关")}，" +
               $"命运卡 {(next.Cards ? "开" : "关")}，圣甲虫 {(next.Scarabs ? "开" : "关")}，碎片 {(next.Fragments ? "开" : "关")}。" +
@@ -214,8 +221,14 @@ public sealed class CurrencyAuraMod : IMod
             : $"Currency Aura: {(next.Enabled ? "on" : "off")}, radius {next.Radius} cells, " +
               $"delay {(next.Delay ? Seconds(next.DelaySeconds) + " s" : "off")}, " +
               $"cards {(next.Cards ? "on" : "off")}, scarabs {(next.Scarabs ? "on" : "off")}, fragments {(next.Fragments ? "on" : "off")}. " +
-              $"Skipped: {(next.Skip.Count == 0 ? "none" : string.Join(", ", next.Skip))}.");
+              $"Skipped: {(next.Skip.Count == 0 ? "none" : string.Join(", ", next.Skip))}.";
     }
+
+    static bool SameChoices(Choices a, Choices b) => a.Enabled == b.Enabled && a.Radius == b.Radius
+        && a.Cards == b.Cards && a.Scarabs == b.Scarabs && a.Fragments == b.Fragments
+        && a.Delay == b.Delay && a.DelaySeconds.Equals(b.DelaySeconds)
+        && string.Equals(a.Language, b.Language, StringComparison.Ordinal)
+        && a.Skip.SequenceEqual(b.Skip, StringComparer.OrdinalIgnoreCase);
 
     static List<string> Edit(List<string> list, string item, bool add)
     {
