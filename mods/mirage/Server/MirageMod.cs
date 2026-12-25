@@ -101,12 +101,16 @@ public sealed class MirageMod : IMod, IDisposable
             if (!player.Closed && !player.LeavingArea && MirageSource.IsMirage(player))
                 _ = MirageSource.Settle(RefreshSkills(player, generation));
         // In a mirage, each frame also watches for a player near one of Zarokh's anomalies and renews the wishes' buffs.
+        mod.Lifetime.Own(GameEvents.PlayerLeaving.Add(id, (player, reason) =>
+        {
+            present.TryRemove(player, out _);
+            return Task.CompletedTask;
+        }));
         mod.Lifetime.Own(GameEvents.AreaTick.Add(id, player =>
         {
-            var rebuild = present.TryGetValue(player, out _)
-                && !MirageSource.HasPendingSpawn(player)
-                && present.TryRemove(player, out _)
-                && (MirageSource.NeedsBuild(player) || MirageRealm.NeedsBuild(player)) ? Rebuild(present) : null;
+            var rebuild = present.TryRemove(player, out _)
+                && (MirageSource.NeedsBuild(player) || MirageRealm.NeedsBuild(player))
+                ? Rebuild(player.Instance) : null;
             Func<Player, double, Task>?[] work = [rebuild, MirageRealm.Watch(player), MirageWishes.Watch(player), MirageVolatiles.Watch(player)];
             var all = work.OfType<Func<Player, double, Task>>().ToArray();
             if (all.Length <= 1) return all.FirstOrDefault();
@@ -215,23 +219,44 @@ public sealed class MirageMod : IMod, IDisposable
     }
 
     /// <summary>Area work that builds the player's encounter once, in the area's frame after this tick.</summary>
-    static Func<Player, double, Task> Rebuild(System.Collections.Concurrent.ConcurrentDictionary<Player, byte> present)
+    static Func<Player, double, Task> Rebuild(object? instance)
     {
         int started = 0;
         long generation = MirageMod.Generation;
         return (player, seconds) =>
         {
-            if (MirageMod.IsCurrent(generation) && Interlocked.Exchange(ref started, 1) == 0)
-                _ = MirageSource.Settle(AreaFrames.Start(async () =>
+            if (Volatile.Read(ref started) != 0) return Task.CompletedTask;
+            if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
+                || instance is null || !ReferenceEquals(player.Instance, instance))
+            {
+                Volatile.Write(ref started, 1);
+                return Task.CompletedTask;
+            }
+            if (!MirageSource.NeedsBuild(player) && !MirageRealm.NeedsBuild(player))
+            {
+                Volatile.Write(ref started, 1);
+                return Task.CompletedTask;
+            }
+            if (MirageSource.HasPendingSpawn(player)) return Task.CompletedTask;
+            if (Interlocked.CompareExchange(ref started, 1, 0) != 0) return Task.CompletedTask;
+            _ = MirageSource.Settle(AreaFrames.Start(async () =>
+            {
+                bool retry = false;
+                try
                 {
-                    if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea || player.Instance is null) return;
+                    if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
+                        || !ReferenceEquals(player.Instance, instance)) return;
                     await MirageSource.Entered(player, arrival: false);
-                    if (MirageMod.IsCurrent(generation) && !player.Closed && !player.LeavingArea
-                        && MirageSource.NeedsBuild(player) && MirageSource.WasSpawnPending(player))
-                        present.TryAdd(player, 0);
-                    if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea || player.Instance is null) return;
+                    if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
+                        || !ReferenceEquals(player.Instance, instance)) return;
+                    retry = MirageSource.NeedsBuild(player) && MirageSource.WasSpawnPending(player);
                     await MirageRealm.Entered(player, arrival: false);
-                }));
+                }
+                finally
+                {
+                    if (retry) Volatile.Write(ref started, 0);
+                }
+            }));
             return Task.CompletedTask;
         };
     }
