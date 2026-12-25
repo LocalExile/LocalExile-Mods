@@ -10,7 +10,10 @@ internal static class OverlayClientLang
     static IClientContext? _context;
     static int _state; // 0 = unknown, 1 = English/non-Chinese, 2 = Simplified Chinese
     static long _nextScanAtMs;
+    static int _retries;
     const long ScanRetryMs = 1000;
+    const int MaxRetries = 120;
+    [ThreadStatic] static int _frameState; // 0 = no frame scope, 1 = English, 2 = Simplified Chinese
 
     internal static void Init(IClientContext context)
     {
@@ -19,6 +22,7 @@ internal static class OverlayClientLang
             _context = context;
             Volatile.Write(ref _state, 0);
             Volatile.Write(ref _nextScanAtMs, 0);
+            Volatile.Write(ref _retries, 0);
         }
     }
 
@@ -29,6 +33,7 @@ internal static class OverlayClientLang
             _context = null;
             Volatile.Write(ref _state, 0);
             Volatile.Write(ref _nextScanAtMs, 0);
+            Volatile.Write(ref _retries, 0);
         }
     }
 
@@ -45,9 +50,21 @@ internal static class OverlayClientLang
     static bool IsEnglishTag(string lang) =>
         string.Equals(lang, "English", StringComparison.OrdinalIgnoreCase)
         || string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase)
-        || (lang.Length > "en-".Length && lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase));
+        || (lang.Length > 3 && (lang.StartsWith("en-", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("en_", StringComparison.OrdinalIgnoreCase))
+            && lang[3] is not ('-' or '_'));
 
-    internal static bool IsZh()
+    internal static int BeginFrame()
+    {
+        int prior = _frameState;
+        _frameState = IsZhCore() ? 2 : 1;
+        return prior;
+    }
+
+    internal static void EndFrame(int prior) => _frameState = prior;
+
+    internal static bool IsZh() => _frameState != 0 ? _frameState == 2 : IsZhCore();
+
+    static bool IsZhCore()
     {
         int state = Volatile.Read(ref _state);
         if (state != 0) return state == 2;
@@ -59,7 +76,7 @@ internal static class OverlayClientLang
             try
             {
                 var tables = _context?.Game.DatTables;
-                if (tables is null) return false;
+                if (tables is null) return Retry();
                 // The fallback scan is expensive; throttle any attempt that cannot resolve yet, including failures.
                 long next = Volatile.Read(ref _nextScanAtMs);
                 if (now < next) return false;
@@ -69,9 +86,9 @@ internal static class OverlayClientLang
                 if (!(lang.Length == 0 || IsEnglishTag(lang)))
                 { Volatile.Write(ref _state, 1); return false; }
 
-                // The fallback row scan is expensive; while names are missing or empty, retry at most once per second.
+                // The fallback row scan is expensive; throttle retries and latch English after the cap.
                 var baseTypes = tables.GetTable("BaseItemTypes");
-                if (baseTypes is null) return false;
+                if (baseTypes is null) return Retry();
                 bool any = false, sawSimplified = false, sawTraditional = false, sawOtherScript = false;
                 foreach (IDatRow row in baseTypes.Rows)
                 {
@@ -89,18 +106,22 @@ internal static class OverlayClientLang
                     }
                     if (sawOtherScript || sawTraditional) break;
                 }
-                if (!any) return false;
+                if (!any) return Retry();
                 bool result = sawSimplified && !sawTraditional && !sawOtherScript;
                 Volatile.Write(ref _state, result ? 2 : 1);
                 return result;
             }
             catch
             {
-                if (Volatile.Read(ref _nextScanAtMs) <= now)
-                    Volatile.Write(ref _nextScanAtMs, now + ScanRetryMs);
-                return false;
+                return Retry();
             }
         }
+    }
+
+    static bool Retry()
+    {
+        if (++_retries > MaxRetries) Volatile.Write(ref _state, 1);
+        return false;
     }
 
     // Fallback for localized data loaded while ActiveLanguage still reports English/empty.

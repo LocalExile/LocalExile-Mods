@@ -90,6 +90,7 @@ public sealed partial class OverlayClientMod
     string? _checklistDir;
     bool _checklistsZh;
     bool _checklistsLoaded;
+    bool _checklistReloadRequested;
     int _selectedChecklistIdx;
     ChecklistDoc? _activeChecklist;
     int _activeStepIdx;
@@ -253,15 +254,15 @@ public sealed partial class OverlayClientMod
         }
 
         bool prevFollow = _mapFollowPlayer;
-        ui.Checkbox(OverlayClientLang.T("Follow player", "跟随玩家"), ref _mapFollowPlayer);
+        ui.Checkbox(OverlayClientLang.T("Follow player##map_follow", "跟随玩家##map_follow"), ref _mapFollowPlayer);
         if (prevFollow && !_mapFollowPlayer)
             SeedPanFromFocus();
         ui.SameLine();
-        ui.Checkbox(OverlayClientLang.T("23-cell tile grid", "23 格图块网格"), ref _mapShowGrid);
+        ui.Checkbox(OverlayClientLang.T("23-cell tile grid##map_grid", "23 格图块网格##map_grid"), ref _mapShowGrid);
         ui.SameLine();
         ui.SetNextItemWidth(130f * ui.Scale);
         float prevZoom = _mapZoom;
-        ui.SliderFloat(OverlayClientLang.T("Zoom", "缩放"), ref _mapZoom, 0.4f, 8.0f, "%.1fx");
+        ui.SliderFloat(OverlayClientLang.T("Zoom##map_zoom", "缩放##map_zoom"), ref _mapZoom, 0.4f, 8.0f, "%.1fx");
         if (MathF.Abs(_mapZoom - prevZoom) > 0.0001f && prevZoom > 0.0001f)
         {
             float ratio = _mapZoom / prevZoom;
@@ -453,8 +454,8 @@ public sealed partial class OverlayClientMod
         int n = CopyRing(_driftRing, _driftHead, _driftCount, _plotScratch);
         ui.BeginPlot(OverlayClientLang.T("Position Drift (cells)##drift_plot", "位置漂移（格）##drift_plot"), -1f, 220f * ui.Scale, xLabel: OverlayClientLang.T("Stationary samples", "静止采样"), yLabel: OverlayClientLang.T("Cells", "格"), autoFit: true);
         if (n > 0)
-            ui.PlotLine(OverlayClientLang.T("Drift", "漂移"), _plotScratch.AsSpan(0, n), OverlayColors.Accent, shaded: true);
-        ui.PlotHorizontalLine(OverlayClientLang.T("1.5 cell warn", "1.5 格警戒"), 1.5, OverlayColors.Warn);
+        ui.PlotLine(OverlayClientLang.T("Drift##plot_drift", "漂移##plot_drift"), _plotScratch.AsSpan(0, n), OverlayColors.Accent, shaded: true);
+        ui.PlotHorizontalLine(OverlayClientLang.T("1.5 cell warn##plot_drift_warn", "1.5 格警戒##plot_drift_warn"), 1.5, OverlayColors.Warn);
         ui.EndPlot();
     }
 
@@ -469,20 +470,20 @@ public sealed partial class OverlayClientMod
         int nf = CopyRing(_frameMsRing, _frameMsHead, _frameMsCount, _plotScratch);
         ui.BeginPlot(OverlayClientLang.T("Client Frame Time (ms)##frame_plot", "客户端帧耗时（ms）##frame_plot"), -1f, 175f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "ms", autoFit: true);
         if (nf > 0)
-            ui.PlotLine(OverlayClientLang.T("Frame ms", "帧耗时 ms"), _plotScratch.AsSpan(0, nf), OverlayColors.Ok, shaded: true);
-        ui.PlotHorizontalLine(OverlayClientLang.T("60 FPS (16.67 ms)", "60 FPS（16.67 ms）"), 16.67, OverlayColors.Warn);
+        ui.PlotLine(OverlayClientLang.T("Frame ms##plot_frame_ms", "帧耗时 ms##plot_frame_ms"), _plotScratch.AsSpan(0, nf), OverlayColors.Ok, shaded: true);
+        ui.PlotHorizontalLine(OverlayClientLang.T("60 FPS (16.67 ms)##plot_60fps", "60 FPS（16.67 ms）##plot_60fps"), 16.67, OverlayColors.Warn);
         ui.EndPlot();
 
         int nt = CopyRing(_tickMsRing, _tickMsHead, _tickMsCount, _plotScratch);
         ui.BeginPlot(OverlayClientLang.T("Server AreaTick Interval (ms)##tick_plot", "服务器 AreaTick 间隔（ms）##tick_plot"), -1f, 150f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "ms", autoFit: true);
         if (nt > 0)
-            ui.PlotLine(OverlayClientLang.T("Tick ms", "Tick 耗时 ms"), _plotScratch.AsSpan(0, nt), OverlayColors.Accent);
+        ui.PlotLine(OverlayClientLang.T("Tick ms##plot_tick_ms", "Tick 耗时 ms##plot_tick_ms"), _plotScratch.AsSpan(0, nt), OverlayColors.Accent);
         ui.EndPlot();
 
         int np = CopyRing(_pktRateRing, _pktRateHead, _pktRateCount, _plotScratch);
         ui.BeginPlot(OverlayClientLang.T("Outgoing S->C Packet Rate (pkt/s)##pkt_plot", "发送 S->C 数据包速率（pkt/s）##pkt_plot"), -1f, 140f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "pkt/s", autoFit: true);
         if (np > 0)
-            ui.PlotLine("pkt/s", _plotScratch.AsSpan(0, np), OverlayColors.Gold);
+        ui.PlotLine("pkt/s##plot_pkt_rate", _plotScratch.AsSpan(0, np), OverlayColors.Gold);
         ui.EndPlot();
     }
 
@@ -549,8 +550,8 @@ public sealed partial class OverlayClientMod
         ui.BeginTable("pkt_tbl", 4, OverlayTableFlags.DataTable, 0f, -noteBarH);
         ui.TableSetupScrollFreeze(0, 1);
         ui.TableSetupColumn("Opcode", OverlayTableColumnFlags.WidthFixed, 88f * ui.Scale);
-        ui.TableSetupColumn(OverlayClientLang.T("Count", "次数"), OverlayTableColumnFlags.WidthFixed, 100f * ui.Scale);
-        ui.TableSetupColumn(OverlayClientLang.T("Note", "备注"), OverlayTableColumnFlags.WidthStretch, 1f);
+        ui.TableSetupColumn(OverlayClientLang.T("Count##pkt_count", "次数##pkt_count"), OverlayTableColumnFlags.WidthFixed, 100f * ui.Scale);
+        ui.TableSetupColumn(OverlayClientLang.T("Note##pkt_note", "备注##pkt_note"), OverlayTableColumnFlags.WidthStretch, 1f);
         ui.TableSetupColumn("##ed", OverlayTableColumnFlags.WidthFixed, 54f * ui.Scale);
         ui.TableHeadersRow();
 
@@ -653,6 +654,7 @@ public sealed partial class OverlayClientMod
 
     void LoadChecklists(string modDir)
     {
+        string unsavedNote = _stepNoteInput;
         var savedSteps = new Dictionary<(string Doc, string Step), (string Status, string Note)>();
         foreach (ChecklistDoc doc in _checklists)
             foreach (ChecklistStep step in doc.Steps)
@@ -727,7 +729,10 @@ public sealed partial class OverlayClientMod
             ? Math.Max(0, _activeChecklist.Steps.FindIndex(s => s.Id == savedStep))
             : 0;
         if (_activeStepIdx >= _activeChecklist.Steps.Count) _activeStepIdx = 0;
-        _stepNoteInput = _activeChecklist.Steps.Count > 0 ? _activeChecklist.Steps[_activeStepIdx].Note : "";
+        string committedNote = _activeChecklist.Steps.Count > 0 ? _activeChecklist.Steps[_activeStepIdx].Note : "";
+        _stepNoteInput = savedStep is not null && _activeChecklist.Steps.Count > _activeStepIdx
+            && string.Equals(_activeChecklist.Steps[_activeStepIdx].Id, savedStep, StringComparison.Ordinal)
+            ? unsavedNote : committedNote;
         _stepNoteForce.Arm();
         _hudCachedDoc = null;
         _hudHintLine = "";
@@ -819,7 +824,9 @@ public sealed partial class OverlayClientMod
             {
                 w.WriteStartObject();
                 w.WriteString("utc", DateTimeOffset.UtcNow.ToString("O", Inv));
-                w.WriteString("checklist", _activeChecklist?.Id ?? "");
+                w.WriteString("checklist", _activeChecklist?.Name ?? "");
+                w.WriteString("checklistId", _activeChecklist?.Id ?? "");
+                w.WriteString("locale", OverlayClientLang.IsZh() ? "zh-Hans" : "en");
                 w.WriteString("stepId", step.Id);
                 w.WriteString("title", step.Title);
                 w.WriteString("status", step.Status);
@@ -842,7 +849,7 @@ public sealed partial class OverlayClientMod
     {
         bool zh = OverlayClientLang.IsZh();
         ui.SetNextItemWidth(260f * ui.Scale);
-        if (ui.Combo(OverlayClientLang.T("Checklist", "检查清单"), ref _selectedChecklistIdx, _checklistNames))
+        if (ui.Combo(OverlayClientLang.T("Checklist##chk_combo", "检查清单##chk_combo"), ref _selectedChecklistIdx, _checklistNames))
         {
             _activeChecklist = _checklists[_selectedChecklistIdx];
             _activeStepIdx = 0;
@@ -850,10 +857,10 @@ public sealed partial class OverlayClientMod
             _stepNoteForce.Arm();
         }
         ui.SameLine();
-        if (ui.SmallButton(OverlayClientLang.T("Reload checklists/*.json", "重新加载 checklists/*.json")) && _ctx is not null)
-            LoadChecklists(_ctx.ModDirectory);
+        if (ui.SmallButton(OverlayClientLang.T("Reload checklists/*.json##chk_reload", "重新加载 checklists/*.json##chk_reload")) && _ctx is not null)
+            _checklistReloadRequested = true;
         ui.SameLine();
-        if (ui.Checkbox(OverlayClientLang.T("HUD strip when hidden", "隐藏时显示 HUD 条"), ref _showHudStripWhenHidden))
+        if (ui.Checkbox(OverlayClientLang.T("HUD strip when hidden##chk_hud", "隐藏时显示 HUD 条##chk_hud"), ref _showHudStripWhenHidden))
             SaveClientSettings();
 
         // Pass-through hotkey bindings
@@ -885,20 +892,20 @@ public sealed partial class OverlayClientMod
         ui.SetNextItemWidth(-1f);
         ui.InputText("##step_note", ref _stepNoteInput, hint: OverlayClientLang.T("Optional marker note...", "可选的标记备注…"), maxLength: 200, forceSetBuffer: _stepNoteForce.Take(ui.State.RenderedFrames));
 
-        if (ui.Button(zh ? $"通过（{VkLabel(_hkMarkPass)}）" : $"Pass ({VkLabel(_hkMarkPass)})")) MarkCurrentStep("pass");
+        if (ui.Button((zh ? $"通过（{VkLabel(_hkMarkPass)}）" : $"Pass ({VkLabel(_hkMarkPass)})") + "###chk_pass")) MarkCurrentStep("pass");
         ui.SameLine();
-        if (ui.Button(zh ? $"失败（{VkLabel(_hkMarkFail)}）" : $"Fail ({VkLabel(_hkMarkFail)})")) MarkCurrentStep("fail");
+        if (ui.Button((zh ? $"失败（{VkLabel(_hkMarkFail)}）" : $"Fail ({VkLabel(_hkMarkFail)})") + "###chk_fail")) MarkCurrentStep("fail");
         ui.SameLine();
-        if (ui.Button(OverlayClientLang.T("Skip", "跳过"))) MarkCurrentStep("skip");
+        if (ui.Button(OverlayClientLang.T("Skip###chk_skip", "跳过###chk_skip"))) MarkCurrentStep("skip");
         ui.SameLine();
-        if (ui.Button(zh ? $"上一步（{VkLabel(_hkPrevStep)}）" : $"Prev ({VkLabel(_hkPrevStep)})"))
+        if (ui.Button((zh ? $"上一步（{VkLabel(_hkPrevStep)}）" : $"Prev ({VkLabel(_hkPrevStep)})") + "###chk_prev"))
         {
             _activeStepIdx = (_activeStepIdx - 1 + _activeChecklist.Steps.Count) % _activeChecklist.Steps.Count;
             _stepNoteInput = _activeChecklist.Steps[_activeStepIdx].Note;
             _stepNoteForce.Arm();
         }
         ui.SameLine();
-        if (ui.Button(zh ? $"下一步（{VkLabel(_hkNextStep)}）" : $"Next ({VkLabel(_hkNextStep)})"))
+        if (ui.Button((zh ? $"下一步（{VkLabel(_hkNextStep)}）" : $"Next ({VkLabel(_hkNextStep)})") + "###chk_next"))
         {
             _activeStepIdx = (_activeStepIdx + 1) % _activeChecklist.Steps.Count;
             _stepNoteInput = _activeChecklist.Steps[_activeStepIdx].Note;
