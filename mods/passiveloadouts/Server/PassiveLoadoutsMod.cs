@@ -51,8 +51,10 @@ public sealed partial class PassiveLoadoutsMod : IMod, IDisposable
             _mod.Log($"language setting could not be read: {e.Message}");
         }
         LoadoutLang.Own(_languageOwner, zh);
+        // Command usage is EN-only: ChatCommands shares one Usage string with /commands, /com and the CLI
+        // JSON, and ShortUsage splits on the ASCII " (" separator, which fullwidth parentheses defeat.
         GameEvents.Command(mod.Manifest.Id, "tree",
-            zh ? "/tree [list | <n|name> | rename [<n|name>] <name>]（3 套天赋与装备配置）" : "/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)",
+            "/tree [list | <n|name> | rename [<n|name>] <name>] (3 passive & gear loadouts)",
             (player, args) => Run(player, args));
         GameEvents.Packet(InstanceRulesets.ActionId).Add(mod.Manifest.Id, async (player, message) =>
         {
