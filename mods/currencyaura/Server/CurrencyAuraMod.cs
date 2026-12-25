@@ -9,7 +9,10 @@ using GameServer.Core.Protocol.Instance;
 public sealed class CurrencyAuraMod : IMod
 {
     public sealed record Choices(bool Enabled, int Radius, bool Cards, bool Scarabs, bool Fragments, List<string> Skip,
-        bool Delay, double DelaySeconds, string? Language = "en");
+        bool Delay, double DelaySeconds)
+    {
+        public string? Language { get; init; } = "en";
+    }
 
     // When each ground item near the player was first seen, for the pickup delay (the ground keeps no drop time).
     sealed class Seen
