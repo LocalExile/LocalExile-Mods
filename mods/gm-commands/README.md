@@ -445,7 +445,7 @@ These commands support LocalExile's campaign automation (`scripts/dev/campaign/`
 - LocalExile's own dev scripts (the campaign driver, the level generator's tour loop, `client_control.py`) and
   Waypoint's item crafter send these commands: install this mod for them.
 
-Works with: 1.9.0 supports LocalExile v0.6.1-beta, v0.7.0-beta, v0.7.1-beta, v0.7.2-beta, v0.7.3-beta, v0.8.0-beta, v0.9.0-beta and v0.9.1-beta.
+Works with: 1.9.0 supports LocalExile v0.6.1-beta through v1.0.0 (the full list is in `mod.json`).
 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or
 Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354).
 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578).
@@ -468,4 +468,4 @@ v0.3.0-beta or earlier.
 
 ## Language
 
-Server chat replies and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. This is a server-only mod: command usage/help text, logs and packet descriptions remain English in all modes.
+Server chat replies and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. Runtime `Usage:` lines and syntax-error replies are localized like other chat replies. This is a server-only mod: the `/commands` help listing stays in English, and logs and packet descriptions remain English in all modes.

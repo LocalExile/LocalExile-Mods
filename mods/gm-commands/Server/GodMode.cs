@@ -33,7 +33,7 @@ sealed class GodMode : IDisposable
             on = args.Length == 0 ? !_active.TryGetValue(player, out _) : mode switch
             {
                 "on" or "immune" or "stats" => true, "off" => false,
-                _ => throw new ArgumentException(GmLang.T("on, stats, immune or off", "可用值：on、stats、immune 或 off")),
+                _ => throw new ArgumentException(GmLang.T(() => "on, stats, immune or off", () => "可用值：on、stats、immune 或 off")),
             };
             immune = on && mode != "stats";
             if (player.Character.Id is Guid id && id != Guid.Empty)
@@ -52,7 +52,7 @@ sealed class GodMode : IDisposable
         var burning = player.RighteousFire;
         await RefreshGodStats(player, refill: on);
         await RelightRighteousFire(player, "/god", burning);
-        await player.Commands!.Reply(!on ? GmLang.T("God mode off.", "上帝模式已关闭。") : immune ? GmLang.T("God mode on, immune to damage.", "上帝模式已开启，免疫伤害。") : GmLang.T("God mode on (stats only).", "上帝模式已开启（仅属性）。"));
+        await player.Commands!.Reply(!on ? GmLang.T(() => "God mode off.", () => "上帝模式已关闭。") : immune ? GmLang.T(() => "God mode on, immune to damage.", () => "上帝模式已开启，免疫伤害。") : GmLang.T(() => "God mode on (stats only).", () => "上帝模式已开启（仅属性）。"));
     }
 
     public void Dispose()

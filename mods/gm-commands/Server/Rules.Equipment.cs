@@ -12,8 +12,8 @@ static partial class GmCommandsRules
         string component = "Mods", string? localizedReply = null)
     {
         var items = ItemsOf(player);
-        if (items.Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T("Hold an item first", "请先拿起一件物品")); return; }
-        if (!held.Item.Components.Contains(component)) { await player.Commands!.Reply(GmLang.T($"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} has no {component} component", $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 没有 {component} 组件")); return; }
+        if (items.Items(PlayerInventories.Cursor) is not [var held, ..]) { await player.Commands!.Reply(GmLang.T(() => "Hold an item first", () => "请先拿起一件物品")); return; }
+        if (!held.Item.Components.Contains(component)) { await player.Commands!.Reply(GmLang.T(() => $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} has no {component} component", () => $"{ItemsFor(player).ByHash(held.Item.TypeHash)?.Name} 没有 {component} 组件")); return; }
         if (items.Change(PlayerInventories.Cursor, held.Id, change) is not { } changed) return;
         await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.Cursor),
             items.NextRevision(PlayerInventories.Cursor), [held.Id], [changed]), $"0x00bf cursor: item {held.Id} {what}");
@@ -33,14 +33,18 @@ static partial class GmCommandsRules
 
     /// <summary>The zh-Hans mitigation label for a /hit reply; the Gateway's SyntheticEnemyHit.Mitigation is English.</summary>
     internal static string MitigationZh(string mitigation) => mitigation
+        .Replace("Physical: ", "物理：")
+        .Replace("Fire: ", "火焰：")
+        .Replace("Cold: ", "冰霜：")
+        .Replace("Lightning: ", "闪电：")
+        .Replace("Chaos: ", "混沌：")
         .Replace("physical damage reduction", "物理伤害减免")
         .Replace("elemental damage reduction", "元素伤害减免")
         .Replace("resistance", "抗性")
         .Replace("armour", "护甲")
-        .Replace("avoidance", "闪避")
+        .Replace("avoidance", "避免")
         .Replace("immunity", "免疫")
-        .Replace("; ", "；")
-        .Replace(" + ", " + ");
+        .Replace("; ", "；");
 
     /// <summary>The held item's states for a zh-Hans reply: ItemStates.Describe is English-only in the Gateway.</summary>
     internal static string DescribeItemStates(Item item, bool zh)

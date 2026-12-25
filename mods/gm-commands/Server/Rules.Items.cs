@@ -78,7 +78,7 @@ static partial class GmCommandsRules
         string name = size switch { 2 => "Large Cluster Jewel", 1 => "Medium Cluster Jewel", 0 => "Small Cluster Jewel", _ => "" };
         if (name.Length == 0 || Items.Find(name) is not { Cluster: { } cluster } type)
         {
-            error = GmLang.T("The cluster jewel data is missing", "缺少星团珠宝数据");
+            error = GmLang.T(() => "The cluster jewel data is missing", () => "缺少星团珠宝数据");
             return null;
         }
         var offered = cluster.Offered.ToList();
@@ -93,7 +93,7 @@ static partial class GmCommandsRules
             else if (Items.Mods.ById(word) is { Stats.Count: > 0 } mod) affixes.Add(mod);
             else
             {
-                error = GmLang.T($"\"{word}\" is neither a theme nor a mod. A {name}'s themes: {string.Join(", ", offered.Select(t => t.Name.Replace(' ', '_').ToLowerInvariant()))}", $"\"{word}\" 既不是主题也不是词缀。{name} 的主题：{string.Join("、", offered.Select(t => t.Name.Replace(' ', '_').ToLowerInvariant()))}");
+                error = GmLang.T(() => $"\"{word}\" is neither a theme nor a mod. A {name}'s themes: {string.Join(", ", offered.Select(t => t.Name.Replace(' ', '_').ToLowerInvariant()))}", () => $"\"{word}\" 既不是主题也不是词缀。{name} 的主题：{string.Join("、", offered.Select(t => t.Name.Replace(' ', '_').ToLowerInvariant()))}");
                 return null;
             }
         }

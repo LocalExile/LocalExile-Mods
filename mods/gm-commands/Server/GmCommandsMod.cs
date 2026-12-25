@@ -18,14 +18,14 @@ public sealed class GmCommandsMod : IMod, IDisposable
         foreach (var e in _events) e.Dispose();
         _events.Clear();
         _god.Dispose();
-        GmLang.Zh = false;
+        GmLang.Release(this);
     }
 
     /// <inheritdoc/>
     public void Load(IModContext mod)
     {
         var choices = mod.Settings<Choices>() ?? new Choices();
-        GmLang.Zh = IsSimplifiedChinese(choices.Language);
+        GmLang.Own(this, IsSimplifiedChinese(choices.Language));
         _events.Add(GameEvents.CommandsBuilding.Add(mod.Manifest.Id, (commands, player) => global::GmCommands.Register(commands, player, _god)));
         // The campaign driver's /state, /kill and /quest_preset (Rules.Campaign.cs).
         _events.Add(GameEvents.CommandsBuilding.Add(mod.Manifest.Id, AddCampaignCommands));
