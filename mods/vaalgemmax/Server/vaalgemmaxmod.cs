@@ -21,6 +21,9 @@ public sealed class VaalGemMaxMod : IMod
     {
         var loaded = mod.Settings<SettingsModel>();
         _settings = loaded;
+        // The descriptions shown in /commands and chat are player-facing, so they follow the language the setting
+        // names; the command names themselves (/vgm, /vgm_toggle) stay the same in both languages.
+        bool loadZh = IsSimplifiedChinese(loaded.Language);
         string id = mod.Manifest.Id;
         GameEvents.CurrencyCrafted.Add(id, ctx =>
         {
@@ -48,12 +51,14 @@ public sealed class VaalGemMaxMod : IMod
             ctx.Result = ApplyCustomCorruption(catalog, gem, original, result, settings);
         });
 
-        GameEvents.Command(id, "vgm", "/vgm (Show Vaal Gem Max settings / 显示[瓦尔宝石满配]设置)",
+        GameEvents.Command(id, "vgm",
+            loadZh ? "/vgm (显示[瓦尔宝石满配]设置)" : "/vgm (Show Vaal Gem Max settings)",
             (conn, _) => conn.Commands!.Reply(RenderStatus(_settings)));
 
         void Toggle(string command, string labelEn, string labelZh, Func<SettingsModel, bool> get, Func<SettingsModel, bool, SettingsModel> set)
         {
-            GameEvents.Command(id, command, $"/{command} (Toggle {labelEn} / 切换{labelZh})", (conn, args) =>
+            GameEvents.Command(id, command,
+                loadZh ? $"/{command} (切换{labelZh})" : $"/{command} (Toggle {labelEn})", (conn, args) =>
             {
                 // One SettingsModel snapshot per call: language, current value and new value all come from it,
                 // so a reload that changes the language cannot mix two snapshots in one reply.
