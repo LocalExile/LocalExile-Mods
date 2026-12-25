@@ -156,6 +156,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
     // Hover uses the native control under the cursor, with UI rectangle hit tests as a fallback.
     IUiControl? _tipBox;
+    IUiControl? _tipBackdrop;
     ILabel? _tipTitle;
     readonly ILabel?[] _tipLines = new ILabel?[TipMaxLines];
     object? _hovered; // the row index (boxed int) or debuff under the cursor
@@ -339,6 +340,7 @@ public sealed class DeathRecapClientMod : IClientMod
         _debuffScrollThumb = window.Find<IUiControl>("debuff_scroll_thumb");
         _debuffScroll = 0;
         _tipBox = window.Find<IUiControl>("tip_box");
+        _tipBackdrop = window.Find<IUiControl>("tip_backdrop");
         _tipTitle = window.Find<ILabel>("tip_title");
         for (int k = 0; k < TipMaxLines; k++) _tipLines[k] = window.Find<ILabel>($"tip_line_{k}");
         for (int i = 0; i < Rows; i++)
@@ -475,6 +477,7 @@ public sealed class DeathRecapClientMod : IClientMod
         _hoverCells.Clear();
         _hoverByHandle.Clear();
         _tipBox = null;
+        _tipBackdrop = null;
         _tipTitle = null;
         Array.Clear(_tipLines);
         _hovered = null;
@@ -639,12 +642,18 @@ public sealed class DeathRecapClientMod : IClientMod
         _attackerScroll = Math.Clamp(_attackerScroll, 0, Math.Max(0, totalAttackers - Rows));
         Set(_attackersHeader, r is { Hits: > 0 }
             ? zh
-                ? string.Create(c, $"攻击者（{totalAttackers}）   命中：{r.Hits}")
-                : string.Create(c, $"Attackers ({totalAttackers})   Hits: {r.Hits}")
+                ? string.Create(c, $"攻击者（{totalAttackers}）")
+                : string.Create(c, $"Attackers ({totalAttackers})")
             : zh ? "攻击者" : "Attackers");
-        Set(_attackerScrollLabel, totalAttackers > Rows
+        // The scroll position and the hit total share one right-aligned label: in zh-Hans the header text grew
+        // past the room the scroll label had and the two overlapped in the section strip.
+        string scroll = totalAttackers > Rows
             ? string.Create(c, $"{_attackerScroll + 1}-{Math.Min(_attackerScroll + Rows, totalAttackers)}/{totalAttackers}")
-            : "");
+            : "";
+        string hits = r is { Hits: > 0 }
+            ? zh ? string.Create(c, $"命中 {r.Hits}") : string.Create(c, $"Hits {r.Hits}")
+            : "";
+        Set(_attackerScrollLabel, scroll.Length > 0 && hits.Length > 0 ? $"{scroll}  ·  {hits}" : scroll + hits);
 
         for (int i = 0; i < Rows; i++)
         {
@@ -930,6 +939,10 @@ public sealed class DeathRecapClientMod : IClientMod
         }
         tip.Visible = true;
         tip.SetSize(TipWidth, TipHeight(count));
+        // The box's own .ui fill does not paint in game (only its border shows), so the list behind bled through
+        // the title and the lines: paint the fill at runtime and keep the opaque plate sized with the box.
+        tip.SetBackgroundColorRgba(0xFF080605);
+        if (_tipBackdrop is { } backdrop) backdrop.SetSize(TipWidth - 2, TipHeight(count) - 2);
         tip.SetPosition(0f, 0f);
         UiRect at = tip.Rect, panel = _frame.Rect;
         float x = Math.Clamp(anchor.X, panel.X + 8f, panel.X + panel.Width - at.Width - 8f);
@@ -1178,7 +1191,8 @@ public sealed class DeathRecapClientMod : IClientMod
         // Attackers (numbered, wheel-scrollable with a thin PoE orange scrollbar when > 4 attackers).
         Box(sb, "attackers_box", rx, y, RightWidth, AttackersHeight, "argb( 170, 26, 11, 5 )", Rim);
         Header(sb, "attackers_header", rx, y, RightWidth, DeathRecapClientLang.T("Attackers", "攻击者"));
-        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 78, y + 2, 68, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
+        // Wide enough for "1-4/27  ·  命中 34"; the header text left of it has room for the count only.
+        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 214, y + 2, 204, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
@@ -1263,11 +1277,19 @@ public sealed class DeathRecapClientMod : IClientMod
         // Description box, last so it draws over everything (headhunterqol's look): parked until hovered.
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = tip_box;");
+        sb.AppendLine("\t\tlocation = 0, 0;");
         sb.AppendLine($"\t\tsize = {TipWidth}, {TipHeight(TipMaxLines)};");
         sb.AppendLine("\t\tvisible = false;");
-        sb.AppendLine("\t\tbackground_colour = argb( 248, 12, 9, 8 );");
+        sb.AppendLine("\t\tbackground_colour = argb( 255, 8, 6, 5 );");
         sb.AppendLine($"\t\tpixel_border_colour = {Rim};");
         sb.AppendLine("\t\tmouse_enabled = false;"); // click-through: never hides the cell under it from the hit test
+        // Opaque plate behind the text, resized with the box in ShowTip: the frame's own fill did not paint.
+        sb.AppendLine("\t\tbegin Frame");
+        sb.AppendLine("\t\t\tid = tip_backdrop;");
+        sb.AppendLine("\t\t\tlocation = 1, 1;");
+        sb.AppendLine($"\t\t\tsize = {TipWidth - 2}, {TipHeight(TipMaxLines) - 2};");
+        sb.AppendLine("\t\t\tbackground_colour = argb( 255, 6, 4, 4 );");
+        sb.AppendLine("\t\tend");
         Label(sb, "\t\t", "tip_title", TipPadX, TipPadY, TipWidth - (TipPadX * 2), TipTitleHeight, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
         for (int k = 0; k < TipMaxLines; k++)
             Label(sb, "\t\t", $"tip_line_{k}", TipPadX, TipPadY + TipTitleHeight + TipTitleGap + (k * TipLineHeight), TipWidth - (TipPadX * 2), TipLineHeight, "MiddleLeft", "Fonts.Small", "rgb( 136, 136, 255 )");
