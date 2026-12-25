@@ -70,7 +70,7 @@ public sealed class CrucibleModule : IModule
         GameEvents.MapOpening.Add(id, CrucibleRemnants.OnMapOpening);
         GameEvents.InventoryChanged.Add(id, CrucibleRemnants.OnInventoryChanged);
         GameEvents.Command(id, "crucible",
-            CrucibleLang.T("/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)", "/crucible open | device（用原始/太古残迹打开泰坦之炉，或打开经典地图装置）"),
+            CrucibleLang.T("/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)", "/crucible open | device（用原始/起源遗迹打开泰坦熔炉，或打开经典地图装置）"),
             async (player, args) =>
             {
                 string sub = args.Length == 1 ? args[0].ToLowerInvariant() : "";
@@ -84,7 +84,7 @@ public sealed class CrucibleModule : IModule
                         await CrucibleRemnants.TryOpenClassicDevice(player);
                         break;
                     default:
-                        await PlayerOf(player).Tell(CrucibleLang.T("Usage: /crucible open (opens Forge of the Titans from a Primeval/Primordial Remnant in the Map Device or inventory) | /crucible device (opens the classic 6-slot Map Device window).", "用法：/crucible open（用地图装置或背包中的原始/太古残迹打开泰坦之炉） | /crucible device（打开经典的 6 槽地图装置窗口）。"));
+                        await PlayerOf(player).Tell(CrucibleLang.T("Usage: /crucible open (opens Forge of the Titans from a Primeval/Primordial Remnant in the Map Device or inventory) | /crucible device (opens the classic 6-slot Map Device window).", "用法：/crucible open（用地图装置或背包中的原始/起源遗迹打开泰坦熔炉） | /crucible device（打开经典的 6 槽地图装置窗口）。"));
                         break;
                 }
             });
@@ -218,6 +218,7 @@ public sealed class CrucibleModule : IModule
         });
     }
 
-    // settings.json offers exactly "en" and "zh-Hans"; ModSettings rejects every other value before Load runs.
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+        // module.Settings<Choices>() during Load(), logs any rejected value and falls back to "en".
     static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 }
