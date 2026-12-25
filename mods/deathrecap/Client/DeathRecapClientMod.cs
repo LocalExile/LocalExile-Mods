@@ -212,20 +212,26 @@ public sealed class DeathRecapClientMod : IClientMod
         IGameServices game = context.Game;
         // Owned here rather than through TrackDisposable: the language can resolve after Load, and re-registering would
         // leave disposed handles in the host's disposal list for the rest of the session.
+        // Preserve a chord the player re-bound, as idols does, before registering the localized label again.
+        static KeyChord ChordOf(IGameServices game, string id, KeyChord fallback) =>
+            game.Input.Keybinds.Entries.FirstOrDefault(k => k.Id == id) is { } entry && entry.CurrentChord is { } chord
+                ? chord : fallback;
+        KeyChord toggleChord = ChordOf(game, DeathRecapProtocol.ToggleKeybindId, KeyChord.FromKey('D', KeyModifiers.Alt));
+        KeyChord debugChord = ChordOf(game, DeathRecapProtocol.ToggleKeybindId + ".debug", KeyChord.FromKey('D', KeyModifiers.Alt | KeyModifiers.Shift));
         DisposeChrome();
         _panelFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.PanelUiPath, PanelMarkup, priority: 60);
         _buttonFile = game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60);
         _toggleKeybind = game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId,
             DeathRecapClientLang.T("Toggle Death Recap", "切换死亡回顾"),
-            KeyChord.FromKey('D', KeyModifiers.Alt),
+            toggleChord,
             () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
             allowWhenTextInputFocused: false,
             suppressGameInput: true);
         _debugKeybind = game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId + ".debug",
             DeathRecapClientLang.T("Death Recap: show cursor position", "死亡回顾：显示光标位置"),
-            KeyChord.FromKey('D', KeyModifiers.Alt | KeyModifiers.Shift),
+            debugChord,
             () => OnGameThread(() =>
             {
                 _debug = !_debug;

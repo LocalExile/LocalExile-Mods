@@ -66,8 +66,8 @@ internal static class DeathRecapClientLang
             var tables = Volatile.Read(ref _context)?.Game.DatTables;
             if (tables is null) return false;
             string lang = (tables.ActiveLanguage ?? string.Empty).Trim();
-            if (DeathRecapProtocol.IsSimplifiedChinese(lang)) { Publish(generation, 2); return true; }
-            if (!IsEnglishTag(lang)) return false;
+            if (IsSimplifiedClientTag(lang)) { Publish(generation, 2); return true; }
+            if (!IsEnglishTag(lang)) { Publish(generation, 1); return false; }
             var baseTypes = tables.GetTable("BaseItemTypes");
             if (baseTypes is null) return false;
             bool any = false, sawSimplified = false;
@@ -76,9 +76,9 @@ internal static class DeathRecapClientLang
                 string? id = row.GetString("Id");
                 if (id is null || !id.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
                     || id.StartsWith("Metadata/Items/Currency/Mods/", StringComparison.OrdinalIgnoreCase)) continue;
-                any = true;
                 string? name = row.GetString("Name");
                 if (name is null) continue;
+                any = true;
                 foreach (char ch in name)
                     if (IsSimplifiedOnly(ch)) { sawSimplified = true; break; }
             }
@@ -95,6 +95,18 @@ internal static class DeathRecapClientLang
     static void Publish(int generation, int state)
     {
         if (Volatile.Read(ref _generation) == generation) Volatile.Write(ref _state, state);
+    }
+
+    /// <summary>A Simplified Chinese client language: the mod's own <c>zh-Hans</c>, the client's name
+    /// <c>Simplified Chinese</c>, or a zh-Hans/zh-CN/zh-SG tag with a real region suffix after the hyphen.</summary>
+    static bool IsSimplifiedClientTag(string lang)
+    {
+        if (DeathRecapProtocol.IsSimplifiedChinese(lang)) return true;
+        if (string.Equals(lang, "Simplified Chinese", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(lang, "zh-CN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(lang, "zh-SG", StringComparison.OrdinalIgnoreCase)) return true;
+        const string prefix = "zh-Hans-";
+        return lang.Length > prefix.Length && lang.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && lang[prefix.Length] != '-';
     }
 
     /// <summary>An English client language: empty, <c>English</c>, <c>en</c> or an <c>en-*</c> tag.</summary>
