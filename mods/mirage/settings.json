@@ -96,13 +96,53 @@
       "max": 12,
       "step": 1,
       "label": "Afarud Packs per Mirage",
-      "description": "Packs of Afarud Shieldbearers and Bladedancers in each Mirage. Afarud monsters can drop the Afarud uniques; the Mirage's Astral monsters, its Astral Wardens and Ridan can drop the Restored Maraketh uniques."
+      "description": "Packs of Afarud Shieldbearers and Bladedancers in each Mirage. Afarud monsters can drop the Afarud uniques; the Mirage's Astral monsters and its Astral Wardens can drop the Restored Maraketh uniques."
+    },
+    "ridan_chance": {
+      "type": "integer",
+      "default": 5,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "%",
+      "label": "Ridan Chance",
+      "description": "Chance for Ridan and his guard to roam a map with a captive djinn, or its Mirage (one or the other), without the Wish for Rust. Area level 81 and above (tier 14 maps). 5% is the wiki's sample of 200 maps."
     },
     "wish_offer": {
       "type": "text",
       "default": "",
       "label": "Offered Wishes (testing)",
       "description": "For testing: wish names separated by commas (for example \"Prosperity, Rust, Fortune\"). Each window offers the first ones of the list not chosen yet, whatever the area's level. Empty: random wishes."
+    },
+    "coin_chance": {
+      "type": "integer",
+      "default": 500,
+      "min": 0,
+      "max": 100000,
+      "step": 50,
+      "unit": "per 100,000 kills",
+      "label": "Djinn Coin Chance",
+      "description": "Chance for a monster of a Mirage's Astral Anomaly to drop the coin of each chosen wish's djinn: a Coin of Power (Ruzhan), Knowledge (Navira) or Skill (Kelari). A coin corrupts a level 20 skill gem and imbues it with a random support of its colour. 500 = 0.5% (an estimate: the game published no rate)."
+    },
+    "restoration_chance": {
+      "type": "integer",
+      "default": 25,
+      "min": 0,
+      "max": 100000,
+      "step": 5,
+      "unit": "per 100,000 kills",
+      "label": "Coin of Restoration Chance",
+      "description": "Chance for any monster of a Mirage to drop a Coin of Restoration, which turns an Afarud unique into its Restored Maraketh form. 25 = 0.025% (an estimate)."
+    },
+    "desecration_chance": {
+      "type": "integer",
+      "default": 200,
+      "min": 0,
+      "max": 100000,
+      "step": 10,
+      "unit": "per 100,000 kills",
+      "label": "Coin of Desecration Chance",
+      "description": "Chance for a Beyond demon in a Mirage to drop a Coin of Desecration (25 times that for a Beyond boss), which turns a Restored Maraketh unique into its Afarud form, corrupted, with a corrupted implicit added. 200 = 0.2% (an estimate)."
     }
   }
 }

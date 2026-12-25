@@ -114,7 +114,6 @@ static class MirageData
         new(6, "Glittering", Ruzhan, new Dictionary<uint, int> { [22807] = 1, [22808] = 1 }), // gems drop with quality
         new(11, "Horizons", Navira, new Dictionary<uint, int> { [22381] = 100 }, Scales: true, Line: 25428), // map_map_drop_chance_+%_final_from_faridun_wish
         new(12, "Treasures", Kelari, new Dictionary<uint, int> { [20648] = 80 }, Scales: true, Line: 25429), // map_unscaled_item_drop_rarity_+%
-        new(17, "Titans", Navira, new Dictionary<uint, int> { [22837] = 1 }, Line: 25431),   // map_mirage_contains_additional_atlas_bosses
         new(26, "Risk", Ruzhan, new Dictionary<uint, int> { [22836] = 12 }, Line: 25438),    // map_mirage_contains_x_additional_atlas_packs
         new(27, "Prosperity", Navira, new Dictionary<uint, int> { [22387] = 1 }, Line: 25440), // map_contains_gold_fountain
         new(28, "Uncertainty", Ruzhan, new Dictionary<uint, int> { [20314] = 10 }, Line: 25441), // map_num_additional_random_scarab_effects
@@ -145,6 +144,15 @@ static class MirageData
         new(68, "Flame", Ruzhan, new Dictionary<uint, int> { [22833] = 1 }),                  // Coin of Power
         new(69, "Tides", Navira, new Dictionary<uint, int> { [22834] = 1 }),                  // Coin of Knowledge
         new(70, "Sands", Kelari, new Dictionary<uint, int> { [22835] = 1 }),                  // Coin of Skill
+        // The one campaign card with a djinn (its low-level twin, row 78, has none), so a map's card too.
+        new(77, "Craftsmanship", Navira, new Dictionary<uint, int> { [22642] = 1 }, Line: 25481), // faridun_grant_five_link_on_breaking_chain
+    ];
+
+    /// <summary>Wish for Titans has two cards: one additional pack of Atlas bosses, or three.</summary>
+    static readonly Wish[] Titans =
+    [
+        new(17, "Titans", Navira, new Dictionary<uint, int> { [22837] = 1 }, Line: 25431),   // map_mirage_contains_additional_atlas_bosses
+        new(18, "Titans", Navira, new Dictionary<uint, int> { [22837] = 3 }, Line: 25431),
     ];
 
     static readonly Wish[] Jewels =
@@ -210,7 +218,7 @@ static class MirageData
     };
 
     public static Wish? ByRow(int row) =>
-        Pool.FirstOrDefault(w => w.Row == row) ?? Jewels.FirstOrDefault(w => w.Row == row);
+        Pool.Concat(Titans).Concat(Jewels).FirstOrDefault(w => w.Row == row);
 
     /// <summary>
     /// One wish window: <paramref name="count"/> different wishes, the same for the same seed. A later window (another
@@ -221,14 +229,15 @@ static class MirageData
     {
         var rng = new Random(seed);
         int tier = rng.Next(100);
-        var jewel = Jewels[tier < 60 ? 0 : tier < 90 ? 1 : 2];
-        // A wish is chosen once (by name: one Jewels card of any tier).
+        // One card of each wish that has several; how often each comes is an estimate.
+        Wish[] cards = [.. Pool, Jewels[tier < 60 ? 0 : tier < 90 ? 1 : 2], Titans[rng.Next(100) < 75 ? 0 : 1]];
+        // A wish is chosen once (by name: one Jewels or Titans card).
         var taken = chosen.Select(ByRow).OfType<Wish>().Select(w => w.Name).ToHashSet();
         // Testing (wish_offer): the listed wishes not chosen yet come first, in the list's order, at any level. The window
         // always gets its full count: the client keeps its places and shows a stale card in one left empty.
-        List<Wish> listed = [.. Listed(MirageMod.Settings.wish_offer, jewel).Where(w => !taken.Contains(w.Name)).DistinctBy(w => w.Name)];
+        List<Wish> listed = [.. Listed(MirageMod.Settings.wish_offer, cards).Where(w => !taken.Contains(w.Name)).DistinctBy(w => w.Name)];
         var names = listed.Select(w => w.Name).ToHashSet();
-        List<Wish> candidates = [.. Pool.Append(jewel).Where(w => !taken.Contains(w.Name) && !names.Contains(w.Name) && level >= w.MinLevel)];
+        List<Wish> candidates = [.. cards.Where(w => !taken.Contains(w.Name) && !names.Contains(w.Name) && level >= w.MinLevel)];
         for (int i = candidates.Count - 1; i > 0; i--)
         {
             int j = rng.Next(i + 1);
@@ -238,11 +247,11 @@ static class MirageData
         return [.. listed.Concat(candidates.OrderBy(w => seen.Contains(w.Name) ? 1 : 0)).Take(Math.Clamp(count, 1, MirageTuning.MaxChoices))];
     }
 
-    static IEnumerable<Wish> Listed(string? list, Wish jewel)
+    static IEnumerable<Wish> Listed(string? list, Wish[] cards)
     {
         if (string.IsNullOrWhiteSpace(list)) yield break;
         foreach (string name in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (Pool.Append(jewel).FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)) is { } wish)
+            if (cards.FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)) is { } wish)
                 yield return wish;
     }
 

@@ -38,20 +38,31 @@ static class MirageWishes
     const uint Risk = 22836;             // map_mirage_contains_x_additional_atlas_packs
     const uint Titans = 22837;           // map_mirage_contains_additional_atlas_bosses
     const uint Uncertainty = 20314;      // map_num_additional_random_scarab_effects
+    const uint FiveLink = 22642;         // faridun_grant_five_link_on_breaking_chain
     const uint CacheCurrency = 22724, CacheScarabs = 22725, CacheDecks = 22726, CacheMaps = 22727;   // faridun_grant_cache_*_on_breaking_chain
     const int FishesRow = 0;             // Wish for Fishes: no stat, the wish's row
 
     const int Salt = 0x67650020;
 
     // Monsters and items.
-    const int Ridan = 10489;             // Metadata/Monsters/FaridunLeague/FaridunWildBoss/FaridunWildBoss
+    const int Ridan = MirageAfarud.Ridan;
     const int Volatile = 10542;          // Metadata/Monsters/FaridunLeague/GoldenVolatile (Opulent Volatile)
     static readonly int[] Pinnacles = [5278, 6380, 7605, 8386, 10388];   // the *StandaloneMirage varieties
-    const string RidanPack = "FaridunOverworldMinibossPack";
+
+    // Their ordinary fights, in the same order: the bosses LocalExile's drop pools are kept under.
+    static readonly string[] PinnaclePools =
+    [
+        "Metadata/Monsters/AtlasBosses/TheShaperBoss", "Metadata/Monsters/AtlasBosses/TheElder/TheElder",
+        "Metadata/Monsters/LeagueSynthesis/SynthesisVenariusBoss", "Metadata/Monsters/AtlasExiles/AtlasExile5",
+        "Metadata/Monsters/AtlasMemory/BenevolenceBoss",
+    ];
+
+    // The wiki: Terror's boss "has a chance to drop a unique item from their drop pool". The chance is an estimate, as
+    // LocalExile's for the bosses of Maven's Invitation: The Feared.
+    const double PinnacleUnique = 0.1;
     const string FrogPack = "FaridunFrogPack";
     const string FountainPack = "FaridunFountainPack";
     const string FountainObject = "Metadata/MiscellaneousObjects/Faridun/FaridunFountain";
-    const string BlackBarya = "Metadata/Items/MapFragments/CurrencyFaridunBossKey";
     const string StackedDeck = "Metadata/Items/DivinationCards/DivinationCardDeck";
     const string FishingRod = "Metadata/Items/Weapons/TwoHandWeapon/FishingRods/FishingRod1";
     const string WisdomScroll = "Metadata/Items/Currency/CurrencyIdentification";
@@ -70,36 +81,76 @@ static class MirageWishes
     // Where the wishes' additions go in a new mirage: "kind:x,y;...", and how many of them are made already.
     const string KeySpawns = "mirage.wishspawns";
     const string KeySpawned = "mirage.wishspawned";
+    const string KeyRidanSpawned = "mirage.ridanspawned";   // "1" once Ridan roams this mirage (kept apart from the plan's count)
     const string KeyFountainUsed = "mirage.fountain";
     // Rust's and Terror's bosses came to the broken chain (each kept once it stands).
     const string KeyRustBoss = "mirage.boss.rust", KeyTerrorBoss = "mirage.boss.terror";
     // The monsters a wish marks, kept with the instance so a reload of the mod knows them: "id,id,...".
     const string KeyAnomalous = "mirage.anomalous", KeyReborn = "mirage.reborn";
 
-    const int OasisSpots = 6, MaxRisk = 12, MaxCroaks = 10, TitanBosses = 2;
+    const int OasisSpots = 6, MaxRisk = 12, MaxCroaks = 10, MaxTitans = 3, TitanBosses = 2;
     const double OasisRadius = 12, BuffSeconds = 6, BuffEverySeconds = 2;
 
-    sealed class State(InstanceState instance)
+    sealed class State
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
-        public readonly HashSet<uint> Anomalous = Ids(instance, KeyAnomalous);   // Zarokh's monsters (a Kelari sigil's gold)
-        public readonly HashSet<uint> Reborn = Ids(instance, KeyReborn);         // risen once already (Wish for Rebirth)
+        public readonly HashSet<uint> Anomalous = [];   // Zarokh's monsters (a Kelari sigil's gold)
+        public string? AnomalousRaw;
+        public readonly HashSet<uint> Reborn = [];      // risen once already (Wish for Rebirth)
+        public string? RebornRaw;
+        public volatile MirageSource.WishSelection? Wishes;                      // cached chosen wishes + distinct djinn ids
+        public volatile int AnomalyGold = int.MinValue;                          // cached Kelari/map anomaly gold +%
         public SharedObject? Fountain;
         public bool Bosses;   // the chain's bosses are being made
     }
 
-    static HashSet<uint> Ids(InstanceState instance, string key) =>
-        [.. (instance.ContentState.GetValueOrDefault(key) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(s => uint.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint id) ? id : 0).Where(id => id != 0)];
-
-    static void Keep(InstanceState instance, HashSet<uint> ids, string key)
+    static HashSet<uint> ParseIds(string? raw, out bool clean)
     {
-        lock (ids) instance.ContentState[key] = string.Join(',', ids);
+        clean = true;
+        var ids = new HashSet<uint>();
+        if (string.IsNullOrEmpty(raw)) return ids;
+        foreach (string part in raw.Split(','))
+        {
+            if (part.Length > 0 && uint.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) && id != 0)
+            {
+                if (!ids.Add(id)) clean = false;
+            }
+            else
+            {
+                clean = false;
+            }
+        }
+        return ids;
+    }
+
+    static HashSet<uint> ParseIds(string? raw) => ParseIds(raw, out _);
+
+    static void Refresh(InstanceState instance, string key, HashSet<uint> set, ref string? cachedRaw)
+    {
+        instance.ContentState.TryGetValue(key, out string? raw);
+        if (ReferenceEquals(raw, cachedRaw)) return;
+        cachedRaw = raw;
+        set.Clear();
+        if (string.IsNullOrEmpty(raw)) return;
+        foreach (uint id in ParseIds(raw)) set.Add(id);
+    }
+
+    static void MergeId(InstanceState instance, string key, uint id)
+    {
+        if (id == 0) return;
+        string text = id.ToString(CultureInfo.InvariantCulture);
+        instance.ContentState.AddOrUpdate(key, text, (_, existing) =>
+        {
+            if (string.IsNullOrEmpty(existing)) return text;
+            var merged = ParseIds(existing, out bool clean);
+            if (!merged.Add(id)) return clean ? existing : string.Join(',', merged);
+            return clean ? existing + "," + text : string.Join(',', merged);
+        });
     }
 
     static readonly ConditionalWeakTable<InstanceState, State> States = new();
 
-    static State StateOf(InstanceState instance) => States.GetValue(instance, i => new State(i));
+    static State StateOf(InstanceState instance) => States.GetValue(instance, _ => new State());
 
     /// <summary>An instance's fountain object, if this load made it (for blocking each arrival).</summary>
     public static SharedObject? FountainOf(InstanceState instance) =>
@@ -169,16 +220,18 @@ static class MirageWishes
     // ── A new mirage: the wishes' additions get their spots ─────────────────────────────────────────────────────
 
     /// <summary>How many spots of the region the wishes' additions need (after the chain and the anomalies).</summary>
-    public static int SpotsWanted(InstanceState instance) =>
+    /// <param name="ridan">Ridan roams this Mirage (<see cref="MirageSource.RidanInMirage"/>).</param>
+    public static int SpotsWanted(InstanceState instance, bool ridan) =>
         (Stat(instance, Oases) > 0 ? OasisSpots : 0)
-        + (Stat(instance, Titans) > 0 ? 1 : 0)
+        + Math.Clamp(Stat(instance, Titans), 0, MaxTitans)
         + Math.Clamp(Stat(instance, Risk), 0, MaxRisk)
         + Math.Clamp(Stat(instance, Croaks), 0, MaxCroaks)
         + (Stat(instance, Fountain) > 0 ? 1 : 0)
+        + (ridan ? 1 : 0)
         + MirageMod.Settings.afarud_packs;
 
     /// <summary>Keeps where each addition goes, in the order <see cref="SpotsWanted"/> counts them.</summary>
-    public static void Plan(Player player, InstanceState instance, IReadOnlyList<(int X, int Y)> spots)
+    public static void Plan(Player player, InstanceState instance, bool ridan, IReadOnlyList<(int X, int Y)> spots)
     {
         var plan = new List<string>();
         int next = 0;
@@ -187,11 +240,12 @@ static class MirageWishes
             for (int i = 0; i < count && next < spots.Count; i++, next++) plan.Add($"{kind}:{spots[next].X},{spots[next].Y}");
         }
         Take("oasis", Stat(instance, Oases) > 0 ? OasisSpots : 0);
-        Take("titans", Stat(instance, Titans) > 0 ? 1 : 0);
+        Take("titans", Math.Clamp(Stat(instance, Titans), 0, MaxTitans));
         Take("risk", Math.Clamp(Stat(instance, Risk), 0, MaxRisk));
         Take("croaks", Math.Clamp(Stat(instance, Croaks), 0, MaxCroaks));
         Take("fountain", Stat(instance, Fountain) > 0 ? 1 : 0);
-        // Not a wish: every Mirage has its Afarud packs.
+        // Not wishes: Ridan's rare visit, and every Mirage's Afarud packs.
+        Take("ridan", ridan ? 1 : 0);
         Take("afarud", MirageMod.Settings.afarud_packs);
         instance.ContentState[KeySpawns] = string.Join(';', plan);
         if (plan.Count > 0) MirageMod.Log($"{CharacterName(player)}: the wishes add {string.Join(", ", plan)}");
@@ -212,11 +266,26 @@ static class MirageWishes
         return result;
     }
 
-    /// <summary>The Zarokh monsters' ids of the instance (a Kelari sigil gives them more gold).</summary>
-    public static ICollection<uint> AnomalyIds(InstanceState instance) => StateOf(instance).Anomalous;
+    /// <summary>Merges one newly spawned Zarokh monster id into the instance's ContentState via CAS without calling
+    /// StateOf(instance), and refreshes the current load's State if one exists, so a reload during SpawnPack neither
+    /// loses ids, leaves a new load stale, clobbers new-load writes, nor leaks a State.</summary>
+    public static void KeepAnomaly(InstanceState instance, uint id)
+    {
+        if (id == 0) return;
+        MergeId(instance, KeyAnomalous, id);
+        if (States.TryGetValue(instance, out var current))
+            lock (current.Anomalous)
+                Refresh(instance, KeyAnomalous, current.Anomalous, ref current.AnomalousRaw);
+    }
 
-    /// <summary>Keeps the Zarokh monsters' ids with the instance (after an anomaly's packs came).</summary>
-    public static void KeepAnomalies(InstanceState instance) => Keep(instance, StateOf(instance).Anomalous, KeyAnomalous);
+    static void KeepReborn(InstanceState instance, uint id)
+    {
+        if (id == 0) return;
+        MergeId(instance, KeyReborn, id);
+        if (States.TryGetValue(instance, out var current))
+            lock (current.Reborn)
+                Refresh(instance, KeyReborn, current.Reborn, ref current.RebornRaw);
+    }
 
     // ── Building: the wishes' monsters (once per instance) and the fountain (each load of the mod) ─────────────
 
@@ -231,7 +300,7 @@ static class MirageWishes
         try
         {
             if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
-            if (!complete) await SpawnAll(player, instance, plan);
+            if (!complete) await SpawnAll(player, instance, plan, generation);
             if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
             if (state.Fountain is null && instance.ContentState.GetValueOrDefault(KeyFountainUsed) != "1"
                 && plan.FirstOrDefault(p => p.Kind == "fountain") is { Kind: not null } fountain)
@@ -256,41 +325,41 @@ static class MirageWishes
     /// The plan's monsters, from the first entry not made yet: each entry is kept made once it is spawned with the player
     /// still here, so a mirage left midway (everyone gone, a restart, a reload) makes the rest when it is built again.
     /// </summary>
-    static async Task SpawnAll(Player player, InstanceState instance, List<(string Kind, (int X, int Y) At)> plan)
+    static async Task SpawnAll(Player player, InstanceState instance, List<(string Kind, (int X, int Y) At)> plan, long generation)
     {
-        long generation = MirageMod.Generation;
         int start = int.TryParse(instance.ContentState.GetValueOrDefault(KeySpawned), NumberStyles.Integer, CultureInfo.InvariantCulture,
             out int made) ? Math.Max(0, made) : 0;
-        if (start >= plan.Count) return;
         byte level = MirageSource.Level(player);
-        int seed = AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed) ^ Salt;
+        ulong mirage = player.InstanceNumber;   // read now: the player may leave while a pack spawns
+        int seed = AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed);
         int risk = 0, croaks = 0, titans = 0, afarud = 0;
         for (int index = start; index < plan.Count; index++)
         {
             if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) break;
             var (kind, at) = plan[index];
-            var rng = new Random(seed ^ (index * 0x9e37));
+            var rng = MirageRandom.Of(seed, Salt, index);
             switch (kind)
             {
                 case "risk":
                     // Wish for Risk: packs of the Atlas's hardest monsters, at least magic.
-                    risk += await MirageSource.SpawnPack(player, RiskPacks[rng.Next(RiskPacks.Length)], at, level, rng, MonsterRarity.Magic);
+                    risk += await MirageSource.SpawnPack(player, RiskPacks[rng.Next(RiskPacks.Length)], at, level, rng, generation, MonsterRarity.Magic);
                     break;
                 case "croaks":
-                    croaks += await MirageSource.SpawnPack(player, FrogPack, at, level, rng);
+                    croaks += await MirageSource.SpawnPack(player, FrogPack, at, level, rng, generation);
                     break;
                 case "afarud":
-                    afarud += await MirageSource.SpawnPack(player, MirageAfarud.Packs[rng.Next(MirageAfarud.Packs.Length)], at, level, rng);
+                    afarud += await MirageSource.SpawnPack(player, MirageAfarud.Packs[rng.Next(MirageAfarud.Packs.Length)], at, level, rng, generation);
                     break;
                 case "titans":
-                    // Wish for Titans: an additional pack of Atlas bosses.
+                    // Wish for Titans: one or three additional packs of Atlas bosses.
                     var bosses = MapScarabBosses.Bosses;
                     if (bosses.Count == 0) break;
                     foreach (int pick in Enumerable.Range(0, bosses.Count).OrderBy(_ => rng.Next()).Take(TitanBosses))
                     {
+                        if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) break;
                         var boss = bosses[pick];
-                        var cell = MirageObjects.Walkable(player, (at.X + rng.Next(-6, 7), at.Y + rng.Next(-6, 7)));
-                        if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
+                        var place = MirageObjects.Walkable(player, (at.X + rng.Next(-6, 7), at.Y + rng.Next(-6, 7)));
+                        if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, place.X, place.Y, log: false, alone: false,
                                 placement: MonsterPlacement.Established, instanceOwned: true) != 0)
                             titans++;
                     }
@@ -303,6 +372,41 @@ static class MirageWishes
         if (risk + croaks + titans > 0)
             MirageMod.Log($"{CharacterName(player)}: the wishes' monsters: {risk} of risk, {croaks} toads, {titans} Atlas bosses");
         if (afarud > 0) MirageMod.Log($"{CharacterName(player)}: the Mirage's Afarud: {afarud} monster(s)");
+
+        // Ridan has his own mark and comes last: if he does not come, the next build tries again and the rest is not held back.
+        int roaming = plan.FindIndex(p => p.Kind == "ridan");
+        if (roaming < 0 || !MirageMod.IsCurrent(generation) || !StillIn(player, instance)
+            || MirageSource.SourceOf(mirage) is not { } source || !MirageSource.RidanInMirage(source)) return;
+        if (Monsters.Find(Ridan) is not { Supported: true })
+        {
+            Once("ridan", "Ridan is not supported");
+            return;
+        }
+        string claim = $"pending:{Guid.NewGuid():N}";
+        if (!instance.ContentState.TryAdd(KeyRidanSpawned, claim)) return;
+        var cell = plan[roaming].At;
+        var rows = new List<int>();
+        var attempted = new List<int>();
+        bool threw = false;
+        try
+        {
+            await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, MirageRandom.Of(seed, Salt, roaming), generation,
+                rows: rows, attempted: attempted);
+        }
+        catch { threw = true; throw; }
+        finally
+        {
+            if (rows.Contains(Ridan)) MirageSource.RidanCame(mirage);
+            if (rows.Count == 0 && (!attempted.Contains(Ridan) || (!threw && MirageMod.IsCurrent(generation))))
+                instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyRidanSpawned, claim));
+            else
+                instance.ContentState.TryUpdate(KeyRidanSpawned, "1", claim);
+        }
+        if (!MirageMod.IsCurrent(generation)) return;
+        if (rows.Contains(Ridan))
+            MirageMod.Log($"{CharacterName(player)}: Ridan and {rows.Count - 1} of his guard roam the Mirage at ({cell.X}, {cell.Y})");
+        else if (rows.Count > 0)
+            MirageMod.Log($"{CharacterName(player)}: {rows.Count} of Ridan's guard roam the Mirage at ({cell.X}, {cell.Y}), but Ridan could not be spawned");
     }
 
     // ── Each arrival and the area's clock: the players' ground and buffs ───────────────────────────────────────
@@ -319,14 +423,14 @@ static class MirageWishes
             Once("oasis", "the Oasis ground is not known");
             return;
         }
-        // Each 10 of the stat regenerates 2% of life and mana a second (per minute: 120%).
+        // The stat is the share of life and mana regenerated a second (poewiki Oasis ground: 10%); the buff's stats are per minute.
         if (Program.Stats.Key("life_regeneration_rate_per_minute_%") is not { } life
             || Program.Stats.Key("mana_regeneration_rate_per_minute_%") is not { } mana)
         {
             Once("oasis-stats", "the regeneration stats are not known");
             return;
         }
-        var stats = new Dictionary<uint, int> { [life] = magnitude * 12, [mana] = magnitude * 12 };
+        var stats = new Dictionary<uint, int> { [life] = magnitude * 60, [mana] = magnitude * 60 };
         long generation = MirageMod.Generation;
         _ = MirageSource.Settle(AreaFrames.Start(async () =>
         {
@@ -404,8 +508,11 @@ static class MirageWishes
         var rng = AreaRng(player);
         bool rise;
         lock (state.Reborn)
+        {
+            Refresh(instance, KeyReborn, state.Reborn, ref state.RebornRaw);
             rise = rebirth > 0 && monster.Rarity != MonsterRarity.Unique && variety.Row != Volatile
                 && !state.Reborn.Contains(monster.ObjectId) && rng.Next(100) < rebirth;
+        }
         bool release = pursuit > 0 && variety.Row != Volatile && rng.Next(100) < pursuit;
         if (rise || release) After(kill, instance, state, monster, variety, rise, release);
     }
@@ -428,12 +535,19 @@ static class MirageWishes
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
                 if (rise)
                 {
-                    // Kept as it is added (before it can die), so a risen monster never rises again.
+                    // Kept as it is added (before post-add awaits or death), so a reload/exception never loses the id.
+                    int kept = 0;
+                    void Keep(uint id)
+                    {
+                        if (id == 0 || Interlocked.Exchange(ref kept, 1) != 0) return;
+                        KeepReborn(instance, id);
+                    }
                     uint risen = await SpawnMonster(player, variety, level, rarity, at.X, at.Y, log: false, alone: false, mods: mods,
                         placement: MonsterPlacement.Established, instanceOwned: true,
-                        owned: (id, _) => { lock (state.Reborn) state.Reborn.Add(id); });
+                        owned: (id, _) => Keep(id),
+                        ownedCurrent: () => MirageMod.IsCurrent(generation));
+                    Keep(risen);
                     if (!MirageMod.IsCurrent(generation)) return;
-                    if (risen != 0) Keep(instance, state.Reborn, KeyReborn);
                 }
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
                 if (release && Monsters.Find(Volatile) is { Supported: true } opulent)
@@ -446,12 +560,14 @@ static class MirageWishes
 
     // ── Drops ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-    static string? volatileId, ridanId;
+    static volatile string? volatileId;
+    static readonly string?[] pinnacleIds = new string?[Pinnacles.Length];
 
-    /// <summary>A mirage's kills: Horizons' maps, a Kelari sigil's gold, an Opulent Volatile's gold, Ridan's Black
-    /// Barya, and the changes of Glittering, Glyphs and Trinkets.</summary>
+    /// <summary>A mirage's kills: Horizons' maps, a Kelari sigil's gold, an Opulent Volatile's gold, the Afarud's and
+    /// Ridan's own items, and the changes of Glittering, Glyphs and Trinkets.</summary>
     public static void Drops(DropRoll roll)
     {
+        if (roll.Cancel) return;
         var player = roll.Player;
         if (!In(player, out var instance))
         {
@@ -462,18 +578,97 @@ static class MirageWishes
         if (horizons != 0) roll.MapRelated *= Math.Max(0, 1 + horizons / 100.0);
         var state = StateOf(instance);
         bool anomalous;
-        lock (state.Anomalous) anomalous = roll.Monster.ObjectId != 0 && state.Anomalous.Contains(roll.Monster.ObjectId);
+        lock (state.Anomalous)
+        {
+            Refresh(instance, KeyAnomalous, state.Anomalous, ref state.AnomalousRaw);
+            anomalous = roll.Monster.ObjectId != 0 && state.Anomalous.Contains(roll.Monster.ObjectId);
+        }
         MirageAfarud.Drops(roll, mirage: true, astral: anomalous);
-        if (anomalous && MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats),
-            MirageSource.SourceOf(player.InstanceNumber) is { } source ? MirageSource.Chosen(source) : []).AnomalyGoldIncreased is var gold and not 0)
-            roll.Gold *= Math.Max(0, 1 + gold / 100.0);
+        PinnacleDrops(roll);
+        var wishes = state.Wishes;
+        if (wishes is null)
+        {
+            // Kept only once the map is found: a miss must not cost the whole Mirage its coins.
+            if (MirageSource.SourceOf(player.InstanceNumber) is { } source) state.Wishes = wishes = MirageSource.SelectionOf(source);
+        }
+        // By this kill's own lookup, not state.Wishes: another kill may have found the map meanwhile.
+        bool known = wishes is not null;
+        wishes ??= MirageSource.WishSelection.Empty;
+        MirageCoins.Drops(roll, wishes.Rows.Length > 0, wishes.Djinns, anomalous);
+        if (anomalous)
+        {
+            int gold = state.AnomalyGold;
+            if (gold == int.MinValue)
+            {
+                gold = MirageTuning.WithSigils(MirageTuning.For(instance.KeptAreaStats), wishes.Rows).AnomalyGoldIncreased;
+                if (known) state.AnomalyGold = gold;
+            }
+            if (gold != 0) roll.Gold *= Math.Max(0, 1 + gold / 100.0);
+        }
         volatileId ??= Monsters.Find(Volatile)?.Id;
-        ridanId ??= Monsters.Find(Ridan)?.Id;
         // A touched volatile's pile is placed by MirageVolatiles; one killed by a skill drops its gold here.
         if (MirageVolatiles.Cancels(player, roll.Monster.ObjectId)) roll.Cancel = true;
         else if (volatileId is not null && roll.Monster.VarietyId == volatileId) roll.Gold *= 10;
-        if (ridanId is not null && roll.Monster.VarietyId == ridanId) roll.Items.Add(BlackBarya);
         if (Change(player, instance) is { } change) roll.Changes.Add(change);
+    }
+
+    /// <summary>Terror's boss may drop one unique of its ordinary fight's pool (never the Uber one's).</summary>
+    static void PinnacleDrops(DropRoll roll)
+    {
+        if (roll.Cancel || roll.Monster.Rarity != MonsterRarity.Unique || string.IsNullOrEmpty(roll.Monster.VarietyId)) return;
+        // Looked up again until found: the monster catalog may not be ready at the first kill.
+        int index = -1;
+        for (int i = 0; i < Pinnacles.Length; i++)
+        {
+            var id = System.Threading.Volatile.Read(ref pinnacleIds[i]);
+            if (id is null && Monsters.Find(Pinnacles[i])?.Id is { } found)
+            {
+                id = found;
+                System.Threading.Volatile.Write(ref pinnacleIds[i], id);
+            }
+            if (id == roll.Monster.VarietyId)
+            {
+                index = i;
+                break;
+            }
+        }
+        var rng = Random.Shared;
+        if (index < 0 || rng.NextDouble() >= PinnacleUnique) return;
+        var uniques = UniquesFor(roll.Player);
+        var item = DropsFor(roll.Player).BossDrops(PinnaclePools[index], roll.Monster.Level, rng, isUber: false)
+            .FirstOrDefault(d => d.Item.Rarity == ItemRarity.Unique)?.Item;
+        // The Incarnation of Dread's are kept as shares of one unique, which BossDrops leaves to the boss's own handler.
+        if (item is null && SharedUnique(DropDataProvider.Default.Current, PinnaclePools[index], rng) is { } name
+            && uniques.Find(name) is { } definition && definition.Name == name)
+        {
+            int bonus = definition.EncounterItemLevelBonus ?? ItemDrops.ItemLevelBonus(MonsterRarity.Unique);
+            byte level = (byte)Math.Clamp(roll.Monster.Level + bonus, 1, 100);
+            item = uniques.Create(definition with { ItemLevel = level }, rng) is { } made ? made with { Identified = false } : null;
+        }
+        if (item is null)
+        {
+            Once("pinnacle" + index, $"{roll.Monster.Name} has no unique to drop in LocalExile's data");
+            return;
+        }
+        roll.Made.Add(item);
+        MirageMod.Log($"Mirage: {roll.Monster.Name} drops {uniques.NameOf(item) ?? "a unique"}");
+    }
+
+    /// <summary>One of a boss's drop_boss_items uniques noted "guaranteed unique", by their shares; null without any.</summary>
+    static string? SharedUnique(DropDataProvider.Snapshot data, string bossId, Random rng)
+    {
+        if (data.Bosses.TryGetValue(bossId, out var boss) && !boss.Enabled) return null;   // as BossDrops
+        var shares = data.BossItems.Values
+            .Where(r => r.BossId == bossId && r.ItemKind == "unique" && (r.OverrideChance ?? r.Chance) > 0
+                && r.Notes?.StartsWith("guaranteed unique", StringComparison.Ordinal) == true)
+            .Select(r => (r.ItemId, Share: (r.OverrideChance ?? r.Chance)!.Value)).ToList();
+        double pick = rng.NextDouble() * shares.Sum(s => s.Share);
+        foreach (var (item, share) in shares)
+        {
+            if (pick < share) return item;
+            pick -= share;
+        }
+        return shares.Count > 0 ? shares[^1].ItemId : null;
     }
 
     /// <summary>A mirage's chests (its caches and the map's own copied ones): the same changes as its kills.</summary>
@@ -528,6 +723,7 @@ static class MirageWishes
         (BlueCoin, "Metadata/Chests/Faridun/WishCacheBlueCoin", "Wish:BlueCoin"),             // Tides
         (GreenCoin, "Metadata/Chests/Faridun/WishCacheGreenCoin", "Wish:GreenCoin"),          // Sands
         (UniqueJewel, "Metadata/Chests/Faridun/WishCacheUniqueJewel", "Wish:UniqueJewel"),    // Eminence
+        (FiveLink, "Metadata/Chests/Faridun/WishCacheFiveLinkBody", "Wish:FiveLink"),         // Craftsmanship
     ];
 
     /// <summary>The wishes' Astral caches that come near the chain when it breaks (wiki: "Wishes that spawn an Astral
@@ -574,26 +770,38 @@ static class MirageWishes
         try
         {
             byte level = MirageSource.Level(player);
-            var rng = new Random(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed) ^ Salt ^ 0x100);
+            var rng = MirageRandom.Of(AreaPopulation.PopulationSeed(player.Layout.Hash, player.Seed), Salt ^ 0x100);
             if (rust && MirageMod.IsCurrent(generation) && StillIn(player, instance))
             {
                 var cell = MirageObjects.Walkable(player, (at.X + 14, at.Y));
-                if (Monsters.Find(Ridan) is { Supported: true } ridan)
+                if (Monsters.Find(Ridan) is { Supported: true })
                 {
-                    if (await SpawnMonster(player, ridan, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
-                            placement: MonsterPlacement.Established, instanceOwned: true) != 0)
+                    // Ridan is his pack's own boss (MonsterPacks 3145: always one, unique) and its first monster.
+                    // Kept before he spawns, and given back if he did not come: a reload meanwhile must not bring him again.
+                    string claim = $"pending:{Guid.NewGuid():N}";
+                    if (instance.ContentState.TryAdd(KeyRustBoss, claim))
                     {
+                        var came = new List<int>();
+                        var attempted = new List<int>();
+                        bool threw = false;
+                        try { await MirageSource.SpawnPack(player, MirageAfarud.RidanPack, cell, level, rng, generation, rows: came, attempted: attempted); }
+                        catch { threw = true; throw; }
+                        finally
+                        {
+                            if (came.Count == 0 && (!attempted.Contains(Ridan) || (!threw && MirageMod.IsCurrent(generation))))
+                                instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyRustBoss, claim));
+                            else
+                                instance.ContentState.TryUpdate(KeyRustBoss, "1", claim);
+                        }
                         if (!MirageMod.IsCurrent(generation)) return;
-                        instance.ContentState[KeyRustBoss] = "1";
-                        if (!StillIn(player, instance)) return;
-                        int guard = await MirageSource.SpawnPack(player, RidanPack, cell, level, rng);
-                        if (!MirageMod.IsCurrent(generation)) return;
-                        MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {guard} of his guard");
+                        if (came.Contains(Ridan))
+                            MirageMod.Log($"{CharacterName(player)}: the Wish for Rust brings Ridan and {came.Count - 1} of his guard");
+                        else if (came.Count > 0)
+                            MirageMod.Log($"{CharacterName(player)}: the Wish for Rust spawned {came.Count} guard(s) but Ridan could not be spawned");
                     }
                 }
                 else
                 {
-                    instance.ContentState[KeyRustBoss] = "1";
                     Once("ridan", "Ridan is not supported");
                 }
             }
@@ -604,18 +812,32 @@ static class MirageWishes
                 {
                     var boss = supported[rng.Next(supported.Count)]!;
                     var cell = MirageObjects.Walkable(player, (at.X - 14, at.Y));
-                    if (await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
-                            placement: MonsterPlacement.Established, instanceOwned: true) != 0)
+                    string claim = $"pending:{Guid.NewGuid():N}";
+                    if (instance.ContentState.TryAdd(KeyTerrorBoss, claim))
                     {
+                        uint id = 0;
+                        bool threw = false;
+                        try
+                        {
+                            id = await SpawnMonster(player, boss, level, MonsterRarity.Unique, cell.X, cell.Y, log: false, alone: false,
+                                placement: MonsterPlacement.Established, instanceOwned: true,
+                                owned: (_, _) => { },
+                                ownedCurrent: () => MirageMod.IsCurrent(generation));
+                        }
+                        catch { threw = true; throw; }
+                        finally
+                        {
+                            if (id == 0 && !threw)
+                                instance.ContentState.TryRemove(new KeyValuePair<string, string>(KeyTerrorBoss, claim));
+                            else
+                                instance.ContentState.TryUpdate(KeyTerrorBoss, "1", claim);
+                        }
                         if (!MirageMod.IsCurrent(generation)) return;
-                        instance.ContentState[KeyTerrorBoss] = "1";
-                        if (!MirageMod.IsCurrent(generation)) return;
-                        MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
+                        if (id != 0) MirageMod.Log($"{CharacterName(player)}: the Wish for Terror brings {boss.Name}");
                     }
                 }
                 else
                 {
-                    instance.ContentState[KeyTerrorBoss] = "1";
                     Once("terror", "no pinnacle boss is supported");
                 }
             }
@@ -655,6 +877,7 @@ static class MirageWishes
             case "BlueCoin": Add(Stack(player, "Metadata/Items/Currency/CurrencyWishSupportGemBlue", 1)); break;
             case "GreenCoin": Add(Stack(player, "Metadata/Items/Currency/CurrencyWishSupportGemGreen", 1)); break;
             case "UniqueJewel": Add(drops.UniqueDrop(level, rng, b => b.Class is "Jewel" or "AbyssJewel")); break;
+            case "FiveLink": Add(FiveLinked(player, drops, level, rng)); break;
             case "Fishes":
                 Add(drops.UniqueDrop(level, rng, b => b.Id == FishingRod)
                     ?? (ItemsFor(player).ById(FishingRod) is { } rod ? drops.RollBase(rod, level, MonsterRarity.Rare, rng) : null));
@@ -662,6 +885,27 @@ static class MirageWishes
         }
         // Nothing of its kind to roll (no unique map, say): the cache holds random items instead of nothing.
         return list.Count > 0 ? list : null;
+    }
+
+    /// <summary>Wish for Craftsmanship: a body armour whose first five sockets are linked (a natural six-link stays one).</summary>
+    static ItemDrops.Drop? FiveLinked(Player player, ItemDrops drops, int level, Random rng)
+    {
+        const int Linked = 5;
+        // A unique may have sockets of its own: roll again.
+        for (int i = 0; i < 20; i++)
+        {
+            var drop = drops.Container(level, 1, 0, rng, t => t.Class == "Body Armour")
+                .FirstOrDefault(d => d.Type.Class == "Body Armour" && d.Item.Rarity != ItemRarity.Unique);
+            if (drop is null) continue;
+            if (drop.Item.Links?.Any(l => l >= Linked) == true) return drop;
+            var needs = ItemsFor(player).Requirements(drop.Type);
+            List<ItemSocket> sockets = [.. drop.Item.Sockets];
+            while (sockets.Count < Linked)
+                sockets.Add(new(SocketColours.Roll(needs, drop.Item.ItemLevel, drop.Item.Quality, rng)));
+            byte[] links = [Linked, .. Enumerable.Repeat((byte)1, sockets.Count - Linked)];
+            return drop with { Item = drop.Item with { Sockets = sockets, Links = links } };
+        }
+        return null;
     }
 
     static ItemDrops.Drop? Stack(Player player, string id, int count) =>
@@ -715,7 +959,9 @@ static class MirageWishes
         instance.ContentState[KeyFountainUsed] = "1";
         await MirageObjects.SetStates(player, fountain, ("activated", 1));
         await PresentDrops(player, placed, 0.3);
-        int volatiles = await MirageSource.SpawnPack(player, FountainPack, (fountain.X, fountain.Y), level, rng);
+        if (!MirageMod.IsCurrent(generation)) return true;
+        int volatiles = await MirageSource.SpawnPack(player, FountainPack, (fountain.X, fountain.Y), level, rng, generation);
+        if (!MirageMod.IsCurrent(generation)) return true;
         MirageMod.Log($"{CharacterName(player)}: the fountain of wealth gives {placed.Count} gold pile(s) and {volatiles} volatile(s)");
         return true;
     }
@@ -734,7 +980,7 @@ static class MirageWishes
             .Where(t => t.Id.StartsWith("Metadata/Items/Scarabs/", StringComparison.Ordinal) && t.Implicits is { Count: > 0 })
             .ToList();
         if (scarabs.Count == 0) return stats;
-        var rng = new Random(unchecked((int)seed) ^ Salt ^ 0x200);
+        var rng = MirageRandom.Of(unchecked((int)seed), Salt ^ 0x200);
         var names = new List<string>();
         int added = 0;
         for (int i = 0; i < count; i++)
