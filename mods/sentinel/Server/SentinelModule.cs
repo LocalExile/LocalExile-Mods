@@ -71,9 +71,9 @@ public sealed class SentinelModule : IModule
             SentinelController.Clear();
             SentinelItems.Clear();
             SentinelAssembly.Clear();
-            SentinelModText.Clear();
             SentinelUniques.Clear();
             SentinelLang.Release(_languageOwner);
+            SentinelModText.Clear();
         }));
 
         // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside

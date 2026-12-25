@@ -314,7 +314,11 @@ internal static class SentinelAssembly
                     : SentinelAffixNames.Localize(prefixDef.Id, prefixDef.Name ?? string.Empty, chinese: true);
                 string? zhSuffix = suffixDef is null ? null
                     : SentinelAffixNames.Localize(suffixDef.Id, suffixDef.Name ?? string.Empty, chinese: true);
-                string zhBase = string.IsNullOrWhiteSpace(zhSuffix) ? baseName : zhSuffix + "之" + baseName;
+                string zhBase = zhSuffix is not null && zhSuffix.EndsWith('之')
+                    ? zhSuffix.TrimEnd('之') + "之" + baseName
+                    : zhSuffix is not null && SentinelAffixNames.Chinese.ContainsKey(suffixDef?.Id ?? "")
+                        ? zhSuffix + "之" + baseName
+                        : string.IsNullOrWhiteSpace(zhSuffix) ? baseName : zhSuffix + " " + baseName;
                 return string.Join(' ', new[] { zhPrefix, zhBase }.Where(w => !string.IsNullOrWhiteSpace(w)));
             }
             return string.Join(' ', new[] { prefixDef?.Name, baseName, suffixDef?.Name }.Where(w => !string.IsNullOrWhiteSpace(w)));
