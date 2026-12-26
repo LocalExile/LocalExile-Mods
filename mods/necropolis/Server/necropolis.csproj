@@ -2,4 +2,9 @@
 
   <!-- Necropolis league mod (Agents/docs/dev/modding.md). Mod.props is imported via Directory.Build.props. -->
 
+  <ItemGroup>
+    <!-- Simplified Chinese server wording (English line -> Chinese line), compiled into necropolis.dll. -->
+    <EmbeddedResource Include="lang\zh-CN.tsv" LogicalName="necropolis.zh-CN.tsv" WithCulture="false" />
+  </ItemGroup>
+
 </Project>

@@ -5,7 +5,7 @@ namespace Necropolis;
 
 /// <summary>
 /// Shared wire messages exchanged between <c>necropolis.dll</c> (Gateway) and
-/// <c>necropolis.Client.dll</c> (LECE 1.6.0) over channel <c>"necropolis"</c>.
+/// <c>necropolis.Client.dll</c> (LECE 1.6.0+) over channel <c>"necropolis"</c>.
 /// Compiled into both assemblies with zero external dependencies.
 /// </summary>
 public static class NecropolisProtocol
@@ -37,7 +37,10 @@ public static class NecropolisProtocol
 // Client -> Server requests
 // -------------------------------------------------------------------------
 
-public sealed record MorgueRequestStateMsg(string? ArchetypeOverride = null);
+public sealed record MorgueRequestStateMsg(
+    string? ArchetypeOverride = null,
+    bool? ClientCanRenderChinese = null,
+    string? StateToken = null);
 
 public sealed record MorgueCollectMsg();
 
@@ -61,7 +64,9 @@ public sealed record MorgueSetAutoDeleteFilterMsg(bool Enabled, List<string> Rul
 
 public sealed record MorgueDeleteCoffinsMsg(List<long>? LockerIds = null, List<string>? FilterRules = null);
 
-public sealed record MorgueEstimateCraftResultMsg(string? ArchetypeOverride = null);
+public sealed record MorgueEstimateCraftResultMsg(
+    string? ArchetypeOverride = null,
+    string? RequestId = null);
 
 // -------------------------------------------------------------------------
 // Server -> Client state sync
@@ -75,7 +80,8 @@ public sealed record CoffinToastMsg(
     string Tag,
     string SummaryText,
     bool IsDeleted = false,
-    int OwnedCount = 0);
+    int OwnedCount = 0,
+    string? SummaryTextZh = null);
 
 public sealed record MorgueLockerItemDto(
     long Id,
@@ -84,7 +90,8 @@ public sealed record MorgueLockerItemDto(
     string ModId,
     string ModText,
     string MonsterName,
-    bool IsAdjacencyBuffer);
+    bool IsAdjacencyBuffer,
+    string? ModTextZh = null);
 
 public sealed record MorgueGraveDto(
     int SlotId,
@@ -93,7 +100,8 @@ public sealed record MorgueGraveDto(
     string ModId,
     string ModText,
     string MonsterName,
-    double EffectMultiplier);
+    double EffectMultiplier,
+    string? ModTextZh = null);
 
 public sealed record MorgueBasePreviewDto(
     string Name,
@@ -182,4 +190,9 @@ public sealed record MorgueStateSyncMsg(
     IReadOnlyList<string>? AutoDeleteRules = null,
     double AdjacencyEffectMultiplier = 1.0,
     int AutoDeleteMinItemLevel = 0,
-    MorgueSimulationDto? Simulation = null);
+    MorgueSimulationDto? Simulation = null,
+    string Language = "en",
+    string? DisplayLanguage = null,
+    string? StateToken = null,
+    string? OwnerKey = null,
+    string? SimulationRequestId = null);

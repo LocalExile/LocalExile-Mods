@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Modding;
@@ -10,6 +12,22 @@ public sealed partial class NecropolisMorgueUI
 {
     bool ValidateBridgeCaller(Player player) =>
         _bridge?.IsPluginReady(player) == true && _service.TryResolveOwner(player, out _);
+
+    static string? NormalizeStateToken(string? token) =>
+        !string.IsNullOrWhiteSpace(token) && token.Length <= 64 && token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? token : null;
+
+    static string? NormalizeStateRequestId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? id : null;
+
+    string OwnerKeyFor(Player player)
+    {
+        if (!_service.TryResolveOwner(player, out var owner))
+            return "";
+        byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes($"{owner.AccountKey}\n{owner.League}"));
+        return Convert.ToHexString(digest, 0, 16);
+    }
 
     static bool TryNormalizeArchetype(string? raw, NecropolisCatalogSnapshot catalog, out string normalized)
     {
@@ -85,6 +103,14 @@ public sealed partial class NecropolisMorgueUI
             if (req is null || !ValidateBridgeCaller(player))
                 return;
 
+            if (NormalizeStateToken(req.StateToken) is { } stateToken)
+                _stateTokens[player] = stateToken;
+            else
+                _stateTokens.TryRemove(player, out _);
+
+            if (req.ClientCanRenderChinese is bool canRenderZh)
+                _clientCanRenderChinese[player] = canRenderZh ? (byte)1 : (byte)0;
+
             if (req.ArchetypeOverride is not null)
             {
                 if (!TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
@@ -101,17 +127,18 @@ public sealed partial class NecropolisMorgueUI
         {
             if (req is null || !ValidateBridgeCaller(player))
                 return;
+            string? requestId = NormalizeStateRequestId(req.RequestId);
 
             if (req.ArchetypeOverride is not null)
             {
                 if (!TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
                 {
-                    await PushMorgueStateAsync(player, "Invalid crafting item type.");
+                    await PushMorgueStateAsync(player, "Invalid crafting item type.", simulationRequestId: requestId);
                     return;
                 }
                 _selectedArchetype[player] = validArch;
             }
-            await PushMorgueStateAsync(player, includeSimulation: true);
+            await PushMorgueStateAsync(player, includeSimulation: true, simulationRequestId: requestId);
         }, NecropolisProtocol.MsgEstimateCraftResult));
 
         mod.Lifetime.Own(bridge.On<MorgueCollectMsg>(async (player, req) =>
@@ -352,7 +379,7 @@ public sealed partial class NecropolisMorgueUI
         }
         else
         {
-            await Program.PlayerOf(player).Tell("LECE client UI is not ready. Connect LECE to manage your Coffin Locker.");
+            await Program.PlayerOf(player).Tell(TextFor(player, "LECE client UI is not ready. Connect LECE to manage your Coffin Locker."));
         }
         return true;
     }
@@ -559,11 +586,13 @@ public sealed partial class NecropolisMorgueUI
                 ownedCount = lockerCounts.GetValueOrDefault(key);
             }
 
+            bool zh = UseChinese(player);
             string tag = ResolveShortTag(c.CraftingModId, rawMod);
             string summary = FormatCompactToastSummary(c, rawMod);
+            string? summaryZh = zh ? FormatCompactToastSummaryZh(c, rawMod, FormatModTextZh(c, catalog)) : null;
             await _bridge!.TrySendAsync(
                 player,
-                new CoffinToastMsg(c.CorpseLevel, c.CorpseType, tag, summary, isDeleted, ownedCount),
+                new CoffinToastMsg(c.CorpseLevel, c.CorpseType, tag, summary, isDeleted, ownedCount, summaryZh),
                 NecropolisProtocol.MsgCoffinToast);
         }
     }
@@ -624,13 +653,51 @@ public sealed partial class NecropolisMorgueUI
         return clean.Length > 40 ? clean[..37] + "..." : clean;
     }
 
-    public async Task PushMorgueStateAsync(Player player, string? toast = null, bool includeSimulation = false)
+    static string FormatCompactToastSummaryZh(NecropolisCoffinData data, string rawMod, string rawZh)
+    {
+        string id = data.CraftingModId;
+        if (id.Equals("ModCondensing", StringComparison.OrdinalIgnoreCase))
+            return "词缀等阶";
+        if (id.StartsWith("More", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
+            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId, rawMod)}词缀权重";
+        if (id.StartsWith("Rarer", StringComparison.OrdinalIgnoreCase) && id.Contains("ModWeighting", StringComparison.OrdinalIgnoreCase))
+            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId, rawMod)}词缀等阶";
+        if (id.Contains("Condensing", StringComparison.OrdinalIgnoreCase))
+            return $"{NecropolisZh.TagNameForShortTag(data.CraftingModId, rawMod)}词缀更稀有";
+        if (id.Contains("Mirror", StringComparison.OrdinalIgnoreCase))
+            return "镜像";
+        if (id.Contains("Fracture", StringComparison.OrdinalIgnoreCase))
+            return "破裂";
+        if (id.Contains("Split", StringComparison.OrdinalIgnoreCase))
+            return "分裂";
+        if (id.Contains("Quality", StringComparison.OrdinalIgnoreCase))
+            return "品质";
+        if (id.Contains("AdditionalExplicit", StringComparison.OrdinalIgnoreCase))
+            return "额外外延词缀";
+        if (id.Contains("AdditionalItem", StringComparison.OrdinalIgnoreCase))
+            return "额外复制";
+        if (id.Contains("RowEffect", StringComparison.OrdinalIgnoreCase))
+            return "该行灵柩效果";
+        if (id.Contains("ColumnEffect", StringComparison.OrdinalIgnoreCase))
+            return "该列灵柩效果";
+        if (id.Contains("Corrupt", StringComparison.OrdinalIgnoreCase))
+            return "腐化";
+        string clean = rawZh.Replace('—', '-').Replace('–', '-');
+        return clean.Length > 26 ? clean[..25] + "…" : clean;
+    }
+
+    public async Task PushMorgueStateAsync(
+        Player player,
+        string? toast = null,
+        bool includeSimulation = false,
+        string? simulationRequestId = null)
     {
         if (_bridge?.IsPluginReady(player) != true || !_service.TryResolveOwner(player, out var owner))
             return;
 
         var catalog = NecropolisCatalog.Current;
         var itemsCatalog = global::Game.ItemsFor(player);
+        bool zh = UseChinese(player);
         string selectedArch = _selectedArchetype.GetValueOrDefault(player, "Auto");
         string? archOverride = NormalizeArchetypeOverride(selectedArch);
 
@@ -645,7 +712,8 @@ public sealed partial class NecropolisMorgueUI
                 ModId: entry.Data.CraftingModId,
                 ModText: FormatModText(entry.Data, catalog),
                 MonsterName: FormatMonsterName(entry.Data.MonsterVarietyId),
-                IsAdjacencyBuffer: IsAdjacencyBuffer(entry.Data, catalog)));
+                IsAdjacencyBuffer: IsAdjacencyBuffer(entry.Data, catalog),
+                ModTextZh: zh ? FormatModTextZh(entry.Data, catalog) : null));
         }
 
         var graves = _service.GetGraves(player);
@@ -668,7 +736,8 @@ public sealed partial class NecropolisMorgueUI
                 ModId: data.CraftingModId,
                 ModText: FormatModText(data, catalog),
                 MonsterName: FormatMonsterName(data.MonsterVarietyId),
-                EffectMultiplier: multiplierBySlot.GetValueOrDefault(slotId, 1.0)));
+                EffectMultiplier: multiplierBySlot.GetValueOrDefault(slotId, 1.0),
+                ModTextZh: zh ? FormatModTextZh(data, catalog) : null));
         }
 
         MorguePreviewDto? previewDto = null;
@@ -701,7 +770,7 @@ public sealed partial class NecropolisMorgueUI
                     WeightBonusPct: summary.TagWeightBonusPct.GetValueOrDefault(t, 0.0),
                     TierRating: summary.TagTierRating.GetValueOrDefault(t, 0.0),
                     CondensingPct: summary.TagCondensingPct.GetValueOrDefault(t, 0.0),
-                    TierCutHint: tagTierCutHints.GetValueOrDefault(t)))
+                    TierCutHint: zh ? NecropolisZh.PreviewTierCutHint(tagTierCutHints.GetValueOrDefault(t)) : tagTierCutHints.GetValueOrDefault(t)))
                 .Where(t => Math.Abs(t.WeightBonusPct) > 0.01 || Math.Abs(t.TierRating) > 0.01 || Math.Abs(t.CondensingPct) > 0.01)
                 .OrderByDescending(t => t.WeightBonusPct)
                 .ThenByDescending(t => t.TierRating)
@@ -709,24 +778,32 @@ public sealed partial class NecropolisMorgueUI
 
             var specialEffects = new List<string>();
             if (summary.ExclusiveModRating > 0)
-                specialEffects.Add($"Haunted / Exclusive Mods (+{summary.ExclusiveModRating:0.#}%)");
+                specialEffects.Add(zh
+                    ? $"纠缠/专属词缀（+{summary.ExclusiveModRating:0.#}%）"
+                    : $"Haunted / Exclusive Mods (+{summary.ExclusiveModRating:0.#}%)");
             if (summary.ReplaceWithRandomModChancePct > 0)
-                specialEffects.Add($"{summary.ReplaceWithRandomModChancePct:0.#}% Replace Explicit with Random Mod");
+                specialEffects.Add(zh
+                    ? $"{summary.ReplaceWithRandomModChancePct:0.#}% 将外延词缀替换为随机词缀"
+                    : $"{summary.ReplaceWithRandomModChancePct:0.#}% Replace Explicit with Random Mod");
             if (summary.AddSellPriceImplicit)
-                specialEffects.Add("Adds High Vendor Sell Price Implicit");
+                specialEffects.Add(zh ? "附加高额商人售价基底词缀" : "Adds High Vendor Sell Price Implicit");
             foreach (var (cType, pct) in summary.CorpseNotConsumedChancePct.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
             {
                 if (pct > 0)
-                    specialEffects.Add($"{Math.Min(100.0, pct):0.#}% Chance {cType} Corpses Not Consumed");
+                    specialEffects.Add(zh
+                        ? $"{Math.Min(100.0, pct):0.#}% 几率使{NecropolisZh.CorpseType(cType)}灵柩不被消耗"
+                        : $"{Math.Min(100.0, pct):0.#}% Chance {cType} Corpses Not Consumed");
             }
             if (summary.SpecialBaseFlags.Count > 0)
-                specialEffects.Add($"Special Base Pool Active ({summary.SpecialBaseFlags.Count})");
+                specialEffects.Add(zh
+                    ? $"特殊基底池已激活（{summary.SpecialBaseFlags.Count}）"
+                    : $"Special Base Pool Active ({summary.SpecialBaseFlags.Count})");
 
             previewDto = new MorguePreviewDto(
                 CorpseCount: summary.CorpseCount,
                 AverageCorpseLevel: summary.AverageCorpseLevel,
                 FinalItemLevel: summary.FinalItemLevel,
-                TargetCraftItemTypeName: summary.TargetCraftItemTypeName,
+                TargetCraftItemTypeName: zh ? NecropolisZh.ArchetypeName(summary.TargetCraftItemTypeName) : summary.TargetCraftItemTypeName,
                 TopBases: topBaseDtos,
                 TagEffects: tagDtos,
                 GlobalTierRating: summary.GlobalTierRating,
@@ -741,7 +818,7 @@ public sealed partial class NecropolisMorgueUI
                 AddShaperOrElderInfluence: summary.AddShaperOrElderInfluence,
                 AddConquerorInfluence: summary.AddConquerorInfluence,
                 UniqueCraftChancePct: summary.UniqueCraftChancePct,
-                UniqueFamily: summary.UniqueFamily,
+                UniqueFamily: zh && summary.UniqueFamily is not null ? NecropolisZh.UniqueFamily(summary.UniqueFamily) : summary.UniqueFamily,
                 PrefixWeightBonusPct: summary.PrefixWeightBonusPct,
                 SuffixWeightBonusPct: summary.SuffixWeightBonusPct,
                 ExplicitValueRerolls: summary.ExplicitValueRerolls,
@@ -752,7 +829,7 @@ public sealed partial class NecropolisMorgueUI
                 MinLinkedSockets: effectiveMinLinks,
                 RollBaseHigherLevelCount: summary.RollBaseHigherLevelCount,
                 SpecialEffects: specialEffects,
-                GlobalTierCutHint: globalTierCutHint,
+                GlobalTierCutHint: zh ? NecropolisZh.PreviewTierCutHint(globalTierCutHint) : globalTierCutHint,
                 MaxPossibleBaseSockets: maxBaseSockets);
         }
 
@@ -771,7 +848,9 @@ public sealed partial class NecropolisMorgueUI
         foreach (var entry in tray)
         {
             var bt = itemsCatalog.ByHash(entry.Item.TypeHash);
-            string baseName = bt?.Name ?? "Item";
+            string baseName = bt is null
+                ? (zh ? "物品" : "Item")
+                : bt.Name;
             string itemClass = FormatItemClass(bt?.Class ?? "");
             string itemName = !string.IsNullOrWhiteSpace(entry.Item.CustomName) ? entry.Item.CustomName : baseName;
             var mods = new List<string>(entry.Item.Mods.Count);
@@ -779,7 +858,7 @@ public sealed partial class NecropolisMorgueUI
             foreach (var m in entry.Item.Mods)
             {
                 bool isFractured = m.Section == ModSection.Explicit && explicitIdx++ < entry.Item.FracturedCount;
-                mods.Add(NecropolisModFormatter.FormatItemMod(m, itemsCatalog.Mods, isFractured));
+                mods.Add(NecropolisModFormatter.FormatItemMod(m, itemsCatalog.Mods, isFractured, zh));
             }
 
             trayDtos.Add(new MorgueTrayItemDto(
@@ -817,7 +896,7 @@ public sealed partial class NecropolisMorgueUI
             RewardTray: trayDtos,
             SelectedArchetype: selectedArch,
             AvailableArchetypes: archetypes,
-            StatusToast: toast,
+            StatusToast: toast is null ? null : (zh ? NecropolisText.T(toast) : toast),
             InventoryCoffinCount: invCount,
             IsInHideout: isInHideout,
             AutoCollectEnabled: preferences.AutoCollect,
@@ -827,7 +906,12 @@ public sealed partial class NecropolisMorgueUI
             AutoDeleteRules: autoDeleteRules,
             AdjacencyEffectMultiplier: _service.GetAdjacencyEffectMultiplier(),
             AutoDeleteMinItemLevel: autoDeleteMinLevel,
-            Simulation: simulationDto);
+            Simulation: simulationDto,
+            Language: NecropolisText.On ? NecropolisText.Chinese : NecropolisText.English,
+            DisplayLanguage: zh ? NecropolisText.Chinese : NecropolisText.English,
+            StateToken: _stateTokens.GetValueOrDefault(player),
+            OwnerKey: OwnerKeyFor(player),
+            SimulationRequestId: NormalizeStateRequestId(simulationRequestId));
 
         await _bridge!.TrySendAsync(player, msg, NecropolisProtocol.MsgMorgueState);
     }
@@ -945,13 +1029,13 @@ public sealed partial class NecropolisMorgueUI
         return rawClass switch
         {
             "Body Armour" or "BodyArmour" => "Body Armour",
-            "One Hand Sword" or "OneHandSword" => "One Hand Sword",
-            "Two Hand Sword" or "TwoHandSword" => "Two Hand Sword",
-            "One Hand Axe" or "OneHandAxe" => "One Hand Axe",
-            "Two Hand Axe" or "TwoHandAxe" => "Two Hand Axe",
-            "One Hand Mace" or "OneHandMace" => "One Hand Mace",
-            "Two Hand Mace" or "TwoHandMace" => "Two Hand Mace",
-            "Thrusting One Hand Sword" or "ThrustingOneHandSword" => "Thrusting Sword",
+            "One Hand Sword" or "OneHandSword" => "One-Handed Sword",
+            "Two Hand Sword" or "TwoHandSword" => "Two-Handed Sword",
+            "One Hand Axe" or "OneHandAxe" => "One-Handed Axe",
+            "Two Hand Axe" or "TwoHandAxe" => "Two-Handed Axe",
+            "One Hand Mace" or "OneHandMace" => "One-Handed Mace",
+            "Two Hand Mace" or "TwoHandMace" => "Two-Handed Mace",
+            "Thrusting One Hand Sword" or "ThrustingOneHandSword" => "Thrusting One Hand Sword",
             _ => rawClass.Replace('_', ' '),
         };
     }
@@ -976,6 +1060,26 @@ public sealed partial class NecropolisMorgueUI
     static string FormatModText(NecropolisCoffinData data, NecropolisCatalogSnapshot catalog) =>
         FormatStatsText(data.Stats, data.CraftingModId, catalog);
 
+    static string FormatModTextZh(NecropolisCoffinData data, NecropolisCatalogSnapshot catalog) =>
+        FormatStatsTextZh(data.Stats, data.CraftingModId, catalog);
+
+    internal static string FormatStatsTextZh(IReadOnlyList<NecropolisStatValue> stats, string modId, NecropolisCatalogSnapshot catalog)
+    {
+        if (stats.Count == 0)
+            return modId;
+        var parts = new List<string>(stats.Count);
+        foreach (var st in stats)
+        {
+            if (!catalog.StatIdByRow.TryGetValue(st.Stat, out string? statId))
+            {
+                parts.Add($"{modId}: {st.Value.ToString(CultureInfo.InvariantCulture)}");
+                continue;
+            }
+            parts.Add(NecropolisZh.Humanize(statId, st.Value) ?? HumanizeStat(statId, st.Value));
+        }
+        return string.Join("；", parts);
+    }
+
     internal static string FormatStatsText(IReadOnlyList<NecropolisStatValue> stats, string modId, NecropolisCatalogSnapshot catalog)
     {
         if (stats.Count == 0)
@@ -996,21 +1100,27 @@ public sealed partial class NecropolisMorgueUI
 
     static string HumanizeStat(string statId, int value)
     {
+        string iv = value.ToString(CultureInfo.InvariantCulture);
         if (statId.Equals("necropolis_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
-            return $"+{value} to Modifier Tier Rating";
+            return $"{Signed(value)} to Modifier Tier Rating";
 
-        if (statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_rarer_".Length + "_mod_+%".Length &&
+            statId.StartsWith("necropolis_rarer_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_+%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_rarer_".Length..^"_mod_+%".Length];
-            return $"+{value} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
+            return $"{Signed(value)} to {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifier Tier Rating";
         }
 
-        if (statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
+        if (statId.Length > "necropolis_".Length + "_mod_condensing_%".Length &&
+            statId.StartsWith("necropolis_", StringComparison.OrdinalIgnoreCase) &&
             statId.EndsWith("_mod_condensing_%", StringComparison.OrdinalIgnoreCase))
         {
             string tag = statId["necropolis_".Length..^"_mod_condensing_%".Length];
-            return $"{value}% Scarcer {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '))} Modifiers";
+            string tagName = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tag.Replace('_', ' '));
+            return value >= 0
+                ? $"{iv}% Scarcer {tagName} Modifiers"
+                : $"{Math.Abs((long)value).ToString(CultureInfo.InvariantCulture)}% More {tagName} Modifiers";
         }
 
         switch (statId)
@@ -1020,23 +1130,23 @@ public sealed partial class NecropolisMorgueUI
             case "necropolis_random_craft_rare_crafts_more_common":
                 return "Replaces a crafted explicit modifier with a random modifier";
             case "necropolis_minimum_linked_sockets_+_up_to_4":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 4)";
+                return $"{(value >= 0 ? "+" : "")}{iv} Minimum Linked Sockets (up to 4)";
             case "necropolis_minimum_linked_sockets_+_up_to_5":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 5)";
+                return $"{(value >= 0 ? "+" : "")}{iv} Minimum Linked Sockets (up to 5)";
             case "necropolis_minimum_linked_sockets_+_up_to_6":
-                return $"{(value >= 0 ? "+" : "")}{value} Minimum Linked Sockets (up to 6)";
+                return $"{(value >= 0 ? "+" : "")}{iv} Minimum Linked Sockets (up to 6)";
             case "necropolis_reroll_links_x_times":
-                return $"Reroll Links {value} Times";
+                return $"Reroll Links {iv} Times";
             case "necropolis_reroll_sockets_x_times":
-                return $"Reroll Sockets {value} Times";
+                return $"Reroll Sockets {iv} Times";
             case "necropolis_reroll_base_defences_x_times":
-                return $"Reroll Base Defences {value} Times";
+                return $"Reroll Base Defences {iv} Times";
             case "necropolis_reroll_implicits_x_times":
-                return $"Reroll Implicits {value} Times";
+                return $"Reroll Implicits {iv} Times";
             case "necropolis_roll_base_x_times_for_highest_level":
-                return $"Roll Base {value} Times for Highest Level";
+                return $"Roll Base {iv} Times for Highest Level";
             case "necropolis_num_lucky_explicit_values_rerolls":
-                return $"Reroll Explicit Values {value} Times (Keep Best)";
+                return $"Reroll Explicit Values {iv} Times (Keep Best)";
         }
 
         string clean = statId;
@@ -1051,6 +1161,10 @@ public sealed partial class NecropolisMorgueUI
             clean = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(clean);
 
         string sign = value >= 0 ? "+" : "";
-        return isPct ? $"{sign}{value}% {clean}" : $"{sign}{value} {clean}";
+        return isPct ? $"{sign}{iv}% {clean}" : $"{sign}{iv} {clean}";
     }
+
+    static string Signed(int value) => value >= 0
+        ? "+" + value.ToString(CultureInfo.InvariantCulture)
+        : value.ToString(CultureInfo.InvariantCulture);
 }

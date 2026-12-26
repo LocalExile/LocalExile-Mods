@@ -10,13 +10,17 @@ namespace Necropolis;
 /// </summary>
 internal static partial class NecropolisModFormatter
 {
-    static readonly Lazy<StatDescriptions> Descriptions = new(StatDescriptions.Load);
+    static readonly Lazy<StatDescriptions> EnglishDescriptions = new(StatDescriptions.Load);
+    static StatDescriptions Descriptions => EnglishDescriptions.Value;
 
-    public static string FormatItemMod(ItemMod itemMod, ModCatalog mods, bool isFractured = false)
+    public static string FormatItemMod(ItemMod itemMod, ModCatalog mods, bool isFractured = false, bool? chinese = null)
     {
+        bool zh = chinese ?? NecropolisText.On;
         var mod = mods.ByHash(itemMod.Hash);
         if (mod is null)
-            return $"[{itemMod.Section}] Unknown Mod #{itemMod.Hash}";
+            return zh
+                ? $"[{itemMod.Section}] 未知词缀 #{itemMod.Hash}"
+                : $"[{itemMod.Section}] Unknown Mod #{itemMod.Hash}";
 
         string baseTag = itemMod.Section switch
         {
@@ -25,10 +29,12 @@ internal static partial class NecropolisModFormatter
             ModSection.Explicit => mod.GenerationType == 1 ? "[P]" : (mod.GenerationType == 2 ? "[S]" : "[Explicit]"),
             _ => $"[{itemMod.Section}]",
         };
-        string sectionTag = isFractured ? $"{baseTag}[Fractured]" : baseTag;
+        if (zh && mod.GenerationType is not (1 or 2) && itemMod.Section == ModSection.Explicit)
+            baseTag = "[外延]";
+        string sectionTag = isFractured ? $"{baseTag}{(zh ? "[破裂]" : "[Fractured]")}" : baseTag;
 
         string tierTag = ComputeTierTag(mod, mods);
-        string text = FormatStats(mod, itemMod.Values);
+        string text = FormatStats(mod, itemMod.Values, zh);
         if (string.IsNullOrWhiteSpace(text))
             text = !string.IsNullOrWhiteSpace(mod.Name) ? mod.Name : mod.Id;
 
@@ -64,12 +70,12 @@ internal static partial class NecropolisModFormatter
         return "";
     }
 
-    static string FormatStats(ModCatalog.Mod mod, IReadOnlyList<int> values)
+    static string FormatStats(ModCatalog.Mod mod, IReadOnlyList<int> values, bool zh)
     {
         if (mod.Stats.Count == 0)
             return !string.IsNullOrWhiteSpace(mod.Name) ? mod.Name : mod.Id;
 
-        var descs = Descriptions.Value;
+        var descs = Descriptions;
         var rendered = new List<string>(mod.Stats.Count);
         var consumed = new bool[mod.Stats.Count];
 
@@ -111,7 +117,7 @@ internal static partial class NecropolisModFormatter
                 rendered.Add(line);
         }
 
-        return string.Join(", ", rendered);
+        return string.Join(zh ? "，" : ", ", rendered);
     }
 
     static string? RenderDescription(StatDescriptions.Description desc, int[] rawValues)
