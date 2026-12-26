@@ -52,11 +52,15 @@ public sealed class SentinelModule : IModule
         }
     }
 
-    /// <summary>The category the league's other content plays this player's area in, or 60 (for the LECE client half).</summary>
+    static IModuleContext? host;
+
+    /// <summary>The category the league's other content plays this player's area in, or 60 (for the LECE client
+    /// half).</summary>
     internal static int OtherCategory(Player player)
     {
         var league = Program.LeagueFor(player);
-        var request = new AreaStatsRequest(CharacterName(player), player.Character.League, player.Layout.Hash, player.Instance.Map)
+        var request = new AreaStatsRequest(CharacterName(player), player.Character.League, player.Layout.Hash,
+            player.Instance.Map)
         {
             Seed = player.Seed,
             HardMode = league.HardMode,
@@ -64,9 +68,16 @@ public sealed class SentinelModule : IModule
         foreach (var (owner, compose) in InstanceEvents.LeagueCategory.Subscribers(league, request))
         {
             if (owner == SentinelAssemblyProtocol.ModId) continue;
-            // A failing answer counts as none, as in InstanceEvents.ComposeLeagueCategory, which logs it.
-            try { if (compose(request) is { } value) request = request with { LeagueCategory = Core.World.LeagueCategory.Clamp(value) }; }
-            catch (Exception) { }
+            // A failing answer counts as none, as in InstanceEvents.ComposeLeagueCategory.
+            try
+            {
+                if (compose(request) is { } value)
+                    request = request with { LeagueCategory = Core.World.LeagueCategory.Clamp(value) };
+            }
+            catch (Exception e)
+            {
+                host?.Log($"Sentinel: {owner}'s league category for {CharacterName(player)} failed: {e.Message}");
+            }
         }
         return request.LeagueCategory ?? SentinelLeagueCategory.None;
     }
@@ -75,6 +86,7 @@ public sealed class SentinelModule : IModule
     {
         var choices = module.Settings<Choices>();
         string id = module.Manifest.Id;
+        host = module;
         SentinelItems.DropRate = choices.DropRate;
         SentinelController.UnlockAllSlots = choices.UnlockAllSlots;
         SentinelDeploy.EmpowermentScale = choices.EmpowermentScale;
@@ -89,6 +101,7 @@ public sealed class SentinelModule : IModule
             SentinelItems.Clear();
             SentinelAssembly.Clear();
             SentinelModText.Clear();
+            host = null;
         }));
 
         var replaced = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();

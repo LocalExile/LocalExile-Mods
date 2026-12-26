@@ -35,9 +35,10 @@ public sealed record SentinelAssemblyCancel(string SessionToken);
 public sealed record SentinelAssemblyUnavailable(string SessionToken);
 
 /// <summary>The league category (1 to 60, 60 none) the league's other content plays the area in. The client half shows
-/// that content by it and the Sentinel slots by <see cref="SentinelLake"/>, whichever of the two the area was sent with.
-/// Sent on each connection to an area of a league with the mod (Request 0), and as the answer to a
-/// <see cref="SentinelLeagueCategoryRequest"/> with its number.</summary>
+/// that content by it and the Sentinel slots by <see cref="SentinelLake"/>, whichever of the two the area was sent
+/// with. Sent for each handshake in a league with the mod, and as the answer to a
+/// <see cref="SentinelLeagueCategoryRequest"/>. Request is the number of the connection's last request, 0 before the
+/// first.</summary>
 public sealed record SentinelLeagueCategory(int Category, int Request = 0)
 {
     /// <summary>The category the client's Sentinel interface needs ("SentinelLake"; Sentinel itself is 44).</summary>
