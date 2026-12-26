@@ -27,6 +27,7 @@ public sealed record PrestigeSettings
     public int MaxMovementSpeedPicks { get; init; } = 5;
     public int BaseGold { get; init; } = 5000;
     public int GoldPerRank { get; init; } = 1000;
+    public string Language { get; init; } = "en";
 }
 
 public sealed record PrestigeLife(int Rank, int ActualLevel, int RequiredLevel, string Ascendancy,
@@ -75,12 +76,17 @@ public static class PrestigeRules
         return level;
     }
 
-    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava)
+    /// <summary>Original four-argument eligibility check (English); kept binary-compatible for precompiled callers.</summary>
+    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava) =>
+        Eligibility(settings, history, actualLevel, earnedKitava, zh: false);
+
+    /// <summary>Eligibility check with an explicit reply language; the original signature is kept as an overload.</summary>
+    public static string? Eligibility(PrestigeSettings settings, PrestigeHistory history, int actualLevel, bool earnedKitava, bool zh)
     {
-        if (actualLevel is < 1 or > 100) return "The saved character level is invalid.";
+        if (actualLevel is < 1 or > 100) return (zh ? "角色存档等级无效。" : "The saved character level is invalid.");
         int level = RequiredLevel(settings, history.Rank + 1);
-        if (actualLevel < level) return $"Reach level {level} to earn prestige rank {history.Rank + 1}.";
-        if (settings.RequireKitava && !earnedKitava) return "Defeat Act 10 Kitava in this life.";
+        if (actualLevel < level) return (zh ? $"达到 {level} 级即可获得转生等级 {history.Rank + 1}。" : $"Reach level {level} to earn prestige rank {history.Rank + 1}.");
+        if (settings.RequireKitava && !earnedKitava) return (zh ? "请在本次周目中击败第十章的首领奇塔弗。" : "Defeat Act 10 Kitava in this life.");
         return null;
     }
 
@@ -93,7 +99,12 @@ public static class PrestigeRules
         _ => throw new ArgumentOutOfRangeException(nameof(reward))
     };
 
-    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward)
+    /// <summary>Original three-argument reward check (English); kept binary-compatible for precompiled callers.</summary>
+    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward) =>
+        RewardError(settings, history, reward, zh: false);
+
+    /// <summary>Reward check with an explicit reply language; the original signature is kept as an overload.</summary>
+    public static string? RewardError(PrestigeSettings settings, PrestigeHistory history, PrestigeReward reward, bool zh)
     {
         if (reward == PrestigeReward.Gold) return null;
         int cap = reward switch
@@ -104,17 +115,25 @@ public static class PrestigeRules
             _ => throw new ArgumentOutOfRangeException(nameof(reward))
         };
         if (history.Lives.Count(life => life.Reward != PrestigeReward.Gold) >= settings.MaxBonusPicks)
-            return "All permanent bonus choices have been used.";
+            return (zh ? "所有永久加成的选择次数已用完。" : "All permanent bonus choices have been used.");
         if (history.Lives.Count(life => life.Reward == reward) >= cap)
-            return "This permanent bonus has reached its limit.";
+            return (zh ? "该永久加成已达上限。" : "This permanent bonus has reached its limit.");
         return null;
     }
 
+    /// <summary>Original six-argument retirement (English); kept binary-compatible for precompiled callers.</summary>
     public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
-        bool earnedKitava, string ascendancy, PrestigeReward reward)
+        bool earnedKitava, string ascendancy, PrestigeReward reward) =>
+        Retire(settings, history, actualLevel, earnedKitava, ascendancy, reward, zh: false);
+
+    /// <summary>Retirement with an explicit reply language; the original signature is kept as an overload.</summary>
+    public static PrestigeHistory Retire(PrestigeSettings settings, PrestigeHistory history, int actualLevel,
+        bool earnedKitava, string ascendancy, PrestigeReward reward, bool zh)
     {
+        // Eligibility/RewardError text is user-facing and may be localized; the exception message is a diagnostic
+        // that goes to the server log, so it always uses the English reason.
         string? reason = Eligibility(settings, history, actualLevel, earnedKitava) ?? RewardError(settings, history, reward);
-        if (reason is not null) throw new InvalidOperationException(reason);
+        if (reason is not null) throw new InvalidOperationException("Prestige eligibility check failed: " + reason);
         int rank = history.Rank + 1, required = RequiredLevel(settings, rank);
         var life = new PrestigeLife(rank, actualLevel, required, string.IsNullOrWhiteSpace(ascendancy) ? "Unascended" : ascendancy,
             reward, RewardValue(settings, rank, reward),
