@@ -29,6 +29,7 @@ Edit these in Waypoint or in `data/mods/mercenaries326.json`. Saving settings or
 
 | Setting | Default | Effect |
 |---|---|---|
+| `language` | `en` | Language of `/merc326` chat replies and command help: `en` or `zh-Hans`. Saved settings values outside these two are rejected and reset to `en`. Applies on reload; a hot reload (`/mod_reload mercenaries326`) or a settings change re-applies it to future replies. |
 | `allowUniqueBodyArmour` | `true` | Allow permanent mercenaries to equip identified unique body armour. Turning this off blocks new placements. Already equipped armour stays equipped and its stats remain active until removed. |
 | `spawnInAllZones` | `false` | Force an encounter in eligible campaign combat zones from The Mud Flats onward and in eligible maps. In the campaign the mercenary scales to your level, bounded by the area level and ten levels above it. |
 | `scaleMapMercenaryLevelToPlayer` | `false` | Maps normally keep their area level. Enable this to raise a natural encounter to your level when higher, independently of all-zone spawning. |
@@ -44,6 +45,12 @@ All-zone spawning skips The Twilight Strand, non-combat hubs, boss arenas withou
 
 ## Compatibility and optional client plugin
 
-Version **1.2.5** targets LocalExile **0.8.0-beta**, **0.9.0-beta**, **0.9.1-beta** and **0.10.0-beta** with the mercenary encounter, exile and reload hooks from `LocalExile/LocalExile#2256`. The optional client plugin targets Path of Exile 3.29.3c and 3.29.3d with **LECE 1.7.0** or later in the 1.x series.
+Version **1.3.0** targets LocalExile **0.8.0-beta**, **0.9.0-beta**, **0.9.1-beta** and **0.10.0-beta** with the mercenary encounter, exile and reload hooks from `LocalExile/LocalExile#2256`. The optional client plugin targets Path of Exile 3.29.3c and 3.29.3d with **LECE 1.7.0** or later in the 1.x series.
 
 LECE adds the Exile control and unlocks the native Hire button. The client declares raw access for the two LECE hook chains that handle Hire visibility and unique body armour placement. Both wait for confirmation from the current server session. Native drag and Ctrl+click require an identified unique body armour and a permanent-only roster. With a temporary recruit present, use `/merc326 equip <slot>` for a permanent hire. Temporary equipment remains locked.
+
+## Language
+
+Server `/merc326` chat replies and command help default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; only these two values are accepted (anything else is rejected by the gateway and reset to `en`). Gateway and mod logs stay English in every mode.
+
+The client plugin's on-screen text (EXILE button, tooltip, confirmation dialog) follows the game client's own detected language, resolved from the loaded data tables, and does not read this server setting. The plugin→server bridge messages carry fixed English refusal texts, so a `zh-Hans` server never pushes Chinese onto an English client (and vice versa): the client renders the refusal it received in its own language.
