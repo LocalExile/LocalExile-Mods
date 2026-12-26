@@ -286,9 +286,43 @@ internal static class SentinelClientLang
         string? suffix = ModName(suffixId);
         if (prefix is null && suffix is null) return null;
         string head = suffix is null ? baseName
-            : suffix.EndsWith('的') ? suffix + baseName
+           : suffix.EndsWith('的') ? suffix + baseName
             : $"{baseName}之{suffix}";
         return prefix is null ? head : $"{prefix} {head}";
+    }
+
+    /// <summary>A rare item's name words in this client's language. The Words table is indexed by row number, and a
+    /// localized copy has to exist in <c>Data/&lt;language&gt;/</c>; null when it has no row for a word.</summary>
+    internal static string? RareName(IReadOnlyList<uint> keys)
+    {
+        if (!IsZh() || keys is null || keys.Count == 0) return null;
+        var context = Volatile.Read(ref _context);
+        if (context is null || ChineseLanguage() is not { } language) return null;
+        try
+        {
+            if (context.Game.DatTables?.GetTable("Words", language) is not { } words)
+            {
+                ReportOnce(context, $"this client has no Words table in '{language}'");
+                return null;
+            }
+            var parts = new List<string>(keys.Count);
+            foreach (uint key in keys)
+            {
+                if (key >= words.RowCount) continue;
+                IDatRow row = words.GetRow((int)key);
+                // The localized copy keeps the English word in Text and the translation in Text2.
+                string text = row.GetString("Text2");
+                if (text.Length == 0) text = row.GetString("Text");
+                if (text.Length > 0) parts.Add(text);
+            }
+            if (parts.Count > 0 && parts.Count == keys.Count) return string.Join(' ', parts);
+            ReportOnce(context, $"Words has no text for one of {keys.Count} name word(s) in '{language}'");
+        }
+        catch (Exception ex)
+        {
+            ReportOnce(context, $"the name words could not be read: {ex.GetType().Name}: {ex.Message}");
+        }
+        return null;
     }
 
 }

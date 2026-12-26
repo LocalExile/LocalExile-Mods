@@ -216,6 +216,10 @@ internal static class SentinelAssembly
                     var (prefixId, suffixId) = AffixIds(catalog, c.Item);
                     w.WriteString("prefixId", prefixId);
                     w.WriteString("suffixId", suffixId);
+                    // A rare item's name words are Words table row numbers; the client names them in its language.
+                    w.WriteStartArray("wordKeys");
+                    foreach (uint key in c.Item.NameWords) w.WriteNumberValue(key);
+                    w.WriteEndArray();
                     w.WriteNumber("rarity", (int)c.Item.Rarity);
                     w.WriteNumber("group", c.Group);
                     w.WriteString("detail", Detail(catalog, c.Item, zh));

@@ -479,13 +479,15 @@ public sealed class SentinelClientMod : IClientMod
         }
     }
 
-    /// <summary>The name to show: the client's own name for the base, and for a magic item the prefix and suffix from
-    /// its Mods table; a rare item keeps the server's two English name words, which have no localized source.</summary>
+    /// <summary>The name to show: the client's own name for the base, a magic item's prefix and suffix from its Mods
+    /// table, and a rare item's two name words from its Words table; the server's name when it has no Chinese.</summary>
     static string DisplayName(SentinelAssemblyCandidate c, bool named)
     {
         if (!named) return SentinelClientLang.ItemName(c.BaseId, c.Name);
         string baseName = SentinelClientLang.ItemName(c.BaseId, c.BaseType);
-        return SentinelClientLang.MagicName(c.PrefixId, c.SuffixId, baseName) ?? c.Name;
+        return SentinelClientLang.MagicName(c.PrefixId, c.SuffixId, baseName)
+            ?? SentinelClientLang.RareName(c.WordKeys)
+            ?? c.Name;
     }
 
     /// <summary>The item name colours of the game's item headers (normal, magic, rare, unique).</summary>

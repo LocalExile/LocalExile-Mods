@@ -47,8 +47,11 @@ public static class SentinelAffixNames
 /// <param name="PrefixId">The magic prefix's mod Id, so the client can show its own (localized) name; empty when the
 /// item has none or is not magic.</param>
 /// <param name="SuffixId">The magic suffix's mod Id; empty when the item has none or is not magic.</param>
+/// <param name="WordKeys">A rare item's two name words as Words table row numbers, so the client can show them in its
+/// own language; empty for other rarities.</param>
 public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, string BaseId,
-    string PrefixId, string SuffixId, int Rarity, int Group, string Detail, IReadOnlyList<string> Mods);
+    string PrefixId, string SuffixId, IReadOnlyList<uint> WordKeys, int Rarity, int Group, string Detail,
+    IReadOnlyList<string> Mods);
 
 /// <summary>Opens the window for a Power Core or a Recombinator: its name and text, and the items that fit.</summary>
 /// <param name="BaseId">The core's metadata Id, so the client can show its own (localized) description.</param>
