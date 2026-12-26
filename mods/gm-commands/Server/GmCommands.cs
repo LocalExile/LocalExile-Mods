@@ -59,7 +59,11 @@ static class GmCommands
 
     // Keep the cap, duplicate check and map pages in the same save as the root, even for two
     // characters on the same account issuing the command in different areas.
-    static string AddStashTabs(Player player, string[] args)
+    /// <summary>The chat reply a result deserves, paired with the English line the Gateway log gets. A diagnostic
+    /// must never depend on the reply language: the README and the settings promise English log output.</summary>
+    static (string Reply, string Diagnostic) Both(string en, string zh) => (GmLang.T(en, zh), en);
+
+    static (string Reply, string Diagnostic) AddStashTabs(Player player, string[] args)
     {
         if (args.Length is < 1 or > 2) throw new ArgumentException(GmLang.T(() => "a tab type and optional count", () => "需要页签类型与可选数量"));
         var tab = StashAddType(args[0]) ?? throw new ArgumentException(GmLang.T(() => $"unknown tab type \"{args[0]}\"", () => $"未知的页签类型 \"{args[0]}\""));
@@ -68,7 +72,7 @@ static class GmCommands
                 System.Globalization.CultureInfo.InvariantCulture, out count) || count is < 1 or > StashAddMax))
             throw new ArgumentException(GmLang.T(() => $"count is 1-{StashAddMax}", () => $"数量为 1-{StashAddMax}"));
         bool merchant = tab.Type == StashRules.Trade;
-        if (merchant && player.Character.Ssf) return GmLang.T(() => "Refused: Solo Self-Found has no merchant stash.", () => "已拒绝：独狼模式没有商人仓库。");
+        if (merchant && player.Character.Ssf) return Both("Refused: Solo Self-Found has no merchant stash.", "已拒绝：独狼模式没有商人仓库。");
         bool paged = tab.Type is StashRules.Map or StashRules.Unique or StashRules.Breach;
         if (paged && count != 1) throw new ArgumentException(GmLang.T(() => $"one {tab.Word} tab at a time", () => $"每次只能添加一个 {tab.Word} 页签"));
 
@@ -77,15 +81,15 @@ static class GmCommands
             var stash = merchant ? TradeStashOf(player) : PersonalStashOf(player);
             var indices = Enumerable.Range(0, stash.Count);
             if (paged && indices.Any(t => stash.IsShownTab(t) && stash.TabType(t) == tab.Type))
-                return GmLang.T(() => $"Refused: the stash already has a {tab.Name} tab.", () => $"已拒绝：仓库中已有 {tab.Name} 页签。");
+                return Both($"Refused: the stash already has a {tab.Name} tab.", $"已拒绝：仓库中已有 {tab.Name} 页签。");
             if (stash.VisibleCount + count > StashTabCap)
-                return GmLang.T(() => $"Refused: the stash has {stash.VisibleCount} visible tab(s) and at most {StashTabCap} are allowed (asked for {count}).", () => $"已拒绝：仓库已有 {stash.VisibleCount} 个可见页签，最多允许 {StashTabCap} 个（请求 {count} 个）。");
+                return Both($"Refused: the stash has {stash.VisibleCount} visible tab(s) and at most {StashTabCap} are allowed (asked for {count}).", $"已拒绝：仓库已有 {stash.VisibleCount} 个可见页签，最多允许 {StashTabCap} 个（请求 {count} 个）。");
 
             // Through 0.7.3 the Breach starter is an empty 1x1 placeholder. Only restore a removed tab when the
             // server recognises its retained children as Wombgift grids. Newer builds populate them on load.
             if (tab.Type == StashRules.Breach && !indices.Any(t => stash.TabType(t) == StashRules.Breach
                 && stash.UniqueParent(t) != t && stash.Inventory(t).Slot.Width > 1))
-                return GmLang.T(() => "Refused: this stash has no usable Breach pages on this server.", () => "已拒绝：此仓库在本服务器上没有可用的裂隙页。");
+                return Both("Refused: this stash has no usable Breach pages on this server.", "已拒绝：此仓库在本服务器上没有可用的裂隙页。");
 
             var rules = ItemsFor(player).Stash;
             int pages = tab.Type switch
@@ -95,17 +99,22 @@ static class GmCommands
                 StashRules.Breach => 24,
                 _ => 0,
             };
-            if (paged && pages == 0) return GmLang.T(() => $"Refused: missing layout for {tab.Name}.", () => $"已拒绝：缺少 {tab.Name} 的布局。");
+            if (paged && pages == 0) return Both($"Refused: missing layout for {tab.Name}.", $"已拒绝：缺少 {tab.Name} 的布局。");
             uint limit = merchant ? 0x10000u : AccountStash.GuildFirstInventoryId;
             if (stash.InventoryOf(stash.Count) + count + pages > limit)
-                return GmLang.T(() => "Refused: not enough inventory IDs for the tabs and their pages.", () => "已拒绝：背包 ID 不足以容纳这些页签及其页面。");
+                return Both("Refused: not enough inventory IDs for the tabs and their pages.", "已拒绝：背包 ID 不足以容纳这些页签及其页面。");
 
             var added = stash.AddTabs(tab.Type, count, tab.Name, tab.R, tab.G, tab.B);
             if (tab.Type == StashRules.Map) stash.EnsureMapChildren();
-            string next = tab.Type is StashRules.Unique or StashRules.Breach
-                ? GmLang.T(() => "Restart LocalExile before using this tab so its pages can load.", () => "使用此页签前请先重启 LocalExile，以便其页面载入。")
-                : merchant ? GmLang.T(() => "Reopen the merchant shop to see them.", () => "请重新打开商人商店以查看它们。") : GmLang.T(() => "Re-enter the area or relog to see them.", () => "请重新进入区域或重新登录以查看它们。");
-            return (GmLang.Zh ? $"已添加 {added.Count} 个 {stash.TypeOf(added[0])} 页签：{string.Join("、", added)}。可见页签 {stash.VisibleCount}/{StashTabCap}。{next}" : $"Added {added.Count} {stash.TypeOf(added[0])} tab(s) {string.Join(", ", added)}. {stash.VisibleCount}/{StashTabCap} visible tabs. {next}");
+            // Both languages are built here: the English one feeds the Gateway log, so it must not carry a
+            // localized tail.
+            bool restart = tab.Type is StashRules.Unique or StashRules.Breach;
+            string nextEn = restart ? "Restart LocalExile before using this tab so its pages can load."
+                : merchant ? "Reopen the merchant shop to see them." : "Re-enter the area or relog to see them.";
+            string nextZh = restart ? "使用此页签前请先重启 LocalExile，以便其页面载入。"
+                : merchant ? "请重新打开商人商店以查看它们。" : "请重新进入区域或重新登录以查看它们。";
+            return Both($"Added {added.Count} {stash.TypeOf(added[0])} tab(s) {string.Join(", ", added)}. {stash.VisibleCount}/{StashTabCap} visible tabs. {nextEn}",
+                $"已添加 {added.Count} 个 {stash.TypeOf(added[0])} 页签：{string.Join("、", added)}。可见页签 {stash.VisibleCount}/{StashTabCap}。{nextZh}");
         });
     }
 
@@ -574,15 +583,17 @@ static class GmCommands
         .Add("stash_add", $"/stash_add <{string.Join('|', StashAddTypes.Select(t => t.Word))}> [count] " +
             $"(dev: append 1-{StashAddMax} tabs, at most {StashTabCap} visible per stash. Map, Unique and Breach: one root each. Merchant uses the trade stash.)", async args =>
         {
-            string result;
-            try { result = AddStashTabs(player, args); }
+            string reply;
+            string diagnostic;
+            try { (reply, diagnostic) = AddStashTabs(player, args); }
             catch (IOException e)
             {
                 Console.WriteLine($"[gm-commands] /stash_add save failed: {e.Message}");
-                result = GmLang.T(() => "Could not save the stash. Check the Gateway log.", () => "无法保存仓库，请查看 Gateway 日志。");
+                reply = GmLang.T(() => "Could not save the stash. Check the Gateway log.", () => "无法保存仓库，请查看 Gateway 日志。");
+                diagnostic = $"save failed: {e.Message}";
             }
-            Console.WriteLine($"[gateway] {player.Connection.Remote} /stash_add {result}");
-            await player.Commands!.Reply(result);
+            Console.WriteLine($"[gateway] {player.Connection.Remote} /stash_add {diagnostic}");
+            await player.Commands!.Reply(reply);
         })
         .Add("stash", "/stash (open the stash panel where the character stands: S→C 0x7b kind 1 on the area's stash object)", async args =>
         {
@@ -879,7 +890,8 @@ static class GmCommands
             uint deviceId;
             lock (player.HideoutDoodads) deviceId = player.HideoutDoodads.Keys.FirstOrDefault();
             if (deviceId != 0) SendMapPortalsLater(player, deviceId, MapDevice.OpenOf(CharacterName(player))?.Area.Hash16 ?? player.Layout.Hash, MapPortalListMs);
-            await player.Commands!.Reply(GmLang.T(() => $"Portal 0x{id:x}: type {type}, created {created}, ", () => $"传送门 0x{id:x}：类型 {type}，创建于 {created}，") + (openMs >= 0 ? GmLang.T(() => $"opens after {openMs} ms", () => $"{openMs} 毫秒后开启") : GmLang.T(() => "not opened", () => "未开启")));
+            // "created" is a 0/1 flag, not a time: a flag label keeps the Chinese line from reading as a timestamp.
+            await player.Commands!.Reply(GmLang.T(() => $"Portal 0x{id:x}: type {type}, created {created}, ", () => $"传送门 0x{id:x}：类型 {type}，创建标志={created}，") + (openMs >= 0 ? GmLang.T(() => $"opens after {openMs} ms", () => $"{openMs} 毫秒后开启") : GmLang.T(() => "not opened", () => "未开启")));
         })
         .Add("cosmetic", "/cosmetic [portal [name, number or part of a name] | list [filter] | off] (the portal cosmetic: the shop effect replaces the base portal visual)", async args =>
         {

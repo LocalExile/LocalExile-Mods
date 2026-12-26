@@ -468,4 +468,16 @@ v0.3.0-beta or earlier.
 
 ## Language
 
-Server chat replies and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. Runtime `Usage:` lines and syntax-error replies are localized like other chat replies. This is a server-only mod: the `/commands` help listing stays in English, and logs and packet descriptions remain English in all modes.
+Server chat replies and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`.
+
+Usage text is deliberately mixed, and the difference matters when you script against these commands:
+
+- **Registered usage strings stay English in every mode.** `/commands`, `/com <name>`, chat autocomplete and `build-index.ps1 -Validate` all read that one registered string, so tooling sees stable text.
+- **A command that refuses a missing or invalid argument by throwing** is answered by the Gateway as `Usage: <registered English usage> (<reason>)`, where only the reason in parentheses is localized. `/goto` with no target, for example, answers `Usage: /goto <area id or name> [seed] (dev: ...) (请指定区域。)`.
+- **Four commands answer with their own usage line** because they validate the arguments themselves: `/stat`, `/statue`, `/tp` and `/kill`. Those lines are fully localized — `/stat` with no argument answers `用法：/stat <属性名或客户端键名>`.
+
+This is a server-only mod: the `/commands` help listing stays in English, and Gateway logs and packet descriptions remain English in all modes.
+
+### Development scripts that parse replies
+
+The scripts that drive a character through a capture or a campaign match English reply text, so they need `language` set to `en` (the default). Two examples: the campaign driver waits for `Teleported to (...)`, and the automated capture tour waits for `God mode off.`. With `zh-Hans` a successful teleport answers `已传送至（…），位于 …。` and a successful `/god` toggle answers `上帝模式已关闭。`, so the script keeps waiting — and in the tour's cleanup sequence that can toggle god mode back on. Making those scripts language-agnostic (matching both, or reading the packet log) is tracked separately and is not part of this change.
