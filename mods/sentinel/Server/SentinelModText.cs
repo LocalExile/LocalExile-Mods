@@ -12,11 +12,23 @@ namespace GameServer.Mods.Sentinel;
 /// </summary>
 internal static partial class SentinelModText
 {
-    static StatDescriptions? sentinel, other;
+    sealed record lang_cache(bool Zh, StatDescriptions Descriptions);
+    static volatile lang_cache? sentinel;
+    static volatile StatDescriptions? other;
 
     internal static void Clear() => (sentinel, other) = (null, null);
 
-    static StatDescriptions Sentinel => sentinel ??= StatDescriptions.Parse(SentinelStatTexts318.Text.Split('\n').Select(l => l.TrimEnd('\r')));
+    static StatDescriptions Sentinel
+    {
+        get
+        {
+            bool zh = SentinelLang.Zh;
+            var cached = sentinel;
+            if (cached is not null && cached.Zh == zh) return cached.Descriptions;
+            var parsed = new lang_cache(zh, StatDescriptions.Parse((zh ? SentinelStatTexts318Zh.Text : SentinelStatTexts318.Text).Split('\n').Select(l => l.TrimEnd('\r'))));
+            return Interlocked.CompareExchange(ref sentinel, parsed, cached)?.Descriptions ?? parsed.Descriptions;
+        }
+    }
 
     static StatDescriptions Other => other ??= StatDescriptions.Load();
 

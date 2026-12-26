@@ -33,6 +33,22 @@
       "format": "multiplier",
       "label": "Reward Chance",
       "description": "Scales the chance of each Sentinel reward modifier (currency, uniques, maps, and others) to drop an extra reward from an empowered enemy."
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of server chat replies, refusals, item and currency notes, Sentinel Assembly window titles and prompts, mod stat descriptions, custom affix names. English by default; \"zh-Hans\" enables Simplified Chinese. Other tags are rejected by ModSettings and fall back to English. Client assembly window controls and on-screen text follow the game client's detected language. The setting takes effect after a reload; the /assemble command usage text stays English."
     }
   }
 }

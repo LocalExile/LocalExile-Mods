@@ -16,14 +16,47 @@ public static class SentinelAssemblyProtocol
     public const int ModLines = 6;
 }
 
+/// <summary>The 14 custom Sentinel affix names that the 3.29 client lacks, with their Simplified Chinese display names.</summary>
+public static class SentinelAffixNames
+{
+    public static readonly IReadOnlyDictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["SentinelAggroRadius1"] = "敌对",
+        ["SentinelAggroRadius2"] = "执着",
+        ["SentinelAggroRadius3"] = "好战",
+        ["SentinelLocalCharge1"] = "充足",
+        ["SentinelLocalCharge2"] = "浩瀚",
+        ["SentinelLocalCharge3"] = "丰厚",
+        ["SentinelLocalCharge4"] = "广延",
+        ["SentinelLocalCharge5"] = "宽绰",
+        ["SentinelReducedDifficulty1"] = "纾解",
+        ["SentinelReducedDifficulty2"] = "慰藉",
+        ["SentinelReducedDifficulty3"] = "安宁",
+        ["SentinelDroneSentinelRewardChance1"] = "神秘",
+        ["SentinelDroneSentinelRewardChance2"] = "神秘",
+        ["SentinelDroneSentinelRewardChance3"] = "神秘",
+    };
+
+    public static string Localize(string id, string english, bool chinese) =>
+        chinese && Chinese.TryGetValue(id, out string? zh) ? zh : english;
+}
+
 /// <summary>An item the player may put in: Rarity 0 normal, 1 magic, 2 rare. Only two items of the same Group (the
 /// Sentinel type, or the item class) assemble together.</summary>
-public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, int Rarity, int Group,
-    string Detail, IReadOnlyList<string> Mods);
+/// <param name="BaseId">The base item's metadata Id, so the client can show its own (localized) name.</param>
+/// <param name="PrefixId">The magic prefix's mod Id, so the client can show its own (localized) name; empty when the
+/// item has none or is not magic.</param>
+/// <param name="SuffixId">The magic suffix's mod Id; empty when the item has none or is not magic.</param>
+/// <param name="WordKeys">A rare item's two name words as Words table row numbers, so the client can show them in its
+/// own language; empty for other rarities.</param>
+public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, string BaseId,
+    string PrefixId, string SuffixId, IReadOnlyList<uint> WordKeys, int Rarity, int Group, string Detail,
+    IReadOnlyList<string> Mods);
 
 /// <summary>Opens the window for a Power Core or a Recombinator: its name and text, and the items that fit.</summary>
-public sealed record SentinelAssemblyOpen(string SessionToken, string Title, string Description, string Prompt,
-    IReadOnlyList<SentinelAssemblyCandidate> Candidates);
+/// <param name="BaseId">The core's metadata Id, so the client can show its own (localized) description.</param>
+public sealed record SentinelAssemblyOpen(string SessionToken, string Title, string Description, string BaseId,
+    string Prompt, IReadOnlyList<SentinelAssemblyCandidate> Candidates);
 
 /// <summary>The player assembles the two chosen candidates.</summary>
 public sealed record SentinelAssemblyRequest(string SessionToken, int First, int Second);

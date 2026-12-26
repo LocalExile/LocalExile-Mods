@@ -71,6 +71,7 @@ Configured via `settings.json`:
   cache with version 0.2.1 or earlier but left the Controller on the ground needs this setting on.
 - `empowermentScale` (default `1`, range `0–5`): multiplier on what Empowerment does to an enemy.
 - `rewardChanceScale` (default `1`, range `0–10`): multiplier on the reward modifiers' chances.
+- `language` (default `en`, strict choices `en` and `zh-Hans`): selects Simplified Chinese for server chat replies, refusals, stat descriptions, custom affix names and server-supplied assembly window titles, prompts, candidate cards and results. Client on-screen labels follow the game client's detected language instead. Changing it requires a mod reload. The `/assemble` command's registered usage text stays English in all modes.
 
 ## Mod estimates
 
@@ -157,3 +158,7 @@ category ([LocalExile#2572](https://github.com/LocalExile/LocalExile/pull/2572))
 
 Because this mod adds the `Sentinel` league, installing, enabling, or disabling it requires restarting the LocalExile
 servers.
+
+## Language
+
+Server chat replies default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`. The client half's own on-screen labels follow the game client's detected language with a Simplified Chinese heuristic (`BaseItemTypes` row names), independently of this server setting, while server-supplied assembly titles, prompts, cards and results follow `language`.

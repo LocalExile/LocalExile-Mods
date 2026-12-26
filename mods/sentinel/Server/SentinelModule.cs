@@ -9,7 +9,8 @@ namespace GameServer.Mods.Sentinel;
 /// </summary>
 public sealed class SentinelModule : IModule
 {
-    sealed record Choices(double DropRate, bool UnlockAllSlots, double EmpowermentScale, double RewardChanceScale);
+    sealed record Choices(double DropRate, bool UnlockAllSlots, double EmpowermentScale, double RewardChanceScale, string Language = "en");
+    readonly object _languageOwner = new();
 
     sealed class Cleanup(Action clean) : IDisposable { public void Dispose() => clean(); }
 
@@ -55,6 +56,7 @@ public sealed class SentinelModule : IModule
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
+        ArgumentNullException.ThrowIfNull(choices);
         string id = module.Manifest.Id;
         SentinelItems.DropRate = choices.DropRate;
         SentinelController.UnlockAllSlots = choices.UnlockAllSlots;
@@ -69,8 +71,16 @@ public sealed class SentinelModule : IModule
             SentinelController.Clear();
             SentinelItems.Clear();
             SentinelAssembly.Clear();
+            SentinelUniques.Clear();
+            SentinelLang.Release(_languageOwner);
             SentinelModText.Clear();
         }));
+
+        // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+        // module.Settings<Choices>() during Load(), logs any rejected value and falls back to "en".
+        SentinelLang.Own(_languageOwner, string.Equals(choices.Language, "zh-Hans", StringComparison.Ordinal));
+        // Clear only after the language is set, so a concurrent read cannot cache the other language's tables.
+        SentinelModText.Clear();
 
         var replaced = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
         InstanceEvents.LeagueCategory.Add(id, request => Category(request, other =>
