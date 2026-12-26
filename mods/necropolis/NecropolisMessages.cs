@@ -37,7 +37,10 @@ public static class NecropolisProtocol
 // Client -> Server requests
 // -------------------------------------------------------------------------
 
-public sealed record MorgueRequestStateMsg(string? ArchetypeOverride = null, bool? ClientCanRenderChinese = null);
+public sealed record MorgueRequestStateMsg(
+    string? ArchetypeOverride = null,
+    bool? ClientCanRenderChinese = null,
+    string? StateToken = null);
 
 public sealed record MorgueCollectMsg();
 
@@ -61,7 +64,9 @@ public sealed record MorgueSetAutoDeleteFilterMsg(bool Enabled, List<string> Rul
 
 public sealed record MorgueDeleteCoffinsMsg(List<long>? LockerIds = null, List<string>? FilterRules = null);
 
-public sealed record MorgueEstimateCraftResultMsg(string? ArchetypeOverride = null);
+public sealed record MorgueEstimateCraftResultMsg(
+    string? ArchetypeOverride = null,
+    string? RequestId = null);
 
 // -------------------------------------------------------------------------
 // Server -> Client state sync
@@ -187,4 +192,7 @@ public sealed record MorgueStateSyncMsg(
     int AutoDeleteMinItemLevel = 0,
     MorgueSimulationDto? Simulation = null,
     string Language = "en",
-    string? DisplayLanguage = null);
+    string? DisplayLanguage = null,
+    string? StateToken = null,
+    string? OwnerKey = null,
+    string? SimulationRequestId = null);

@@ -98,6 +98,22 @@ incomplete.
 
 Before shipping, compare SHA-256 hashes: the archive's server `necropolis.dll` with
 `Mods/Binaries/necropolis/necropolis.dll`, and the archive's `necropolis.Client.dll` and `mod.json` with
-`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.4.10 both installed
+`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.4.11 both installed
 copies should match the ZIP. A mod without `nativeClient` needs no client half, but the packaging check should
 record that conclusion.
+
+## Owner and simulation freshness (1.4.11)
+
+`MorgueRequestStateMsg` carries a client-generated `StateToken`; the server echoes it on every
+`MorgueStateSyncMsg`. The client rotates the token on load, area entry, handshake and unload and rejects
+snapshots from an older epoch before they can change state, caches or `_ownerStateReady`. The token is a
+freshness/ordering marker, not an authentication credential. The server and client halves from the same
+release must be installed together; an older server that does not echo the token will leave the panel
+waiting instead of accepting a stale snapshot.
+
+Accepted snapshots also carry an opaque `OwnerKey` (account/league identity). A pending Auto-Delete draft
+survives an area reset only when the fresh snapshot has the same `OwnerKey`; it is discarded for another
+owner or when the server confirms Auto-Delete is disabled. Estimate requests carry a unique `RequestId`
+which is echoed only in that request's snapshot; stale or mismatched simulations are not cached, and a
+matching null/rejected response clears the in-flight wait immediately. Configuration signatures are stable
+64-bit FNV-1a values over language-independent fields (including raw `ModText` and preview base data).

@@ -247,9 +247,15 @@ public sealed class NecropolisClientMod : IClientMod
     string _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
     bool _localizedCachesReady = true;
     bool _ownerStateReady;
+    string _stateToken = string.Empty;
+    string? _deferredAutoDeleteOwnerKey;
+    readonly List<string> _deferredAutoDeleteRules = [];
+    int _deferredAutoDeleteMinLevel;
 
     bool _simInFlight;
     long _simInFlightSinceTicks;
+    string? _simRequestId;
+    long _simRequestSignature;
     bool _simStale;
     long _lastSimSignature;
     MorgueSimulationDto? _cachedSimulation;
@@ -284,6 +290,7 @@ public sealed class NecropolisClientMod : IClientMod
     {
         _ctx = context;
         _unloading = false;
+        lock (_stateLock) _stateToken = Guid.NewGuid().ToString("N");
         // Translation misses can happen while a renderer holds _fontLock. Queue them there;
         // FlushLanguageLogs sends them to the host only after the lock is released.
         NecropolisText.Log = _languageLogs.Enqueue;
@@ -336,8 +343,15 @@ public sealed class NecropolisClientMod : IClientMod
         context.TrackDisposable(context.Net.OnGameThread<MorgueStateSyncMsg>(msg =>
         {
             if (_unloading) return;
-            UpdateLanguage(msg.Language, out bool needsStateRefresh);
+            UpdateLanguage(msg.Language, out bool needsStateRefresh, msg.StateToken);
             if (_unloading) return;
+            bool tokenCurrent;
+            lock (_fontLock)
+            {
+                if (_unloading) return;
+                lock (_stateLock) tokenCurrent = StateTokenMatchesLocked(msg.StateToken);
+            }
+            if (!tokenCurrent) return;
             if (needsStateRefresh) RequestLanguageState();
             bool displayLanguageMismatch = false;
             // Commit the snapshot, its caches and _lastStatus under one lock acquisition. Holding
@@ -363,6 +377,7 @@ public sealed class NecropolisClientMod : IClientMod
                         lock (_stateLock)
                         {
                             if (_unloading) return;
+                            if (!StateTokenMatchesLocked(msg.StateToken)) return;
                             _state = msg;
                             _selectedArchetypeIndex = Math.Max(0, msg.AvailableArchetypes.FindIndex(
                                 a => a.Equals(msg.SelectedArchetype, StringComparison.OrdinalIgnoreCase)));
@@ -422,16 +437,7 @@ public sealed class NecropolisClientMod : IClientMod
                                     _selectedStackKey = null;
                                 }
                             }
-                            if (!_showAutoDeleteFilterWindow && !_hasPendingAutoDeleteSync)
-                            {
-                                _autoDeleteRulesDraft.Clear();
-                                if (msg.AutoDeleteRules is { Count: > 0 })
-                                {
-                                    foreach (string r in msg.AutoDeleteRules)
-                                        _autoDeleteRulesDraft.Add(r);
-                                }
-                                UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
-                            }
+                            ReconcileAutoDeleteFromAcceptedStateLocked(msg);
                             if (statusToastPresent)
                                 _lastStatus = statusToast;
                             RebuildStateCaches(msg);
@@ -611,7 +617,10 @@ public sealed class NecropolisClientMod : IClientMod
     // language is the server setting. When my font is unavailable I advertise that to the server
     // so it sends English server-composed fields too; that capability is only cleared by a real
     // setting change back to English, never by the English fallback snapshot itself.
-    void UpdateLanguage(string? language, out bool needsStateRefresh)
+    bool StateTokenMatchesLocked(string? token) =>
+        !string.IsNullOrEmpty(token) && string.Equals(token, _stateToken, StringComparison.Ordinal);
+
+    void UpdateLanguage(string? language, out bool needsStateRefresh, string? expectedStateToken = null)
     {
         needsStateRefresh = false;
         string? fontLog = null;
@@ -624,6 +633,11 @@ public sealed class NecropolisClientMod : IClientMod
         lock (_fontIoLock)
         {
             if (_unloading) return;
+            if (expectedStateToken is not null)
+            {
+                lock (_stateLock)
+                    if (!StateTokenMatchesLocked(expectedStateToken)) return;
+            }
 
             string requested = NecropolisText.Normalize(language);
             bool needLoad = false;
@@ -633,6 +647,11 @@ public sealed class NecropolisClientMod : IClientMod
             lock (_fontLock)
             {
                 if (_unloading) return;
+                if (expectedStateToken is not null)
+                {
+                    lock (_stateLock)
+                        if (!StateTokenMatchesLocked(expectedStateToken)) return;
+                }
                 logCtx = _ctx;
 
                 bool rawChanged = requested != _requestedLanguage;
@@ -703,7 +722,13 @@ public sealed class NecropolisClientMod : IClientMod
                 bool published = false;
                 lock (_fontLock)
                 {
-                    if (!_unloading)
+                    bool tokenCurrent = true;
+                    if (expectedStateToken is not null)
+                    {
+                        lock (_stateLock)
+                            tokenCurrent = StateTokenMatchesLocked(expectedStateToken);
+                    }
+                    if (tokenCurrent && !_unloading)
                     {
                         if (loadFailed || !loaded.IsValid)
                         {
@@ -900,9 +925,26 @@ public sealed class NecropolisClientMod : IClientMod
     // actual settings; until then use safe defaults for every per-character/account/league
     // field and cache. When preserveLanguage is true only the raw language selection is kept;
     // Unload passes false so the cleared state also matches the reset English locale.
-    void ResetOwnerScopedStateLocked(bool preserveLanguage)
+    void ResetOwnerScopedStateLocked(bool preserveLanguage, bool preservePendingAutoDeleteDraft = false)
     {
         MorgueStateSyncMsg previous = _state;
+        if (preservePendingAutoDeleteDraft)
+        {
+            if (_hasPendingAutoDeleteSync && !string.IsNullOrEmpty(previous.OwnerKey))
+            {
+                _deferredAutoDeleteOwnerKey = previous.OwnerKey;
+                _deferredAutoDeleteRules.Clear();
+                _deferredAutoDeleteRules.AddRange(_autoDeleteRulesDraft);
+                _deferredAutoDeleteMinLevel = _autoDeleteMinLevelDraft;
+            }
+        }
+        else
+        {
+            _deferredAutoDeleteOwnerKey = null;
+            _deferredAutoDeleteRules.Clear();
+            _deferredAutoDeleteMinLevel = 0;
+        }
+        _stateToken = Guid.NewGuid().ToString("N");
         _state = new MorgueStateSyncMsg(
             [], [], null, [], "Auto", ["Auto"],
             Language: preserveLanguage ? previous.Language : NecropolisText.English,
@@ -978,6 +1020,8 @@ public sealed class NecropolisClientMod : IClientMod
         _cachedSimLessLikely.Clear();
         _simInFlight = false;
         _simInFlightSinceTicks = 0;
+        _simRequestId = null;
+        _simRequestSignature = 0;
         _simStale = false;
         _lastSimSignature = 0;
         UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
@@ -989,7 +1033,7 @@ public sealed class NecropolisClientMod : IClientMod
         lock (_fontLock)
         {
             if (_unloading) return;
-            lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: true);
+            lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: true, preservePendingAutoDeleteDraft: true);
         }
         RequestState();
     }
@@ -1125,15 +1169,17 @@ public sealed class NecropolisClientMod : IClientMod
         {
             IClientContext? ctx;
             bool clientCanRenderChinese;
+            string stateToken;
             lock (_fontLock)
             {
                 if (_unloading) return;
                 ctx = _ctx;
                 clientCanRenderChinese = _clientCanRenderChinese;
+                lock (_stateLock) stateToken = _stateToken;
             }
             if (ctx?.Net.IsHandshakeComplete == true)
                 ctx.Net.Send(
-                    new MorgueRequestStateMsg(archetypeOverride, clientCanRenderChinese),
+                    new MorgueRequestStateMsg(archetypeOverride, clientCanRenderChinese, stateToken),
                     NecropolisProtocol.MsgRequestState);
         }
         catch { }
@@ -1160,23 +1206,25 @@ public sealed class NecropolisClientMod : IClientMod
         RequestState();
     }
 
-    void SendAction<T>(T msg, string msgType)
+    bool SendAction<T>(T msg, string msgType)
     {
         try
         {
             IClientContext? ctx;
             lock (_fontLock)
             {
-                if (_unloading) return;
+                if (_unloading) return false;
                 lock (_stateLock)
                 {
-                    if (_unloading || !_ownerStateReady) return;
+                    if (_unloading || !_ownerStateReady) return false;
                     ctx = _ctx;
                 }
             }
-            ctx?.Net.Send(msg, msgType);
+            if (ctx is null) return false;
+            ctx.Net.Send(msg, msgType);
+            return true;
         }
-        catch { }
+        catch { return false; }
     }
 
     void DrawHubTab(IOverlayDraw ui)
@@ -1631,10 +1679,20 @@ public sealed class NecropolisClientMod : IClientMod
                 _activeTab = 1;
             ui.Separator();
 
-            if (_activeTab == 0)
-                DrawMorgueCraftTab(ui, snap, fallbackW, fallbackH);
-            else
-                DrawCoffinLockerTab(ui, snap, dispW, dispH, fallbackW, fallbackH);
+            // Before the first accepted snapshot every owner-mutating control is disabled.
+            // SendAction still enforces the same rule as a last line of defence.
+            ui.BeginDisabled(!_ownerStateReady);
+            try
+            {
+                if (_activeTab == 0)
+                    DrawMorgueCraftTab(ui, snap, fallbackW, fallbackH);
+                else
+                    DrawCoffinLockerTab(ui, snap, dispW, dispH, fallbackW, fallbackH);
+            }
+            finally
+            {
+                ui.EndDisabled();
+            }
 
             ui.EndWindow();
         }
@@ -1712,9 +1770,11 @@ public sealed class NecropolisClientMod : IClientMod
                 float snapped = MathF.Round(Math.Clamp(toastDur, 0.0f, 10.0f) * 2f) * 0.5f;
                 if (MathF.Abs(snapped - snap.ToastDurationSec) > 0.01f)
                 {
-                    lock (_stateLock)
-                        _state = _state with { ToastDurationSec = snapped };
-                    SendAction(new MorgueSetToastDurationMsg(snapped), NecropolisProtocol.MsgSetToastDuration);
+                    if (SendAction(new MorgueSetToastDurationMsg(snapped), NecropolisProtocol.MsgSetToastDuration))
+                    {
+                        lock (_stateLock)
+                            _state = _state with { ToastDurationSec = snapped };
+                    }
                 }
             }
         }
@@ -1749,11 +1809,8 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PopStyleColor(2);
         if (autoDelClicked)
         {
-            MorgueSetAutoDeleteFilterMsg? autoDeleteMsg;
-            lock (_stateLock) autoDeleteMsg = ToggleAutoDeleteLocked(autoDel);
-            if (autoDeleteMsg is not null)
-                SendAction(autoDeleteMsg, NecropolisProtocol.MsgSetAutoDeleteFilter);
-            snap = snap with { AutoDeleteEnabled = autoDel };
+            if (TryToggleAutoDelete(autoDel))
+                snap = snap with { AutoDeleteEnabled = autoDel };
         }
 
         if (snap.AutoDeleteEnabled)
@@ -3002,13 +3059,26 @@ public sealed class NecropolisClientMod : IClientMod
         ui.PushStyleColor(OverlayStyleColor.ButtonHovered, PoeEstimateBtnHover);
         if (ui.Button(NecropolisText.T("Estimate Result##necro_estimate_btn"), -1f, FitHeight(ui, 24f)))
         {
-            _simInFlight = true;
-            _simInFlightSinceTicks = Stopwatch.GetTimestamp();
+            string? arch = snap.AvailableArchetypes.ElementAtOrDefault(_selectedArchetypeIndex);
+            string requestId = Guid.NewGuid().ToString("N");
+            string requestToken;
+            lock (_stateLock) requestToken = _stateToken;
+            if (SendAction(new MorgueEstimateCraftResultMsg(arch, requestId), NecropolisProtocol.MsgEstimateCraftResult))
+            {
+                lock (_stateLock)
+                {
+                    if (_ownerStateReady && !_unloading && StateTokenMatchesLocked(requestToken))
+                    {
+                        _simInFlight = true;
+                        _simInFlightSinceTicks = Stopwatch.GetTimestamp();
+                        _simRequestId = requestId;
+                        _simRequestSignature = ComputeCraftConfigSignature(snap);
+                    }
+                }
+            }
             // A request is not a result: keep the old validity flag until a new simulation
             // arrives. If this request times out, stale state must not pretend the cleared
             // presentation lists are an empty-but-current result.
-            string? arch = snap.AvailableArchetypes.ElementAtOrDefault(_selectedArchetypeIndex);
-            SendAction(new MorgueEstimateCraftResultMsg(arch), NecropolisProtocol.MsgEstimateCraftResult);
         }
         ui.PopStyleColor(2);
         ui.EndDisabled();
@@ -3281,8 +3351,48 @@ public sealed class NecropolisClientMod : IClientMod
         _deleteMatchCountDirty = true;
 
         long simSig = ComputeCraftConfigSignature(msg);
-        if (msg.Simulation is { } sim)
+        bool correlatedResponse = _simRequestId is not null
+            && string.Equals(msg.SimulationRequestId, _simRequestId, StringComparison.Ordinal);
+        long requestedSignature = _simRequestSignature;
+
+        // A grid change while waiting makes the outstanding request obsolete immediately. Its
+        // eventual response can no longer match the current signature or request id.
+        if (_simRequestId is not null && !correlatedResponse && simSig != requestedSignature)
         {
+            _simInFlight = false;
+            _simInFlightSinceTicks = 0;
+            _simRequestId = null;
+            _simRequestSignature = 0;
+        }
+
+        if (correlatedResponse)
+        {
+            _simInFlight = false;
+            _simInFlightSinceTicks = 0;
+            _simRequestId = null;
+            _simRequestSignature = 0;
+            if (msg.Simulation is { } sim)
+            {
+                if (simSig == requestedSignature)
+                {
+                    _simStale = false;
+                    _lastSimSignature = simSig;
+                    _cachedSimulation = sim;
+                    RebuildSimulationCaches(msg.Preview);
+                }
+                else
+                {
+                    _simStale = true;
+                }
+            }
+            else if (_cachedSimulation is not null && simSig != _lastSimSignature)
+            {
+                _simStale = true;
+            }
+        }
+        else if (msg.Simulation is { } sim && msg.SimulationRequestId is null && _simRequestId is null)
+        {
+            // Legacy server compatibility: only an unsolicited result with no request token.
             _simInFlight = false;
             _simInFlightSinceTicks = 0;
             _simStale = false;
@@ -3294,6 +3404,8 @@ public sealed class NecropolisClientMod : IClientMod
         {
             _simInFlight = false;
             _simInFlightSinceTicks = 0;
+            _simRequestId = null;
+            _simRequestSignature = 0;
             _simStale = false;
             _lastSimSignature = 0;
             _cachedSimulation = null;
@@ -3308,6 +3420,8 @@ public sealed class NecropolisClientMod : IClientMod
                 _simStale = true;
                 _simInFlight = false;
                 _simInFlightSinceTicks = 0;
+                _simRequestId = null;
+                _simRequestSignature = 0;
             }
             // Presentation caches were cleared on a language change. Rebuild them in the
             // now-matching language from the retained simulation only when it is not stale;
@@ -3323,19 +3437,84 @@ public sealed class NecropolisClientMod : IClientMod
         if (msg.BuriedGraves.Count == 0)
             return 0;
 
-        var hc = new HashCode();
-        hc.Add(msg.SelectedArchetype, StringComparer.OrdinalIgnoreCase);
-        hc.Add(msg.Preview?.FinalItemLevel ?? 0);
-        hc.Add(msg.BuriedGraves.Count);
-        foreach (var g in msg.BuriedGraves)
+        // Stable, language-independent 64-bit FNV-1a. Do not include localized display text
+        // (TargetCraftItemTypeName, SpecialEffects, tier hints); raw ModText is English rule text.
+        ulong hash = 14695981039346656037UL;
+        void Add(long value)
         {
-            hc.Add(g.SlotId);
-            hc.Add(g.CorpseLevel);
-            hc.Add(g.CorpseType, StringComparer.Ordinal);
-            hc.Add(g.ModId, StringComparer.Ordinal);
-            hc.Add(g.EffectMultiplier);
+            unchecked
+            {
+                hash ^= (ulong)value;
+                hash *= 1099511628211UL;
+            }
         }
-        return hc.ToHashCode();
+        void AddString(string? value)
+        {
+            if (value is null)
+            {
+                Add(-1);
+                return;
+            }
+            Add(value.Length);
+            foreach (char c in value) Add(c);
+        }
+        void AddDouble(double value) => Add(BitConverter.DoubleToInt64Bits(value));
+        void AddBool(bool value) => Add(value ? 1 : 0);
+
+        AddString(msg.SelectedArchetype.ToUpperInvariant());
+        Add(msg.BuriedGraves.Count);
+        foreach (var g in msg.BuriedGraves.OrderBy(g => g.SlotId).ThenBy(g => g.ModId, StringComparer.Ordinal))
+        {
+            Add(g.SlotId);
+            Add(g.CorpseLevel);
+            AddString(g.CorpseType);
+            AddString(g.ModId);
+            AddString(g.ModText);
+            AddDouble(g.EffectMultiplier);
+        }
+
+        var p = msg.Preview;
+        if (p is not null)
+        {
+            Add(p.CorpseCount);
+            Add(p.AverageCorpseLevel);
+            Add(p.FinalItemLevel);
+            foreach (var b in p.TopBases.OrderBy(b => b.Name, StringComparer.Ordinal))
+            {
+                AddString(b.Name);
+                AddDouble(b.ProbabilityPct);
+            }
+            foreach (var t in p.TagEffects.OrderBy(t => t.Tag, StringComparer.OrdinalIgnoreCase))
+            {
+                AddString(t.Tag.ToUpperInvariant());
+                AddDouble(t.WeightBonusPct);
+                AddDouble(t.TierRating);
+                AddDouble(t.CondensingPct);
+            }
+            AddDouble(p.GlobalTierRating);
+            Add(p.ExplicitModDelta);
+            Add(p.QualityBonus);
+            AddDouble(p.FractureChancePct);
+            AddDouble(p.AdditionalCopyChancePct);
+            AddDouble(p.SplitChancePct);
+            AddDouble(p.MirrorChancePct);
+            AddBool(p.CorruptItem);
+            AddDouble(p.CorruptedImplicitChancePct);
+            AddBool(p.AddShaperOrElderInfluence);
+            AddBool(p.AddConquerorInfluence);
+            AddDouble(p.UniqueCraftChancePct);
+            AddDouble(p.PrefixWeightBonusPct);
+            AddDouble(p.SuffixWeightBonusPct);
+            Add(p.ExplicitValueRerolls);
+            Add(p.BaseDefenceRerolls);
+            Add(p.ImplicitRerolls);
+            Add(p.SocketRerolls);
+            Add(p.LinkRerolls);
+            Add(p.MinLinkedSockets);
+            Add(p.RollBaseHigherLevelCount);
+            Add(p.MaxPossibleBaseSockets);
+        }
+        return unchecked((long)hash);
     }
 
     List<CachedCoffinStack> GetCachedFilteredStacks(List<MorgueLockerItemDto> coffins, int maxModChars, int maxSidebarChars = 64)
@@ -4414,6 +4593,7 @@ public sealed class NecropolisClientMod : IClientMod
             }
             if (!open)
             {
+                ui.EndWindow();
                 FlushPendingAutoDeleteSync();
                 return;
             }
@@ -4495,6 +4675,8 @@ public sealed class NecropolisClientMod : IClientMod
             // whether the retained simulation matches the current grid is unchanged.
             _simInFlight = false;
             _simInFlightSinceTicks = 0;
+            _simRequestId = null;
+            _simRequestSignature = 0;
         }
     }
 
@@ -4509,6 +4691,56 @@ public sealed class NecropolisClientMod : IClientMod
             _cachedAutoDeleteMinLevelLabel = NecropolisText.T(clamped > 1
                 ? $"Auto-delete below iLvl: {clamped} (keeps Lv.{clamped}+)"
                 : "Auto-delete below iLvl: Off (all levels kept)");
+        }
+    }
+
+    // Caller holds _fontLock -> _stateLock. A pending draft survives an area transition for the
+    // same account/league, but is restored only after the fresh state token has been accepted.
+    // A server-confirmed disabled state always closes the window and cancels pending edits.
+    void ReconcileAutoDeleteFromAcceptedStateLocked(MorgueStateSyncMsg msg)
+    {
+        bool restored = msg.AutoDeleteEnabled
+            && !string.IsNullOrEmpty(msg.OwnerKey)
+            && string.Equals(_deferredAutoDeleteOwnerKey, msg.OwnerKey, StringComparison.Ordinal);
+        if (restored)
+        {
+            _autoDeleteRulesDraft.Clear();
+            foreach (string rule in _deferredAutoDeleteRules)
+                _autoDeleteRulesDraft.Add(rule);
+            UpdateAutoDeleteMinLevelDraft(_deferredAutoDeleteMinLevel);
+            _hasPendingAutoDeleteSync = true;
+            _autoDeleteSyncDueTicks = 0;
+        }
+        _deferredAutoDeleteOwnerKey = null;
+        _deferredAutoDeleteRules.Clear();
+        _deferredAutoDeleteMinLevel = 0;
+
+        if (!msg.AutoDeleteEnabled)
+        {
+            _hasPendingAutoDeleteSync = false;
+            _autoDeleteSyncDueTicks = 0;
+            _showAutoDeleteFilterWindow = false;
+            _autoDeleteFilterRect = default;
+            if (!restored)
+            {
+                _autoDeleteRulesDraft.Clear();
+                if (msg.AutoDeleteRules is { Count: > 0 })
+                {
+                    foreach (string rule in msg.AutoDeleteRules)
+                        _autoDeleteRulesDraft.Add(rule);
+                }
+                UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
+            }
+        }
+        else if (!restored && !_showAutoDeleteFilterWindow && !_hasPendingAutoDeleteSync)
+        {
+            _autoDeleteRulesDraft.Clear();
+            if (msg.AutoDeleteRules is { Count: > 0 })
+            {
+                foreach (string rule in msg.AutoDeleteRules)
+                    _autoDeleteRulesDraft.Add(rule);
+            }
+            UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
         }
     }
 
@@ -4539,13 +4771,43 @@ public sealed class NecropolisClientMod : IClientMod
             _autoDeleteMinLevelDraft);
     }
 
-    // Caller holds _stateLock. The draft is authoritative while pending edits exist; toggling
-    // sends that live draft, updates the locally confirmed enable flag, and cancels any timer
-    // that would otherwise submit the previous enable value again.
-    MorgueSetAutoDeleteFilterMsg? ToggleAutoDeleteLocked(bool enabled)
+    // Caller holds _stateLock. Builds the command from the live draft without mutating the
+    // confirmed state. Nothing is committed until SendAction reports that the send ran.
+    MorgueSetAutoDeleteFilterMsg? PrepareAutoDeleteToggleLocked(bool enabled)
     {
         if (!_ownerStateReady || _unloading)
             return null;
+        return new MorgueSetAutoDeleteFilterMsg(
+            enabled,
+            [.. _autoDeleteRulesDraft],
+            _autoDeleteMinLevelDraft);
+    }
+
+    // Called on the render thread after the candidate was built. The send happens before the
+    // local confirmed state changes; a guard failure or exception leaves the old checkbox state
+    // and pending timer intact.
+    bool TryToggleAutoDelete(bool enabled)
+    {
+        MorgueSetAutoDeleteFilterMsg? msg;
+        string token;
+        lock (_stateLock)
+        {
+            msg = PrepareAutoDeleteToggleLocked(enabled);
+            token = _stateToken;
+        }
+        if (msg is null || !SendAction(msg, NecropolisProtocol.MsgSetAutoDeleteFilter))
+            return false;
+        lock (_stateLock)
+        {
+            return CommitAutoDeleteToggleLocked(enabled, token);
+        }
+    }
+
+    // Caller holds _stateLock. Only called after the network send returned success.
+    bool CommitAutoDeleteToggleLocked(bool enabled, string token)
+    {
+        if (_unloading || !_ownerStateReady || !StateTokenMatchesLocked(token))
+            return false;
         _state = _state with { AutoDeleteEnabled = enabled };
         _hasPendingAutoDeleteSync = false;
         _autoDeleteSyncDueTicks = 0;
@@ -4554,10 +4816,7 @@ public sealed class NecropolisClientMod : IClientMod
             _showAutoDeleteFilterWindow = false;
             _autoDeleteFilterRect = default;
         }
-        return new MorgueSetAutoDeleteFilterMsg(
-            enabled,
-            [.. _autoDeleteRulesDraft],
-            _autoDeleteMinLevelDraft);
+        return true;
     }
 
     void FlushPendingAutoDeleteSync()

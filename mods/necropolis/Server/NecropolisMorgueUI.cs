@@ -25,6 +25,9 @@ public sealed partial class NecropolisMorgueUI : IDisposable
     readonly ConcurrentDictionary<Player, byte> _autoLootInFlight = new();
     readonly ConcurrentDictionary<Player, double> _nextAutoLootAt = new();
     readonly ConcurrentDictionary<Player, int> _lastInventoryCoffinCount = new();
+    // Client-generated owner epoch echoed in every state snapshot. It is a freshness token, not
+    // an authentication secret; a queued snapshot carrying an older token must be ignored.
+    readonly ConcurrentDictionary<Player, string> _stateTokens = new();
     // 1 = this client can draw Chinese, 0 = it fell back to English (missing font). Missing = older client, optimistic.
     readonly ConcurrentDictionary<Player, byte> _clientCanRenderChinese = new();
     bool UseChinese(Player player) =>

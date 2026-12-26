@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Modding;
@@ -10,6 +12,22 @@ public sealed partial class NecropolisMorgueUI
 {
     bool ValidateBridgeCaller(Player player) =>
         _bridge?.IsPluginReady(player) == true && _service.TryResolveOwner(player, out _);
+
+    static string? NormalizeStateToken(string? token) =>
+        !string.IsNullOrWhiteSpace(token) && token.Length <= 64 && token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? token : null;
+
+    static string? NormalizeStateRequestId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? id : null;
+
+    string OwnerKeyFor(Player player)
+    {
+        if (!_service.TryResolveOwner(player, out var owner))
+            return "";
+        byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes($"{owner.AccountKey}\n{owner.League}"));
+        return Convert.ToHexString(digest, 0, 16);
+    }
 
     static bool TryNormalizeArchetype(string? raw, NecropolisCatalogSnapshot catalog, out string normalized)
     {
@@ -85,6 +103,11 @@ public sealed partial class NecropolisMorgueUI
             if (req is null || !ValidateBridgeCaller(player))
                 return;
 
+            if (NormalizeStateToken(req.StateToken) is { } stateToken)
+                _stateTokens[player] = stateToken;
+            else
+                _stateTokens.TryRemove(player, out _);
+
             if (req.ClientCanRenderChinese is bool canRenderZh)
                 _clientCanRenderChinese[player] = canRenderZh ? (byte)1 : (byte)0;
 
@@ -104,17 +127,18 @@ public sealed partial class NecropolisMorgueUI
         {
             if (req is null || !ValidateBridgeCaller(player))
                 return;
+            string? requestId = NormalizeStateRequestId(req.RequestId);
 
             if (req.ArchetypeOverride is not null)
             {
                 if (!TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
                 {
-                    await PushMorgueStateAsync(player, "Invalid crafting item type.");
+                    await PushMorgueStateAsync(player, "Invalid crafting item type.", simulationRequestId: requestId);
                     return;
                 }
                 _selectedArchetype[player] = validArch;
             }
-            await PushMorgueStateAsync(player, includeSimulation: true);
+            await PushMorgueStateAsync(player, includeSimulation: true, simulationRequestId: requestId);
         }, NecropolisProtocol.MsgEstimateCraftResult));
 
         mod.Lifetime.Own(bridge.On<MorgueCollectMsg>(async (player, req) =>
@@ -662,7 +686,11 @@ public sealed partial class NecropolisMorgueUI
         return clean.Length > 26 ? clean[..25] + "…" : clean;
     }
 
-    public async Task PushMorgueStateAsync(Player player, string? toast = null, bool includeSimulation = false)
+    public async Task PushMorgueStateAsync(
+        Player player,
+        string? toast = null,
+        bool includeSimulation = false,
+        string? simulationRequestId = null)
     {
         if (_bridge?.IsPluginReady(player) != true || !_service.TryResolveOwner(player, out var owner))
             return;
@@ -880,7 +908,10 @@ public sealed partial class NecropolisMorgueUI
             AutoDeleteMinItemLevel: autoDeleteMinLevel,
             Simulation: simulationDto,
             Language: NecropolisText.On ? NecropolisText.Chinese : NecropolisText.English,
-            DisplayLanguage: zh ? NecropolisText.Chinese : NecropolisText.English);
+            DisplayLanguage: zh ? NecropolisText.Chinese : NecropolisText.English,
+            StateToken: _stateTokens.GetValueOrDefault(player),
+            OwnerKey: OwnerKeyFor(player),
+            SimulationRequestId: NormalizeStateRequestId(simulationRequestId));
 
         await _bridge!.TrySendAsync(player, msg, NecropolisProtocol.MsgMorgueState);
     }
