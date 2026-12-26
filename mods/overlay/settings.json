@@ -53,6 +53,17 @@
       "label": "Allowed accounts (optional CSV)",
       "description": "Comma-separated account names allowed to use privileged overlay controls and cross-player snapshots (overlay UI filter only; does not restrict server chat). Leave blank to allow every account on a solo local server.",
       "applies": "now"
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "The language of the /overlay chat reply, its command usage text and overlay bridge command messages (English by default). Only the exact values en and zh-Hans are accepted; other tags are rejected by ModSettings and fall back to en. The client overlay follows the game client's detected language; action acknowledgements, packet descriptions and logs stay English.",
+      "applies": "now"
     }
   }
 }
