@@ -91,14 +91,18 @@ public static class IdolRules
     /// <summary>Why this Idol may not join the ones placed, or null: a unique Idol is limited to its
     /// UniqueMapRelicLimits count (one of each) across both row 62 and row 89. When <paramref name="replaced"/> is the
     /// item being swapped out (or migrated between rows), it is not counted toward the limit.</summary>
-    public static string? LimitRefusal(PlayerInventories items, Item idol, InventoryItem? replaced = null)
+    public static string? LimitRefusal(PlayerInventories items, Item idol, InventoryItem? replaced = null) =>
+        LimitRefusal(items, idol, replaced, IdolsLang.Zh);
+
+    internal static string? LimitRefusal(PlayerInventories items, Item idol, InventoryItem? replaced, bool zh)
     {
         if (idol.Rarity != ItemRarity.Unique || idol.NameWords.Count == 0
             || !UniqueLimits.TryGetValue(idol.NameWords[0], out int limit)) return null;
         int placed = items.Items(Row).Concat(items.Items(BoardRow)).Count(i =>
             (replaced is null || i.Id != replaced.Id)
             && i.Item.Rarity == ItemRarity.Unique && i.Item.NameWords.Contains(idol.NameWords[0]));
-        return placed >= limit ? $"this unique Idol is limited to {limit}" : null;
+        if (placed < limit) return null;
+        return zh ? $"这种传奇神像仅限放置 {limit} 个" : $"this unique Idol is limited to {limit}";
     }
 
     /// <summary>Resolves the real 2D DDS icon path of an Idol from <c>ItemVisualIdentity</c> (handling unique art too).</summary>
@@ -112,9 +116,12 @@ public static class IdolRules
     }
 
     /// <summary>Resolves the display name of an Idol (unique name, rare words, magic affixes, or base name).</summary>
-    public static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods)
+    public static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods) =>
+        DisplayNameOf(item, baseType, mods, IdolsLang.Zh);
+
+    internal static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods, bool zh)
     {
-        if (!item.Identified) return $"{baseType.Name} (Unidentified)";
+        if (!item.Identified) return zh ? $"{baseType.Name}（未鉴定）" : $"{baseType.Name} (Unidentified)";
 
         if (item.Rarity is ItemRarity.Unique or ItemRarity.Rare && item.NameWords.Count > 0)
         {
