@@ -5,10 +5,15 @@ namespace GameServer.Modules.Survivors;
 
 public sealed class SurvivorsRunModule : IModule
 {
+    readonly object _languageOwner = new();
+
     public void Load(IModuleContext module)
     {
+        // Own the cleanup first: if anything below throws, the language flag is still reset on unload.
+        module.Lifetime.Own(new OnUnload(SurvivorsRunRules.ReleaseAll, _languageOwner));
+        SurvivorsLang.Load(module, _languageOwner);
         SurvivorsRunRules.Lifetime = module.Lifetime;
-        GameEvents.Command(module.Manifest.Id, "survivors", "/survivors [start | stop | pick <1-6> | status] (Survivors league)", SurvivorsRunRules.SurvivorsCommand);
+        GameEvents.Command(module.Manifest.Id, "survivors", SurvivorsLang.T(() => "/survivors [start | stop | pick <1-6> | status] (Survivors league)", () => "/survivors [start | stop | pick <1-6> | status] (幸存者赛季)"), SurvivorsRunRules.SurvivorsCommand);
         GameEvents.PlayerEntered.Add(module.Manifest.Id, player => SurvivorsRunRules.EnterArea(player));
         GameEvents.PlayerLeaving.Add(module.Manifest.Id, (player, reason) =>
         {
@@ -49,11 +54,14 @@ public sealed class SurvivorsRunModule : IModule
         GameEvents.TravelRefusal.Add(module.Manifest.Id, SurvivorsRunRules.TravelRefusal);
         GameEvents.TransferResolved.Add(module.Manifest.Id, SurvivorsRunRules.TransferResolved);
         GameEvents.Resurrected.Add(module.Manifest.Id, SurvivorsRunRules.Resurrected);
-        module.Lifetime.Own(new OnUnload(SurvivorsRunRules.ReleaseAll));
     }
 
-    sealed class OnUnload(Action release) : IDisposable
+    sealed class OnUnload(Action release, object languageOwner) : IDisposable
     {
-        public void Dispose() => release();
+        public void Dispose()
+        {
+            SurvivorsLang.Release(languageOwner);
+            release();
+        }
     }
 }

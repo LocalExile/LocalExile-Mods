@@ -96,6 +96,7 @@ static partial class SurvivorsRewards
     /// </summary>
     internal static async Task SurvivorsUniqueReport(Player player)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         var uniques = UniquesFor(player).All;
         var catalog = ItemsFor(player);
         int creatable = 0, equipment = 0, withStats = 0, missingRows = 0, unsupported = 0;
@@ -113,18 +114,27 @@ static partial class SurvivorsRewards
             if (absent > 0)
             {
                 missingRows++;
-                if (missing.Count < 12) missing.Add($"{definition.Name} ({absent})");
+                if (missing.Count < 12) missing.Add(SurvivorsLang.T(() => $"{definition.Name} ({absent})", () => $"{definition.Name}（{absent}）"));
             }
             var global = ItemModStats.Global([item], catalog.Mods, Stats);
             var local = ItemModStats.Local(item, catalog.Mods);
             if (global.Count > 0 || local.Count > 0) withStats++;
             else if (empty.Count < 12) empty.Add(definition.Name);
         }
-        await player.Commands!.Reply($"--- Uniques ---\n{uniques.Count} definitions: {creatable} create, {unsupported} " +
-            $"unsupported base type(s), {equipment} fit an equipment row, {withStats} with a recognized stat, " +
-            $"{missingRows} with a missing Mods.dat row.");
-        if (missing.Count > 0) await player.Commands!.Reply($"Missing Mods.dat rows: {string.Join(", ", missing)}");
-        if (empty.Count > 0) await player.Commands!.Reply($"No stat found: {string.Join(", ", empty)}");
+        bool zh = SurvivorsLang.Zh;
+        await player.Commands!.Reply(zh
+            ? $"--- 传奇 ---\n{uniques.Count} 条定义：{creatable} 条可创建，{unsupported} " +
+              $"条基底类型不受支持，{equipment} 条可放入装备栏，{withStats} 条带可识别属性，" +
+              $"{missingRows} 条缺少 Mods.dat 行。"
+            : $"--- Uniques ---\n{uniques.Count} definitions: {creatable} create, {unsupported} " +
+              $"unsupported base type(s), {equipment} fit an equipment row, {withStats} with a recognized stat, " +
+              $"{missingRows} with a missing Mods.dat row.");
+        if (missing.Count > 0) await player.Commands!.Reply(zh
+            ? $"缺少 Mods.dat 行：{string.Join("、", missing)}"
+            : $"Missing Mods.dat rows: {string.Join(", ", missing)}");
+        if (empty.Count > 0) await player.Commands!.Reply(zh
+            ? $"未找到属性：{string.Join("、", empty)}"
+            : $"No stat found: {string.Join(", ", empty)}");
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors uniques: {uniques.Count} definitions, {creatable} create, " +
             $"{equipment} equipment, {withStats} with stats, {missingRows} missing rows, {unsupported} unsupported");
     }
@@ -215,6 +225,7 @@ static partial class SurvivorsRewards
 
     internal static async Task SurvivorsOfferIfDue(Player player, SurvivorsRun run, IReadOnlyList<SurvivorsSkill> catalog)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         if (StateOf(player).Ownership is not { Current: true } ownership || !ReferenceEquals(ownership.Run, run)) return;
         // A run that was stopped or replaced while this call was in flight must not deal an offer into the next run's
         // state (it would stop the clock for a window the next run cannot close).
@@ -311,7 +322,7 @@ static partial class SurvivorsRewards
         // The window only shows gem icons; the chat line names the skill each upgrade is for and the supports a skill
         // is missing, so a pick is never a guess.
         if (player.Commands is { } commands)
-            await commands.Reply("--- Upgrades ---:\n" + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
+            await commands.Reply(SurvivorsLang.T(() => "--- Upgrades ---:\n", () => "--- 升级 ---\n") + string.Join('\n', labels.Select((label, index) => $"{index + 1}: {label}")));
     }
 
     /// <summary>A click in the level-up window (C→S 0x88/0x8a). False when the id is not one of its choices.</summary>
@@ -330,13 +341,15 @@ static partial class SurvivorsRewards
     /// <summary>Applies one choice (the window's click or `/survivors pick`), closes the window and deals the next one.</summary>
     internal static async Task<bool> ApplySurvivorsChoice(Player player, SurvivorsChoice choice)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         if (StateOf(player).Ownership is not { Current: true } ownership) return false;
+        bool zh = SurvivorsLang.Zh;
         var run = ownership.Run;
         int index = 0;
         for (int i = 0; i < run.Offer.Count; i++) if (run.Offer[i] == choice) { index = i + 1; break; }
         SurvivorsChoice chosen = null!;
         if (index == 0 || !ownership.Commit(() => run.TryChoose(index, out chosen)) || chosen is null) return false;
-        string name = "a skill";
+        string name = SurvivorsLang.T(() => "a skill", () => "一个技能");
         Item? unique = null;
         if (StateOf(player).SurvivorsOffer is { } offeredNow)
             foreach (var (id, c) in offeredNow)
@@ -364,7 +377,7 @@ static partial class SurvivorsRewards
         StateOf(player).SurvivorsOfferInventoryRegistered = false;
         if (!ownership.Current) return false;
         var catalog = SurvivorsCatalogFor(player);
-        string target = chosen.Target >= 0 && chosen.Target < catalog.Count ? catalog[chosen.Target].Name : "the skill";
+        string target = chosen.Target >= 0 && chosen.Target < catalog.Count ? catalog[chosen.Target].Name : (zh ? "该技能" : "the skill");
         // A unique item goes straight onto the character: the run's gear choice.
         bool equipped = unique is not null && await SurvivorsEquip(player, unique);
         if (!ownership.Current) return false;
@@ -374,14 +387,27 @@ static partial class SurvivorsRewards
             Note("survivors healthstone restores life");
         }
         if (!ownership.Current) return false;
-        await player.Commands!.Reply(chosen.Kind switch
-        {
-            SurvivorsChoiceKind.Blessing => $"Took {name}, level {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}.",
-            SurvivorsChoiceKind.Support => $"Linked {name} to {target}.",
-            SurvivorsChoiceKind.Item => equipped ? $"Equipped {name}." : $"Took {name}, but no equipment slot or inventory room was free.",
-            SurvivorsChoiceKind.Heal => "The Healthstone restores all your life.",
-            _ => $"Learned {name}, rank {run.RankOf(chosen.Index)}.",
-        });
+        await player.Commands!.Reply(zh
+            ? chosen.Kind switch
+            {
+                SurvivorsChoiceKind.Blessing => $"已选择 {name}，等级 {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}。",
+                SurvivorsChoiceKind.Support => $"已将 {name} 连接到 {target}。",
+                SurvivorsChoiceKind.Item => equipped
+                    ? $"已装备 {name}。"
+                    : $"已选择 {name}，但没有空闲的装备栏位或背包空间。",
+                SurvivorsChoiceKind.Heal => "生命石会恢复你的全部生命。",
+                _ => $"已学会 {name}，等阶 {run.RankOf(chosen.Index)}。",
+            }
+            : chosen.Kind switch
+            {
+                SurvivorsChoiceKind.Blessing => $"Took {name}, level {run.BlessingLevel((SurvivorsBlessing)chosen.Index)}.",
+                SurvivorsChoiceKind.Support => $"Linked {name} to {target}.",
+                SurvivorsChoiceKind.Item => equipped
+                    ? $"Equipped {name}."
+                    : $"Took {name}, but no equipment slot or inventory room was free.",
+                SurvivorsChoiceKind.Heal => "The Healthstone restores all your life.",
+                _ => $"Learned {name}, rank {run.RankOf(chosen.Index)}.",
+            });
         if (!ownership.Current) return false;
         // A new skill or rank changes the Actor's skills and the bar: the client draws the new gem and its cooldown.
         await SendSkills(player);

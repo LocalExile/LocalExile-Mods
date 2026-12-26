@@ -31,9 +31,13 @@ differ. List `survivors` there in place of all three, in the same change, as the
 ## LocalExile versions
 
 Needs a LocalExile with league mods ([LocalExile #1588](https://github.com/LocalExile/LocalExile/pull/1588)): works with
-LocalExile v0.7.0-beta and v0.7.1-beta (1.0.1: v0.6.1-beta). While a LocalExile still has the Custom modules, they run, LocalExile's own Survivors league
+LocalExile v0.7.0-beta through v0.9.1-beta and v0.10.0-beta (1.0.1: v0.6.1-beta). While a LocalExile still has the Custom modules, they run, LocalExile's own Survivors league
 is the one used, and this mod is not loaded, as no league lists it.
 
 `tests/` holds its tests from LocalExile as they were for the three modules; they need LocalExile's test project and do
 not run here yet. Before they do, they need the league read from this mod's `Leagues/`, the one owner `survivors` in place
 of the three module ids, and `SurvivorsSkillsModule.LoadData()` called once.
+
+## Language
+
+Server chat replies and notices default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. Only `en` and `zh-Hans` are accepted; other tags are rejected by `ModSettings`, logged, and fall back to `en`. This is a server-only mod: logs and the client interface stay in English.

@@ -46,6 +46,7 @@ static partial class SurvivorsRunRules
     internal static async Task<SurvivorsBossFight?> SpawnSurvivorsGateBoss(Player player, SurvivorsRoster roster, SurvivorsRun run, int stage, HashSet<uint> horde,
         CancellationToken token)
     {
+        using var _zhScope = SurvivorsLang.Snapshot();
         if (SurvivorsSpawnCell(player, 24) is not { } cell)
         {
             Console.WriteLine($"[gateway] {player.Connection.Remote} survivors: no cell for the gate boss of stage {stage + 1}");
@@ -71,7 +72,7 @@ static partial class SurvivorsRunRules
             }
         }
         string area = SurvivorsAreaName(player.Layout.Id);
-        await player.Commands!.Reply($"--- Gate {stage + 1} ---\n{kit.Name} rises in {area}. Its servants answer the call.");
+        await player.Commands!.Reply(SurvivorsLang.T(() => $"--- Gate {stage + 1} ---\n{kit.Name} rises in {area}. Its servants answer the call.", () => $"--- 第 {stage + 1} 关 ---\n{kit.Name} 在 {area} 中现身。它的仆从响应了召唤。"));
         Console.WriteLine($"[gateway] {player.Connection.Remote} survivors gate boss {kit.Name} ({variety.Id}) 0x{id:x} at {cell} in {area}");
         var fight = new SurvivorsBossFight(player, run, roster, stage, kit, id, token);
         _ = fight.RunAsync();
@@ -114,6 +115,7 @@ static partial class SurvivorsRunRules
 
         internal async Task RunAsync()
         {
+            using var _zhScope = SurvivorsLang.Snapshot();
             try
             {
                 double start = AreaTime(player);
@@ -271,7 +273,7 @@ static partial class SurvivorsRunRules
                     owned: (_, servant) => { servant.SummonerId = bossId; servant.NoRewards = true; });
                 spawned++;
             }
-            if (spawned > 0) await player.Commands!.Reply($"{kit.Name} calls {spawned} servant(s)!");
+            if (spawned > 0) await player.Commands!.Reply(SurvivorsLang.T(() => $"{kit.Name} calls {spawned} servant(s)!", () => $"{kit.Name} 召唤了 {spawned} 个仆从！"));
         }
 
         (int X, int Y)? Near(int x, int y)
@@ -290,7 +292,7 @@ static partial class SurvivorsRunRules
         async Task Enrage()
         {
             _enraged = true;
-            await player.Commands!.Reply($"{kit.Name} is enraged!");
+            await player.Commands!.Reply(SurvivorsLang.T(() => $"{kit.Name} is enraged!", () => $"{kit.Name} 被激怒了！"));
             Console.WriteLine($"[gateway] {player.Connection.Remote} survivors gate boss {kit.Name} enrages at half life");
         }
 
