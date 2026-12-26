@@ -445,7 +445,7 @@ These commands support LocalExile's campaign automation (`scripts/dev/campaign/`
 - LocalExile's own dev scripts (the campaign driver, the level generator's tour loop, `client_control.py`) and
   Waypoint's item crafter send these commands: install this mod for them.
 
-Works with: 1.8.10 supports LocalExile v0.6.1-beta, v0.7.0-beta, v0.7.1-beta, v0.7.2-beta, v0.7.3-beta, v0.8.0-beta, v0.9.0-beta and v0.9.1-beta.
+Works with: 1.9.0 supports LocalExile v0.6.1-beta through v1.0.0 (the full list is in `mod.json`).
 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or
 Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354).
 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578).
@@ -457,3 +457,27 @@ server's monster calls changed). 1.1.3 works with v0.4.3-beta and v0.5.0-beta, n
 fails and ends the connection. 1.1.2 works with v0.4.3-beta, the first with the client-table API it reads
 (LocalExile/LocalExile#862). Mods reach what modules reach from v0.4.0-beta (LocalExile/LocalExile#815); not
 v0.3.0-beta or earlier.
+
+## Settings
+
+`settings.json` declares one setting:
+
+| Setting | Effect |
+|---|---|
+| `language` | Language of GM command chat replies and error messages: `en` (default) or `zh-Hans`. Only these two values are accepted by the settings schema; any other tag is rejected and falls back to `en`. The value is read when the mod loads; use `/mod_reload gm-commands` after changing `data/mods/gm-commands.json`. |
+
+## Language
+
+Server chat replies and error messages default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English; other tags are rejected by `ModSettings` and fall back to `en`.
+
+Usage text is deliberately mixed, and the difference matters when you script against these commands:
+
+- **Registered usage strings stay English in every mode.** `/commands`, `/com <name>`, chat autocomplete and `build-index.ps1 -Validate` all read that one registered string, so tooling sees stable text.
+- **A command that refuses a missing or invalid argument by throwing** is answered by the Gateway as `Usage: <registered English usage> (<reason>)`, where only the reason in parentheses is localized. `/goto` with no target, for example, answers `Usage: /goto <area id or name> [seed] (dev: ...) (请指定区域。)`.
+- **Four commands answer with their own usage line** because they validate the arguments themselves: `/stat`, `/statue`, `/tp` and `/kill`. Those lines are fully localized — `/stat` with no argument answers `用法：/stat <属性名或客户端键名>`.
+
+This is a server-only mod: the `/commands` help listing stays in English, and Gateway logs and packet descriptions remain English in all modes.
+
+### Development scripts that parse replies
+
+The scripts that drive a character through a capture or a campaign match English reply text, so they need `language` set to `en` (the default). Two examples: the campaign driver waits for `Teleported to (...)`, and the automated capture tour waits for `God mode off.`. With `zh-Hans` a successful teleport answers `已传送至（…），位于 …。` and a successful `/god` toggle answers `上帝模式已关闭。`, so the script keeps waiting — and in the tour's cleanup sequence that can toggle god mode back on. Making those scripts language-agnostic (matching both, or reading the packet log) is tracked separately and is not part of this change.

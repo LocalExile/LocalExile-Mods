@@ -18,24 +18,32 @@ static partial class GmCommandsRules
         {
             // The pool a level-N rare monster of the last spawned variety rolls from.
             SpawnedMonster? last = target is { } t ? player.Area.Monsters[t] : null;
-            if (last?.Variety is not { } v) { await player.Commands!.Reply("No monster."); return; }
+            if (last?.Variety is not { } v) { await player.Commands!.Reply(GmLang.T(() => "No monster.", () => "没有这只怪物。")); return; }
             var pool = rolls.Pool(rolls.TagsOf(v, last.Rarity, alone: true), last.Level, rolls.RollUnsupported);
-            await player.Commands!.Reply($"{pool.Count} mods for {v.Name}@{last.Level}: " +
-                string.Join(", ", pool.Select(p => $"{p.Mod.Name.Trim()} {p.Weight}")));
+            await player.Commands!.Reply(GmLang.T(() => $"{pool.Count} mods for {v.Name}@{last.Level}: ", () => $"{v.Name}@{last.Level} 的词缀池共 {pool.Count} 条：") +
+                string.Join(GmLang.Zh ? "、" : ", ", pool.Select(p => $"{p.Mod.Name.Trim()} {p.Weight}")));
             return;
         }
-        if (target is not { } id) { await player.Commands!.Reply("No such monster."); return; }
+        if (target is not { } id) { await player.Commands!.Reply(GmLang.T(() => "No such monster.", () => "没有这只怪物。")); return; }
         SpawnedMonster m = player.Area.Monsters[id];
         if (wanted.Length == 0)
         {
-            await player.Commands!.Reply($"0x{id:x} {m.Label} {m.Rarity}" +
+            string rarity = GmLang.Zh ? m.Rarity switch
+            {
+                MonsterRarity.Normal => "普通",
+                MonsterRarity.Magic => "魔法",
+                MonsterRarity.Rare => "稀有",
+                MonsterRarity.Unique => "传奇",
+                _ => m.Rarity.ToString(),
+            } : m.Rarity.ToString();
+            await player.Commands!.Reply($"0x{id:x} {m.Label} {rarity}" +
                 (m.Mods.NameWords.Count > 0 ? $" \"{rolls.NameOf(m.Mods.NameWords)}\"" : "") +
-                $": {(m.Mods.Affixes.Any() ? rolls.Describe(m.Mods) : "no affixes")}; life {m.Life}/{m.MaxLife}");
+                GmLang.T(() => $": {(m.Mods.Affixes.Any() ? rolls.Describe(m.Mods) : "no affixes")}; life {m.Life}/{m.MaxLife}", () => $"：{(m.Mods.Affixes.Any() ? rolls.Describe(m.Mods) : "没有词缀")}；生命 {m.Life}/{m.MaxLife}"));
             return;
         }
         if (m.Variety is not { } variety || m.Rarity is not (MonsterRarity.Magic or MonsterRarity.Rare))
         {
-            await player.Commands!.Reply("Only a magic or rare monster takes affixes.");
+            await player.Commands!.Reply(GmLang.T(() => "Only a magic or rare monster takes affixes.", () => "只有魔法或稀有怪物才能附加词缀。"));
             return;
         }
         var forced = new List<ModCatalog.Mod>();
@@ -44,7 +52,7 @@ static partial class GmCommandsRules
             var mod = rolls.Mods.All.FirstOrDefault(x => x.Domain == MonsterModCatalog.Domain && x.GenerationType is 1 or 2
                 && (x.Id.Equals(w, StringComparison.OrdinalIgnoreCase) || x.Id.Equals("MonsterMod" + w, StringComparison.OrdinalIgnoreCase)
                     || x.Name.Trim().Equals(w.Replace('_', ' '), StringComparison.OrdinalIgnoreCase)));
-            if (mod is null) { await player.Commands!.Reply($"No monster mod {w}."); return; }
+            if (mod is null) { await player.Commands!.Reply(GmLang.T(() => $"No monster mod {w}.", () => $"没有怪物词缀 {w}。")); return; }
             forced.Add(mod);
         }
         var set = rolls.Roll(variety, m.Level, m.Rarity, Random.Shared, alone: true, count: forced.Count, forced: forced);
