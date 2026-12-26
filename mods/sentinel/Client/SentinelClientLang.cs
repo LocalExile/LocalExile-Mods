@@ -254,4 +254,41 @@ internal static class SentinelClientLang
         return fallback;
     }
 
+    /// <summary>An affix's name in this client's language, or null when the Mods table has none.</summary>
+    internal static string? ModName(string id)
+    {
+        if (!IsZh() || string.IsNullOrEmpty(id)) return null;
+        var context = Volatile.Read(ref _context);
+        if (context is null || ChineseLanguage() is not { } language) return null;
+        try
+        {
+            if (context.Game.DatTables?.FindRowById("Mods", id, language) is { } row)
+            {
+                string name = row.GetString("Name");
+                if (name.Length > 0) return name;
+            }
+            ReportOnce(context, $"Mods has no name for '{id}' in '{language}'");
+        }
+        catch (Exception ex)
+        {
+            ReportOnce(context, $"the name of '{id}' could not be read: {ex.GetType().Name}: {ex.Message}");
+        }
+        return null;
+    }
+
+    /// <summary>A magic item's name in this client's language: the prefix, then the base with the suffix. An affix
+    /// name that is an adjective ("奢侈的") reads better in front of the base; a noun-like one takes 之. Null when the
+    /// client has no Chinese for either affix, so the caller keeps the server's name.</summary>
+    internal static string? MagicName(string prefixId, string suffixId, string baseName)
+    {
+        if (!IsZh() || (prefixId.Length == 0 && suffixId.Length == 0)) return null;
+        string? prefix = ModName(prefixId);
+        string? suffix = ModName(suffixId);
+        if (prefix is null && suffix is null) return null;
+        string head = suffix is null ? baseName
+            : suffix.EndsWith('的') ? suffix + baseName
+            : $"{baseName}之{suffix}";
+        return prefix is null ? head : $"{prefix} {head}";
+    }
+
 }

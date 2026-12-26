@@ -213,6 +213,9 @@ internal static class SentinelAssembly
                     w.WriteString("name", NameOf(player, c.Item, zh));
                     w.WriteString("baseType", catalog.ByHash(c.Item.TypeHash)?.Name ?? "");
                     w.WriteString("baseId", catalog.ByHash(c.Item.TypeHash)?.Id ?? "");
+                    var (prefixId, suffixId) = AffixIds(catalog, c.Item);
+                    w.WriteString("prefixId", prefixId);
+                    w.WriteString("suffixId", suffixId);
                     w.WriteNumber("rarity", (int)c.Item.Rarity);
                     w.WriteNumber("group", c.Group);
                     w.WriteString("detail", Detail(catalog, c.Item, zh));
@@ -333,6 +336,17 @@ internal static class SentinelAssembly
             if (parts.Count > 0) return string.Join(' ', parts!);
         }
         return baseName;
+    }
+
+    /// <summary>The magic prefix and suffix mod Ids. The client names them from its own Mods table, which is
+    /// localized; the server only has the English affix names. Empty for other rarities and when an item has none.</summary>
+    static (string Prefix, string Suffix) AffixIds(ItemCatalog catalog, Item item)
+    {
+        if (item.Rarity != ItemRarity.Magic) return ("", "");
+        var defs = SentinelItems.ModsOf(item, catalog.Mods).Where(m => m.Section == ModSection.Explicit).Select(m => catalog.Mods.ByHash(m.Hash)).ToList();
+        string prefix = defs.FirstOrDefault(d => d?.GenerationType == 1 && !string.IsNullOrWhiteSpace(d.Name))?.Id ?? "";
+        string suffix = defs.FirstOrDefault(d => d?.GenerationType == 2 && !string.IsNullOrWhiteSpace(d.Name))?.Id ?? "";
+        return (prefix, suffix);
     }
 
     /// <summary>The main inventory's items this core takes, numbered from 1, grouped by what may combine.</summary>

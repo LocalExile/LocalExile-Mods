@@ -44,8 +44,11 @@ public static class SentinelAffixNames
 /// <summary>An item the player may put in: Rarity 0 normal, 1 magic, 2 rare. Only two items of the same Group (the
 /// Sentinel type, or the item class) assemble together.</summary>
 /// <param name="BaseId">The base item's metadata Id, so the client can show its own (localized) name.</param>
-public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, string BaseId, int Rarity,
-    int Group, string Detail, IReadOnlyList<string> Mods);
+/// <param name="PrefixId">The magic prefix's mod Id, so the client can show its own (localized) name; empty when the
+/// item has none or is not magic.</param>
+/// <param name="SuffixId">The magic suffix's mod Id; empty when the item has none or is not magic.</param>
+public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, string BaseId,
+    string PrefixId, string SuffixId, int Rarity, int Group, string Detail, IReadOnlyList<string> Mods);
 
 /// <summary>Opens the window for a Power Core or a Recombinator: its name and text, and the items that fit.</summary>
 /// <param name="BaseId">The core's metadata Id, so the client can show its own (localized) description.</param>

@@ -420,8 +420,7 @@ public sealed class SentinelClientMod : IClientMod
             SetVisible($"cand_lock_bg_{i}", locked);
             uint colour = locked ? 0x8A8A8AFFu : RarityColour(c.Rarity);
             string name = named ? $"cand_title_{i}" : $"cand_name_{i}";
-            // A normal item's name is its base's; a magic or rare one keeps the server's generated name.
-            SetLabel(name, named ? c.Name : SentinelClientLang.ItemName(c.BaseId, c.Name));
+            SetLabel(name, DisplayName(c, named));
             SetColour(name, colour);
             SetLabel($"cand_base_{i}", named ? SentinelClientLang.ItemName(c.BaseId, c.BaseType) : "");
             SetLabel($"cand_detail_{i}", c.Detail);
@@ -458,7 +457,7 @@ public sealed class SentinelClientMod : IClientMod
     void ShowCard(string slot, SentinelAssemblyCandidate? c, string empty)
     {
         bool named = c is not null && c.BaseType.Length > 0 && c.BaseType != c.Name;
-        SetLabel($"{slot}_name", c is null ? empty : named ? c.Name : SentinelClientLang.ItemName(c.BaseId, c.Name));
+        SetLabel($"{slot}_name", c is null ? empty : DisplayName(c, named));
         SetColour($"{slot}_name", c is null ? 0x8A8A8AFFu : RarityColour(c.Rarity));
         SetLabel($"{slot}_base", named ? SentinelClientLang.ItemName(c!.BaseId, c.BaseType) : "");
         SetVisible($"{slot}_base", named);
@@ -478,6 +477,15 @@ public sealed class SentinelClientMod : IClientMod
             SetLabel($"{slot}_mod_{i}", text);
             SetVisible($"{slot}_mod_{i}", text.Length > 0);
         }
+    }
+
+    /// <summary>The name to show: the client's own name for the base, and for a magic item the prefix and suffix from
+    /// its Mods table; a rare item keeps the server's two English name words, which have no localized source.</summary>
+    static string DisplayName(SentinelAssemblyCandidate c, bool named)
+    {
+        if (!named) return SentinelClientLang.ItemName(c.BaseId, c.Name);
+        string baseName = SentinelClientLang.ItemName(c.BaseId, c.BaseType);
+        return SentinelClientLang.MagicName(c.PrefixId, c.SuffixId, baseName) ?? c.Name;
     }
 
     /// <summary>The item name colours of the game's item headers (normal, magic, rare, unique).</summary>
