@@ -194,12 +194,14 @@ internal static class SentinelAssembly
                 w.WriteString("sessionToken", session.Token);
                 w.WriteString("title", zh ? (ForSentinels(kind) ? "哨兵合成" : type.Name) : (ForSentinels(kind) ? "Sentinel Assembly" : type.Name));
                 w.WriteString("description", description);
+                // The client shows the core's own description in its language from its own CurrencyItems table.
+                w.WriteString("baseId", type.Id);
                 // The item's own directions ("Right click this item...") are done once the window is open.
                 string coreName = type.Name;
                 w.WriteString("prompt", zh
                     ? (ForSentinels(kind)
-                        ? $"请选择两枚同类型的哨兵，使用 {coreName} 合成。"
-                        : $"请选择两件同类型的物品，使用 {coreName} 合成。")
+                        ? "请选择两枚同类型的哨兵进行合成。"
+                        : "请选择两件同类型的物品进行合成。")
                     : (ForSentinels(kind)
                         ? $"Choose two Sentinels of the same kind to combine with the {coreName}."
                         : $"Choose two items of the same kind to combine with the {coreName}."));
@@ -210,6 +212,7 @@ internal static class SentinelAssembly
                     w.WriteNumber("index", c.Index);
                     w.WriteString("name", NameOf(player, c.Item, zh));
                     w.WriteString("baseType", catalog.ByHash(c.Item.TypeHash)?.Name ?? "");
+                    w.WriteString("baseId", catalog.ByHash(c.Item.TypeHash)?.Id ?? "");
                     w.WriteNumber("rarity", (int)c.Item.Rarity);
                     w.WriteNumber("group", c.Group);
                     w.WriteString("detail", Detail(catalog, c.Item, zh));
@@ -546,8 +549,11 @@ internal static class SentinelAssembly
         string named = baseName is null || baseName == name ? name
             : zh ? $"{name}（{baseName}）" : $"{name} ({baseName})";
         string? shownNote = LocalizeNote(note, zh);
+        // Chinese names the outcome only: the server's catalog has English base names, and the client shows the
+        // Chinese one on the item itself. English keeps the name, as 3.18 does.
         string text = zh
-            ? $"哨兵合成：已制造 {named}{(shownNote is null ? "" : "——" + shownNote)}。"
+            ? (ForSentinels(session.Kind) ? "哨兵合成：已制造一名完全充能的护卫" : "哨兵合成：已制造一件物品")
+                + (shownNote is null ? "。" : $"——{shownNote}。")
             : $"Sentinel Assembly: created {named}{(shownNote is null ? "" : " — " + shownNote)}.";
         await Answer(player, session, true, text, close: true);
     }

@@ -43,12 +43,14 @@ public static class SentinelAffixNames
 
 /// <summary>An item the player may put in: Rarity 0 normal, 1 magic, 2 rare. Only two items of the same Group (the
 /// Sentinel type, or the item class) assemble together.</summary>
-public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, int Rarity, int Group,
-    string Detail, IReadOnlyList<string> Mods);
+/// <param name="BaseId">The base item's metadata Id, so the client can show its own (localized) name.</param>
+public sealed record SentinelAssemblyCandidate(int Index, string Name, string BaseType, string BaseId, int Rarity,
+    int Group, string Detail, IReadOnlyList<string> Mods);
 
 /// <summary>Opens the window for a Power Core or a Recombinator: its name and text, and the items that fit.</summary>
-public sealed record SentinelAssemblyOpen(string SessionToken, string Title, string Description, string Prompt,
-    IReadOnlyList<SentinelAssemblyCandidate> Candidates);
+/// <param name="BaseId">The core's metadata Id, so the client can show its own (localized) description.</param>
+public sealed record SentinelAssemblyOpen(string SessionToken, string Title, string Description, string BaseId,
+    string Prompt, IReadOnlyList<SentinelAssemblyCandidate> Candidates);
 
 /// <summary>The player assembles the two chosen candidates.</summary>
 public sealed record SentinelAssemblyRequest(string SessionToken, int First, int Second);

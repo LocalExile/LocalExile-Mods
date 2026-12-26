@@ -122,7 +122,7 @@ public sealed class SentinelClientMod : IClientMod
         _window.Visible = true;
         bool zh = SentinelClientLang.IsZh();
         SetLabel("title_label", open.Title);
-        SetLabel("description_label", open.Description);
+        SetLabel("description_label", SentinelClientLang.ItemDescription(open.BaseId, open.Description));
         SetLabel("prompt_label", open.Prompt);
         if (_window.Find<IButton>("confirm_button") is { } confirm) confirm.Text = zh ? "合成" : "Assemble";
         if (_window.Find<IButton>("cancel_button") is { } cancel) cancel.Text = zh ? "取消" : "Cancel";
@@ -420,9 +420,10 @@ public sealed class SentinelClientMod : IClientMod
             SetVisible($"cand_lock_bg_{i}", locked);
             uint colour = locked ? 0x8A8A8AFFu : RarityColour(c.Rarity);
             string name = named ? $"cand_title_{i}" : $"cand_name_{i}";
-            SetLabel(name, c.Name);
+            // A normal item's name is its base's; a magic or rare one keeps the server's generated name.
+            SetLabel(name, named ? c.Name : SentinelClientLang.ItemName(c.BaseId, c.Name));
             SetColour(name, colour);
-            SetLabel($"cand_base_{i}", named ? c.BaseType : "");
+            SetLabel($"cand_base_{i}", named ? SentinelClientLang.ItemName(c.BaseId, c.BaseType) : "");
             SetLabel($"cand_detail_{i}", c.Detail);
             SetLabel($"cand_state_{i}", c.Index == _first ? (zh ? "第一件" : "FIRST")
                 : c.Index == _second ? (zh ? "第二件" : "SECOND")
@@ -456,10 +457,10 @@ public sealed class SentinelClientMod : IClientMod
 
     void ShowCard(string slot, SentinelAssemblyCandidate? c, string empty)
     {
-        SetLabel($"{slot}_name", c?.Name ?? empty);
-        SetColour($"{slot}_name", c is null ? 0x8A8A8AFFu : RarityColour(c.Rarity));
         bool named = c is not null && c.BaseType.Length > 0 && c.BaseType != c.Name;
-        SetLabel($"{slot}_base", named ? c!.BaseType : "");
+        SetLabel($"{slot}_name", c is null ? empty : named ? c.Name : SentinelClientLang.ItemName(c.BaseId, c.Name));
+        SetColour($"{slot}_name", c is null ? 0x8A8A8AFFu : RarityColour(c.Rarity));
+        SetLabel($"{slot}_base", named ? SentinelClientLang.ItemName(c!.BaseId, c.BaseType) : "");
         SetVisible($"{slot}_base", named);
         SetLabel($"{slot}_detail", c?.Detail ?? "");
         SetVisible($"{slot}_detail", c is not null);

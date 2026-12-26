@@ -23,6 +23,8 @@ internal static class SentinelClientLang
             Volatile.Write(ref _state, 0);
             Interlocked.Exchange(ref _nextScanTicks, 0);
             Interlocked.Exchange(ref _lastWarnTicks, 0);
+            _language = null;
+            _coreDescriptions = null;
         }
     }
 
@@ -35,6 +37,8 @@ internal static class SentinelClientLang
             Volatile.Write(ref _state, 0);
             Interlocked.Exchange(ref _nextScanTicks, 0);
             Interlocked.Exchange(ref _lastWarnTicks, 0);
+            _language = null;
+            _coreDescriptions = null;
         }
     }
 
@@ -133,5 +137,121 @@ internal static class SentinelClientLang
 
     static bool IsSimplifiedOnly(char ch) => "货质变圣远剥锁贤园卫岛屿镜遗骤异图鉴轴赏强击驱发银铁宝钻册验试选择实装饰传统语简".IndexOf(ch) >= 0;
     static bool IsTraditionalOnly(char ch) => "貨質變聖遠剝鎖賢園衛島嶼鏡遺驟異圖鑑軸賞強擊驅發銀鐵寶鑽冊驗試選擇實裝飾傳統語簡".IndexOf(ch) >= 0;
+
+    static readonly HashSet<string> Reported = new(StringComparer.Ordinal);
+    static string? _language;
+    static Dictionary<string, string>? _coreDescriptions;
+
+    static void ReportOnce(IClientContext? context, string message)
+    {
+        if (context?.Logger is not { } logger) return;
+        lock (Gate)
+        {
+            if (!Reported.Add(message)) return;
+        }
+        logger.Warn($"[sentinel] {message}");
+    }
+
+    /// <summary>The language folder this client really has localized tables in. ActiveLanguage is the client's own
+    /// name for it (<c>zh-Hans</c>), but the tables sit in <c>Data/Simplified Chinese/</c>, and a name without that
+    /// folder silently falls back to the English root table.</summary>
+    internal static string? ChineseLanguage()
+    {
+        lock (Gate)
+        {
+            if (_language is not null) return _language;
+            var context = Volatile.Read(ref _context);
+            var tables = context?.Game.DatTables;
+            if (tables is null) return null;
+            foreach (string candidate in new[] { "Simplified Chinese", "Traditional Chinese", tables.ActiveLanguage })
+            {
+                if (string.IsNullOrWhiteSpace(candidate)) continue;
+                try
+                {
+                    IDatTable? table = tables.GetTable("BaseItemTypes", candidate);
+                    if (table is not null && !table.Language.Equals("English", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _language = candidate;
+                        return _language;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ReportOnce(context, $"'{candidate}' tables could not be opened: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            ReportOnce(context, $"this client has no Chinese BaseItemTypes folder (active language '{tables.ActiveLanguage}')");
+            return null;
+        }
+    }
+
+    /// <summary>Indexes each currency core's description once, from the language folder the names come from.</summary>
+    static void EnsureDescriptions(IClientContext context, string language)
+    {
+        lock (Gate)
+        {
+            if (_coreDescriptions is not null) return;
+            try
+            {
+                var tables = context.Game.DatTables;
+                if (tables?.GetTable("CurrencyItems", language) is not { } currency) return;
+                if (tables.GetTable("BaseItemTypes", language) is not { } baseTypes) return;
+                var descriptions = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (IDatRow row in currency.Rows)
+                {
+                    if (row.GetForeignRow("BaseItemTypesKey") is not { } reference || reference > int.MaxValue) continue;
+                    int index = (int)reference;
+                    if (index >= baseTypes.RowCount) continue;
+                    string id = baseTypes.GetRow(index).GetString("Id");
+                    if (id.Length == 0) continue;
+                    string text = row.GetString("Description");
+                    if (text.Length > 0) descriptions[id] = text;
+                }
+                _coreDescriptions = descriptions;
+            }
+            catch (Exception ex)
+            {
+                ReportOnce(context, $"core descriptions could not be indexed: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>The base item's name in this client's language, or <paramref name="fallback"/> when it has none.</summary>
+    internal static string ItemName(string baseId, string fallback)
+    {
+        if (!IsZh() || string.IsNullOrEmpty(baseId)) return fallback;
+        var context = Volatile.Read(ref _context);
+        if (context is null || ChineseLanguage() is not { } language) return fallback;
+        try
+        {
+            if (context.Game.DatTables?.FindRowById("BaseItemTypes", baseId, language) is not { } row)
+            {
+                ReportOnce(context, $"BaseItemTypes has no row for '{baseId}' in '{language}'");
+                return fallback;
+            }
+            string name = row.GetString("Name");
+            if (name.Length > 0) return name;
+            ReportOnce(context, $"BaseItemTypes row '{baseId}' has no name in '{language}'");
+        }
+        catch (Exception ex)
+        {
+            ReportOnce(context, $"the name of '{baseId}' could not be read: {ex.GetType().Name}: {ex.Message}");
+        }
+        return fallback;
+    }
+
+    /// <summary>The core's description in this client's language, or <paramref name="fallback"/> when it has none.</summary>
+    internal static string ItemDescription(string baseId, string fallback)
+    {
+        if (!IsZh() || string.IsNullOrEmpty(baseId)) return fallback;
+        var context = Volatile.Read(ref _context);
+        if (context is null || ChineseLanguage() is not { } language) return fallback;
+        EnsureDescriptions(context, language);
+        Dictionary<string, string>? descriptions;
+        lock (Gate) descriptions = _coreDescriptions;
+        if (descriptions is not null && descriptions.TryGetValue(baseId, out string? text) && text.Length > 0) return text;
+        ReportOnce(context, $"CurrencyItems has no description for '{baseId}' in '{language}'");
+        return fallback;
+    }
 
 }
