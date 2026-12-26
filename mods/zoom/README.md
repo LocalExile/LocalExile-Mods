@@ -19,6 +19,7 @@ A player's level is their own: it is kept with their account and used in every a
 |---|---|---|
 | `level` | 1.6 | the level for players who have not picked one (1 to 3) |
 | `step` | 0.2 | how much `/zoom out` and `/zoom in` change it |
+| `language` | `en` | the language of `/zoom` chat replies and help text: `en` or `zh-Hans` |
 
 ## How it works, and what to expect
 
@@ -33,4 +34,8 @@ some boss rooms. The mod adds one more to each area, in a far corner and reachin
   show them standing still, or not at all, until the player comes closer.
 - After `/mod_disable zoom` the view returns to the game's own in the next area.
 
-Works with: 1.0.5 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta; 1.0.3 and 1.0.2 work with v0.6.0-beta only (`Player`, `GameEvents.AreaTick`); 1.0.1 worked with LocalExile v0.5.1-beta and v0.5.2-beta (the same code as 1.0.0).
+Works with: 1.3.0 supports LocalExile v0.6.1-beta through v0.10.0-beta (the full list is in `mod.json`). Earlier releases: 1.0.5 worked with v0.6.1-beta, v0.7.0-beta and v0.7.1-beta; 1.0.3 and 1.0.2 work with v0.6.0-beta only (`Player`, `GameEvents.AreaTick`); 1.0.1 worked with LocalExile v0.5.1-beta and v0.5.2-beta (the same code as 1.0.0).
+
+## Language
+
+Server chat replies and the `/zoom` help text default to English. Set the `language` setting to `zh-Hans` for Simplified Chinese, or `en` for English. The settings schema offers exactly those two values; any other tag (for example `zh-CN`, `zh-SG`, `zh-Hans-CN` or `zh-Hant`) is logged by `ModSettings` and falls back to `en` when the settings are read. Edit the overrides in `data/mods/zoom.json`; LocalExile watches that file and reloads the mod when it changes, and `/mod_reload zoom` does the same. Logs and packet descriptions stay in English.
