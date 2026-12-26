@@ -95,7 +95,7 @@ public static class CrucibleItemActions
 
         if (catalog.ByHash(ctx.Target.TypeHash) is not { } targetType)
         {
-            ctx.Refusal = "Cannot apply Magmatic Ore to this item.";
+            ctx.Refusal = CrucibleLang.T("Cannot apply Magmatic Ore to this item.", "无法对此物品使用熔岩矿材。");
             return Task.CompletedTask;
         }
 
@@ -104,7 +104,7 @@ public static class CrucibleItemActions
         if (CrucibleTreeEngine.ApplyMagmaticOre(ctx.Target, targetType, catalog.Mods, ctx.Random, storedXp, hardMode) is { } applied)
             ctx.Result = applied;
         else
-            ctx.Refusal = "Cannot apply Magmatic Ore to this item.";
+            ctx.Refusal = CrucibleLang.T("Cannot apply Magmatic Ore to this item.", "无法对此物品使用熔岩矿材。");
 
         return Task.CompletedTask;
     }

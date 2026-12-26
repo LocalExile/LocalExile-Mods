@@ -9,7 +9,8 @@ namespace GameServer.Modules.Crucible;
 /// </summary>
 public sealed class CrucibleModule : IModule
 {
-    sealed record Choices(double ExperienceMultiplier, double GeodeDropRate);
+    sealed record Choices(double ExperienceMultiplier, double GeodeDropRate, string? Language = "en");
+    readonly object _languageOwner = new();
 
     sealed class Cleanup(Action clean) : IDisposable { public void Dispose() => clean(); }
 
@@ -36,10 +37,11 @@ public sealed class CrucibleModule : IModule
     {
         var choices = module.Settings<Choices>();
         string id = module.Manifest.Id;
-        module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##})");
+        module.Log($"Crucible loaded (XP ×{choices.ExperienceMultiplier:0.##}, geode drop rate ×{choices.GeodeDropRate:0.##}, language {choices.Language})");
 
         module.Lifetime.Own(new Cleanup(() =>
         {
+            CrucibleLang.Release(_languageOwner);
             CrucibleNativeBridge.Clear();
             CrucibleForgeOfTheTitans.Clear();
             CrucibleEncounter.Clear();
@@ -48,6 +50,8 @@ public sealed class CrucibleModule : IModule
             CrucibleTables.Clear();
             CrucibleMonsters.Clear();
         }));
+        // Set after the cleanup is owned: a throw above must not leave the language flag on.
+        CrucibleLang.Own(_languageOwner, IsSimplifiedChinese(choices.Language));
         (CrucibleEncounter.ExperienceMultiplier, CrucibleDrops.GeodeDropRate) = (choices.ExperienceMultiplier, choices.GeodeDropRate);
 
         // 1. Generic item hooks (#1718): bit-7 Mods wire record, allocated hidden mods, and granted passives.
@@ -67,7 +71,7 @@ public sealed class CrucibleModule : IModule
         GameEvents.MapOpening.Add(id, CrucibleRemnants.OnMapOpening);
         GameEvents.InventoryChanged.Add(id, CrucibleRemnants.OnInventoryChanged);
         GameEvents.Command(id, "crucible",
-            "/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)",
+            CrucibleLang.T("/crucible open | device (open Forge of the Titans from a Primeval/Primordial Remnant, or open the classic Map Device)", "/crucible open | device (用原始/起源遗迹打开泰坦熔炉，或打开经典地图装置)"),
             async (player, args) =>
             {
                 string sub = args.Length == 1 ? args[0].ToLowerInvariant() : "";
@@ -81,7 +85,7 @@ public sealed class CrucibleModule : IModule
                         await CrucibleRemnants.TryOpenClassicDevice(player);
                         break;
                     default:
-                        await PlayerOf(player).Tell("Usage: /crucible open (opens Forge of the Titans from a Primeval/Primordial Remnant in the Map Device or inventory) | /crucible device (opens the classic 6-slot Map Device window).");
+                        await PlayerOf(player).Tell(CrucibleLang.T("Usage: /crucible open (opens Forge of the Titans from a Primeval/Primordial Remnant in the Map Device or inventory) | /crucible device (opens the classic 6-slot Map Device window).", "用法：/crucible open（用地图装置或背包中的原始/起源遗迹打开泰坦熔炉） | /crucible device（打开经典的 6 槽地图装置窗口）。"));
                         break;
                 }
             });
@@ -214,4 +218,8 @@ public sealed class CrucibleModule : IModule
             return CrucibleEncounter.OnPlayerLeaving(player);
         });
     }
+
+    // settings.json offers exactly "en" and "zh-Hans"; ModSettings merges and validates the stored values inside
+    // module.Settings<Choices>() during Load(), logs any rejected value and falls back to "en".
+    static bool IsSimplifiedChinese(string? language) => string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 }
