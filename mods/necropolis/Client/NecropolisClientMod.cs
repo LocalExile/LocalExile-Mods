@@ -290,29 +290,43 @@ public sealed class NecropolisClientMod : IClientMod
 
         context.TrackDisposable(context.Net.OnGameThread<MorgueOpenMsg>(msg =>
         {
-            _open = msg.Open;
-            if (!string.IsNullOrWhiteSpace(msg.Mode))
-                _activeTab = msg.Mode.Equals("stash", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            if (_open)
+            if (_unloading) return;
+            bool needsState = false;
+            lock (_fontLock)
+            {
+                if (_unloading) return;
+                lock (_stateLock)
+                {
+                    if (_unloading) return;
+                    _open = msg.Open;
+                    if (!string.IsNullOrWhiteSpace(msg.Mode))
+                        _activeTab = msg.Mode.Equals("stash", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    needsState = _open;
+                    if (!_open)
+                        ResetDragAndPaintState();
+                }
+            }
+            if (needsState)
                 RequestState();
-            else
-                ResetDragAndPaintState();
         }, NecropolisProtocol.MsgOpenMorgue));
 
         context.TrackDisposable(context.Net.OnGameThread<CoffinToastMsg>(msg =>
         {
+            if (_unloading) return;
             float dur;
             bool autoCollect;
             lock (_stateLock)
             {
+                if (_unloading) return;
                 dur = _state.ToastDurationSec;
                 autoCollect = _state.AutoCollectEnabled;
             }
-            if (!autoCollect || dur <= 0.01f)
+            if (_unloading || !autoCollect || dur <= 0.01f)
                 return;
 
             lock (_toastLock)
             {
+                if (_unloading) return;
                 _coffinToasts.Add((msg, Stopwatch.GetTimestamp()));
                 if (_coffinToasts.Count > 4)
                     _coffinToasts.RemoveAt(0);
@@ -872,14 +886,20 @@ public sealed class NecropolisClientMod : IClientMod
         lock (_fontLock)
         {
             if (_unloading) return;
-            lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: true);
+            lock (_stateLock)
+            {
+                ResetOwnerScopedStateLocked(preserveLanguage: true);
+                _languageRefreshAtTicks = 0;
+                _languageRefreshBackoffSeconds = 2;
+            }
         }
         RequestState();
     }
 
     // Caller holds _fontLock -> _stateLock. The next state snapshot repopulates the player's
-    // actual settings; until then keep only the raw language selection and use safe defaults
-    // for every per-character/account/league field and every cache derived from them.
+    // actual settings; until then use safe defaults for every per-character/account/league
+    // field and cache. When preserveLanguage is true only the raw language selection is kept;
+    // Unload passes false so the cleared state also matches the reset English locale.
     void ResetOwnerScopedStateLocked(bool preserveLanguage)
     {
         MorgueStateSyncMsg previous = _state;
@@ -978,31 +998,58 @@ public sealed class NecropolisClientMod : IClientMod
     {
         if (_unloading || args.Panel is not (GamePanel.Stash or GamePanel.Inventory))
             return;
-        if (_open)
+        bool open;
+        lock (_fontLock)
+        {
+            if (_unloading) return;
+            lock (_stateLock) open = _open;
+        }
+        if (open)
             RequestState();
     }
 
     void OnMouseBlockClickThrough(MouseEventArgs e)
     {
-        _mouseX = e.X;
-        _mouseY = e.Y;
-        if (e.Button == MouseButton.Left)
+        if (_unloading) return;
+        IClientContext? ctx;
+        bool open, showAutoDelete, showDelete;
+        WindowRect morgueRect, widgetRect, autoDeleteRect, deleteRect;
+        lock (_fontLock)
         {
-            if (e.Kind == InputEventKind.Down) _isLmbDown = true;
-            else if (e.Kind == InputEventKind.Up) _isLmbDown = false;
+            if (_unloading) return;
+            ctx = _ctx;
+            lock (_stateLock)
+            {
+                if (_unloading) return;
+                _mouseX = e.X;
+                _mouseY = e.Y;
+                if (e.Button == MouseButton.Left)
+                {
+                    if (e.Kind == InputEventKind.Down) _isLmbDown = true;
+                    else if (e.Kind == InputEventKind.Up) _isLmbDown = false;
+                }
+                open = _open;
+                showAutoDelete = _showAutoDeleteFilterWindow;
+                showDelete = _showDeleteCoffinsWindow;
+                morgueRect = _morgueRect;
+                widgetRect = _widgetRect;
+                autoDeleteRect = _autoDeleteFilterRect;
+                deleteRect = _deleteWindowRect;
+            }
         }
 
-        if (_unloading || e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
+        if (_unloading || e.Handled || ctx is null || !ctx.Game.Screens.IsInGame)
             return;
 
         if (e.Kind is not (InputEventKind.Down or InputEventKind.Up or InputEventKind.Wheel))
             return;
 
-        bool overOurUi = (_open && _morgueRect.Contains(e.X, e.Y))
-            || _widgetRect.Contains(e.X, e.Y)
-            || (_showAutoDeleteFilterWindow && _autoDeleteFilterRect.Contains(e.X, e.Y))
-            || (_showDeleteCoffinsWindow && _deleteWindowRect.Contains(e.X, e.Y))
-            || ((_open || _showAutoDeleteFilterWindow || _showDeleteCoffinsWindow) && _ctx.Game.Overlay.GetState().WantCaptureMouse);
+        bool overOurUi = (open && morgueRect.Contains(e.X, e.Y))
+            || widgetRect.Contains(e.X, e.Y)
+            || (showAutoDelete && autoDeleteRect.Contains(e.X, e.Y))
+            || (showDelete && deleteRect.Contains(e.X, e.Y));
+        if (!overOurUi && (open || showAutoDelete || showDelete) && !_unloading)
+            overOurUi = ctx.Game.Overlay.GetState().WantCaptureMouse;
 
         if (overOurUi)
             e.Handled = true;
@@ -1010,8 +1057,14 @@ public sealed class NecropolisClientMod : IClientMod
 
     void OnOverlayShortcutPressed(OverlayShortcut shortcut)
     {
-        if (_unloading || shortcut != OverlayShortcut.Escape || _ctx is null || !_ctx.Game.Screens.IsInGame)
-            return;
+        if (_unloading || shortcut != OverlayShortcut.Escape) return;
+        IClientContext? ctx;
+        lock (_fontLock)
+        {
+            if (_unloading) return;
+            ctx = _ctx;
+        }
+        if (ctx is null || !ctx.Game.Screens.IsInGame) return;
 
         CloseAllWindowsFromEscape();
     }
@@ -1019,30 +1072,50 @@ public sealed class NecropolisClientMod : IClientMod
     void OnKeyCloseMorgue(KeyEventArgs e)
     {
         const int VkEscape = 0x1B;
-        if (_unloading || e.Handled || _ctx is null || !_ctx.Game.Screens.IsInGame)
-            return;
+        if (_unloading || e.Handled) return;
         if (!e.IsDown || e.VirtualKey != VkEscape)
             return;
+        IClientContext? ctx;
+        lock (_fontLock)
+        {
+            if (_unloading) return;
+            ctx = _ctx;
+        }
+        if (ctx is null || !ctx.Game.Screens.IsInGame) return;
 
-        if (CloseAllWindowsFromEscape() || Stopwatch.GetTimestamp() < _suppressEscapeUntilTicks)
+        bool closed = CloseAllWindowsFromEscape();
+        bool suppressed;
+        lock (_fontLock)
+        {
+            lock (_stateLock) suppressed = Stopwatch.GetTimestamp() < _suppressEscapeUntilTicks;
+        }
+        if (closed || suppressed)
             e.Handled = true;
     }
 
     bool CloseAllWindowsFromEscape()
     {
-        bool anyOpen = _open || _showAutoDeleteFilterWindow || _showDeleteCoffinsWindow;
-        if (!anyOpen)
-            return false;
+        if (_unloading) return false;
+        lock (_fontLock)
+        {
+            if (_unloading) return false;
+            lock (_stateLock)
+            {
+                bool anyOpen = _open || _showAutoDeleteFilterWindow || _showDeleteCoffinsWindow;
+                if (!anyOpen)
+                    return false;
 
-        if (_draggingLockerItem is not null || _isPaintingGraves || _isLmbDown)
-            _suppressDragDropUntilLmbUp = true;
+                if (_draggingLockerItem is not null || _isPaintingGraves || _isLmbDown)
+                    _suppressDragDropUntilLmbUp = true;
 
-        _open = false;
-        _showAutoDeleteFilterWindow = false;
-        _showDeleteCoffinsWindow = false;
-        _suppressEscapeUntilTicks = Stopwatch.GetTimestamp() + (long)(0.30 * Stopwatch.Frequency);
+                _open = false;
+                _showAutoDeleteFilterWindow = false;
+                _showDeleteCoffinsWindow = false;
+                _suppressEscapeUntilTicks = Stopwatch.GetTimestamp() + (long)(0.30 * Stopwatch.Frequency);
+                ResetDragAndPaintState();
+            }
+        }
         FlushPendingAutoDeleteSync();
-        ResetDragAndPaintState();
         return true;
     }
 
@@ -1089,7 +1162,20 @@ public sealed class NecropolisClientMod : IClientMod
 
     void SendAction<T>(T msg, string msgType)
     {
-        try { _ctx?.Net.Send(msg, msgType); }
+        try
+        {
+            IClientContext? ctx;
+            lock (_fontLock)
+            {
+                if (_unloading) return;
+                lock (_stateLock)
+                {
+                    if (_unloading || !_ownerStateReady) return;
+                    ctx = _ctx;
+                }
+            }
+            ctx?.Net.Send(msg, msgType);
+        }
         catch { }
     }
 
@@ -1661,17 +1747,20 @@ public sealed class NecropolisClientMod : IClientMod
         bool autoDelClicked = ui.Checkbox(NecropolisText.T("Auto-Delete Filtered Coffins##tab_autodel"), ref autoDel);
         ui.EndDisabled();
         ui.PopStyleColor(2);
-        if (autoDelClicked && _ownerStateReady)
+        if (autoDelClicked)
         {
-            List<string> rules = snap.AutoDeleteRules is { Count: > 0 } ? [.. snap.AutoDeleteRules] : [.. _autoDeleteRulesDraft];
-            int minLvl = snap.AutoDeleteMinItemLevel > 0 ? snap.AutoDeleteMinItemLevel : _autoDeleteMinLevelDraft;
-            SendAction(new MorgueSetAutoDeleteFilterMsg(autoDel, rules, minLvl), NecropolisProtocol.MsgSetAutoDeleteFilter);
+            MorgueSetAutoDeleteFilterMsg? autoDeleteMsg;
+            lock (_stateLock) autoDeleteMsg = ToggleAutoDeleteLocked(autoDel);
+            if (autoDeleteMsg is not null)
+                SendAction(autoDeleteMsg, NecropolisProtocol.MsgSetAutoDeleteFilter);
+            snap = snap with { AutoDeleteEnabled = autoDel };
         }
 
         if (snap.AutoDeleteEnabled)
         {
             ui.SameLine(0f, 12f);
-            int ruleCount = snap.AutoDeleteRules?.Count ?? _autoDeleteRulesDraft.Count;
+            int ruleCount;
+            lock (_stateLock) ruleCount = _autoDeleteRulesDraft.Count;
             string btnLabel = ruleCount > 0
                 ? $"Coffin Auto-Delete Filter ({ruleCount})##tab_autodel_btn"
                 : "Coffin Auto-Delete Filter##tab_autodel_btn";
@@ -1685,8 +1774,14 @@ public sealed class NecropolisClientMod : IClientMod
             ui.EndDisabled();
             ui.PopStyleVar();
             ui.PopStyleColor(3);
-            if (filterBtnClicked)
-                _showAutoDeleteFilterWindow = !_showAutoDeleteFilterWindow;
+            if (filterBtnClicked && _ownerStateReady)
+            {
+                lock (_stateLock)
+                {
+                    if (_ownerStateReady && !_unloading)
+                        _showAutoDeleteFilterWindow = !_showAutoDeleteFilterWindow;
+                }
+            }
         }
 
         if (!deleteOnRow1)
@@ -4266,12 +4361,25 @@ public sealed class NecropolisClientMod : IClientMod
 
     void DrawAutoDeleteFilterWindow(IOverlayDraw ui)
     {
-        if (_hasPendingAutoDeleteSync && (!_showAutoDeleteFilterWindow || Stopwatch.GetTimestamp() >= _autoDeleteSyncDueTicks))
-            FlushPendingAutoDeleteSync();
-
-        if (_unloading || !_showAutoDeleteFilterWindow || _ctx is null || !_ctx.Game.Screens.IsInGame)
+        if (_unloading || _ctx is null || !_ctx.Game.Screens.IsInGame)
         {
-            _autoDeleteFilterRect = default;
+            lock (_stateLock) _autoDeleteFilterRect = default;
+            return;
+        }
+
+        bool windowOpen;
+        bool pendingDue;
+        long now = Stopwatch.GetTimestamp();
+        lock (_stateLock)
+        {
+            windowOpen = _showAutoDeleteFilterWindow;
+            pendingDue = _hasPendingAutoDeleteSync && _ownerStateReady && (!windowOpen || now >= _autoDeleteSyncDueTicks);
+        }
+        if (pendingDue) FlushPendingAutoDeleteSync();
+        lock (_stateLock) windowOpen = _showAutoDeleteFilterWindow;
+        if (!windowOpen)
+        {
+            lock (_stateLock) _autoDeleteFilterRect = default;
             return;
         }
 
@@ -4284,28 +4392,46 @@ public sealed class NecropolisClientMod : IClientMod
         int pushed = PushPoeTheme(ui);
         try
         {
-            bool open = _showAutoDeleteFilterWindow;
+            bool open;
+            lock (_stateLock) open = _showAutoDeleteFilterWindow;
             if (!ui.BeginWindow(NecropolisText.T("Coffin Auto-Delete Filter###necropolis_autodel_win"), ref open))
             {
                 ui.EndWindow();
-                _showAutoDeleteFilterWindow = open;
-                _autoDeleteFilterRect = default;
+                lock (_stateLock)
+                {
+                    _showAutoDeleteFilterWindow = open;
+                    _autoDeleteFilterRect = default;
+                }
                 if (!open) FlushPendingAutoDeleteSync();
                 return;
             }
-            _showAutoDeleteFilterWindow = open;
-            if (!open) FlushPendingAutoDeleteSync();
             var pos = ui.GetWindowPos();
             var size = ui.GetWindowSize();
-            _autoDeleteFilterRect = new WindowRect(pos.X, pos.Y, size.X, size.Y);
+            lock (_stateLock)
+            {
+                _showAutoDeleteFilterWindow = open;
+                _autoDeleteFilterRect = open ? new WindowRect(pos.X, pos.Y, size.X, size.Y) : default;
+            }
+            if (!open)
+            {
+                FlushPendingAutoDeleteSync();
+                return;
+            }
 
             ui.TextWrapped(NecropolisText.T("Selected tags or sub-tags (and coffins below the min iLvl) are automatically destroyed on pickup / Auto-Collect (with a crimson × toast)."), OverlayColors.Muted);
             ui.Separator();
 
             // Minimum iLvl threshold (above all tag chips)
-            bool ilvlActive = _autoDeleteMinLevelDraft > 1;
-            ui.TextColored(ilvlActive ? OverlayColors.Rgba(244, 152, 128) : OverlayColors.Muted, _cachedAutoDeleteMinLevelLabel);
-            int minLvl = _autoDeleteMinLevelDraft;
+            int minLvl;
+            string minLabel;
+            lock (_stateLock)
+            {
+                minLvl = _autoDeleteMinLevelDraft;
+                minLabel = _cachedAutoDeleteMinLevelLabel;
+            }
+            int minLvlBefore = minLvl;
+            bool ilvlActive = minLvl > 1;
+            ui.TextColored(ilvlActive ? OverlayColors.Rgba(244, 152, 128) : OverlayColors.Muted, minLabel);
             ui.SetNextItemWidth(270f);
             bool sliderChanged = ui.SliderInt("##autodel_min_ilvl_slider", ref minLvl, 0, 100, minLvl > 1 ? "%d" : NecropolisText.T("Off"));
             ui.SameLine(0f, 8f);
@@ -4314,7 +4440,7 @@ public sealed class NecropolisClientMod : IClientMod
             if (sliderChanged || inputChanged)
             {
                 int clamped = Math.Clamp(minLvl, 0, 100);
-                if (clamped != _autoDeleteMinLevelDraft)
+                if (clamped != minLvlBefore)
                 {
                     UpdateAutoDeleteMinLevelDraft(clamped);
                     ScheduleAutoDeleteSync(0.28);
@@ -4322,17 +4448,33 @@ public sealed class NecropolisClientMod : IClientMod
             }
             ui.Separator();
 
-            bool changed = DrawTagSubTagSelector(ui, "autodel", _autoDeleteRulesDraft, ref _autoDeleteSearch, out bool cleared);
+            HashSet<string> draftRules;
+            lock (_stateLock)
+                draftRules = new HashSet<string>(_autoDeleteRulesDraft, StringComparer.OrdinalIgnoreCase);
+            bool changed = DrawTagSubTagSelector(ui, "autodel", draftRules, ref _autoDeleteSearch, out bool cleared);
             if (changed || cleared)
+            {
+                lock (_stateLock)
+                {
+                    if (_ownerStateReady && !_unloading)
+                    {
+                        _autoDeleteRulesDraft.Clear();
+                        foreach (string rule in draftRules)
+                            _autoDeleteRulesDraft.Add(rule);
+                    }
+                }
                 ScheduleAutoDeleteSync(0.15);
+            }
 
             ui.Separator();
-            ui.Text(NecropolisText.T($"Active rules: {_autoDeleteRulesDraft.Count}"));
+            int activeRuleCount;
+            lock (_stateLock) activeRuleCount = _autoDeleteRulesDraft.Count;
+            ui.Text(NecropolisText.T($"Active rules: {activeRuleCount}"));
             ui.SameLine();
             string doneLabel = NecropolisText.T("Done##autodel_done");
             if (ui.Button(doneLabel, FitWidth(ui, doneLabel, 90f), FitHeight(ui, 28f)))
             {
-                _showAutoDeleteFilterWindow = false;
+                lock (_stateLock) _showAutoDeleteFilterWindow = false;
                 FlushPendingAutoDeleteSync();
             }
 
@@ -4359,31 +4501,71 @@ public sealed class NecropolisClientMod : IClientMod
     void UpdateAutoDeleteMinLevelDraft(int minLevel)
     {
         int clamped = Math.Clamp(minLevel, 0, 100);
-        if (clamped == _autoDeleteMinLevelDraft && !string.IsNullOrEmpty(_cachedAutoDeleteMinLevelLabel))
-            return;
-        _autoDeleteMinLevelDraft = clamped;
-        _cachedAutoDeleteMinLevelLabel = NecropolisText.T(clamped > 1
-            ? $"Auto-delete below iLvl: {clamped} (keeps Lv.{clamped}+)"
-            : "Auto-delete below iLvl: Off (all levels kept)");
+        lock (_stateLock)
+        {
+            if (clamped == _autoDeleteMinLevelDraft && !string.IsNullOrEmpty(_cachedAutoDeleteMinLevelLabel))
+                return;
+            _autoDeleteMinLevelDraft = clamped;
+            _cachedAutoDeleteMinLevelLabel = NecropolisText.T(clamped > 1
+                ? $"Auto-delete below iLvl: {clamped} (keeps Lv.{clamped}+)"
+                : "Auto-delete below iLvl: Off (all levels kept)");
+        }
     }
 
     void ScheduleAutoDeleteSync(double delaySec = 0.28)
     {
-        if (!_ownerStateReady) return;
-        _hasPendingAutoDeleteSync = true;
-        _autoDeleteSyncDueTicks = Stopwatch.GetTimestamp() + (long)(delaySec * Stopwatch.Frequency);
+        lock (_stateLock)
+        {
+            if (!_ownerStateReady || _unloading) return;
+            _hasPendingAutoDeleteSync = true;
+            _autoDeleteSyncDueTicks = Stopwatch.GetTimestamp() + (long)(delaySec * Stopwatch.Frequency);
+        }
+    }
+
+    // Caller holds _stateLock. Clearing pending state in the same critical section as the
+    // readiness check and draft snapshot prevents a reset from turning a late flush into a
+    // default (disabled, empty-rule) message or racing the draft enumeration.
+    MorgueSetAutoDeleteFilterMsg? TakePendingAutoDeleteSyncLocked()
+    {
+        if (!_hasPendingAutoDeleteSync)
+            return null;
+        _hasPendingAutoDeleteSync = false;
+        _autoDeleteSyncDueTicks = 0;
+        if (!_ownerStateReady || _unloading)
+            return null;
+        return new MorgueSetAutoDeleteFilterMsg(
+            _state.AutoDeleteEnabled,
+            [.. _autoDeleteRulesDraft],
+            _autoDeleteMinLevelDraft);
+    }
+
+    // Caller holds _stateLock. The draft is authoritative while pending edits exist; toggling
+    // sends that live draft, updates the locally confirmed enable flag, and cancels any timer
+    // that would otherwise submit the previous enable value again.
+    MorgueSetAutoDeleteFilterMsg? ToggleAutoDeleteLocked(bool enabled)
+    {
+        if (!_ownerStateReady || _unloading)
+            return null;
+        _state = _state with { AutoDeleteEnabled = enabled };
+        _hasPendingAutoDeleteSync = false;
+        _autoDeleteSyncDueTicks = 0;
+        if (!enabled)
+        {
+            _showAutoDeleteFilterWindow = false;
+            _autoDeleteFilterRect = default;
+        }
+        return new MorgueSetAutoDeleteFilterMsg(
+            enabled,
+            [.. _autoDeleteRulesDraft],
+            _autoDeleteMinLevelDraft);
     }
 
     void FlushPendingAutoDeleteSync()
     {
-        if (!_hasPendingAutoDeleteSync)
-            return;
-        _hasPendingAutoDeleteSync = false;
-        _autoDeleteSyncDueTicks = 0;
-        if (!_ownerStateReady) return;
-        bool enabled;
-        lock (_stateLock) enabled = _state.AutoDeleteEnabled;
-        SendAction(new MorgueSetAutoDeleteFilterMsg(enabled, [.. _autoDeleteRulesDraft], _autoDeleteMinLevelDraft), NecropolisProtocol.MsgSetAutoDeleteFilter);
+        MorgueSetAutoDeleteFilterMsg? msg;
+        lock (_stateLock) msg = TakePendingAutoDeleteSyncLocked();
+        if (msg is not null)
+            SendAction(msg, NecropolisProtocol.MsgSetAutoDeleteFilter);
     }
 
     void DrawDeleteCoffinsWindow(IOverlayDraw ui)
