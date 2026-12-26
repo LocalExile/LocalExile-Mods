@@ -1,0 +1,26 @@
+{
+  "id": "necropolis-league",
+  "name": "Necropolis League",
+  "description": "The 3.24 Necropolis league in a league of its own: the Lantern of Arimor with Haunted and Devoted packs and Allflame Embers, Unresolved Anguish corpses, and The Necropolis with Undertaker Arimor's 88-grave crafting.",
+  "author": "Tippz",
+  "version": "1.0.0",
+  "compatibleClientVersions": ["0.9.1-beta"],
+  "kind": "feature",
+  "leagues": "listed",
+  "depends": ["Game", "Delve"],
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "depends": [],
+    "sdkVersionRange": ">=1.6.0 <2.0.0",
+    "supportedBuilds": ["3.29.3d", "3.29.3c"],
+    "assembly": "necropolis-league.Client.dll",
+    "rawAccess": false,
+    "serverHalf": {
+      "id": "necropolis-league",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "necropolis-league"
+    }
+  }
+}
