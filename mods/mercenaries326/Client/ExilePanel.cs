@@ -162,14 +162,11 @@ internal sealed class ExilePanel : IDisposable
         string attr = ExileRules.DisplayName(offer.AttributeMask, zh);
         var lines = new List<TooltipLine>
         {
-            new(offer.IsWarrantCall
-                ? (zh ? $"{offer.DisplayName}（令状）" : $"{offer.DisplayName} (Warrant)")
-                : offer.DisplayName),
-            new(zh ? $"赌注 {offer.WagerCost:N0} 金币" : $"Wager {offer.WagerCost:N0} gold", "rgb(255, 213, 115)"),
-            new(zh ? $"获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {attr}。"
-                   : $"Win to exclude {attr} for {ExileRules.Duration} natural encounters.", "rgb(227, 194, 146)"),
-            new(zh ? "不会获得雇佣、临时招募、物品或令状。" : "No hire, temporary recruit, item or Warrant."),
-            new(zh ? "令状召唤会绕过排除项，且不消耗排除次数。" : "Warrant calls bypass exclusions and do not count."),
+            // The panel already shows the mercenary's name and the wager; the tooltip only explains the effect.
+            new(zh ? $"获胜后遭遇战排除该类型佣兵 {ExileRules.Duration} 次"
+                   : $"Win to exclude this mercenary type from encounters {ExileRules.Duration} times.", "rgb(227, 194, 146)"),
+            new(zh ? "不获得雇佣、临时招募、物品或令状" : "No hire, temporary recruit, item or Warrant."),
+            new(zh ? "令状召唤绕过排除，不消耗次数" : "Warrant calls bypass exclusions and do not count."),
             new(zh ? $"生效中的放逐（{state.Exiled.Length}/{ExileRules.Limit}）"
                    : $"Active exiles ({state.Exiled.Length}/{ExileRules.Limit})", "rgb(227, 194, 146)")
         };
@@ -177,9 +174,9 @@ internal sealed class ExilePanel : IDisposable
         // Refusal travels as canonical English on the wire; render it in the client language here.
         if (offer.Refusal is { } reason) lines.Add(new(ExileRefusals.Localize(reason, zh), "rgb(242, 121, 103)"));
         else if (ExileRules.NeedsReplacement(state.Exiled, offer.AttributeMask))
-            lines.Add(new(zh ? "开始决斗前请选择要替换的放逐对象。" : "Choose an exile to replace before starting the duel."));
+            lines.Add(new(zh ? "请先选择要替换的放逐对象" : "Choose an exile to replace before starting the duel."));
         else if (state.Exiled.Any(e => e.AttributeMask == offer.AttributeMask))
-            lines.Add(new(zh ? "获胜会刷新现有放逐对象。" : "Victory refreshes the existing exile."));
+            lines.Add(new(zh ? "获胜会刷新现有放逐" : "Victory refreshes the existing exile."));
         return TooltipContent.FromLines(zh ? $"放逐 {attr}" : $"Exile {attr}", lines, titleColor: "rgb(227, 194, 146)");
     }
 
