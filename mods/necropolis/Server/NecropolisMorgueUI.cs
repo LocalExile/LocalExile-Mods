@@ -27,8 +27,9 @@ public sealed partial class NecropolisMorgueUI : IDisposable
     readonly ConcurrentDictionary<Player, int> _lastInventoryCoffinCount = new();
     // Client-generated owner epoch echoed in every state snapshot. It is a freshness token, not
     // an authentication secret; a queued snapshot carrying an older token must be ignored.
-    readonly record struct StateEpoch(string Token, long Generation);
-    readonly ConcurrentDictionary<Player, StateEpoch> _stateTokens = new();
+    // The table applies compare/replace atomically and is independent from the client's
+    // per-instance counter, so a client-only reload cannot collide with a stale high-water mark.
+    readonly NecropolisStateEpochTable<Player> _stateEpochs = new();
     // 1 = this client can draw Chinese, 0 = it fell back to English (missing font). Missing = older client, optimistic.
     readonly ConcurrentDictionary<Player, byte> _clientCanRenderChinese = new();
     bool UseChinese(Player player) =>
@@ -47,10 +48,23 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         _mod = mod;
         string id = mod.Manifest.Id;
 
-        _bridge = ServerBridgeLite.Create<Player>(
-            channel: NecropolisProtocol.Channel,
+        _bridge = new ServerBridgeLite<Player>(
+            new LiteBridgeOptions
+            {
+                Channel = NecropolisProtocol.Channel,
+                ClientModId = id,
+                // LECE does not enforce serverHalf.minVersion at runtime; advertise the
+                // epoch protocol so a newer client can refuse an older server immediately
+                // instead of waiting forever for a token it will never receive.
+                ServerCapabilities =
+                [
+                    "ruleset.0x2c9",
+                    "transport.chunking",
+                    "rpc.correlation",
+                    NecropolisProtocol.StateEpochCapability,
+                ],
+            },
             sendFullPacketAsync: (player, packet, log) => Program.Send(player, packet, log),
-            clientModId: id,
             isClientClosed: p => p.Closed || p.LeavingArea,
             getConnectionKey: p => Client.For(p).ConnectionId,
             sendChatReplyAsync: (p, text) => Program.PlayerOf(p).Tell(text),
@@ -81,7 +95,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             _autoLootInFlight.TryRemove(player, out _);
             _nextAutoLootAt.TryRemove(player, out _);
             _lastInventoryCoffinCount.TryRemove(player, out _);
-            _stateTokens.TryRemove(player, out _);
+            _stateEpochs.Remove(player);
             if (reason.Equals("disconnected", StringComparison.Ordinal))
                 _clientCanRenderChinese.TryRemove(player, out _);
             _bridge?.Remove(player);
@@ -145,7 +159,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         _nextAutoLootAt.Clear();
         _lastInventoryCoffinCount.Clear();
         _clientCanRenderChinese.Clear();
-        _stateTokens.Clear();
+        _stateEpochs.Clear();
     }
 
     // -------------------------------------------------------------------------

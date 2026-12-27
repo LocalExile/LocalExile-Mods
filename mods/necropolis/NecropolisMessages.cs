@@ -12,6 +12,10 @@ public static class NecropolisProtocol
 {
     public const string Channel = "necropolis";
 
+    // Advertised through the LECE ServerHandshake. Clients require it before sending a
+    // StateGeneration-bearing RequestState; older server halves do not advertise it.
+    public const string StateEpochCapability = "necropolis.state-epoch.v1";
+
     // Server -> Client message types
     public const string MsgOpenMorgue = "OpenMorgue";
     public const string MsgMorgueState = "MorgueState";
@@ -199,3 +203,75 @@ public sealed record MorgueStateSyncMsg(
     string? OwnerKey = null,
     string? SimulationRequestId = null,
     long StateGeneration = 0);
+
+/// <summary>
+/// One client owner epoch: the random token identifies one concrete client instance/rotation
+/// and Generation orders rotations in a way that can survive a client-only mod reload.
+///</summary>
+public readonly record struct NecropolisStateEpoch(string Token, long Generation);
+
+/// <summary>
+/// Thread-safe per-player owner epoch storage. The compare-and-replace decision and the
+/// accepted side effects run under one gate, so an older request that lost the race cannot
+/// later mutate per-player state or emit a snapshot from the newer epoch.
+///</summary>
+public sealed class NecropolisStateEpochTable<TKey> where TKey : notnull
+{
+    readonly object _gate = new();
+    readonly Dictionary<TKey, NecropolisStateEpoch> _epochs = new();
+
+    public static string? NormalizeToken(string? token) =>
+        !string.IsNullOrWhiteSpace(token) && token.Length <= 64
+        && token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? token : null;
+
+    public bool TryAccept(TKey key, string? token, long generation, Action? onAccepted = null)
+    {
+        string? normalized = NormalizeToken(token);
+        if (normalized is null || generation <= 0)
+            return false;
+
+        lock (_gate)
+        {
+            if (_epochs.TryGetValue(key, out NecropolisStateEpoch current))
+            {
+                if (generation < current.Generation)
+                    return false;
+                if (generation == current.Generation && !string.Equals(normalized, current.Token, StringComparison.Ordinal))
+                    return false;
+                if (generation == current.Generation)
+                {
+                    onAccepted?.Invoke();
+                    return true;
+                }
+            }
+
+            _epochs[key] = new NecropolisStateEpoch(normalized, generation);
+            onAccepted?.Invoke();
+            return true;
+        }
+    }
+
+    public NecropolisStateEpoch Snapshot(TKey key)
+    {
+        lock (_gate)
+            return _epochs.TryGetValue(key, out NecropolisStateEpoch epoch) ? epoch : default;
+    }
+
+    public bool Remove(TKey key)
+    {
+        lock (_gate)
+            return _epochs.Remove(key);
+    }
+
+    public void Clear()
+    {
+        lock (_gate)
+            _epochs.Clear();
+    }
+
+    public int Count
+    {
+        get { lock (_gate) return _epochs.Count; }
+    }
+}

@@ -102,28 +102,31 @@ public sealed partial class NecropolisMorgueUI
             if (req is null || !ValidateBridgeCaller(player))
                 return;
 
-            if (NormalizeStateToken(req.StateToken) is { } stateToken && req.StateGeneration > 0)
+            // Requests without a valid epoch are rejected before any side effect. They must
+            // never clear an active epoch they do not own. TryAccept runs the accepted side
+            // effects under the same gate as the compare/replace, so an older request that
+            // loses to a newer one cannot mutate per-player state afterwards.
+            bool invalidArchetype = false;
+            bool accepted = _stateEpochs.TryAccept(player, req.StateToken, req.StateGeneration, () =>
             {
-                if (_stateTokens.TryGetValue(player, out var current)
-                    && (req.StateGeneration < current.Generation
-                        || (req.StateGeneration == current.Generation && stateToken != current.Token)))
-                    return;
-                _stateTokens[player] = new StateEpoch(stateToken, req.StateGeneration);
-            }
-            else
-                _stateTokens.TryRemove(player, out _);
+                if (req.ClientCanRenderChinese is bool canRenderZh)
+                    _clientCanRenderChinese[player] = canRenderZh ? (byte)1 : (byte)0;
 
-            if (req.ClientCanRenderChinese is bool canRenderZh)
-                _clientCanRenderChinese[player] = canRenderZh ? (byte)1 : (byte)0;
-
-            if (req.ArchetypeOverride is not null)
-            {
-                if (!TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
+                if (req.ArchetypeOverride is not null)
                 {
-                    await PushMorgueStateAsync(player, "Invalid crafting item type.");
-                    return;
+                    if (TryNormalizeArchetype(req.ArchetypeOverride, NecropolisCatalog.Current, out string validArch))
+                        _selectedArchetype[player] = validArch;
+                    else
+                        invalidArchetype = true;
                 }
-                _selectedArchetype[player] = validArch;
+            });
+            if (!accepted)
+                return;
+
+            if (invalidArchetype)
+            {
+                await PushMorgueStateAsync(player, "Invalid crafting item type.");
+                return;
             }
             await PushMorgueStateAsync(player);
         }, NecropolisProtocol.MsgRequestState));
@@ -699,7 +702,7 @@ public sealed partial class NecropolisMorgueUI
     {
         if (_bridge?.IsPluginReady(player) != true || !_service.TryResolveOwner(player, out var owner))
             return;
-        var stateEpoch = _stateTokens.TryGetValue(player, out var capturedEpoch) ? capturedEpoch : default;
+        var stateEpoch = _stateEpochs.Snapshot(player);
 
         var catalog = NecropolisCatalog.Current;
         var itemsCatalog = global::Game.ItemsFor(player);

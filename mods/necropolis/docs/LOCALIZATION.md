@@ -106,10 +106,14 @@ record that conclusion.
 
 `MorgueRequestStateMsg` carries a client-generated `StateToken` and monotonic `StateGeneration`; the server keeps the newest epoch and echoes token/generation on every
 `MorgueStateSyncMsg` from an epoch captured at the start of that push. The client rotates both on load, area entry, handshake and unload and rejects
-snapshots from an older epoch before they can change state, caches or `_ownerStateReady`. The token is a
-freshness/ordering marker, not an authentication credential. The server and client halves from the same
-release must be installed together; an older server that does not echo the token will leave the panel
-waiting instead of accepting a stale snapshot.
+snapshots from an older epoch before they can change state, caches or `_ownerStateReady`. `StateGeneration` is seeded from the LECE `ReloadState` bag (plus UTC ticks and a
+process-wide counter as fallbacks), so a client-only mod reload starts above the previous high-water mark. The server admits a request epoch with one atomic compare/replace; a request whose token is missing or
+malformed (or whose generation is not positive) is ignored without clearing the active epoch. The token is a freshness/ordering marker, not an authentication credential.
+
+Both halves of 1.4.12 must be installed together: `mod.json` sets `serverHalf.minVersion` to `1.4.12` and `supportsGracefulFallback` to `false`. LECE only checks
+`nativeClient.sdkVersionRange`; it does not enforce `serverHalf.minVersion` at runtime. The server therefore also advertises `NecropolisProtocol.StateEpochCapability`
+(`necropolis.state-epoch.v1`) in its `ServerHandshake`. A 1.4.12 client that does not see that capability stops after the handshake and shows an outdated-server-half
+warning instead of waiting for snapshots it would always reject. An older client cannot send this epoch and its un-epoched requests are ignored by the new server.
 
 Accepted snapshots also carry an opaque `OwnerKey` (account/league identity). A pending Auto-Delete draft
 survives an area reset only when the fresh snapshot has the same `OwnerKey`; it is discarded for another

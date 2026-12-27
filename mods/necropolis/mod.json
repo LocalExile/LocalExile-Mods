@@ -30,8 +30,8 @@
     "rawAccess": false,
     "serverHalf": {
       "id": "necropolis",
-      "minVersion": "1.0.7",
-      "supportsGracefulFallback": true,
+      "minVersion": "1.4.12",
+      "supportsGracefulFallback": false,
       "channelName": "necropolis"
     }
   }
