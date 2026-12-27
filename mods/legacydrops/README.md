@@ -5,9 +5,9 @@ owner-directed legacy and custom drop policies opt-in. It changes only runtime r
 events, so disabling or reloading the mod removes every policy without leaving world-database rows
 behind.
 
-Version 1.0.4 requires a LocalExile build that passes the loot roll's random generator to
-`DropRoll.AddTransform`. The mod uses the kill's seeded roll to decide which bonus boss drops to add.
-Loot previews use their own roll.
+Version 1.0.4 requires LocalExile 0.11.0-beta (the roll random generator overload on
+`DropRoll.AddTransform` added by LocalExile pull request #2697). The mod uses the kill's seeded roll
+to decide which bonus boss drops to add. Loot previews use their own roll.
 
 ## Policies
 
