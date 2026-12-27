@@ -20,7 +20,7 @@ static partial class GmCommandsRules
             SpawnedMonster? last = target is { } t ? player.Area.Monsters[t] : null;
             if (last?.Variety is not { } v) { await player.Commands!.Reply(GmLang.T(() => "No monster.", () => "没有这只怪物。")); return; }
             var pool = rolls.Pool(rolls.TagsOf(v, last.Rarity, alone: true), last.Level, rolls.RollUnsupported);
-            await player.Commands!.Reply(GmLang.T(() => $"{pool.Count} mods for {v.Name}@{last.Level}: ", () => $"{v.Name}@{last.Level} 的词缀池共 {pool.Count} 条：") +
+            await player.Commands!.Reply(GmLang.T(() => $"{pool.Count} mods for {ItemNamesZh.Name(v.Name)}@{last.Level}: ", () => $"{ItemNamesZh.Name(v.Name)}@{last.Level} 的词缀池共 {pool.Count} 条：") +
                 string.Join(GmLang.Zh ? "、" : ", ", pool.Select(p => $"{p.Mod.Name.Trim()} {p.Weight}")));
             return;
         }

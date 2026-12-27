@@ -108,7 +108,7 @@ static class TeleportTargets
             pick = matches[index - 1];
         }
         var (tx, ty) = layout.Near((pick.X, pick.Y));
-        return new(tx, ty, GmLang.T(() => $"{pick.Name} at ({pick.X}, {pick.Y})", () => $"{pick.Name} 位于 ({pick.X}, {pick.Y})"),
+        return new(tx, ty, GmLang.T(() => $"{ItemNamesZh.Name(pick.Name)} at ({pick.X}, {pick.Y})", () => $"{ItemNamesZh.Name(pick.Name)} 位于 ({pick.X}, {pick.Y})"),
             $"{pick.Name} at ({pick.X}, {pick.Y})");
     }
 

@@ -81,7 +81,7 @@ static class GmCommands
             var stash = merchant ? TradeStashOf(player) : PersonalStashOf(player);
             var indices = Enumerable.Range(0, stash.Count);
             if (paged && indices.Any(t => stash.IsShownTab(t) && stash.TabType(t) == tab.Type))
-                return Both($"Refused: the stash already has a {tab.Name} tab.", $"已拒绝：仓库中已有 {tab.Name} 页签。");
+                return Both($"Refused: the stash already has a {ItemNamesZh.Name(tab.Name)} tab.", $"已拒绝：仓库中已有 {ItemNamesZh.Name(tab.Name)} 页签。");
             if (stash.VisibleCount + count > StashTabCap)
                 return Both($"Refused: the stash has {stash.VisibleCount} visible tab(s) and at most {StashTabCap} are allowed (asked for {count}).", $"已拒绝：仓库已有 {stash.VisibleCount} 个可见页签，最多允许 {StashTabCap} 个（请求 {count} 个）。");
 
@@ -99,7 +99,7 @@ static class GmCommands
                 StashRules.Breach => 24,
                 _ => 0,
             };
-            if (paged && pages == 0) return Both($"Refused: missing layout for {tab.Name}.", $"已拒绝：缺少 {tab.Name} 的布局。");
+            if (paged && pages == 0) return Both($"Refused: missing layout for {ItemNamesZh.Name(tab.Name)}.", $"已拒绝：缺少 {ItemNamesZh.Name(tab.Name)} 的布局。");
             uint limit = merchant ? 0x10000u : AccountStash.GuildFirstInventoryId;
             if (stash.InventoryOf(stash.Count) + count + pages > limit)
                 return Both("Refused: not enough inventory IDs for the tabs and their pages.", "已拒绝：背包 ID 不足以容纳这些页签及其页面。");
@@ -373,7 +373,7 @@ static class GmCommands
                 await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                     uniqueItems.NextRevision(PlayerInventories.MainInventory), [], uniqueAdded),
                     $"0x00bf inventory 1: /item {unique.Name} x {uniqueAdded.Count}");
-                await player.Commands!.Reply(GmLang.T(() => $"Added {unique.Name}{(max ? ", as well rolled as it can be" : "")}", () => $"已添加 {unique.Name}{(max ? "，且词缀数值已取满" : "")}"));
+                await player.Commands!.Reply(GmLang.T(() => $"Added {ItemNamesZh.Name(unique.Name)}{(max ? ", as well rolled as it can be" : "")}", () => $"已添加 {ItemNamesZh.Name(unique.Name)}{(max ? "，且词缀数值已取满" : "")}"));
                 return;
             }
             if (UniquesFor(player).NamedMap(query) is { } legendary)
@@ -731,7 +731,7 @@ static class GmCommands
             if (seed is int asked && (asked < entry.DisplayedMinSeed || asked > entry.DisplayedMaxSeed
                 || entry.DisplayMultiplier > 1 && asked % entry.DisplayMultiplier != 0))
             {
-                await player.Commands!.Reply(GmLang.T(() => $"{entry.Name} seed is {entry.DisplayedMinSeed}-{entry.DisplayedMaxSeed}", () => $"{entry.Name} 的种子范围为 {entry.DisplayedMinSeed}-{entry.DisplayedMaxSeed}") +
+                await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(entry.Name)} seed is {entry.DisplayedMinSeed}-{entry.DisplayedMaxSeed}", () => $"{ItemNamesZh.Name(entry.Name)} 的种子范围为 {entry.DisplayedMinSeed}-{entry.DisplayedMaxSeed}") +
                     (entry.DisplayMultiplier > 1 ? GmLang.T(() => $" in steps of {entry.DisplayMultiplier}", () => $"（步长 {entry.DisplayMultiplier}）") : ""));
                 return;
             }
@@ -740,7 +740,7 @@ static class GmCommands
             {
                 if (TimelessJewelCatalog.FindConqueror(entry, conquerorText) is not { } chosen)
                 {
-                    await player.Commands!.Reply(GmLang.T(() => $"{entry.Name} conqueror is one of ", () => $"{entry.Name} 的征服者可选：") +
+                    await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(entry.Name)} conqueror is one of ", () => $"{ItemNamesZh.Name(entry.Name)} 的征服者可选：") +
                         string.Join(GmLang.Zh ? "、" : ", ", entry.Conquerors.Select(c => c.Name)));
                     return;
                 }
@@ -761,7 +761,7 @@ static class GmCommands
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /timeless {entry.Name}");
             var spec = TimelessJewelCatalog.Read(jewel, ItemsFor(player).Mods);
-            await player.Commands!.Reply(GmLang.T(() => $"{entry.Name} (seed {spec?.DisplayedSeed}, {spec?.ConquerorName}) added to the inventory", () => $"已将 {ItemNamesZh.Of(entry.Name) ?? entry.Name}（种子 {spec?.DisplayedSeed}，{spec?.ConquerorName}）加入背包"));
+            await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(entry.Name)} (seed {spec?.DisplayedSeed}, {spec?.ConquerorName}) added to the inventory", () => $"已将 {ItemNamesZh.Of(entry.Name) ?? entry.Name}（种子 {spec?.DisplayedSeed}，{spec?.ConquerorName}）加入背包"));
         })
         .Add("voices", "/voices [1|3|5|7] (dev: the Voices unique Large Cluster Jewel with that many empty passives, into the inventory)", async args =>
         {
@@ -837,7 +837,7 @@ static class GmCommands
             }
             int level = numbers.Count > 0 ? numbers[0] : 1, quality = numbers.Count > 1 ? numbers[1] : 0;
             // Corruption (one level over the cap, quality up to 23%) is not modelled yet: the uncorrupted limits.
-            if (level < 1 || level > gem.MaxLevel) { await player.Commands!.Reply(GmLang.T(() => $"{variant.Name} has levels 1 to {gem.MaxLevel}", () => $"{variant.Name} 的等级范围为 1 到 {gem.MaxLevel}")); return; }
+            if (level < 1 || level > gem.MaxLevel) { await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(variant.Name)} has levels 1 to {gem.MaxLevel}", () => $"{ItemNamesZh.Name(variant.Name)} 的等级范围为 1 到 {gem.MaxLevel}")); return; }
             if (quality is < 0 or > 20) { await player.Commands!.Reply(GmLang.T(() => "Quality is 0 to 20", () => "品质范围为 0 到 20")); return; }
             var items = ItemsOf(player);
             if (items.FreeCell(PlayerInventories.MainInventory, type.Width, type.Height, ShapeOf) is not { } cell) { await player.Commands!.Reply(GmLang.T(() => "No room in the inventory", () => "背包空间不足")); return; }
@@ -948,7 +948,7 @@ static class GmCommands
             player.Character.CosmeticPortalVariation = (ushort)cosmetic.Index;
             CharacterSaves.SetPortalCosmetic(CharacterName(player), player.Character.CosmeticPortalVariation);   // survives a relog
             bool applied = await ResendMapPortals(player);
-            await player.Commands!.Reply(GmLang.T(() => $"portal: {cosmetic.Name} (variation {cosmetic.Index})", () => $"传送门：{cosmetic.Name}（变体 {cosmetic.Index}）") +
+            await player.Commands!.Reply(GmLang.T(() => $"portal: {ItemNamesZh.Name(cosmetic.Name)} (variation {cosmetic.Index})", () => $"传送门：{ItemNamesZh.Name(cosmetic.Name)}（变体 {cosmetic.Index}）") +
                 (applied ? GmLang.T(() => ", applied to the open portals", () => "，已应用于当前传送门") : GmLang.T(() => ", the next portal uses it", () => "，下一个传送门将使用它")));
         })
         .Add("portal_rotation", "/portal_rotation <degrees> (dev: turn the map portals around the vertical axis; rebuilds the ones standing)", async args =>
@@ -1129,11 +1129,11 @@ static class GmCommands
             AscendancyClientCompatibility.RequirePlayable(player, chosen.Identity);
             if (player.Character.MainAscendancy.Selection == chosen.Identity)
             {
-                await player.Commands!.Reply(GmLang.T(() => $"{chosen.Name} is already your main ascendancy.", () => $"{chosen.Name} 已是你的主升华。"));
+                await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(chosen.Name)} is already your main ascendancy.", () => $"{ItemNamesZh.Name(chosen.Name)} 已是你的主升华。"));
                 return;
             }
             Game.SelectMainAscendancy(player, chosen);
-            await player.Commands!.Reply(GmLang.T(() => $"Main ascendancy selected - {chosen.Name}. Reloading the area to show its tree.", () => $"已选择主升华 —— {chosen.Name}。正在重新载入区域以显示其天赋树。"));
+            await player.Commands!.Reply(GmLang.T(() => $"Main ascendancy selected - {ItemNamesZh.Name(chosen.Name)}. Reloading the area to show its tree.", () => $"已选择主升华 —— {ItemNamesZh.Name(chosen.Name)}。正在重新载入区域以显示其天赋树。"));
             await ChangeArea(player, new PendingTransfer(player.Layout.Hash, 0, false), $"ascendancy {chosen.Name}");
         })
         .Add("ascendancy_points", "/ascendancy_points <normal|cruel|merciless|eternal|all> (dev: grant each Labyrinth's two ascendancy points once)", async args =>
@@ -1218,7 +1218,7 @@ static class GmCommands
             Game.SelectDescendancyForDevelopment(player, row.Index);
             await ClearAzmeriClass(keep: row.Index);
             if (azmeri.Length > 0) await SetQuestFlags(player, azmeri);
-            await player.Commands!.Reply(GmLang.T(() => $"Descendancy selected - {row.Name} (row {row.Index})", () => $"已选择 Descendancy —— {row.Name}（行 {row.Index}）") +
+            await player.Commands!.Reply(GmLang.T(() => $"Descendancy selected - {ItemNamesZh.Name(row.Name)} (row {row.Index})", () => $"已选择 Descendancy —— {ItemNamesZh.Name(row.Name)}（行 {row.Index}）") +
                 (azmeri.Length > 0 ? GmLang.T(() => " with its Azmeri flags", () => "，含其阿兹莫里旗标") : "") + GmLang.T(() => ". Reloading the area to show its tree.", () => "。正在重新载入区域以显示天赋树。"));
             await ChangeArea(player, new PendingTransfer(player.Layout.Hash, 0, false), $"descendancy {row.Name}");
         })
@@ -1397,7 +1397,7 @@ static class GmCommands
             string list = auras.Count == 0
                 ? (zh ? "无" : "none")
                 : string.Join(zh ? "、" : ", ", auras.Select(a => zh
-                    ? $"{a.Name}（固定保留 {a.ManaFlat}，{a.ManaPercent / 100.0:0.##}% {(a.ReservesLife ? "生命" : "魔力")}）"
+                    ? $"{ItemNamesZh.Name(a.Name)}（固定保留 {a.ManaFlat}，{a.ManaPercent / 100.0:0.##}% {(a.ReservesLife ? "生命" : "魔力")}）"
                     : $"{a.Name} ({a.ManaFlat} flat, {a.ManaPercent / 100.0:0.##}% {(a.ReservesLife ? "life" : "mana")})"));
             await player.Commands!.Reply(GmLang.T(() => $"Auras: {list}. Mana {player.PlayerMana}/{maxMana}, {reserved} reserved ", () => $"光环：{list}。魔力 {player.PlayerMana}/{maxMana}，已保留 {reserved} ") +
                 GmLang.T(() => $"({maxMana - reserved} unreserved); Life {player.PlayerLife}/{player.PlayerMaxLife}, {player.PlayerReservedLife} reserved. ", () => $"（未保留 {maxMana - reserved}）；生命 {player.PlayerLife}/{player.PlayerMaxLife}，已保留 {player.PlayerReservedLife}。") +
@@ -1679,7 +1679,7 @@ static class GmCommands
                 atlas.Select(character, layout);
                 CharacterSaves.SetAtlasLayout(character, layout.Id);
             }
-            await player.Commands!.Reply(GmLang.T(() => $"Atlas layout set to {layout.Name} ({layout.Id}, tier {layout.Tier}).", () => $"异界图鉴布局已设为 {layout.Name}（{layout.Id}，阶级 {layout.Tier}）。"));
+            await player.Commands!.Reply(GmLang.T(() => $"Atlas layout set to {ItemNamesZh.Name(layout.Name)} ({layout.Id}, tier {layout.Tier}).", () => $"异界图鉴布局已设为 {ItemNamesZh.Name(layout.Name)}（{layout.Id}，阶级 {layout.Tier}）。"));
         })
         .Add("atlas_tree", "/atlas_tree (dev: open the Atlas passive tree; S→C 0x7b kind 0x11)", async _ =>
         {
@@ -1807,7 +1807,7 @@ static class GmCommands
             player.RemoveBlocker(found.Key);
             await Send(player, InstanceProtocol.RemoveObject(found.Key), $"0x02bd remove npc 0x{found.Key:x} {npc.Npc.Name}");
             await SpawnNpc(player, npc.Npc, x, y, deg % 360 * MathF.PI / 180);
-            await player.Commands!.Reply(GmLang.T(() => $"{npc.Npc.Name} at ({x}, {y}), {deg}°", () => $"{npc.Npc.Name} 位于（{x}，{y}），{deg}°"));
+            await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(npc.Npc.Name)} at ({x}, {y}), {deg}°", () => $"{ItemNamesZh.Name(npc.Npc.Name)} 位于（{x}，{y}），{deg}°"));
         })
         .Add("npc_face", "/npc_face <name> <degrees> (turn an NPC here)", async args =>
         {
@@ -1823,7 +1823,7 @@ static class GmCommands
             await Send(player, InstanceProtocol.RemoveObject(found.Key), $"0x02bd remove npc 0x{found.Key:x} {npc.Npc.Name}");
             float rad = deg % 360 * MathF.PI / 180;
             await SpawnNpc(player, npc.Npc, npc.X, npc.Y, rad);
-            await player.Commands!.Reply(GmLang.T(() => $"{npc.Npc.Name} at ({npc.X}, {npc.Y}) faces {deg}° ({rad:0.###} rad).", () => $"{npc.Npc.Name} 位于（{npc.X}，{npc.Y}），朝向 {deg}°（{rad:0.###} 弧度）。"));
+            await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(npc.Npc.Name)} at ({npc.X}, {npc.Y}) faces {deg}° ({rad:0.###} rad).", () => $"{ItemNamesZh.Name(npc.Npc.Name)} 位于（{npc.X}，{npc.Y}），朝向 {deg}°（{rad:0.###} 弧度）。"));
         })
         // Probe: S→C 0x7b (open a UI) with any kind and its four u32s (16-waypoints.md §3; kind 0 = World panel).
         .Add("ui", "/ui <kind hex> [a] [b] [c] [d] (S→C 0x7b open a UI)", async args =>

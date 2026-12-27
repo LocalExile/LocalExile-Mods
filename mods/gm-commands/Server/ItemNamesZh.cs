@@ -9059,6 +9059,10 @@ Zorath's Eye of the Inevitable	必然之佐拉斯之眼
 [DO NOT USE] Urn Relic	[请勿使用]壶瓮遗物
 ";
 
+    /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise, so one call
+    /// covers both branches of a GmLang.T pair.</summary>
+    internal static string Name(string name) => GmLang.Zh ? Of(name) ?? name : name;
+
     static Dictionary<string, string>? _map;
 
     /// <summary>The Chinese name of <paramref name="key"/> (a Metadata path or an English display name),
