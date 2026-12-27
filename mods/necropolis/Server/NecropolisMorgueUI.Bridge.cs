@@ -21,11 +21,10 @@ public sealed partial class NecropolisMorgueUI
         !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
             ? id : null;
 
-    string OwnerKeyFor(Player player)
+    static string OwnerKeyFor(MorgueOwner owner)
     {
-        if (!_service.TryResolveOwner(player, out var owner))
-            return "";
-        byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes($"{owner.AccountKey}\n{owner.League}"));
+        byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{owner.AccountKey.Length}:{owner.AccountKey}|{owner.League.Length}:{owner.League}"));
         return Convert.ToHexString(digest, 0, 16);
     }
 
@@ -103,8 +102,14 @@ public sealed partial class NecropolisMorgueUI
             if (req is null || !ValidateBridgeCaller(player))
                 return;
 
-            if (NormalizeStateToken(req.StateToken) is { } stateToken)
-                _stateTokens[player] = stateToken;
+            if (NormalizeStateToken(req.StateToken) is { } stateToken && req.StateGeneration > 0)
+            {
+                if (_stateTokens.TryGetValue(player, out var current)
+                    && (req.StateGeneration < current.Generation
+                        || (req.StateGeneration == current.Generation && stateToken != current.Token)))
+                    return;
+                _stateTokens[player] = new StateEpoch(stateToken, req.StateGeneration);
+            }
             else
                 _stateTokens.TryRemove(player, out _);
 
@@ -694,6 +699,7 @@ public sealed partial class NecropolisMorgueUI
     {
         if (_bridge?.IsPluginReady(player) != true || !_service.TryResolveOwner(player, out var owner))
             return;
+        var stateEpoch = _stateTokens.TryGetValue(player, out var capturedEpoch) ? capturedEpoch : default;
 
         var catalog = NecropolisCatalog.Current;
         var itemsCatalog = global::Game.ItemsFor(player);
@@ -909,9 +915,10 @@ public sealed partial class NecropolisMorgueUI
             Simulation: simulationDto,
             Language: NecropolisText.On ? NecropolisText.Chinese : NecropolisText.English,
             DisplayLanguage: zh ? NecropolisText.Chinese : NecropolisText.English,
-            StateToken: _stateTokens.GetValueOrDefault(player),
-            OwnerKey: OwnerKeyFor(player),
-            SimulationRequestId: NormalizeStateRequestId(simulationRequestId));
+            StateToken: stateEpoch.Token,
+            OwnerKey: OwnerKeyFor(owner),
+            SimulationRequestId: NormalizeStateRequestId(simulationRequestId),
+            StateGeneration: stateEpoch.Generation);
 
         await _bridge!.TrySendAsync(player, msg, NecropolisProtocol.MsgMorgueState);
     }

@@ -40,7 +40,8 @@ public static class NecropolisProtocol
 public sealed record MorgueRequestStateMsg(
     string? ArchetypeOverride = null,
     bool? ClientCanRenderChinese = null,
-    string? StateToken = null);
+    string? StateToken = null,
+    long StateGeneration = 0);
 
 public sealed record MorgueCollectMsg();
 
@@ -195,4 +196,5 @@ public sealed record MorgueStateSyncMsg(
     string? DisplayLanguage = null,
     string? StateToken = null,
     string? OwnerKey = null,
-    string? SimulationRequestId = null);
+    string? SimulationRequestId = null,
+    long StateGeneration = 0);

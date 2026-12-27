@@ -98,14 +98,14 @@ incomplete.
 
 Before shipping, compare SHA-256 hashes: the archive's server `necropolis.dll` with
 `Mods/Binaries/necropolis/necropolis.dll`, and the archive's `necropolis.Client.dll` and `mod.json` with
-`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.4.11 both installed
+`Client/Mods/necropolis/` (the installed client folder also holds the copied `mod.json`). For 1.4.12 both installed
 copies should match the ZIP. A mod without `nativeClient` needs no client half, but the packaging check should
 record that conclusion.
 
-## Owner and simulation freshness (1.4.11)
+## Owner and simulation freshness (1.4.12)
 
-`MorgueRequestStateMsg` carries a client-generated `StateToken`; the server echoes it on every
-`MorgueStateSyncMsg`. The client rotates the token on load, area entry, handshake and unload and rejects
+`MorgueRequestStateMsg` carries a client-generated `StateToken` and monotonic `StateGeneration`; the server keeps the newest epoch and echoes token/generation on every
+`MorgueStateSyncMsg` from an epoch captured at the start of that push. The client rotates both on load, area entry, handshake and unload and rejects
 snapshots from an older epoch before they can change state, caches or `_ownerStateReady`. The token is a
 freshness/ordering marker, not an authentication credential. The server and client halves from the same
 release must be installed together; an older server that does not echo the token will leave the panel

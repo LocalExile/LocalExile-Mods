@@ -27,7 +27,8 @@ public sealed partial class NecropolisMorgueUI : IDisposable
     readonly ConcurrentDictionary<Player, int> _lastInventoryCoffinCount = new();
     // Client-generated owner epoch echoed in every state snapshot. It is a freshness token, not
     // an authentication secret; a queued snapshot carrying an older token must be ignored.
-    readonly ConcurrentDictionary<Player, string> _stateTokens = new();
+    readonly record struct StateEpoch(string Token, long Generation);
+    readonly ConcurrentDictionary<Player, StateEpoch> _stateTokens = new();
     // 1 = this client can draw Chinese, 0 = it fell back to English (missing font). Missing = older client, optimistic.
     readonly ConcurrentDictionary<Player, byte> _clientCanRenderChinese = new();
     bool UseChinese(Player player) =>
@@ -80,6 +81,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
             _autoLootInFlight.TryRemove(player, out _);
             _nextAutoLootAt.TryRemove(player, out _);
             _lastInventoryCoffinCount.TryRemove(player, out _);
+            _stateTokens.TryRemove(player, out _);
             if (reason.Equals("disconnected", StringComparison.Ordinal))
                 _clientCanRenderChinese.TryRemove(player, out _);
             _bridge?.Remove(player);
@@ -143,6 +145,7 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         _nextAutoLootAt.Clear();
         _lastInventoryCoffinCount.Clear();
         _clientCanRenderChinese.Clear();
+        _stateTokens.Clear();
     }
 
     // -------------------------------------------------------------------------
