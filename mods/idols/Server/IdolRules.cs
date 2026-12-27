@@ -87,7 +87,8 @@ public static class IdolRules
         VisualIcons = visuals;
 
         StatDescriptionCatalog = ClientTables.Has("stat_descriptions") ? StatDescriptions.Load() : null;
-        ZhStatDescriptionCatalog = StatDescriptions.Parse(IdolsStatTextsZh.Text.Split('\n').Select(l => l.TrimEnd('\r')));
+        ZhStatDescriptionCatalog = StatDescriptions.Parse(
+            (IdolsStatTextsZh.Text + "\n" + IdolsAtlasStatTextsZh.Text).Split('\n').Select(l => l.TrimEnd('\r')));
     }
 
     /// <summary>Why this Idol may not join the ones placed, or null: a unique Idol is limited to its
@@ -130,7 +131,7 @@ public static class IdolRules
             var words = new List<string>(item.NameWords.Count);
             foreach (uint wordHash in item.NameWords)
                 if (WordTexts.TryGetValue(wordHash, out string? text) && !string.IsNullOrWhiteSpace(text))
-                    words.Add(text);
+                    words.Add(zh && WordsZh.TryGet(wordHash, out string? zhText) && !string.IsNullOrWhiteSpace(zhText) ? zhText : text);
             if (words.Count > 0) return string.Join(" ", words);
         }
 
