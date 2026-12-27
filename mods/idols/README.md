@@ -86,7 +86,7 @@ Server chat replies, status messages, board toasts, placement refusals, and `/id
 `language` in `data/mods/idols.json` (or in Waypoint's Mods panel) to `zh-Hans` for Simplified Chinese, or `en` for
 English. Only the exact values `en` and `zh-Hans` are accepted; any other tag (for example `zh-CN`, `zh-SG` or
 `zh-Hant`) is logged and falls back to `en` when the settings are read. Edit `data/mods/idols.json` (or Waypoint's Mods
-panel); `/mod_reload idols` picks the change up. Command help text keeps the language it had when the mod loaded.
+panel); `/mod_reload idols` picks the change up. The registered `/idols` usage and command help text stay English in every mode.
 Diagnostic logs stay English.
 When the optional LECE client half is present, its panel chrome, tooltips, and hints follow the game client's detected
 language, while server-sent status messages, toasts, placement refusals, and item names follow `language`.

@@ -8,7 +8,11 @@
       "description": "Off, as in Legacy of Phrecia: Idols replace the Atlas passive tree, which the client hides. On: the Atlas passive tree stays usable beside the Idols."
     },
     "dropRate": {
-      "type": "number", "default": 1, "min": 0, "max": 100, "format": "multiplier",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 100,
+      "format": "multiplier",
       "label": "Idol drop rate",
       "description": "How many times as often monsters in maps drop Idols. 0 stops them dropping."
     },
@@ -26,7 +30,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of [Idols] chat replies, /idols help text, StatusMessage, board toasts, placement refusals and Idol names (English by default). Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by ModSettings and falls back to \"en\". The client interface follows the game client's detected language. A change takes effect on the next mod reload."
+      "description": "The language of [Idols] chat replies, StatusMessage, board toasts, placement refusals and Idol names (English by default). The registered /idols usage and command help text stay English in every mode. Only \"en\" and \"zh-Hans\" are accepted; any other tag is rejected by ModSettings and falls back to \"en\". The client interface follows the game client's detected language. A change takes effect on the next mod reload."
     }
   }
 }
