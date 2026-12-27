@@ -68,6 +68,14 @@
     "goldPerRank": {
       "type": "integer", "default": 1000, "min": 0, "max": 10000000,
       "label": "Extra gold per rank", "description": "Added to the gold award for each rank after the first. Past choices keep the value recorded when earned."
+    },
+    "language": {
+      "type": "choice", "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language", "description": "The language of /prestige chat replies, preview/confirmation messages and runtime usage/error replies (English by default; the /commands help line stays English; only en and zh-Hans are accepted; other tags are rejected by ModSettings and fall back to en)."
     }
   }
 }

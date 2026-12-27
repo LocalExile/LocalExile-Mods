@@ -30,7 +30,7 @@
   <ItemGroup Condition="'$(_Sdk)' != ''">
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_Sdk)' == 'project'" Private="false" />
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.3.0" Condition="'$(_Sdk)' == 'package'" ExcludeAssets="runtime" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="1.6.0" Condition="'$(_Sdk)' == 'package'" ExcludeAssets="runtime" />
 
     <!-- Copy the unified dual-side mod.json alongside prestige.Client.dll for the LECE ClientModLoader. -->
     <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
