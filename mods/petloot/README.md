@@ -4,8 +4,9 @@ An opt-in mod: a worn cosmetic pet walks to nearby selected stackable items and 
 enable it with `/mod_enable petloot` or Waypoint. `/petloot off` pauses pickup for this character, including after an
 area change or restart; `/petloot on` resumes it. Removing or disabling the mod leaves normal pets following the player.
 
-1.2.5 works with LocalExile v0.6.0-beta, v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (the same code as 1.2.3, which added direct pickup chaining). Versions 1.2.1-1.2.2 require at least
-v0.6.0-beta for `Player` and `GameEvents.AreaTick`; 1.1.0-1.2.0 required LocalExile v0.5.2-beta, the first release with the movement-speed hook
+Pet Loot 1.5.1 supports the LocalExile releases listed in [mod.json](mod.json), from v0.6.0-beta through v0.10.0-beta.
+Versions 1.2.1-1.2.2 require at least v0.6.0-beta for `Player` and `GameEvents.AreaTick`.
+Versions 1.1.0-1.2.0 required LocalExile v0.5.2-beta, the first release with the movement-speed hook
 ([LocalExile PR #1045](https://github.com/LocalExile/LocalExile/pull/1045)); it does not load on v0.5.1-beta, where 1.0.5
 is the version to use. Pickup runs in leagues with both Game and Cosmetics.
 
@@ -27,11 +28,14 @@ divination cards, and map fragments independently. Existing profiles keep the co
 
 An explicit rule overrides the preset: `0` blocks an item; a positive number is its minimum ground-stack size. Exact
 metadata ids take precedence over display names; names are matched case-insensitively, without substring matching.
-Use `/petloot nearby` for names and stable metadata ids. Rules are rechecked before pickup; changing a rule cancels the
-current target. A blocked path times out without taking a remote item; a full inventory leaves the stack on the ground.
+Use `/petloot nearby` for names and stable metadata ids. Rules are rechecked before pickup. Saving a rule cancels the
+current target. If the save fails, the pet keeps its target and the previous rules. A blocked path times out without
+taking a remote item, and a full inventory leaves the stack on the ground.
 Gold disabled here means **pet pickup** disabled: the game's ordinary nearby gold pickup is unchanged.
 
 ## Commands
+
+Command options and `on`/`off` values are case-insensitive.
 
 - `/petloot` or `/petloot list`: current settings, overrides and help.
 - `/petloot on`, `/petloot off`, `/petloot toggle`: resume or pause this character.
