@@ -620,7 +620,7 @@ static class GmCommands
             var added = items.Put(PlayerInventories.MainInventory, new InventoryItem(items.NewItemId(), cell.X, cell.Y, jewel));
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /adorned {percent}%");
-            await player.Commands!.Reply(GmLang.T(() => $"The Adorned ({percent}%) added to the inventory", () => $"已将 The Adorned（{percent}%）加入背包"));
+            await player.Commands!.Reply(GmLang.T(() => $"The Adorned ({percent}%) added to the inventory", () => $"已将 {ItemNamesZh.Of("The Adorned") ?? "The Adorned"}（{percent}%）加入背包"));
         })
         .Add("unique_jewel", "/unique_jewel [<name> | list] (dev: a global unique jewel, max-rolled, into the inventory)", async args =>
         {
@@ -643,7 +643,7 @@ static class GmCommands
             var added = items.Put(PlayerInventories.MainInventory, new InventoryItem(items.NewItemId(), cell.X, cell.Y, jewel));
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /unique_jewel {string.Join(' ', args)}");
-            await player.Commands!.Reply((GmLang.Zh ? $"已将 {string.Join(' ', args)} 加入背包" : $"{string.Join(' ', args)} added to the inventory"));
+            await player.Commands!.Reply((GmLang.Zh ? $"已将 {ItemNamesZh.Of(string.Join(' ', args)) ?? string.Join(' ', args)} 加入背包" : $"{string.Join(' ', args)} added to the inventory"));
         })
         .Add("radius_jewel", "/radius_jewel [<name> | list] (dev: a radius unique jewel, max-rolled, into the inventory; pilot: the six attribute-conversion jewels)", async args =>
         {
@@ -667,7 +667,7 @@ static class GmCommands
             var added = items.Put(PlayerInventories.MainInventory, new InventoryItem(items.NewItemId(), cell.X, cell.Y, jewel));
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /radius_jewel {string.Join(' ', args)}");
-            await player.Commands!.Reply((GmLang.Zh ? $"已将 {string.Join(' ', args)} 加入背包" : $"{string.Join(' ', args)} added to the inventory"));
+            await player.Commands!.Reply((GmLang.Zh ? $"已将 {ItemNamesZh.Of(string.Join(' ', args)) ?? string.Join(' ', args)} 加入背包" : $"{string.Join(' ', args)} added to the inventory"));
         })
         .Add("impossible_escape", "/impossible_escape [<keystone> | list] (dev: Impossible Escape for that keystone, into the inventory)", async args =>
         {
@@ -693,7 +693,7 @@ static class GmCommands
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /impossible_escape {query}");
             bool keystoneAllocated = ImpossibleEscapeCatalogue.Find(query) is { } keystone
                 && player.Character.Passives.Contains(keystone.GraphId);
-            await player.Commands!.Reply(GmLang.T(() => $"Impossible Escape ({query}) added to the inventory", () => $"已将 Impossible Escape（{query}）加入背包") +
+            await player.Commands!.Reply(GmLang.T(() => $"Impossible Escape ({query}) added to the inventory", () => $"已将 Impossible Escape（{ItemNamesZh.Of(query) ?? query}）加入背包") +
                 (keystoneAllocated ? "" : GmLang.T(() => ". Allocate the chosen keystone first; the ring and bypass only apply around an allocated keystone.", () => "。请先点亮所选核心天赋；这圈天赋与旁边通路仅在已点亮核心天赋周围生效。")));
         })
         .Add("timeless", "/timeless [<name> [seed] [conqueror] | list] (dev: a Legion timeless jewel into the inventory; Elegant Hubris seeds are the displayed x20 values 2000-160000)", async args =>
@@ -761,7 +761,7 @@ static class GmCommands
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /timeless {entry.Name}");
             var spec = TimelessJewelCatalog.Read(jewel, ItemsFor(player).Mods);
-            await player.Commands!.Reply(GmLang.T(() => $"{entry.Name} (seed {spec?.DisplayedSeed}, {spec?.ConquerorName}) added to the inventory", () => $"已将 {entry.Name}（种子 {spec?.DisplayedSeed}，{spec?.ConquerorName}）加入背包"));
+            await player.Commands!.Reply(GmLang.T(() => $"{entry.Name} (seed {spec?.DisplayedSeed}, {spec?.ConquerorName}) added to the inventory", () => $"已将 {ItemNamesZh.Of(entry.Name) ?? entry.Name}（种子 {spec?.DisplayedSeed}，{spec?.ConquerorName}）加入背包"));
         })
         .Add("voices", "/voices [1|3|5|7] (dev: the Voices unique Large Cluster Jewel with that many empty passives, into the inventory)", async args =>
         {
@@ -811,7 +811,7 @@ static class GmCommands
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                 items.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: /cluster_jewel {size} {passives} {sockets}");
             string themeName = ItemsFor(player).ByHash(jewel.TypeHash) is { } made && ClusterJewels.ThemeOf(made, jewel) is { } theme ? theme.Name : GmLang.T(() => "no theme", () => "没有主题");
-            await player.Commands!.Reply(GmLang.T(() => $"Cluster jewel ({args[0]}, {themeName}, {passives} passive(s), {sockets} socket(s)) added to the inventory", () => $"已将星团珠宝（{args[0]}，{themeName}，{passives} 点天赋，{sockets} 个插槽）加入背包"));
+            await player.Commands!.Reply(GmLang.T(() => $"Cluster jewel ({args[0]}, {themeName}, {passives} passive(s), {sockets} socket(s)) added to the inventory", () => $"已将星团珠宝（{ItemNamesZh.Of(args[0]) ?? args[0]}，{themeName}，{passives} 点天赋，{sockets} 个插槽）加入背包"));
         })
         .Add("corrupt", "/corrupt (dev: marks the held item corrupted, e.g. to make a corrupted magic jewel)", async _ =>
         {
