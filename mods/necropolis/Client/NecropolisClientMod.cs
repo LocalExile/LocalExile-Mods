@@ -1769,8 +1769,8 @@ public sealed class NecropolisClientMod : IClientMod
         string takeSelLabel = NecropolisText.T($"Take Selected to Inv ({selCount})##tab_take_sel");
         if (ui.Button(takeSelLabel, FitWidth(ui, takeSelLabel, 210f), FitHeight(ui, 30f)))
         {
-            SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory);
-            _selectedLockerIds.Clear();
+            if (SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory))
+                _selectedLockerIds.Clear();
         }
         ui.EndDisabled();
 
@@ -2166,10 +2166,12 @@ public sealed class NecropolisClientMod : IClientMod
         {
             if (_selectedLockerIds.Count > 0)
             {
-                SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory);
-                _selectedLockerIds.Clear();
-                _selectedLockerId = 0;
-                _selectedStackKey = null;
+                if (SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory))
+                {
+                    _selectedLockerIds.Clear();
+                    _selectedLockerId = 0;
+                    _selectedStackKey = null;
+                }
             }
             else
             {
@@ -4933,9 +4935,11 @@ public sealed class NecropolisClientMod : IClientMod
             string deleteSelLabel = NecropolisText.T($"Delete Selected ({selCount} coffins)##del_sel_btn");
             if (ui.Button(deleteSelLabel, FitWidth(ui, deleteSelLabel, 230f), FitHeight(ui, 30f)))
             {
-                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins);
-                _selectedLockerIds.Clear();
-                _showDeleteCoffinsWindow = false;
+                if (SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins))
+                {
+                    _selectedLockerIds.Clear();
+                    _showDeleteCoffinsWindow = false;
+                }
             }
             ui.PopStyleColor(2);
             ui.EndDisabled();
@@ -4975,8 +4979,8 @@ public sealed class NecropolisClientMod : IClientMod
             string deleteMatchLabel = NecropolisText.T($"Delete Matching ({matchCount})##del_match_btn");
             if (ui.Button(deleteMatchLabel, FitWidth(ui, deleteMatchLabel, 190f), FitHeight(ui, 30f)))
             {
-                SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins);
-                _showDeleteCoffinsWindow = false;
+                if (SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins))
+                    _showDeleteCoffinsWindow = false;
             }
             ui.PopStyleColor(2);
             ui.EndDisabled();
@@ -5004,8 +5008,8 @@ public sealed class NecropolisClientMod : IClientMod
         {
             if (!_confirmBeforeDelete && _selectedLockerIds.Count > 0)
             {
-                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins);
-                _selectedLockerIds.Clear();
+                if (SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins))
+                    _selectedLockerIds.Clear();
             }
             else
             {
