@@ -270,6 +270,7 @@ public sealed class NecropolisClientMod : IClientMod
     string _cachedGlobalTierHintText = "Tier Rating: +0 (all tiers possible)";
     bool _localizedCachesReady = true;
     bool _ownerStateReady;
+    const string ServerOutdatedWarning = "Necropolis server half is outdated: 1.4.12 or newer is required. Update the server mod.";
     volatile bool _serverEpochUnsupported;
     string _stateToken = string.Empty;
     long _ownerGeneration;
@@ -378,27 +379,12 @@ public sealed class NecropolisClientMod : IClientMod
         context.TrackDisposable(context.Net.OnGameThread<MorgueStateSyncMsg>(msg =>
         {
             if (_unloading) return;
-            bool incompatibleStateEpoch = false;
-            lock (_fontLock)
+            if (!AcceptStateEpochProtocol(msg, out bool warnOutdated))
             {
-                if (_unloading) return;
-                lock (_stateLock)
+                if (warnOutdated)
                 {
-                    if (!StateTokenMatchesLocked(msg.StateToken, msg.StateGeneration))
-                    {
-                        // A 1.4.11 server echoes the token we sent but omits StateGeneration (0).
-                        // This also covers a mod reload that happened after HandshakeCompleted,
-                        // when the capability handshake was not observed by this new instance.
-                        incompatibleStateEpoch = msg.StateGeneration <= 0
-                            && !string.IsNullOrEmpty(msg.StateToken) && !_serverEpochUnsupported;
-                        if (incompatibleStateEpoch) _serverEpochUnsupported = true;
-                        if (!incompatibleStateEpoch) return;
-                    }
+                    try { _ctx?.Logger.Warn(ServerOutdatedWarning); } catch { }
                 }
-            }
-            if (incompatibleStateEpoch)
-            {
-                try { _ctx?.Logger.Warn("Necropolis state snapshot has no StateGeneration; the server half is older than 1.4.12."); } catch { }
                 return;
             }
             UpdateLanguage(msg.Language, out bool needsStateRefresh, msg.StateToken, msg.StateGeneration);
@@ -680,6 +666,38 @@ public sealed class NecropolisClientMod : IClientMod
         && !string.IsNullOrEmpty(token)
         && string.Equals(token, _stateToken, StringComparison.Ordinal);
 
+    // The server stamps its own protocol version on every snapshot it pushes. This is the
+    // capability signal: ServerHandshake is raised for every mod's reply on the connection,
+    // is not channel-scoped, and may be suppressed by a shared bridge bus. A legacy snapshot
+    // (missing marker => 0) is rejected and warns once; the hub stops issuing epoch requests
+    // until a real owner reset (load/area) gives the pairing another chance. This method takes
+    // _fontLock before _stateLock, like the rest of the client state checks.
+    bool AcceptStateEpochProtocol(MorgueStateSyncMsg msg, out bool warnOutdated)
+    {
+        warnOutdated = false;
+        lock (_fontLock)
+        {
+            if (_unloading) return false;
+            lock (_stateLock)
+            {
+                if (_unloading) return false;
+                if (msg.StateEpochProtocol < NecropolisProtocol.StateEpochProtocolVersion)
+                {
+                    if (!_serverEpochUnsupported)
+                    {
+                        _serverEpochUnsupported = true;
+                        warnOutdated = true;
+                    }
+                    return false;
+                }
+                if (!StateTokenMatchesLocked(msg.StateToken, msg.StateGeneration))
+                    return false;
+                _serverEpochUnsupported = false;
+                return true;
+            }
+        }
+    }
+
     // Reload-persistent + process-wide increasing seed. LECE's ReloadState bag survives the
     // collectible-ALC reload; wall-clock ticks and the static both cover hosts/tests that do
     // not provide it. Both Load and every owner reset take a fresh value, so a client-only
@@ -939,6 +957,7 @@ public sealed class NecropolisClientMod : IClientMod
         IClientContext? fontCtx = null;
         IClientContext? detachCtx = null;
         OverlayFontHandle oldFont = default;
+        List<PendingOutbound>? droppedOutbound = null;
 
         // Lock order: _fontIoLock -> _sendGate -> _fontLock -> _stateLock -> _toastLock.
         // Host font calls and event unsubscriptions run after _fontLock is released, while
@@ -968,7 +987,7 @@ public sealed class NecropolisClientMod : IClientMod
                     NecropolisText.Set(NecropolisText.English, imguiIds: true);
                     NecropolisText.Log = null;
 
-                    lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: false);
+                    lock (_stateLock) droppedOutbound = ResetOwnerScopedStateLocked(preserveLanguage: false);
 
                     detachCtx = _ctx;
                     _ctx = null;
@@ -988,48 +1007,20 @@ public sealed class NecropolisClientMod : IClientMod
             }
         }
 
+        ReportDroppedOutbound(droppedOutbound);
         FlushLanguageLogs(logCtx);
     }
 
-    void OnHandshakeCompleted(LocalExile.Client.Sdk.Protocol.ServerHandshake handshake)
+    // LECE raises HandshakeCompleted for every ServerHandshake packet on the connection,
+    // including replies from other mods, and the event has no channel identity. It is not
+    // an epoch-capability signal and must not wipe the owner's current state: another mod's
+    // reply (or a bus handshake that omits this mod's capabilities) must not reset us.
+    // A handshake only asks for a fresh snapshot in the already-current epoch. Owner epochs
+    // still rotate on load/area entry and are abandoned on unload; the necropolis server's
+    // own state-message marker decides whether this pairing supports that protocol.
+    void OnHandshakeCompleted(LocalExile.Client.Sdk.Protocol.ServerHandshake _)
     {
         if (_unloading) return;
-        bool supportsEpoch = false;
-        if (handshake is not null && handshake.ServerCapabilities is { } capabilities)
-        {
-            foreach (string capability in capabilities)
-                if (string.Equals(capability, NecropolisProtocol.StateEpochCapability, StringComparison.OrdinalIgnoreCase))
-                {
-                    supportsEpoch = true;
-                    break;
-                }
-        }
-        lock (_sendGate)
-        {
-            if (_unloading) return;
-            lock (_fontLock)
-            {
-                if (_unloading) return;
-                lock (_stateLock)
-                {
-                    ResetOwnerScopedStateLocked(preserveLanguage: true);
-                    _languageRefreshAtTicks = 0;
-                    _languageRefreshBackoffSeconds = 2;
-                    // LECE only checks nativeClient.sdkVersionRange; it does not enforce
-                    // serverHalf.minVersion. The handshake capability is the runtime guard.
-                    _serverEpochUnsupported = !supportsEpoch;
-                }
-            }
-        }
-        if (!supportsEpoch)
-        {
-            try
-            {
-                _ctx?.Logger.Warn("Necropolis server half is outdated: 1.4.12 or newer is required; not sending the state epoch request.");
-            }
-            catch { }
-            return;
-        }
         RequestState();
     }
 
@@ -1037,8 +1028,16 @@ public sealed class NecropolisClientMod : IClientMod
     // actual settings; until then use safe defaults for every per-character/account/league
     // field and cache. When preserveLanguage is true only the raw language selection is kept;
     // Unload passes false so the cleared state also matches the reset English locale.
-    void ResetOwnerScopedStateLocked(bool preserveLanguage, bool preservePendingAutoDeleteDraft = false)
+    // Returns the queued sends discarded with the old epoch. The caller must pass them to
+    // ReportDroppedOutbound after releasing _fontLock/_stateLock (and outside _stateLock at
+    // minimum), because their completion callbacks commit/roll back state and can take the
+    // normal _fontLock -> _stateLock order. A reset always makes a fresh protocol probe: a
+    // supported server snapshot is the only thing that clears the legacy-server signal.
+    List<PendingOutbound>? ResetOwnerScopedStateLocked(bool preserveLanguage, bool preservePendingAutoDeleteDraft = false)
     {
+        List<PendingOutbound>? droppedOutbound = _outbound.Count == 0 ? null : new List<PendingOutbound>(_outbound);
+        _outbound.Clear();
+        _serverEpochUnsupported = false;
         MorgueStateSyncMsg previous = _state;
         if (preservePendingAutoDeleteDraft)
         {
@@ -1058,8 +1057,6 @@ public sealed class NecropolisClientMod : IClientMod
         }
         _ownerGeneration = NextOwnerGenerationSeed();
         _stateToken = Guid.NewGuid().ToString("N");
-        // Every queued send belongs to the old epoch; DrainOutbound would reject them anyway.
-        _outbound.Clear();
         _state = new MorgueStateSyncMsg(
             [], [], null, [], "Auto", ["Auto"],
             Language: preserveLanguage ? previous.Language : NecropolisText.English,
@@ -1141,20 +1138,23 @@ public sealed class NecropolisClientMod : IClientMod
         _simStale = false;
         _lastSimSignature = 0;
         UpdateAutoDeleteMinLevelDraft(_autoDeleteMinLevelDraft);
+        return droppedOutbound;
     }
 
     void OnAreaEntered(AreaEventArgs _)
     {
         if (_unloading) return;
+        List<PendingOutbound>? droppedOutbound;
         lock (_sendGate)
         {
             if (_unloading) return;
             lock (_fontLock)
             {
                 if (_unloading) return;
-                lock (_stateLock) ResetOwnerScopedStateLocked(preserveLanguage: true, preservePendingAutoDeleteDraft: true);
+                lock (_stateLock) droppedOutbound = ResetOwnerScopedStateLocked(preserveLanguage: true, preservePendingAutoDeleteDraft: true);
             }
         }
+        ReportDroppedOutbound(droppedOutbound);
         RequestState();
     }
 
@@ -1388,6 +1388,7 @@ public sealed class NecropolisClientMod : IClientMod
             {
                 PendingOutbound? item = null;
                 IClientContext? ctx = null;
+                List<PendingOutbound>? rejected = null;
                 lock (_stateLock)
                 {
                     while (_outbound.Count > 0)
@@ -1396,15 +1397,22 @@ public sealed class NecropolisClientMod : IClientMod
                         if (_unloading || !StateTokenMatchesLocked(candidate.Token, candidate.Generation)
                             || (candidate.RequireOwnerReady && !_ownerStateReady))
                         {
-                            candidate.Delivered = false;
+                            // Callbacks take _fontLock -> _stateLock. Never invoke them inside
+                            // this state lock (that would invert the normal lock order).
+                            (rejected ??= new List<PendingOutbound>()).Add(candidate);
                             continue;
                         }
                         item = candidate;
                         ctx = _ctx;
                         break;
                     }
-                    if (item is null) return;
                 }
+                if (rejected is not null)
+                {
+                    foreach (PendingOutbound dropped in rejected)
+                        CompleteOutbound(dropped, false);
+                }
+                if (item is null) return;
                 if (_unloading || ctx?.Net.IsHandshakeComplete != true)
                 {
                     CompleteOutbound(item, false);
@@ -1423,11 +1431,22 @@ public sealed class NecropolisClientMod : IClientMod
         }
     }
 
+    // A reset discarded queued old-epoch items. Report each one as not delivered exactly as
+    // a failed send would, after the caller has released its locks (or outside _stateLock).
+    static void ReportDroppedOutbound(List<PendingOutbound>? dropped)
+    {
+        if (dropped is null) return;
+        foreach (PendingOutbound item in dropped)
+            CompleteOutbound(item, false);
+    }
+
     // Records the real outcome of a queued send and tells its owner what happened. The
     // callback runs outside _stateLock (but inside the send gate) so it can re-enter the
-    // state lock to commit or roll back, without ever escaping to the renderer.
+    // state lock to commit or roll back, without ever escaping to the renderer. Completion
+    // is once-only: a reset-drop and a later drain of the same item can never double-fire.
     static void CompleteOutbound(PendingOutbound item, bool delivered)
     {
+        if (item.Delivered is not null) return;
         item.Delivered = delivered;
         if (item.Completed is { } completed)
         {
@@ -1439,7 +1458,7 @@ public sealed class NecropolisClientMod : IClientMod
     {
         if (_serverEpochUnsupported)
         {
-            ui.TextWrapped(NecropolisText.T("Necropolis server half is outdated: 1.4.12 or newer is required. Update the server mod."), OverlayColors.Warn);
+            ui.TextWrapped(NecropolisText.T(ServerOutdatedWarning), OverlayColors.Warn);
             return;
         }
         MorgueStateSyncMsg snap;
@@ -1861,6 +1880,14 @@ public sealed class NecropolisClientMod : IClientMod
             var mPos = ui.GetWindowPos();
             var mSize = ui.GetWindowSize();
             _morgueRect = new WindowRect(mPos.X, mPos.Y, mSize.X, mSize.Y);
+            if (_serverEpochUnsupported)
+            {
+                // An older server can still send its OpenMorgue message after we rejected its
+                // legacy snapshot. Never present an empty but apparently interactive morgue.
+                ui.TextWrapped(NecropolisText.T(ServerOutdatedWarning), OverlayColors.Warn);
+                ui.EndWindow();
+                return;
+            }
 
             float fontScale = dispW >= 2400f ? 1.06f : (dispW <= 1366f ? 0.95f : 1.0f);
             ui.SetWindowFontScale(fontScale);

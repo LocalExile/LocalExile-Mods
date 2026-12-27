@@ -83,4 +83,4 @@ Waypoint occasionally installs only the server files and skips the client folder
 - **LocalExile:** `0.8.0-beta`, `0.9.0-beta`, `0.9.1-beta` and `0.10.0-beta` (requires native Filled Coffin serialization from [LocalExile #2236](https://github.com/LocalExile/LocalExile/pull/2236))
 - **Client Builds:** `3.29.3c`, `3.29.3d`
 - **LECE SDK:** `>=1.6.0 <2.0.0` (optional; graceful fallback when disabled)
-- **Server + client halves:** install both from the same 1.4.12 release. Older server halves do not advertise the state-epoch handshake capability; the client shows an update warning instead of waiting on an incompatible UI.
+- **Server + client halves:** install both from the same 1.4.12 release. Older server halves do not stamp the state-epoch protocol version on their own state snapshots; the client rejects those legacy snapshots and shows an update warning instead of waiting on an incompatible UI.

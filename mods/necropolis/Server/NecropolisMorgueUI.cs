@@ -48,23 +48,10 @@ public sealed partial class NecropolisMorgueUI : IDisposable
         _mod = mod;
         string id = mod.Manifest.Id;
 
-        _bridge = new ServerBridgeLite<Player>(
-            new LiteBridgeOptions
-            {
-                Channel = NecropolisProtocol.Channel,
-                ClientModId = id,
-                // LECE does not enforce serverHalf.minVersion at runtime; advertise the
-                // epoch protocol so a newer client can refuse an older server immediately
-                // instead of waiting forever for a token it will never receive.
-                ServerCapabilities =
-                [
-                    "ruleset.0x2c9",
-                    "transport.chunking",
-                    "rpc.correlation",
-                    NecropolisProtocol.StateEpochCapability,
-                ],
-            },
+        _bridge = ServerBridgeLite.Create<Player>(
+            channel: NecropolisProtocol.Channel,
             sendFullPacketAsync: (player, packet, log) => Program.Send(player, packet, log),
+            clientModId: id,
             isClientClosed: p => p.Closed || p.LeavingArea,
             getConnectionKey: p => Client.For(p).ConnectionId,
             sendChatReplyAsync: (p, text) => Program.PlayerOf(p).Tell(text),

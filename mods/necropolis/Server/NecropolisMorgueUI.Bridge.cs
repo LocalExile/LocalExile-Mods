@@ -922,7 +922,8 @@ public sealed partial class NecropolisMorgueUI
             StateToken: stateEpoch.Token,
             OwnerKey: OwnerKeyFor(owner),
             SimulationRequestId: NormalizeStateRequestId(simulationRequestId),
-            StateGeneration: stateEpoch.Generation);
+            StateGeneration: stateEpoch.Generation,
+            StateEpochProtocol: NecropolisProtocol.StateEpochProtocolVersion);
 
         await _bridge!.TrySendAsync(player, msg, NecropolisProtocol.MsgMorgueState);
     }

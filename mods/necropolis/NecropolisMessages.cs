@@ -12,9 +12,11 @@ public static class NecropolisProtocol
 {
     public const string Channel = "necropolis";
 
-    // Advertised through the LECE ServerHandshake. Clients require it before sending a
-    // StateGeneration-bearing RequestState; older server halves do not advertise it.
-    public const string StateEpochCapability = "necropolis.state-epoch.v1";
+    // Carried by every MorgueStateSyncMsg from a server half that supports the
+    // generation-bearing owner epoch protocol. 0 (a missing field on the wire) is an
+    // older server. This is channel-local on purpose: LECE's ServerHandshake event is
+    // not channel-scoped and another mod's reply must not gate this mod's state.
+    public const int StateEpochProtocolVersion = 1;
 
     // Server -> Client message types
     public const string MsgOpenMorgue = "OpenMorgue";
@@ -202,7 +204,8 @@ public sealed record MorgueStateSyncMsg(
     string? StateToken = null,
     string? OwnerKey = null,
     string? SimulationRequestId = null,
-    long StateGeneration = 0);
+    long StateGeneration = 0,
+    int StateEpochProtocol = 0);
 
 /// <summary>
 /// One client owner epoch: the random token identifies one concrete client instance/rotation
@@ -225,6 +228,13 @@ public sealed class NecropolisStateEpochTable<TKey> where TKey : notnull
         && token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
             ? token : null;
 
+    /// <summary>
+    /// Admits <paramref name="generation"/> for <paramref name="key"/> and, when admitted,
+    /// runs <paramref name="onAccepted"/> while the table gate is still held. The callback
+    /// must be short, synchronous and local-memory only: no I/O, blocking, throwing, or
+    /// calls that can re-enter the caller's bridge/handler code. It must not call back into
+    /// this table; the compare/replace and the accepted side effects are one critical section.
+    /// </summary>
     public bool TryAccept(TKey key, string? token, long generation, Action? onAccepted = null)
     {
         string? normalized = NormalizeToken(token);

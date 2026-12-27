@@ -105,15 +105,18 @@ record that conclusion.
 ## Owner and simulation freshness (1.4.12)
 
 `MorgueRequestStateMsg` carries a client-generated `StateToken` and monotonic `StateGeneration`; the server keeps the newest epoch and echoes token/generation on every
-`MorgueStateSyncMsg` from an epoch captured at the start of that push. The client rotates both on load, area entry, handshake and unload and rejects
+`MorgueStateSyncMsg` from an epoch captured at the start of that push. The client rotates both on load, area entry and unload and rejects
 snapshots from an older epoch before they can change state, caches or `_ownerStateReady`. `StateGeneration` is seeded from the LECE `ReloadState` bag (plus UTC ticks and a
 process-wide counter as fallbacks), so a client-only mod reload starts above the previous high-water mark. The server admits a request epoch with one atomic compare/replace; a request whose token is missing or
 malformed (or whose generation is not positive) is ignored without clearing the active epoch. The token is a freshness/ordering marker, not an authentication credential.
 
 Both halves of 1.4.12 must be installed together: `mod.json` sets `serverHalf.minVersion` to `1.4.12` and `supportsGracefulFallback` to `false`. LECE only checks
-`nativeClient.sdkVersionRange`; it does not enforce `serverHalf.minVersion` at runtime. The server therefore also advertises `NecropolisProtocol.StateEpochCapability`
-(`necropolis.state-epoch.v1`) in its `ServerHandshake`. A 1.4.12 client that does not see that capability stops after the handshake and shows an outdated-server-half
-warning instead of waiting for snapshots it would always reject. An older client cannot send this epoch and its un-epoched requests are ignored by the new server.
+`nativeClient.sdkVersionRange`; it does not enforce `serverHalf.minVersion` at runtime. Instead, every `MorgueStateSyncMsg` from a 1.4.12 server carries
+`StateEpochProtocol: 1` (`NecropolisProtocol.StateEpochProtocolVersion`). This marker is on necropolis's own channel and is the only runtime capability signal:
+`ServerHandshake` is not channel-scoped, fires for other mods' replies too, and a multi-mod bridge bus may omit or replace this mod's advertised capabilities. A
+legacy snapshot (missing marker, deserialized as 0) is rejected and sets the outdated-server-half warning once; the client stops issuing epoch requests until a load,
+area entry or unload resets the owner, which probes again. `HandshakeCompleted` only asks for a state refresh in the current epoch; it never rotates the owner or
+gates capability. An older client cannot send this epoch and its un-epoched requests are ignored by the new server.
 
 Accepted snapshots also carry an opaque `OwnerKey` (account/league identity). A pending Auto-Delete draft
 survives an area reset only when the fresh snapshot has the same `OwnerKey`; it is discarded for another
