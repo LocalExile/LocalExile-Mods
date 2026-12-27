@@ -145,10 +145,10 @@ public static class IdolRules
                 else if (def.GenerationType == ItemRolls.Suffix) suffix ??= def.Name;
             }
             if (prefix is not null || suffix is not null)
-                return string.Join(" ", new[] { prefix, baseType.Name, suffix }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                return string.Join(" ", new[] { prefix, zh ? NamesZh.Name(baseType.Name) : baseType.Name, suffix }.Where(s => !string.IsNullOrWhiteSpace(s)));
         }
 
-        return baseType.Name;
+        return zh ? NamesZh.Name(baseType.Name) : baseType.Name;
     }
 
     /// <summary>Formats all visible modifier lines of a single Idol via <see cref="StatDescriptions"/>.</summary>
