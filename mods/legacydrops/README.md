@@ -5,8 +5,9 @@ owner-directed legacy and custom drop policies opt-in. It changes only runtime r
 events, so disabling or reloading the mod removes every policy without leaving world-database rows
 behind.
 
-Works with LocalExile 0.10.0-beta (the `GameEvents.RewardPool` hook added by LocalExile pull
-request #2524).
+Version 1.0.4 requires LocalExile 0.11.0-beta (the roll random generator overload on
+`DropRoll.AddTransform` added by LocalExile pull request #2697). The mod uses the kill's seeded roll
+to decide which bonus boss drops to add. Loot previews use their own roll.
 
 ## Policies
 

@@ -289,6 +289,7 @@ static class MirageSource
     {
         if (!Holds(player)) return false;
         var instance = player.Instance;
+        long generation = MirageMod.Generation;
         var (state, spawnPending) = await Build(player, instance);
         if (state is null) return spawnPending;
         if (state.Initiator is { } initiator) MirageObjects.Block(player, initiator);
@@ -297,19 +298,33 @@ static class MirageSource
         if (arrival && Entrance(player, instance) is { } point
             && MirageRegion.Message(player, instance, point, state.Portal is { } door ? [(door.X, door.Y)] : []) is { } region)
             await Quietly(() => Send(player, region, "0x02c9 FaridunRules: the Mirage's region"));
+
+        // Dormant monsters move into the live table on the area's frame. Keep the recount and its
+        // notification together there, including when a player arrives from outside the frame.
+        if (instance.World.Area is { Driven: true, Owned: false })
+            await instance.World.Frames.Run(() => FinishEntry(player, instance, state, generation));
+        else
+            await FinishEntry(player, instance, state, generation);
+        return spawnPending;
+    }
+
+    static async Task FinishEntry(Player player, InstanceState instance, State state, long generation)
+    {
+        var area = instance.World.Area;
+        if (!MirageMod.IsCurrent(generation) || player.Closed || player.LeavingArea
+            || !ReferenceEquals(player.Instance, instance) || area.Driven && !area.Owned) return;
         // A guard whose death the mod did not hear (it died while the mod was reloading) must not keep her bound.
         if (!Freed(instance) && Get(instance, KeySpawned) == "1")
         {
             bool hadGuards = TryGetGuards(instance, out int before);
-            if (Recount(player, instance, state) is int left && (!hadGuards || left != before))
+            if (Recount(area, instance, state) is int left && (!hadGuards || left != before))
             {
                 await GuardsLeft(player, instance, state, left);
-                if (left == 0) return spawnPending;
+                if (left == 0) return;
             }
         }
         if (Freed(instance)) await ShowVarashta(player, instance, state, greet: true);
         if (Completed(instance) && Get(instance, KeyTold) != "1") _ = Settle(ChainBrokenLine(player, instance, state));
-        return spawnPending;
     }
 
     static async Task<(State? State, bool SpawnPending)> Build(Player player, InstanceState instance)
@@ -471,7 +486,8 @@ static class MirageSource
             if (attempted is not null) lock (attempted) attempted.Add(variety.Row);
             // An Opulent Volatile runs from the player instead of fighting (MirageVolatiles).
             uint id = MirageVolatiles.Is(variety)
-                ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y), owned)
+                ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y), owned,
+                    ownedCurrent: () => MirageMod.IsCurrent(generation))
                 : await SpawnMonster(player, variety, level, m.Rarity < atLeast ? atLeast : m.Rarity, m.X, m.Y, log: false,
                     alone: false, placement: MonsterPlacement.Established, instanceOwned: true, owned: owned,
                     ownedCurrent: () => MirageMod.IsCurrent(generation));
@@ -525,44 +541,32 @@ static class MirageSource
 
     /// <summary>
     /// The guards still alive in the area, kept in the state and ContentState. Known guards count by their object id; after
-    /// a reload (no ids) the area's living monsters of the guard's variety count. Returns null when the count could not be
-    /// read (unknown variety or the monster table changed during the walk).
+    /// a reload (no ids) the area's living monsters of the guard's variety count. Returns null for an unknown variety.
     /// </summary>
-    static int? Recount(Player player, InstanceState instance, State state)
+    static int? Recount(GameArea area, InstanceState instance, State state)
     {
-        string? variety = GuardVariety();
-        var area = player.Area;
-        try
+        lock (area.Monsters)
+        lock (state.Guards)
         {
-            lock (area.Monsters)
-            lock (state.Guards)
+            var found = new List<uint>();
+            if (state.Guards.Count > 0)
             {
-                bool Living(uint id) => (area.Monsters.TryGetValue(id, out var m) || area.DormantMonsters.TryGetValue(id, out m))
-                    && MonsterLiving(m);
-                int left;
-                if (state.Guards.Count > 0)
-                {
-                    state.Guards.RemoveWhere(id => !Living(id));
-                    left = state.Guards.Count;
-                }
-                else
-                {
-                    if (variety is null) return null;
-                    var found = new List<uint>();
-                    foreach (var (id, m) in area.Monsters.Concat(area.DormantMonsters))
-                        if (m.Variety?.Id == variety && MonsterLiving(m)) found.Add(id);
-                    state.Guards.UnionWith(found);
-                    left = state.Guards.Count;
-                }
-                if (TryGetGuards(instance, out int stored)) left = Math.Min(left, stored);
-                instance.ContentState[KeyGuards] = left.ToString(CultureInfo.InvariantCulture);
-                return left;
+                foreach (uint id in state.Guards)
+                    if ((area.Monsters.TryGetValue(id, out var m) || area.DormantMonsters.TryGetValue(id, out m))
+                        && MonsterLiving(m)) found.Add(id);
             }
-        }
-        catch (Exception)
-        {
-            // The table changed under the walk (an arrival is not in the area's frame): the count stays as it was.
-            return null;
+            else
+            {
+                if (GuardVariety() is not { } variety) return null;
+                foreach (var (id, m) in area.Monsters.Concat(area.DormantMonsters))
+                    if (m.Variety?.Id == variety && MonsterLiving(m)) found.Add(id);
+            }
+            state.Guards.Clear();
+            state.Guards.UnionWith(found);
+            int left = state.Guards.Count;
+            if (TryGetGuards(instance, out int stored)) left = Math.Min(left, stored);
+            instance.ContentState[KeyGuards] = left.ToString(CultureInfo.InvariantCulture);
+            return left;
         }
     }
 
