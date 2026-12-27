@@ -3499,7 +3499,12 @@ public sealed class NecropolisClientMod : IClientMod
             Add(value.Length);
             foreach (char c in value) Add(c);
         }
-        void AddDouble(double value) => Add(BitConverter.DoubleToInt64Bits(value));
+        void AddDouble(double value)
+        {
+            if (double.IsNaN(value)) value = double.NaN;
+            else if (value == 0.0) value = 0.0; // folds -0.0 into +0.0
+            Add(BitConverter.DoubleToInt64Bits(value));
+        }
         void AddBool(bool value) => Add(value ? 1 : 0);
 
         AddString(msg.SelectedArchetype.ToUpperInvariant());
@@ -3544,6 +3549,7 @@ public sealed class NecropolisClientMod : IClientMod
             AddBool(p.AddShaperOrElderInfluence);
             AddBool(p.AddConquerorInfluence);
             AddDouble(p.UniqueCraftChancePct);
+            AddString(p.UniqueFamilyId);
             AddDouble(p.PrefixWeightBonusPct);
             AddDouble(p.SuffixWeightBonusPct);
             Add(p.ExplicitValueRerolls);

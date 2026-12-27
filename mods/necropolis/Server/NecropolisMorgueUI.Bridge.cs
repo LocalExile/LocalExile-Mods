@@ -836,7 +836,8 @@ public sealed partial class NecropolisMorgueUI
                 RollBaseHigherLevelCount: summary.RollBaseHigherLevelCount,
                 SpecialEffects: specialEffects,
                 GlobalTierCutHint: zh ? NecropolisZh.PreviewTierCutHint(globalTierCutHint) : globalTierCutHint,
-                MaxPossibleBaseSockets: maxBaseSockets);
+                MaxPossibleBaseSockets: maxBaseSockets,
+                UniqueFamilyId: summary.UniqueFamily);
         }
 
         var tray = _service.GetRewardTray(player);

@@ -146,7 +146,8 @@ public sealed record MorguePreviewDto(
     int RollBaseHigherLevelCount = 0,
     List<string>? SpecialEffects = null,
     string? GlobalTierCutHint = null,
-    int MaxPossibleBaseSockets = 6);
+    int MaxPossibleBaseSockets = 6,
+    string? UniqueFamilyId = null);
 
 public sealed record MorgueTagSimOddsDto(
     string Tag,
