@@ -143,11 +143,10 @@ public sealed class LegacyDropsMod : IMod
             || roll.Monster.VarietyId is not { Length: > 0 } variety
             || !BossDropsByBoss.TryGetValue(variety, out var rules)) return;
         string area = roll.Player.Layout.Id;
-        roll.AddTransform(items =>
+        roll.AddTransform((drops, rng) =>
         {
             if (roll.Cancel) return;
-            // ApplyTransforms also runs on loot previews (award == false); don't advance the area's seeded RNG there.
-            AddBossDrops(roll.Player, roll.Monster, area, rules, items, Random.Shared);
+            AddBossDrops(roll.Player, roll.Monster, area, rules, drops, rng);
         });
     }
 
