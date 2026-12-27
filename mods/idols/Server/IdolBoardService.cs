@@ -118,7 +118,7 @@ internal static class IdolBoardService
                     to = PlayerInventories.ExpandedInventory;
                     free = items.FreeCell(to, type.Width, type.Height, ShapeOf);
                 }
-                if (free is not { } cell) return zh ? $"背包中没有足够空间放置 {type.Name}。" : $"No room in Inventory for {type.Name}.";
+                if (free is not { } cell) return zh ? $"背包中没有足够空间放置 {NamesZh.Name(type.Name)}。" : $"No room in Inventory for {type.Name}.";
                 (x, y) = cell;
             }
             else

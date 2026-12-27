@@ -121,7 +121,7 @@ public static class IdolRules
 
     internal static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods, bool zh)
     {
-        if (!item.Identified) return zh ? $"{baseType.Name}（未鉴定）" : $"{baseType.Name} (Unidentified)";
+        if (!item.Identified) return zh ? $"{NamesZh.Name(baseType.Name)}（未鉴定）" : $"{baseType.Name} (Unidentified)";
 
         if (item.Rarity is ItemRarity.Unique or ItemRarity.Rare && item.NameWords.Count > 0)
         {
