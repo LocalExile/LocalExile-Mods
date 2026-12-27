@@ -598,7 +598,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 : string.Create(c, $"{x.t.Type} {x.t.Taken:N0} ({x.t.Mitigated:N0} mitigated{OverTimeSuffix(x.t.OverTime, zh)})")));
         foreach (var a in r.Attackers)
             yield return zh
-                ? string.Create(c, $"  {a.Name}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次")
+                ? string.Create(c, $"  {NamesZh.Name(a.Name)}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次")
                 : string.Create(c, $"  {a.Name}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)");
         foreach (var d in r.Debuffs)
         {
