@@ -69,22 +69,22 @@ public sealed class SentinelClientMod : IClientMod
             _context.Game.Lifecycle.AreaLeft -= OnAreaLeft;
             _context.Game.Lifecycle.Disconnected -= OnDisconnected;
         }
-        EndCategory("unload");
         CloseWindow("unload", touchNative: true);
+        EndCategory("unload");
         _context = null;
     }
 
     void OnAreaLeft(string _) => DispatchOnGameThread(() =>
     {
+        CloseWindow("area left", touchNative: true);
         _categoryTicks = 0;
         if (!_categoryEarly) EndCategory("area left");
-        CloseWindow("area left", touchNative: true);
     });
 
     void OnDisconnected(string? _) => DispatchOnGameThread(() =>
     {
-        EndCategory("disconnected");
         CloseWindow("disconnected", touchNative: false);
+        EndCategory("disconnected");
     });
 
     /// <summary>Only a server with the mod in the area's league sends the category: on the connection, which starts
