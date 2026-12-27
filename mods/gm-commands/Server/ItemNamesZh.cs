@@ -9076,7 +9076,7 @@ Zorath's Eye of the Inevitable	必然之佐拉斯之眼
             {
                 int tab = line.IndexOf('\t');
                 if (tab <= 0) continue;
-                map[line[..tab]] = line[(tab + 1)..];
+                map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
             }
             _map = map;
         }

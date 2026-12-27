@@ -3029,7 +3029,7 @@ Zerphi's Heart	泽佛伊之心
             {
                 int tab = line.IndexOf('\t');
                 if (tab <= 0) continue;
-                map[line[..tab]] = line[(tab + 1)..];
+                map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
             }
             _map = map;
         }

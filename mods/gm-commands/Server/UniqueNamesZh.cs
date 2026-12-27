@@ -1404,7 +1404,7 @@ Zerphi's Last Breath	泽佛伊的终息
             {
                 int tab = line.IndexOf('\t');
                 if (tab <= 0) continue;
-                map[line[..tab]] = line[(tab + 1)..];
+                map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
             }
             _map = map;
         }

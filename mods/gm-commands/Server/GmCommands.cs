@@ -615,6 +615,7 @@ static class GmCommands
             var jewel = ItemCatalog.Create(baseType) with
             {
                 Rarity = ItemRarity.Unique, Corrupted = true, ItemLevel = 20, VisualIdentity = visual,
+                NameWords = RadiusJewelCatalogue.WordHash("The Adorned", "data") is uint word ? [word] : [],
                 Mods = [new ItemMod(ModSection.Explicit, mod.Hash, [percent])],
             };
             var added = items.Put(PlayerInventories.MainInventory, new InventoryItem(items.NewItemId(), cell.X, cell.Y, jewel));

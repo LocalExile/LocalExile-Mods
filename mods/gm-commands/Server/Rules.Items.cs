@@ -126,6 +126,7 @@ static partial class GmCommandsRules
             Corrupted = true,
             ItemLevel = 1,
             VisualIdentity = visual,
+            NameWords = RadiusJewelCatalogue.WordHash("Voices", "data") is uint word ? [word] : [],
             Mods =
             [
                 new ItemMod(ModSection.Explicit, sockets.Hash, [.. sockets.MaxValues()]),
