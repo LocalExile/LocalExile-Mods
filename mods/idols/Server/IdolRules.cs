@@ -45,6 +45,7 @@ public static class IdolRules
     static Dictionary<ushort, string> VisualIcons = new();
     static Dictionary<uint, string> WordTexts = new();
     static StatDescriptions? StatDescriptionCatalog;
+    static StatDescriptions? ZhStatDescriptionCatalog;
 
     public static void LoadGameData()
     {
@@ -86,6 +87,7 @@ public static class IdolRules
         VisualIcons = visuals;
 
         StatDescriptionCatalog = ClientTables.Has("stat_descriptions") ? StatDescriptions.Load() : null;
+        ZhStatDescriptionCatalog = StatDescriptions.Parse(IdolsStatTextsZh.Text.Split('\n').Select(l => l.TrimEnd('\r')));
     }
 
     /// <summary>Why this Idol may not join the ones placed, or null: a unique Idol is limited to its
@@ -206,7 +208,7 @@ public static class IdolRules
 
         var lines = new List<string>();
         var consumed = new HashSet<string>(StringComparer.Ordinal);
-        var descriptions = StatDescriptionCatalog;
+        var descriptions = IdolsLang.Zh ? ZhStatDescriptionCatalog ?? StatDescriptionCatalog : StatDescriptionCatalog;
 
         if (descriptions is not null)
         {
