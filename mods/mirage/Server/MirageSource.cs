@@ -471,7 +471,8 @@ static class MirageSource
             if (attempted is not null) lock (attempted) attempted.Add(variety.Row);
             // An Opulent Volatile runs from the player instead of fighting (MirageVolatiles).
             uint id = MirageVolatiles.Is(variety)
-                ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y), owned)
+                ? await MirageVolatiles.Spawn(player, variety, level, (m.X, m.Y), owned,
+                    ownedCurrent: () => MirageMod.IsCurrent(generation))
                 : await SpawnMonster(player, variety, level, m.Rarity < atLeast ? atLeast : m.Rarity, m.X, m.Y, log: false,
                     alone: false, placement: MonsterPlacement.Established, instanceOwned: true, owned: owned,
                     ownedCurrent: () => MirageMod.IsCurrent(generation));

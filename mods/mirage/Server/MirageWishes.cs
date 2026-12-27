@@ -551,7 +551,8 @@ static class MirageWishes
                 }
                 if (!MirageMod.IsCurrent(generation) || !StillIn(player, instance)) return;
                 if (release && Monsters.Find(Volatile) is { Supported: true } opulent)
-                    await MirageVolatiles.Spawn(player, opulent, level, at);
+                    await MirageVolatiles.Spawn(player, opulent, level, at,
+                        ownedCurrent: () => MirageMod.IsCurrent(generation));
                 else if (release) Once("volatile", "the Opulent Volatile is not supported");
             }));
             return Task.CompletedTask;

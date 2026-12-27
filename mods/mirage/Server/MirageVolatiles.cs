@@ -39,7 +39,7 @@ static class MirageVolatiles
 
     /// <summary>One volatile, scripted and watched.</summary>
     public static Task<uint> Spawn(Player player, MonsterCatalog.Variety variety, byte level, (int X, int Y) at,
-        Action<uint, SpawnedMonster>? alsoOwned = null)
+        Action<uint, SpawnedMonster>? alsoOwned = null, Func<bool>? ownedCurrent = null)
     {
         var herdOwned = Owned(player.Instance);
         Action<uint, SpawnedMonster> owned = alsoOwned is null ? herdOwned : (id, m) =>
@@ -48,7 +48,7 @@ static class MirageVolatiles
             alsoOwned(id, m);
         };
         return SpawnMonster(player, variety, level, MonsterRarity.Normal, at.X, at.Y, log: false, alone: false, scripted: true,
-            placement: MonsterPlacement.Established, instanceOwned: true, owned: owned);
+            placement: MonsterPlacement.Established, instanceOwned: true, owned: owned, ownedCurrent: ownedCurrent);
     }
 
     /// <summary>The spawn's callback that adds a volatile to its instance's herd.</summary>
