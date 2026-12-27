@@ -106,7 +106,7 @@ GGG never published these values. Every number below is ours and may change.
 
 ## Client half
 
-The client half is optional and needs LocalExile-ClientExtender (LECE) 1.7.0 or later. It adds:
+The client half is optional and needs LocalExile-ClientExtender (LECE) 1.8.0 or later. It adds:
 
 - **Sentinels next to another league's interface**: in a league with its own category, such as Allflame, the Sentinel
   slots show in every area together with that league's quests, map pin and party travel button
