@@ -35,16 +35,29 @@ internal sealed class NativeBridgeProtocol
         public volatile string? ClientPrerelease;
         /// <summary>Whether the handshake named a version at or above <see cref="FirstStructuredRecap"/>.</summary>
         public volatile bool SupportsStructuredRecap;
+        /// <summary>Whether the handshake named a version at or above <see cref="FirstClientChatSummary"/>.</summary>
+        public volatile bool SupportsClientChatSummary;
     }
 
     /// <summary>The first client half that understands the structured <c>killingBlow</c> payload.</summary>
     static readonly Version FirstStructuredRecap = new(1, 3, 0);
+
+    /// <summary>The first client half that posts the one-line chat summary itself instead of relying on the server.</summary>
+    static readonly Version FirstClientChatSummary = new(1, 3, 4);
 
     readonly ConditionalWeakTable<Player, ClientStatus> _clients = new();
     long _sequence;
 
     public bool IsPluginReady(Player player) =>
         _clients.TryGetValue(player, out var status) && status.HasPlugin;
+
+    /// <summary>
+    /// Whether the connected client half writes the one-line chat summary itself. Only then may the server skip its
+    /// own line: a 1.3.0-1.3.3 client has no summary of its own, so skipping would leave the player with no chat line
+    /// at all, and a 1.3.4 client already skips its re-sends, so the server's line would appear twice.
+    /// </summary>
+    public bool PostsClientChatSummary(Player player) =>
+        _clients.TryGetValue(player, out var status) && status.HasPlugin && status.SupportsClientChatSummary;
 
     public void Remove(Player player) => _clients.Remove(player);
 
@@ -75,6 +88,10 @@ internal sealed class NativeBridgeProtocol
             status.ClientVersion = clientVersion;
             status.ClientPrerelease = clientPrerelease;
             status.SupportsStructuredRecap = supportsStructured;
+            // The chat summary moved to the client half in 1.3.4; an older client keeps the server's line.
+            status.SupportsClientChatSummary = clientVersion is { } chatVersion
+                && (chatVersion > FirstClientChatSummary
+                    || chatVersion == FirstClientChatSummary && string.IsNullOrEmpty(clientPrerelease));
             status.HasPlugin = hasPlugin && supportsStructured;
             if (!HasExternalGatewayBus())
                 await SendEnvelopeAsync(player, SystemChannel, ServerHandshakeType, SerializeServerHandshakeJson(),

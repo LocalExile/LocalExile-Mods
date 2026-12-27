@@ -15,7 +15,7 @@
         }
       ],
       "label": "Language",
-      "description": "The language of death recap chat replies (English by default). Panel text follows the client language independently."
+      "description": "The language of the /recap reply and its localized usage line (English by default). The on-death chat summary is posted by the LECE client half in the panel language, and the /recap help line stays English. Panel text follows the client language independently."
     }
   }
 }

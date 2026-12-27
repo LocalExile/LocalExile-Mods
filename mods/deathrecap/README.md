@@ -1,4 +1,4 @@
-﻿# Death Recap
+# Death Recap
 
 A Path of Exile 2–style **Death Summary** panel for Path of Exile 1, by **shefskii**.
 
@@ -8,7 +8,7 @@ When you die, Death Recap summarizes monster hits and damage over time from the 
 
 - **Death-screen skull button & `Alt+D` toggle:** Opens the Death Summary window right under the Resurrect panel (rebindable in LECE keybinds as *Toggle Death Recap*).
 - **Damage Taken by type:** Physical, Fire, Cold, Lightning, and Chaos bars showing taken vs. mitigated hit damage, paired with each type's DoT total (shown in the row and its tooltip).
-- **Numbered, scrollable Attackers list:** Every monster that hit you in the last 10 seconds, ranked by damage dealt with hit counts, damage-type splits, hover tooltips, mouse-wheel scrolling, and a PoE-orange scrollbar when more than 4 attackers landed hits.
+- **Numbered, scrollable Attackers list:** Every monster that hit you in the last 10 seconds, ranked by damage dealt, with the hit count on the row and the damage-type split in the hover tooltip, mouse-wheel scrolling, and a PoE-orange scrollbar when more than 4 attackers landed hits.
 - **All ailments & debuffs:** Elemental ailments (Ignite, Chill, Freeze, Shock), alternate ailments (Scorch, Brittle, Sap), damaging ailments/DoTs (Bleeding, Poison, Corrupted Blood, Decay), and combat/ground/curse debuffs (Crushed, Maimed, Hindered, Blinded, Intimidated, Unnerved, Withered, Covered in Ash/Frost, Fire/Cold/Lightning Exposure, Curses/Marks, and hostile grounds) with percentages, stack counts, colored damage-type tooltips, and a scrollable icon strip.
 - **Zero extra downloads or custom assets:** Uses only built-in PoE1 (3.29.3c/3.29.3d) UI sprites and the two small mod DLLs.
 - **Graceful fallback:** Works without LECE via `/recap` in chat.
@@ -40,9 +40,9 @@ When you die, Death Recap summarizes monster hits and damage over time from the 
 
 | Setting | Default | Values | Description |
 |---|---|---|---|
-| `language` | `en` | `en`, `zh-Hans` | Language of the server chat replies: the on-death summary, `/recap`, and the `/recap` help line. |
+| `language` | `en` | `en`, `zh-Hans` | Language of the `/recap` reply and its localized usage line. The on-death summary is posted by the LECE client half (1.3.4+) in the panel language, and the `/recap` help line stays English in every mode. |
 
-Edit it in Waypoint's mod settings or in `data/mods/deathrecap.json`; the file is watched, so a change reloads the mod (which also rebuilds the `/recap` help line). `settings.json` is the schema and is overwritten on update. Only `en` and `zh-Hans` are accepted: any other value (including `zh-CN`, `zh-Hant` or `zh-TW`) is rejected and reset to `en`.
+Edit it in Waypoint's mod settings or in `data/mods/deathrecap.json`; the file is watched, so a change reloads the mod. The `/recap` help line is English and is not rebuilt from this value. `settings.json` is the schema and is overwritten on update. Only `en` and `zh-Hans` are accepted: any other value (including `zh-CN`, `zh-Hant` or `zh-TW`) is rejected and reset to `en`.
 
 ## Language
 
@@ -51,5 +51,5 @@ Server chat replies default to English; `"language": "zh-Hans"` switches them to
 The panel follows the **game client's** detected language instead of the server setting, so a Chinese client shows a Chinese panel even on a server set to `en`. Detection reads the client's `BaseItemTypes` table and caches the answer; while the tables are not loaded yet (or an attempt throws) it retries at most once every 2 seconds and shows English meanwhile, and repeated fruitless attempts latch English for the session.
 
 - **Simplified Chinese only.** A Traditional Chinese client falls back to the English panel (there is no `zh-Hant` translation), and so does an unrecognized client language.
-- **Monster names:** the panel maps each attacker's English variety name through `MonsterVarieties` in the client language, while chat replies keep the English name, because the chat line comes from the server.
+- **Monster names:** the panel and the LECE on-death chat line both map each attacker's English variety name through `MonsterVarieties` in the client language, so `Hillock` reads `西拉克`. Without the client half the server's line keeps the English name, because the server has no client table.
 - **Damage-type colours** are applied to both English and Simplified Chinese tooltips.

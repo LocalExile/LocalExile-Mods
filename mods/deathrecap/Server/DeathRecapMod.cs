@@ -208,11 +208,11 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         if (_bridge.IsPluginReady(player))
         {
-            // The connected client renders the panel and posts the one-line chat summary itself: only it can name
-            // the attacker in the player's language, and the server copy would duplicate that line with an English
-            // monster name.
             await _bridge.SendRecapAsync(player, recap);
-            return;
+            // A 1.3.4 client half posts the one-line chat summary itself, so it can name the attacker in the player's
+            // language. An older client half has no summary of its own, so it keeps the server's line rather than
+            // losing it; only a client that reported 1.3.4 or later suppresses it here.
+            if (_bridge.PostsClientChatSummary(player)) return;
         }
         if (player.Commands is { } chat)
         {
