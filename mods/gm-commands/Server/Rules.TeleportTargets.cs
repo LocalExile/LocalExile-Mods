@@ -13,7 +13,9 @@ static class TeleportTargets
     public sealed record Target(string Name, uint? Id, int X, int Y);
 
     /// <summary>Where the player lands: a cell, and what it is next to (null for a cell given by coordinates).</summary>
-    public sealed record Destination(int X, int Y, string? Next);
+    /// <param name="Next">Where the player lands, in the reply's language: shown to the player only.</param>
+    /// <param name="Diagnostic">The same fact in English, for the packet description, which never localizes.</param>
+    public sealed record Destination(int X, int Y, string? Next, string? Diagnostic);
 
     /// <summary>Every named place of the player's area, in a stable order: monsters, NPCs, the area transitions it sees,
     /// the waypoint, the arrival point, then the capture's objects in file order.</summary>
@@ -81,10 +83,11 @@ static class TeleportTargets
                 error = GmLang.T(() => $"({x}, {y}) is outside the area ({layout.GridW}x{layout.GridH}).", () => $"({x}, {y}) 超出区域范围（{layout.GridW}x{layout.GridH}）。");
                 return null;
             }
-            if (layout.Walkable is not { } walkable || walkable(x, y)) return new(x, y, null);
+            if (layout.Walkable is not { } walkable || walkable(x, y)) return new(x, y, null, null);
             var (nx, ny) = layout.Near((x, y));
             if (!walkable(nx, ny)) { error = GmLang.T(() => $"No walkable cell near ({x}, {y}).", () => $"({x}, {y}) 附近没有可行走的格子。"); return null; }
-            return new(nx, ny, GmLang.T(() => $"({x}, {y}), not walkable", () => $"({x}, {y})，不可行走"));
+            return new(nx, ny, GmLang.T(() => $"({x}, {y}), not walkable", () => $"({x}, {y})，不可行走"),
+                $"({x}, {y}), not walkable");
         }
         Target? pick;
         if (args.Count == 1 && Id(args[0]) is { } id && candidates.FirstOrDefault(c => c.Id == id) is { } byId) pick = byId;
@@ -105,7 +108,8 @@ static class TeleportTargets
             pick = matches[index - 1];
         }
         var (tx, ty) = layout.Near((pick.X, pick.Y));
-        return new(tx, ty, GmLang.T(() => $"{pick.Name} at ({pick.X}, {pick.Y})", () => $"{pick.Name} 位于 ({pick.X}, {pick.Y})"));
+        return new(tx, ty, GmLang.T(() => $"{pick.Name} at ({pick.X}, {pick.Y})", () => $"{pick.Name} 位于 ({pick.X}, {pick.Y})"),
+            $"{pick.Name} at ({pick.X}, {pick.Y})");
     }
 
     /// <summary>The /tp list reply: one line per place (its index among places of the same name, id and cell), optionally

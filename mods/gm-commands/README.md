@@ -445,7 +445,7 @@ These commands support LocalExile's campaign automation (`scripts/dev/campaign/`
 - LocalExile's own dev scripts (the campaign driver, the level generator's tour loop, `client_control.py`) and
   Waypoint's item crafter send these commands: install this mod for them.
 
-Works with: 1.9.0 supports LocalExile v0.6.1-beta through v1.0.0 (the full list is in `mod.json`).
+Works with: 1.9.2 supports LocalExile v0.6.1-beta through v1.0.0 (the full list is in `mod.json`).
 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or
 Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354).
 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578).
@@ -472,9 +472,9 @@ Server chat replies and error messages default to English. Set the `language` se
 
 Usage text is deliberately mixed, and the difference matters when you script against these commands:
 
-- **Registered usage strings stay English in every mode.** `/commands`, `/com <name>`, chat autocomplete and `build-index.ps1 -Validate` all read that one registered string, so tooling sees stable text.
+- **Registered usage strings stay English in every mode.** `/commands`, `/com <name>` and chat autocomplete read that one registered string, so tooling sees stable text. (`build-index.ps1 -Validate` validates mod metadata only; it does not read command usages.)
 - **A command that refuses a missing or invalid argument by throwing** is answered by the Gateway as `Usage: <registered English usage> (<reason>)`, where only the reason in parentheses is localized. `/goto` with no target, for example, answers `Usage: /goto <area id or name> [seed] (dev: ...) (请指定区域。)`.
-- **Four commands answer with their own usage line** because they validate the arguments themselves: `/stat`, `/statue`, `/tp` and `/kill`. Those lines are fully localized — `/stat` with no argument answers `用法：/stat <属性名或客户端键名>`.
+- **Three commands answer with their own usage line** because they validate the arguments themselves: `/stat`, `/statue` and `/kill`. Those lines are fully localized — `/stat` with no argument answers `用法：/stat <属性名或客户端键名>`. `/tp` is not one of them: with no arguments it throws, so the Gateway prints the registered English usage followed by a localized reason.
 
 This is a server-only mod: the `/commands` help listing stays in English, and Gateway logs and packet descriptions remain English in all modes.
 
