@@ -81,7 +81,7 @@ static class GmCommands
             var stash = merchant ? TradeStashOf(player) : PersonalStashOf(player);
             var indices = Enumerable.Range(0, stash.Count);
             if (paged && indices.Any(t => stash.IsShownTab(t) && stash.TabType(t) == tab.Type))
-                return Both($"Refused: the stash already has a {ItemNamesZh.Name(tab.Name)} tab.", $"已拒绝：仓库中已有 {ItemNamesZh.Name(tab.Name)} 页签。");
+                return Both($"Refused: the stash already has a {tab.Name} tab.", $"已拒绝：仓库中已有 {ItemNamesZh.Name(tab.Name)} 页签。");
             if (stash.VisibleCount + count > StashTabCap)
                 return Both($"Refused: the stash has {stash.VisibleCount} visible tab(s) and at most {StashTabCap} are allowed (asked for {count}).", $"已拒绝：仓库已有 {stash.VisibleCount} 个可见页签，最多允许 {StashTabCap} 个（请求 {count} 个）。");
 
@@ -99,7 +99,7 @@ static class GmCommands
                 StashRules.Breach => 24,
                 _ => 0,
             };
-            if (paged && pages == 0) return Both($"Refused: missing layout for {ItemNamesZh.Name(tab.Name)}.", $"已拒绝：缺少 {ItemNamesZh.Name(tab.Name)} 的布局。");
+            if (paged && pages == 0) return Both($"Refused: missing layout for {tab.Name}.", $"已拒绝：缺少 {ItemNamesZh.Name(tab.Name)} 的布局。");
             uint limit = merchant ? 0x10000u : AccountStash.GuildFirstInventoryId;
             if (stash.InventoryOf(stash.Count) + count + pages > limit)
                 return Both("Refused: not enough inventory IDs for the tabs and their pages.", "已拒绝：背包 ID 不足以容纳这些页签及其页面。");
@@ -373,7 +373,7 @@ static class GmCommands
                 await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
                     uniqueItems.NextRevision(PlayerInventories.MainInventory), [], uniqueAdded),
                     $"0x00bf inventory 1: /item {unique.Name} x {uniqueAdded.Count}");
-                await player.Commands!.Reply(GmLang.T(() => $"Added {ItemNamesZh.Name(unique.Name)}{(max ? ", as well rolled as it can be" : "")}", () => $"已添加 {ItemNamesZh.Name(unique.Name)}{(max ? "，且词缀数值已取满" : "")}"));
+                await player.Commands!.Reply(GmLang.T(() => $"Added {UniqueNamesZh.Name(unique.Name)}{(max ? ", as well rolled as it can be" : "")}", () => $"已添加 {UniqueNamesZh.Name(unique.Name)}{(max ? "，且词缀数值已取满" : "")}"));
                 return;
             }
             if (UniquesFor(player).NamedMap(query) is { } legendary)
@@ -1131,11 +1131,11 @@ static class GmCommands
             AscendancyClientCompatibility.RequirePlayable(player, chosen.Identity);
             if (player.Character.MainAscendancy.Selection == chosen.Identity)
             {
-                await player.Commands!.Reply(GmLang.T(() => $"{ItemNamesZh.Name(chosen.Name)} is already your main ascendancy.", () => $"{ItemNamesZh.Name(chosen.Name)} 已是你的主升华。"));
+                await player.Commands!.Reply(GmLang.T(() => $"{PassiveNamesZh.Name(chosen.Name)} is already your main ascendancy.", () => $"{PassiveNamesZh.Name(chosen.Name)} 已是你的主升华。"));
                 return;
             }
             Game.SelectMainAscendancy(player, chosen);
-            await player.Commands!.Reply(GmLang.T(() => $"Main ascendancy selected - {ItemNamesZh.Name(chosen.Name)}. Reloading the area to show its tree.", () => $"已选择主升华 —— {ItemNamesZh.Name(chosen.Name)}。正在重新载入区域以显示其天赋树。"));
+            await player.Commands!.Reply(GmLang.T(() => $"Main ascendancy selected - {PassiveNamesZh.Name(chosen.Name)}. Reloading the area to show its tree.", () => $"已选择主升华 —— {PassiveNamesZh.Name(chosen.Name)}。正在重新载入区域以显示其天赋树。"));
             await ChangeArea(player, new PendingTransfer(player.Layout.Hash, 0, false), $"ascendancy {chosen.Name}");
         })
         .Add("ascendancy_points", "/ascendancy_points <normal|cruel|merciless|eternal|all> (dev: grant each Labyrinth's two ascendancy points once)", async args =>

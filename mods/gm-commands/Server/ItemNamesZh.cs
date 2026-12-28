@@ -9063,23 +9063,19 @@ Zorath's Eye of the Inevitable	必然之佐拉斯之眼
     /// covers both branches of a GmLang.T pair.</summary>
     internal static string Name(string name) => GmLang.Zh ? Of(name) ?? name : name;
 
-    static Dictionary<string, string>? _map;
+    static readonly Lazy<Dictionary<string, string>> Map = new(() =>
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in Raw.Split('\n'))
+        {
+            int tab = line.IndexOf('\t');
+            if (tab <= 0) continue;
+            map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
+        }
+        return map;
+    });
 
     /// <summary>The Chinese name of <paramref name="key"/> (a Metadata path or an English display name),
     /// or null when the table has none - the caller keeps its own name then.</summary>
-    internal static string? Of(string key)
-    {
-        if (_map is null)
-        {
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in Raw.Split('\n'))
-            {
-                int tab = line.IndexOf('\t');
-                if (tab <= 0) continue;
-                map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
-            }
-            _map = map;
-        }
-        return _map.TryGetValue(key, out string? name) ? name : null;
-    }
+    internal static string? Of(string key) => Map.Value.TryGetValue(key, out string? name) ? name : null;
 }

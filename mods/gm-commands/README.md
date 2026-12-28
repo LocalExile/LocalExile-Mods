@@ -445,7 +445,7 @@ These commands support LocalExile's campaign automation (`scripts/dev/campaign/`
 - LocalExile's own dev scripts (the campaign driver, the level generator's tour loop, `client_control.py`) and
   Waypoint's item crafter send these commands: install this mod for them.
 
-Works with: 1.9.2 supports LocalExile v0.6.1-beta through v1.0.0 (the full list is in `mod.json`).
+Works with: 1.10.4 supports LocalExile v0.6.1-beta through v0.10.0-beta (the full list is in `mod.json`).
 1.7.2 works with LocalExile v0.6.1-beta, v0.7.0-beta and v0.7.1-beta (a maximum roll keeps a Forbidden Flame's or
 Flesh's notable). 1.7.0 requires LocalExile v0.6.1-beta (`MonsterActions` for `/entity`, LocalExile/LocalExile#1354).
 1.6.1 requires LocalExile v0.6.1-beta (`AscendancyFamilies`, LocalExile/LocalExile#1578).

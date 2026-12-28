@@ -1135,7 +1135,7 @@ The Harvest	收割者
 The Hateful Accuser	憎恨控诉
 The Hidden Blade	隐匿之刃
 The Highwayman	绿林豪侠
-The Hungry Loop	饥饿之环�
+The Hungry Loop	饥饿之环
 The Ignomon	烈阳徽记
 The Immortal Will	不朽意志
 The Infinite Pursuit	无尽之距
@@ -1393,21 +1393,17 @@ Zerphi's Last Breath	泽佛伊的终息
     /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise.</summary>
     internal static string Name(string name) => GmLang.Zh ? Of(name) ?? name : name;
 
-    static Dictionary<string, string>? _map;
-
-    internal static string? Of(string key)
+    static readonly Lazy<Dictionary<string, string>> Map = new(() =>
     {
-        if (_map is null)
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in Raw.Split('\n'))
         {
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in Raw.Split('\n'))
-            {
-                int tab = line.IndexOf('\t');
-                if (tab <= 0) continue;
-                map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
-            }
-            _map = map;
+            int tab = line.IndexOf('\t');
+            if (tab <= 0) continue;
+            map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
         }
-        return _map.TryGetValue(key, out string? name) ? name : null;
-    }
+        return map;
+    });
+
+    internal static string? Of(string key) => Map.Value.TryGetValue(key, out string? name) ? name : null;
 }

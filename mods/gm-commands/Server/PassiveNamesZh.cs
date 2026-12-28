@@ -7,40 +7,40 @@ internal static class PassiveNamesZh
     const string Raw = @"
  Death Offering	死亡奉献
  Precursor's Release	先驱的解放
-<<HRB31>>	<<HRB31>�
-<<HRB32>>	<<HRB32>�
-<<HRB33>>	<<HRB33>�
-<<HRB34>>	<<HRB34>�
-<<HRB35>>	<<HRB35>�
-<<HRB36>>	<<HRB36>�
-<<HRB37>>	<<HRB37>�
-<<HRB38>>	<<HRB38>�
-[DNT - UNUSED]	[DNT - UNUSED�
-[DNT - UNUSED] ???	??�
-[DNT - UNUSED] Barkskin3	树皮御体�
-[DNT - UNUSED] BloodSpells1	血系法术�
+<<HRB31>>	<<HRB31>
+<<HRB32>>	<<HRB32>
+<<HRB33>>	<<HRB33>
+<<HRB34>>	<<HRB34>
+<<HRB35>>	<<HRB35>
+<<HRB36>>	<<HRB36>
+<<HRB37>>	<<HRB37>
+<<HRB38>>	<<HRB38>
+[DNT - UNUSED]	[DNT - UNUSED
+[DNT - UNUSED] ???	??
+[DNT - UNUSED] Barkskin3	树皮御体
+[DNT - UNUSED] BloodSpells1	血系法术
 [DNT - UNUSED] Foes of the Eldritch	古灵之敌
 [DNT - UNUSED] The Ties that Bind	宿命之缚
 [DNT - UNUSED] Unused	未使用
-[DNT] atlas_mercenary_28	[DNT] atlas_mercenary_2�
-[DNT] atlas_mercenary_29	[DNT] atlas_mercenary_2�
-[DNT] atlas_mercenary_3	[DNT] atlas_mercenary_�
-[DNT] atlas_mercenary_30	[DNT] atlas_mercenary_3�
-[DNT] atlas_mercenary_31	[DNT] atlas_mercenary_3�
-[DNT] atlas_mercenary_32	[DNT] atlas_mercenary_3�
-[DNT] atlas_mercenary_33	[DNT] atlas_mercenary_3�
-[DNT] atlas_mercenary_4	[DNT] atlas_mercenary_�
-[DNT] atlas_mercenary_5	[DNT] atlas_mercenary_�
-[DNT] atlas_mercenary_6	[DNT] atlas_mercenary_�
-[DNT] atlas_mercenary_7_	[DNT] atlas_mercenary_7�
-[DNT] atlas_mercenary_9	[DNT] atlas_mercenary_�
-[DNT] atlas_mercenary_notable_14	[DNT] atlas_mercenary_notable_1�
-[DNT] small	[DNT] smal�
+[DNT] atlas_mercenary_28	[DNT] atlas_mercenary_2
+[DNT] atlas_mercenary_29	[DNT] atlas_mercenary_2
+[DNT] atlas_mercenary_3	[DNT] atlas_mercenary_
+[DNT] atlas_mercenary_30	[DNT] atlas_mercenary_3
+[DNT] atlas_mercenary_31	[DNT] atlas_mercenary_3
+[DNT] atlas_mercenary_32	[DNT] atlas_mercenary_3
+[DNT] atlas_mercenary_33	[DNT] atlas_mercenary_3
+[DNT] atlas_mercenary_4	[DNT] atlas_mercenary_
+[DNT] atlas_mercenary_5	[DNT] atlas_mercenary_
+[DNT] atlas_mercenary_6	[DNT] atlas_mercenary_
+[DNT] atlas_mercenary_7_	[DNT] atlas_mercenary_7
+[DNT] atlas_mercenary_9	[DNT] atlas_mercenary_
+[DNT] atlas_mercenary_notable_14	[DNT] atlas_mercenary_notable_1
+[DNT] small	[DNT] smal
 [UNUSED] 2H STUFF	[DNT] 双手武器
-[UNUSED] Blood Fury	[UNUSED] Blood Fur�
-[UNUSED] NOT USED	[DNT] NOT USE�
-[UNUSED] RAT Defensive Notable	[DNT] RAT Defensive Notabl�
-[UNUSED] Slamako, Slam's Slam	[UNUSED] Slamako, Slam's Sla�
+[UNUSED] Blood Fury	[UNUSED] Blood Fur
+[UNUSED] NOT USED	[DNT] NOT USE
+[UNUSED] RAT Defensive Notable	[DNT] RAT Defensive Notabl
+[UNUSED] Slamako, Slam's Slam	[UNUSED] Slamako, Slam's Sla
 [UNUSED] SWORD	[DNT] 剑类
 A Noble Quest	崇高的任务
 Above the Clouds	高旋云端
@@ -568,7 +568,7 @@ Claw Ailment Damage and Poison Chance	爪类异常状态伤害和中毒几率
 Claw Ailment Damage and Poison Duration	爪类异常状态伤害和中毒持续时间
 Claw Attack Speed	爪类攻击速度
 Claw Attack Speed and Movement Speed	爪类攻击速度和移动速度
-Claw Attack Speed and Poison Chance	爪类攻击速度和中毒几率�
+Claw Attack Speed and Poison Chance	爪类攻击速度和中毒几率
 Claw Critical Strike Chance	爪类暴击几率
 Claw Critical Strike Chance and Accuracy	爪类暴击率和命中值
 Claw Critical Strike Chance and Multiplier	爪暴击率和伤害
@@ -576,7 +576,7 @@ Claw Critical Strike Multiplier	爪类暴击伤害加成
 Claw Damage	爪的伤害
 Claw Damage and Accuracy	爪的伤害和命中
 Claw Damage and Attack Speed	爪伤害和攻击速度
-Claw Damage and Leech	爪类伤害和偷取�
+Claw Damage and Leech	爪类伤害和偷取
 Claw Mastery	爪类专精
 Clawed Open	利爪撕裂
 Claws of the Falcon	猎鹰之爪
@@ -2602,7 +2602,7 @@ Swelling Ranks	增援阵列
 Swift Killer	敏捷克星
 Swift Venoms	迅速致毒
 Swiftfooted	迅捷步
-Sword Accuracy and Critical Strike Chance	剑类命中值和暴击率�
+Sword Accuracy and Critical Strike Chance	剑类命中值和暴击率
 Sword Critical Strike Chance	剑的暴击率
 Sword Critical Strike Chance and Multiplier	剑类暴击率和伤害加成
 Sword Critical Strike Multiplier	剑类暴击伤害加成
@@ -3018,21 +3018,17 @@ Zerphi's Heart	泽佛伊之心
     /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise.</summary>
     internal static string Name(string name) => GmLang.Zh ? Of(name) ?? name : name;
 
-    static Dictionary<string, string>? _map;
-
-    internal static string? Of(string key)
+    static readonly Lazy<Dictionary<string, string>> Map = new(() =>
     {
-        if (_map is null)
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in Raw.Split('\n'))
         {
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in Raw.Split('\n'))
-            {
-                int tab = line.IndexOf('\t');
-                if (tab <= 0) continue;
-                map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
-            }
-            _map = map;
+            int tab = line.IndexOf('\t');
+            if (tab <= 0) continue;
+            map[line[..tab]] = line[(tab + 1)..].TrimEnd('\r');
         }
-        return _map.TryGetValue(key, out string? name) ? name : null;
-    }
+        return map;
+    });
+
+    internal static string? Of(string key) => Map.Value.TryGetValue(key, out string? name) ? name : null;
 }
