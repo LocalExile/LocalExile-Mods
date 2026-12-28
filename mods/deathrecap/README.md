@@ -30,9 +30,9 @@ When you die, Death Recap summarizes monster hits and damage over time from the 
 
 ## Requirements
 
-- **LocalExile 0.7.2-beta through 1.0.0** (the full list is in `mod.json`): Uses the monster hit, damage-over-time, and active-debuff hooks merged in [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
+- **LocalExile 0.7.2-beta through 0.10.0-beta** (the full list is in `mod.json`): Uses the monster hit, damage-over-time, and active-debuff hooks merged in [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
 - **LECE (optional):** Client SDK `>= 1.6.11 < 2.0.0` on 3.29.3c / 3.29.3d for the native HUD panel; without LECE, `/recap` works in chat. The localization APIs the panel uses (`IDatTables.ActiveLanguage`, `IDatTables.GetTable`) have existed since 1.6.0; `1.6.11` is the floor this panel is built and tested against, not a localization requirement.
-- **Server half 1.3.4 or newer:** `mod.json` refuses an older server half. 1.3.0 changed the recap payload on the wire — the killing blow is now structured data (`kind`, `attacker`, `damage`, `type`, `amount`) instead of one preformatted string — so a 1.2.4 or older server half would fail to deserialize the notification instead of showing the panel.
+- **Server half 1.3.4 or newer:** `mod.json` refuses an older server half. 1.3.4 is the first server half that skips its own on-death chat line when the client half posts the summary itself (`SupportsClientChatSummary`, read from the handshake); a 1.3.0–1.3.3 server half would post a second, English line next to the client's localized one. Separately, 1.3.0 changed the recap payload on the wire — the killing blow is structured data (`kind`, `attacker`, `damage`, `type`, `amount`) instead of one preformatted string — so a 1.2.4 or older server half would fail to deserialize the notification instead of showing the panel.
   The reverse direction is handled too: the server half reads the client half's version from its handshake and only sends the
   structured payload to a 1.3.0 or newer client half; an older client half stays on chat instead of failing to parse it.
 
@@ -51,5 +51,5 @@ Server chat replies default to English; `"language": "zh-Hans"` switches them to
 The panel follows the **game client's** detected language instead of the server setting, so a Chinese client shows a Chinese panel even on a server set to `en`. Detection reads the client's `BaseItemTypes` table and caches the answer; while the tables are not loaded yet (or an attempt throws) it retries at most once every 2 seconds and shows English meanwhile, and repeated fruitless attempts latch English for the session.
 
 - **Simplified Chinese only.** A Traditional Chinese client falls back to the English panel (there is no `zh-Hant` translation), and so does an unrecognized client language.
-- **Monster names:** the panel and the LECE on-death chat line both map each attacker's English variety name through `MonsterVarieties` in the client language, so `Hillock` reads `西拉克`. Without the client half the server's line keeps the English name, because the server has no client table.
+- **Monster names:** the panel and the LECE on-death chat line both map each attacker's English variety name through `MonsterVarieties` in the client language, so `Hillock` reads `西拉克`. Without the client half, the server's own chat line uses `Server/NamesZh.cs`, a copy of the client's Simplified Chinese monster names (keyed by the English variety name); an attacker not in that table keeps its English name.
 - **Damage-type colours** are applied to both English and Simplified Chinese tooltips.

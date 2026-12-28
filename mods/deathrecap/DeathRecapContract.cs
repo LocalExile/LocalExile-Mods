@@ -50,8 +50,10 @@ public sealed record DeathRecapAttacker(string Name, int Hits, int Damage, int P
 public sealed record DeathRecapRequest;
 
 /// <summary>Server-to-client: the recap of the player's last death. The payload is always the canonical English
-/// form, so the receiver localizes it. <see cref="KillingBlow"/> is an object: a 1.2.4 or older server sends a string
-/// instead, which is why <c>mod.json</c> requires the server half to be 1.3.4 or newer.</summary>
+/// form, so the receiver localizes it. <see cref="KillingBlow"/> is an object since 1.3.0: a 1.2.4 or older server
+/// sends a string instead. <c>mod.json</c> requires the server half to be 1.3.4 or newer because 1.3.4 is the first
+/// server half that skips its own on-death chat line when the client half posts the summary itself; an older server
+/// half would post a duplicate English line.</summary>
 public sealed record DeathRecapNotification(
     int TotalDamage,
     double Seconds,

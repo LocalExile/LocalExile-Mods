@@ -54,7 +54,6 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
     public void Load(IModContext mod)
     {
-        DeathRecapLang.Own(_languageOwner, DeathRecapProtocol.IsSimplifiedChinese(mod.Settings<Choices>()?.Language));
         string id = mod.Manifest.Id;
         _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnHit));
         _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnDamageOverTime));
@@ -80,6 +79,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 await player.Commands!.Reply(line);
             if (last is not null && _bridge.IsPluginReady(player)) await _bridge.SendRecapAsync(player, last with { OpenPanel = true });
         }));
+        DeathRecapLang.Own(_languageOwner, DeathRecapProtocol.IsSimplifiedChinese(mod.Settings<Choices>()?.Language));
     }
 
     public void Dispose()
@@ -217,7 +217,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (player.Commands is { } chat)
         {
             bool zh = DeathRecapLang.Zh; // one snapshot: a reload can change the setting while this reply is awaited
-            string killing = DeathRecapText.FormatKillingBlow(recap.KillingBlow, zh);
+            string killing = DeathRecapText.FormatKillingBlow(recap.KillingBlow, zh, NamesZh.Name);
             await chat.Reply(recap.TotalDamage == 0 && recap.Hits == 0
                 ? zh ? "死亡回顾：最近 10 秒内没有伤害记录。" : "Death Recap: no damage recorded in your last 10 seconds."
                 : zh
@@ -605,7 +605,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
             var (name, lines) = DeathRecapText.LocalizeDebuff(d, zh);
             yield return $"  {name}{(zh ? "：" : ": ")}{string.Join(zh ? "、" : ", ", lines)}";
         }
-        yield return DeathRecapText.FormatKillingBlow(r.KillingBlow, zh);
+        yield return DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, NamesZh.Name);
     }
 
     internal static int Pct(int part, int whole) => whole <= 0 ? 0 : (int)Math.Round(100.0 * part / whole);
