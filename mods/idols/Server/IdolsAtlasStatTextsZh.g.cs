@@ -389,6 +389,11 @@ internal static class IdolsAtlasStatTextsZh
         1
             # "地图内菌潮遭遇战产生的非传奇怪物数量总增 {0}%"
         description
+        1 map_blight_monsters_damage_taken_from_player_sources_+%_final
+        2
+            1|# "你地图中的菌潮怪物受到玩家及其召唤生物的伤害总增 {0}%"
+            #|-1 "你地图中的菌潮怪物受到玩家及其召唤生物的伤害总降 {0}%" negate 1
+        description
         1 map_blight_monsters_take_+%_damage
         2
             # "你地图中菌潮怪物受到的伤害提高 {0}%"
@@ -397,6 +402,10 @@ internal static class IdolsAtlasStatTextsZh
         1 map_blight_touched_buff_on_blight_encounter_complete
         1
             # "完成地图中的菌潮遭遇战会使所有玩家获得菌潮之触" reminderstring ReminderTextBlighreachBuff
+        description
+        1 map_blight_tower_damage_+%_final_from_atlas_passive
+        1
+            # "你地图中菌潮防御塔和它们的召唤生物伤害总增 {0}%"
         description
         1 map_blight_towers_are_chests
         1
