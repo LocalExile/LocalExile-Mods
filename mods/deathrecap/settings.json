@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "settings": {
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-Hans",
+          "label": "Simplified Chinese"
+        }
+      ],
+      "label": "Language",
+      "description": "The language of the /recap reply and its localized usage line (English by default). The on-death chat summary is posted by the LECE client half in the panel language, and the /recap help line stays English. Panel text follows the client language independently."
+    }
+  }
+}

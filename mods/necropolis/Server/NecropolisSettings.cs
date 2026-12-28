@@ -5,6 +5,7 @@ namespace Necropolis;
 /// Property names match <c>settings.json</c> keys for <c>IModContext.Settings&lt;T&gt;</c>.
 /// </summary>
 public sealed record NecropolisSettings(
+    string language = "en",
     double coffin_drop_rate_multiplier = 1.0,
     bool boss_guaranteed_coffin = true,
     bool auto_collect_coffins = true,
@@ -18,6 +19,7 @@ public sealed record NecropolisSettings(
 {
     public static NecropolisSettings Clamp(NecropolisSettings s) => s with
     {
+        language = NecropolisText.Normalize(s.language),
         coffin_drop_rate_multiplier = Step(s.coffin_drop_rate_multiplier, 0.1, 5.0, 0.1, 1.0),
         auto_collect_radius = Step(s.auto_collect_radius, 50.0, 300.0, 10.0, 140.0),
         toast_duration_sec = Step(s.toast_duration_sec, 0.0, 10.0, 0.5, 3.5),

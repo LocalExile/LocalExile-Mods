@@ -44,7 +44,9 @@ public static class CrucibleRemnants
         string remnantId = uber ? CrucibleTables.PrimordialRemnantId : CrucibleTables.PrimevalRemnantId;
         if (catalog.Find(remnantId) is not { Supported: true } remnantBase)
         {
-            await PlayerOf(player).Tell($"Cannot open {type.Name}: {remnantId} is unavailable.");
+            await PlayerOf(player).Tell(CrucibleLang.Zh
+                ? $"无法打开{(uber ? "水晶矿簇" : "火岩矿簇")}：{remnantId} 不可用。"
+                : $"Cannot open {type.Name}: {remnantId} is unavailable.");
             return true;
         }
 
@@ -56,7 +58,9 @@ public static class CrucibleRemnants
             : items.FreeCell(PlayerInventories.MainInventory, remnantBase.Width, remnantBase.Height, ShapeOf);
         if (free is not var (tx, ty))
         {
-            await PlayerOf(player).Tell("Not enough inventory space to open the Geode.");
+            await PlayerOf(player).Tell(CrucibleLang.Zh
+                ? $"背包空间不足，无法打开{(uber ? "水晶矿簇" : "火岩矿簇")}。"
+                : $"Not enough inventory space to open {type.Name}.");
             return true;
         }
 
@@ -141,7 +145,7 @@ public static class CrucibleRemnants
         if (request.Player.Closed || request.Player.LeavingArea || request.Player.PlayerLife == 0)
         {
             request.Opening = null;
-            request.Reason = "Crucible: you cannot activate the Map Device right now.";
+            request.Reason = CrucibleLang.T("Crucible: you cannot activate the Map Device right now.", "熔炉：你当前无法激活地图装置。");
             return;
         }
 
@@ -153,7 +157,7 @@ public static class CrucibleRemnants
             if (ResolveForgeArea(uber) is not { } forgeArea)
             {
                 request.Opening = null;
-                request.Reason = "Crucible: Forge of the Titans area data is unavailable.";
+                request.Reason = CrucibleLang.T("Crucible: Forge of the Titans area data is unavailable.", "熔炉：泰坦熔炉的区域数据不可用。");
                 return;
             }
             opening = new MapDevice.Opening(forgeArea, MapMods.None, remnantSlot.BaseRow);
@@ -239,12 +243,12 @@ public static class CrucibleRemnants
 
         if (MapDeviceHere(player) is not { Campaign: false } || MapDevice.OpenPortalsFromDevice is not { } opener)
         {
-            await PlayerOf(player).Tell("Crucible: stand in your hideout (or Karui Shores) near a Map Device to open Forge of the Titans.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: stand in your hideout (or Karui Shores) near a Map Device to open Forge of the Titans.", "熔炉：请站在你的藏身处（或卡鲁海岸）的地图装置旁来打开泰坦熔炉。"));
             return;
         }
         if (player.Layout.Id != MapDevice.EndgameTownArea && !OwnHideout(player))
         {
-            await PlayerOf(player).Tell("Crucible: only the hideout owner can open Forge of the Titans at this Map Device.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: only the hideout owner can open Forge of the Titans at this Map Device.", "熔炉：只有藏身处的主人才能在此地图装置打开泰坦熔炉。"));
             return;
         }
 
@@ -272,13 +276,13 @@ public static class CrucibleRemnants
 
         if (found is null || foundType is null)
         {
-            await PlayerOf(player).Tell("Crucible: no Primeval Remnant or Primordial Remnant found in your Map Device or inventory.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: no Primeval Remnant or Primordial Remnant found in your Map Device or inventory.", "熔炉：在你的地图装置或背包中没有找到原始遗迹或起源遗迹。"));
             return;
         }
 
         if (ResolveForgeArea(uber) is not { } forgeArea)
         {
-            await PlayerOf(player).Tell("Crucible: Forge of the Titans area data is unavailable.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: Forge of the Titans area data is unavailable.", "熔炉：泰坦熔炉的区域数据不可用。"));
             return;
         }
 
@@ -289,7 +293,7 @@ public static class CrucibleRemnants
             ? items.ConsumeOne(foundRow, found.Id) : null);
         if (consumed is null)
         {
-            await PlayerOf(player).Tell("Crucible: could not consume the Remnant.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: could not consume the Remnant.", "熔炉：无法消耗遗迹。"));
             return;
         }
 
@@ -312,7 +316,7 @@ public static class CrucibleRemnants
         if (opened is null)
         {
             RestoreRemnant(items, foundRow, found, consumed);
-            await PlayerOf(player).Tell("Crucible: could not open portals at this Map Device.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: could not open portals at this Map Device.", "熔炉：无法在此地图装置打开传送门。"));
             return;
         }
 
@@ -324,7 +328,12 @@ public static class CrucibleRemnants
             $"0x00bf inventory {foundRow}: consumed {foundType.Name} for Forge of the Titans");
 
         Console.WriteLine($"[crucible] {CharacterName(player)} opened {forgeArea.Id} (lvl {forgeArea.Level}) from {foundType.Name} via /crucible open");
-        await PlayerOf(player).Tell($"Crucible: opened {forgeArea.Name} (Area Level {forgeArea.Level}) from {foundType.Name}.");
+        bool zh = CrucibleLang.Zh;
+        string remnantName = zh ? (uber ? "起源遗迹" : "原始遗迹") : foundType.Name;
+        string forgeName = CrucibleTables.IsForgeArea(forgeArea.Id) ? (zh ? "泰坦熔炉" : forgeArea.Name) : forgeArea.Name;
+        await PlayerOf(player).Tell(zh
+            ? $"熔炉：已通过 {remnantName} 打开 {forgeName}（区域等级 {forgeArea.Level}）。"
+            : $"Crucible: opened {forgeName} (Area Level {forgeArea.Level}) from {remnantName}.");
     }
 
     static void RestoreRemnant(PlayerInventories items, byte row, InventoryItem original,
@@ -342,12 +351,12 @@ public static class CrucibleRemnants
         if (player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
         if (MapDeviceHere(player) is not { Campaign: false } device)
         {
-            await PlayerOf(player).Tell("Crucible: stand in your hideout (or Karui Shores) near a Map Device.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: stand in your hideout (or Karui Shores) near a Map Device.", "熔炉：请站在你的藏身处（或卡鲁海岸）的地图装置旁。"));
             return;
         }
         if (player.Layout.Id != MapDevice.EndgameTownArea && !OwnHideout(player))
         {
-            await PlayerOf(player).Tell("Crucible: only the hideout owner can activate this Map Device.");
+            await PlayerOf(player).Tell(CrucibleLang.T("Crucible: only the hideout owner can activate this Map Device.", "熔炉：只有藏身处的主人才能激活此地图装置。"));
             return;
         }
         await Send(player, InstanceWaypoints.OpenUi(InstanceWaypoints.MapDeviceUi, device.Id),
@@ -374,7 +383,9 @@ public static class CrucibleRemnants
         }
 
         await PlayerOf(player).Tell(
-            "Crucible: 3.29's Atlas Map Device greys out Activate for standalone Remnants — type /crucible open, " +
-            "use /crucible device for the classic Map Device, or put any map in the center slot and click Activate (only the Remnant is consumed).");
+            CrucibleLang.T("Crucible: 3.29's Atlas Map Device greys out Activate for standalone Remnants — type /crucible open, " +
+            "use /crucible device for the classic Map Device, or put any map in the center slot and click Activate (only the Remnant is consumed).",
+            "熔炉：3.29 的异界地图装置会让独立遗迹的“激活”变灰——请输入 /crucible open，" +
+            "使用 /crucible device 打开经典地图装置，或在中央槽放入任意地图后点击“激活”（只消耗遗迹）。"));
     }
 }

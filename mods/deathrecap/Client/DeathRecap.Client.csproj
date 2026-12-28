@@ -2,7 +2,7 @@
   <!-- LECE client plugin for deathrecap: builds deathrecap.Client.dll.
        Resolves LocalExile.Client.Sdk from:
          1. NativeModsRoot (a LocalExile-ClientExtender checkout)
-         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.2.3.nupkg)
+         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.6.11.nupkg)
          3. LocalExile's Client/nativemods-host/LocalExile.Client.Sdk.dll (when present in this workspace)
        With none present, restore and build do nothing so building every project under Mods/Source never fails. -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
@@ -38,10 +38,11 @@
   <ItemGroup Condition="'$(_ClientSdk)' != ''">
     <!-- Compile shared contract directly into deathrecap.Client.dll so ClientModLoader loads it cleanly in a collectible ALC. -->
     <Compile Include="..\DeathRecapContract.cs" Link="Shared\DeathRecapContract.cs" />
+    <Compile Include="..\DeathRecapText.cs" Link="Shared\DeathRecapText.cs" />
 
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.2.3" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="1.6.11" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
     <Reference Include="LocalExile.Client.Sdk" Condition="'$(_ClientSdk)' == 'hostdll'">
       <HintPath>$(_LocalHostSdkPath)</HintPath>
       <Private>false</Private>

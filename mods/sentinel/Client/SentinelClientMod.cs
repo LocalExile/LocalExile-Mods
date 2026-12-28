@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using GameServer.Mods.Sentinel;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
@@ -12,6 +13,7 @@ namespace LocalExile.Mods.Sentinel.Client;
 /// and the server answers with the result (<see cref="SentinelAssemblyResult"/>). The window is closed on leaving an area
 /// and forgotten on a disconnect, and every use loads a fresh one, since the game destroys its native controls then.
 /// Without this half the server offers the same assembly in chat.
+/// It also shows the Sentinel slots together with another league's own content (<see cref="SentinelLeagueCategory"/>).
 /// </summary>
 public sealed class SentinelClientMod : IClientMod
 {
@@ -20,6 +22,9 @@ public sealed class SentinelClientMod : IClientMod
     const int MaxTokenLength = 128, MaxNameLength = 1024, MaxTextLength = 4096, MaxCandidates = 512, MaxMods = 64;
     /// <summary>UI units kept free left of the window for its frame, which the .ui draws outside its rectangle.</summary>
     const float BorderRoom = 40;
+    /// <summary>The server has 6 ticks, up to 3 seconds, to answer for the category of the area just entered.</summary>
+    static readonly TimeSpan CategoryTick = TimeSpan.FromSeconds(0.5);
+    const int CategoryWait = 6;
 
     IClientContext? _context;
     IUiWindow? _window;
@@ -29,7 +34,15 @@ public sealed class SentinelClientMod : IClientMod
     int _page;
     int _loadCount;
     bool _busy;
-    bool _unloading;
+    volatile bool _unloading;
+    IDisposable? _sentinelPanel;
+    IDisposable? _leagueContent;
+    int _category;
+    int _categoryRequest;
+    int _categoryTicks;
+    bool _categoryEarly;
+    bool _categoryMissing;
+    bool _offLogged;
 
     public void Load(IClientContext context)
     {
@@ -38,6 +51,11 @@ public sealed class SentinelClientMod : IClientMod
         _context = context;
         context.TrackDisposable(context.Net.On<SentinelAssemblyOpen>(o => DispatchOnGameThread(() => HandleOpen(o))));
         context.TrackDisposable(context.Net.On<SentinelAssemblyResult>(r => DispatchOnGameThread(() => HandleResult(r))));
+        context.TrackDisposable(context.Net.On<SentinelLeagueCategory>(c =>
+            DispatchOnGameThread(() => HandleCategory(c.Category, c.Request))));
+        // One timer for the whole load: LECE keeps the handle of every timer until the mod unloads.
+        context.Scheduler.RunEvery(CategoryTick, () => DispatchOnGameThread(CountCategoryWait));
+        context.Game.Lifecycle.AreaEntered += OnAreaEntered;
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
         context.Game.Lifecycle.Disconnected += OnDisconnected;
     }
@@ -47,16 +65,112 @@ public sealed class SentinelClientMod : IClientMod
         _unloading = true;
         if (_context is not null)
         {
+            _context.Game.Lifecycle.AreaEntered -= OnAreaEntered;
             _context.Game.Lifecycle.AreaLeft -= OnAreaLeft;
             _context.Game.Lifecycle.Disconnected -= OnDisconnected;
         }
         CloseWindow("unload", touchNative: true);
+        EndCategory("unload");
         _context = null;
     }
 
-    void OnAreaLeft(string _) => DispatchOnGameThread(() => CloseWindow("area left", touchNative: true));
+    void OnAreaLeft(string _) => DispatchOnGameThread(() =>
+    {
+        CloseWindow("area left", touchNative: true);
+        _categoryTicks = 0;
+        if (!_categoryEarly) EndCategory("area left");
+    });
 
-    void OnDisconnected(string? _) => DispatchOnGameThread(() => CloseWindow("disconnected", touchNative: false));
+    void OnDisconnected(string? _) => DispatchOnGameThread(() =>
+    {
+        CloseWindow("disconnected", touchNative: false);
+        EndCategory("disconnected");
+    });
+
+    /// <summary>Only a server with the mod in the area's league sends the category: on the connection, which starts
+    /// the overrides before the area is entered. LECE does not report a disconnect when the next character logs in
+    /// quickly, and the order of the events does not tell which area a message was for, so every area entered is asked
+    /// about: without an answer the overrides end.</summary>
+    void OnAreaEntered(AreaEventArgs _) => DispatchOnGameThread(() =>
+    {
+        if (!_categoryEarly) EndCategory("area entered without a category");
+        _categoryEarly = false;
+        if (_context is not { } context) return;
+        _categoryTicks = CategoryWait;
+        context.Net.Send(new SentinelLeagueCategoryRequest(++_categoryRequest));
+    });
+
+    void CountCategoryWait()
+    {
+        if (_categoryTicks > 0 && --_categoryTicks == 0) EndCategory("no category for this area");
+    }
+
+    /// <summary>The client shows the Sentinel slots, and another league's quests and map pins, each only in its own
+    /// category. An area has one, so LECE gives both parts theirs.</summary>
+    void HandleCategory(int category, int request)
+    {
+        if (_categoryMissing || category is < 1 or > SentinelLeagueCategory.None) return;
+        // A half loaded while in an area has not asked yet, so it takes the number the server has from the one before.
+        if (request != 0 && _categoryRequest != 0 && request != _categoryRequest) return;
+        // The server numbers all it sends after a connection's first request. So a message without a number is not a
+        // late one for the area already answered for: it is for the next area, or its area's answer is still to come.
+        _categoryEarly = request == 0;
+        _categoryTicks = 0;
+        if (category == _category) return;
+        // The old overrides end after the new ones start, so neither part falls back to the area's category in between.
+        var (panel, content) = (_sentinelPanel, _leagueContent);
+        _sentinelPanel = _leagueContent = null;
+        try { StartCategory(category); }
+        catch (Exception ex) when (ex is MissingMethodException or TypeLoadException)
+        {
+            _categoryMissing = true;
+            LogOff("this LECE has no league category overrides; the area's own category decides what shows");
+        }
+        catch
+        {
+            EndCategory("failed");
+            throw;
+        }
+        finally
+        {
+            panel?.Dispose();
+            content?.Dispose();
+        }
+        _category = _sentinelPanel is null ? 0 : category;
+    }
+
+    // Apart from its caller: a LECE without IGameServices.LeagueCategory fails when this method is compiled.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    void StartCategory(int category)
+    {
+        if (_context?.Game.LeagueCategory is not { IsAvailable: true } categories)
+        {
+            LogOff("this LECE's league category overrides are off; the area's own category decides what shows");
+            return;
+        }
+        _sentinelPanel = categories.Override(LeagueCategoryUse.SentinelPanel, SentinelLeagueCategory.SentinelLake);
+        if (category != SentinelLeagueCategory.None)
+            _leagueContent = categories.Override(LeagueCategoryUse.LeagueContent, category);
+        Log($"Sentinel slots shown by category {SentinelLeagueCategory.SentinelLake}, "
+            + $"the league's content by {category}");
+    }
+
+    void EndCategory(string reason)
+    {
+        if (_sentinelPanel is not null) Log($"league category overrides end: {reason}");
+        _sentinelPanel?.Dispose();
+        _leagueContent?.Dispose();
+        _sentinelPanel = _leagueContent = null;
+        _category = _categoryTicks = 0;
+        _categoryEarly = false;
+    }
+
+    // Once per load, not in every area.
+    void LogOff(string message)
+    {
+        if (!_offLogged) Log(message);
+        _offLogged = true;
+    }
 
     void DispatchOnGameThread(Action action)
     {
@@ -66,7 +180,7 @@ public sealed class SentinelClientMod : IClientMod
         {
             if (_unloading || _context is null) return;
             try { action(); }
-            catch (Exception ex) { context.Logger.Warn($"[sentinel] assembly handler failed: {ex.Message}"); }
+            catch (Exception ex) { context.Logger.Warn($"[sentinel] handler failed: {ex.Message}"); }
         }
         if (context.Scheduler.IsOnGameThread) Run();
         else context.Scheduler.RunOnGameThread(Run);

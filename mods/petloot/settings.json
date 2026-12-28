@@ -131,6 +131,16 @@
       "type": "bool",
       "default": false,
       "label": "Stackable map fragments"
+    },
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "options": [
+        { "value": "en", "label": "English" },
+        { "value": "zh-Hans", "label": "Simplified Chinese" }
+      ],
+      "label": "Language",
+      "description": "Choose English (en) or Simplified Chinese (zh-Hans) for /petloot replies, usage and error messages. The server logs unsupported language tags and uses English by default."
     }
   }
 }

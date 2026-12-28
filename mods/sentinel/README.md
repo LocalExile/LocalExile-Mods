@@ -106,8 +106,12 @@ GGG never published these values. Every number below is ours and may change.
 
 ## Client half
 
-The client half is optional and needs LocalExile-ClientExtender (LECE) 1.7.0 or later. It adds:
+The client half is optional and needs LocalExile-ClientExtender (LECE) 1.8.0 or later. It adds:
 
+- **Sentinels next to another league's interface**: in a league with its own category, such as Allflame, the Sentinel
+  slots show in every area together with that league's quests, map pin and party travel button
+  ([Other leagues](#other-leagues)). Needs LECE 1.9.0 or later and the 3.29.3d client on Windows; elsewhere
+  the rest of the client half still works.
 - **The assembly window** (`sentinel.Client.dll`): the 3.29 client has no Sentinel assembly window of its own.
   Without it, right-clicking a Power Core or a Recombinator lists the candidates in chat, and
   `/assemble <first> <second>` combines two of them.
@@ -134,11 +138,12 @@ Self-Found versions too:
 
 The client shows the Sentinel slots only in an area of the Sentinel league's own category (51), and an area has one
 category. If the league's content or another mod has already set one, this mod replaces it, except in areas that have
-their own levels of that category. The client then leaves out what it shows only for the replaced category, and the
-Gateway's log names that category once per load. A mod that sets a category after this one hides the Sentinel slots
-instead, so two mods that each need their own category do not work together in one league.
+their own levels of that category. The Gateway's log names a replaced category once per load. A mod that sets a category
+after this one replaces 51 instead, so two mods that each need their own category do not work together in one league.
 
-In an Allflame league (category 59) this means:
+With the client half and LECE 1.9.0 or later (3.29.3d client, not under Wine or Proton), the client shows the Sentinel
+slots and the other category's interface together. Without them it leaves out what it shows only for the replaced
+category. A client without them has these limits in an Allflame league (category 59):
 
 - In Act 1, The Coast, The Ship Graveyard and its Cave keep Allflame's category, as Allflame has its own levels of
   them. The Sentinel slots are hidden in these three areas: equip Sentinels before entering. The ones you have equipped

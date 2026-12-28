@@ -17,7 +17,7 @@ public sealed class SentinelModule : IModule
     /// Sentinel to 44 and SentinelLake to 51). The client takes a Sentinel into the Sentinel slots, and shows its
     /// inventory's Sentinel section, only in an instance of category 51. No Topologies row and only the Sentinel Locker's
     /// object type carry it, so the levels are the ones of category 60.</summary>
-    const int SentinelLake = 51;
+    const int SentinelLake = SentinelLeagueCategory.SentinelLake;
 
     /// <summary>51, also in a league whose own content has a category (Allflame's Deepwater, 59), except in the areas that
     /// have levels of that category: those are only built with it, and there the client keeps the Sentinel slots hidden.
@@ -52,10 +52,41 @@ public sealed class SentinelModule : IModule
         }
     }
 
+    static IModuleContext? host;
+
+    /// <summary>The category the league's other content plays this player's area in, or 60 (for the LECE client
+    /// half).</summary>
+    internal static int OtherCategory(Player player)
+    {
+        var league = Program.LeagueFor(player);
+        var request = new AreaStatsRequest(CharacterName(player), player.Character.League, player.Layout.Hash,
+            player.Instance.Map)
+        {
+            Seed = player.Seed,
+            HardMode = league.HardMode,
+        };
+        foreach (var (owner, compose) in InstanceEvents.LeagueCategory.Subscribers(league, request))
+        {
+            if (owner == SentinelAssemblyProtocol.ModId) continue;
+            // A failing answer counts as none, as in InstanceEvents.ComposeLeagueCategory.
+            try
+            {
+                if (compose(request) is { } value)
+                    request = request with { LeagueCategory = Core.World.LeagueCategory.Clamp(value) };
+            }
+            catch (Exception e)
+            {
+                host?.Log($"Sentinel: {owner}'s league category for {CharacterName(player)} failed: {e.Message}");
+            }
+        }
+        return request.LeagueCategory ?? SentinelLeagueCategory.None;
+    }
+
     public void Load(IModuleContext module)
     {
         var choices = module.Settings<Choices>();
         string id = module.Manifest.Id;
+        host = module;
         SentinelItems.DropRate = choices.DropRate;
         SentinelController.UnlockAllSlots = choices.UnlockAllSlots;
         SentinelDeploy.EmpowermentScale = choices.EmpowermentScale;
@@ -70,6 +101,7 @@ public sealed class SentinelModule : IModule
             SentinelItems.Clear();
             SentinelAssembly.Clear();
             SentinelModText.Clear();
+            host = null;
         }));
 
         var replaced = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();

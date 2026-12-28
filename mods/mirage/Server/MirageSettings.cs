@@ -12,7 +12,11 @@ public sealed record MirageSettings(
     int chain_caches = 1,
     int empowered_chance = 2,
     int afarud_packs = 4,
-    string wish_offer = "")
+    string wish_offer = "",
+    int coin_chance = 500,
+    int restoration_chance = 25,
+    int desecration_chance = 200,
+    int ridan_chance = 5)
 {
     public static MirageSettings Clamp(MirageSettings s) => s with
     {
@@ -27,5 +31,9 @@ public sealed record MirageSettings(
         empowered_chance = Math.Clamp(s.empowered_chance, 0, 100),
         afarud_packs = Math.Clamp(s.afarud_packs, 0, MirageAfarud.MaxPacks),
         wish_offer = s.wish_offer ?? "",
+        coin_chance = Math.Clamp(s.coin_chance, 0, MirageCoins.Per),
+        restoration_chance = Math.Clamp(s.restoration_chance, 0, MirageCoins.Per),
+        desecration_chance = Math.Clamp(s.desecration_chance, 0, MirageCoins.Per),
+        ridan_chance = Math.Clamp(s.ridan_chance, 0, 100),
     };
 }

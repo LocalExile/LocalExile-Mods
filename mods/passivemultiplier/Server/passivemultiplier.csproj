@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="$(LocalExileDir)Modules\Core\Content\Breach\Breach.csproj" Private="false" />
-    <ProjectReference Include="$(LocalExileDir)Modules\Core\World\Atlas\Atlas.csproj" Private="false" />
-  </ItemGroup>
-
-</Project>

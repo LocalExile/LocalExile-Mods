@@ -202,7 +202,7 @@ internal sealed class NativeBridgeProtocol
         {
             w.WriteStartObject();
             w.WriteString("serverVersion", ServerBuild.Current.Label);
-            w.WriteString("bridgeVersion", "1.5.0");
+            w.WriteString("bridgeVersion", "1.6.0");
             w.WriteNumber("protocolVersion", ProtocolVersion);
             w.WriteNumber("hostRulesetId", HostRulesetId);
             w.WriteNumber("preferredTransport", 1); // NetTransportKind.HostRuleset
