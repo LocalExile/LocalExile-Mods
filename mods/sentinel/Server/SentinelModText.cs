@@ -12,13 +12,32 @@ namespace GameServer.Mods.Sentinel;
 /// </summary>
 internal static partial class SentinelModText
 {
-    static StatDescriptions? sentinel, other;
+    sealed record lang_cache(bool Zh, StatDescriptions Descriptions);
+    static volatile lang_cache? sentinel;
+    static volatile StatDescriptions? other;
+    static volatile StatDescriptions? clientZh;
 
-    internal static void Clear() => (sentinel, other) = (null, null);
+    internal static void Clear() => (sentinel, other, clientZh) = (null, null, null);
 
-    static StatDescriptions Sentinel => sentinel ??= StatDescriptions.Parse(SentinelStatTexts318.Text.Split('\n').Select(l => l.TrimEnd('\r')));
+    static StatDescriptions Sentinel
+    {
+        get
+        {
+            bool zh = SentinelLang.Zh;
+            var cached = sentinel;
+            if (cached is not null && cached.Zh == zh) return cached.Descriptions;
+            var parsed = new lang_cache(zh, StatDescriptions.Parse((zh ? SentinelStatTexts318Zh.Text : SentinelStatTexts318.Text).Split('\n').Select(l => l.TrimEnd('\r'))));
+            return Interlocked.CompareExchange(ref sentinel, parsed, cached)?.Descriptions ?? parsed.Descriptions;
+        }
+    }
 
     static StatDescriptions Other => other ??= StatDescriptions.Load();
+
+    /// <summary>The 3.29.3d client's own Simplified Chinese wording of the stats the Sentinel assembly shows
+    /// (<see cref="SentinelStatTextsZh"/>, from its stat_descriptions.txt, atlas_stat_descriptions.txt and
+    /// map_stat_descriptions.txt, trimmed to Sentinel items and Recombinator candidates); used in zh-Hans before
+    /// the English client.db table.</summary>
+    static StatDescriptions ClientZh => clientZh ??= StatDescriptions.Parse(SentinelStatTextsZh.Text.Split('\n').Select(l => l.TrimEnd('\r')));
 
     /// <summary>The item's lines: implicits first, then explicits, each mod's described stats in order.</summary>
     internal static List<string> Lines(Item item, ModCatalog mods, bool implicits = true)
@@ -44,7 +63,7 @@ internal static partial class SentinelModText
         var described = new HashSet<StatDescriptions.Description>(ReferenceEqualityComparer.Instance);
         foreach (string name in order)
         {
-            if ((Sentinel.For(name) ?? Other.For(name)) is not { } description || !described.Add(description)) continue;
+            if ((Sentinel.For(name) ?? (SentinelLang.Zh ? ClientZh.For(name) : null) ?? Other.For(name)) is not { } description || !described.Add(description)) continue;
             if (Text(description, values) is { Length: > 0 } text)
                 foreach (string line in text.Split("\\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     yield return line;
