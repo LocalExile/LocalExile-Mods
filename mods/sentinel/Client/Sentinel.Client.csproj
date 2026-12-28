@@ -1,9 +1,9 @@
 <Project>
   <!-- LECE client half of the sentinel mod: builds sentinel.Client.dll, the Sentinel Assembly window that Power Cores and
-       Recombinators open (the 3.29 client has none). Needs the client SDK, one of: NativeModsRoot (a
-       LocalExile-ClientExtender checkout), ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.7.0.nupkg) or ClientSdkDll
-       (an installed LocalExile.Client.Sdk.dll, e.g. <LocalExile>/Client/nativemods-host/). With none, restore and build do
-       nothing. -->
+       Recombinators open (the 3.29 client has none), and the Sentinel slots next to another league's interface. Needs
+       the client SDK, one of: NativeModsRoot (a LocalExile-ClientExtender checkout), ClientSdkFeed (a folder holding
+       LocalExile.Client.Sdk.1.9.0.nupkg) or ClientSdkDll (an installed LocalExile.Client.Sdk.dll, e.g.
+       <LocalExile>/Client/nativemods-host/). With none, restore and build do nothing. -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
   <PropertyGroup>
@@ -34,7 +34,8 @@
   <ItemGroup Condition="'$(_ClientSdk)' != ''">
     <Compile Include="..\SentinelAssemblyContract.cs" Link="Shared\SentinelAssemblyContract.cs" />
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.7.0" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="1.9.0" ExcludeAssets="runtime"
+                      Condition="'$(_ClientSdk)' == 'package'" />
     <Reference Include="LocalExile.Client.Sdk" Condition="'$(_ClientSdk)' == 'dll'"><HintPath>$(ClientSdkDll)</HintPath><Private>false</Private></Reference>
 
     <!-- Package unified mod.json, settings.json and client-assets/** beside sentinel.Client.dll for local installs. -->
