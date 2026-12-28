@@ -192,7 +192,7 @@ public static class IdolRules
         return result;
     }
 
-    static readonly Regex StatPlaceholderRegex = new(@"\{(\d+)(?::([^}]*))?\}", RegexOptions.Compiled);
+    static readonly Regex StatPlaceholderRegex = new(@"\{(\d*)(?::([^}]*))?\}", RegexOptions.Compiled);
 
     /// <summary>Formats summed stat values into human-readable PoE stat description lines.</summary>
     public static string[] FormatStatLines(IReadOnlyDictionary<uint, int> stats, int maxLines = 0)
@@ -362,8 +362,12 @@ public static class IdolRules
 
         string rendered = StatPlaceholderRegex.Replace(variant.Text, match =>
         {
-            if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx)
-                || idx < 0 || idx >= values.Length)
+            // The client tables carry bare `{}` and `{:+d}` placeholders; an empty index means the first value.
+            int idx = 0;
+            if (match.Groups[1].Value.Length > 0
+                && !int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out idx))
+                return match.Value;
+            if (idx < 0 || idx >= values.Length)
                 return match.Value;
             string spec = match.Groups[2].Success ? match.Groups[2].Value : string.Empty;
             bool signed = spec.Contains('+', StringComparison.Ordinal);
