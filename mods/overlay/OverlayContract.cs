@@ -30,7 +30,7 @@ public static class OverlayProtocol
     public const int MinimapChunkChars = 36_000;
 }
 
-public sealed record OverlayHelloReq(string ClientVersion = "1.0.0", string SdkVersion = "1.5.0");
+public sealed record OverlayHelloReq(string ClientVersion = "1.0.0", string SdkVersion = "1.6.0");
 
 public sealed record OverlayHelloAck(
     string ServerVersion,
