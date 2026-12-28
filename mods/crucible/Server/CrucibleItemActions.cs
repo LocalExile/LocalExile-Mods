@@ -95,7 +95,7 @@ public static class CrucibleItemActions
 
         if (catalog.ByHash(ctx.Target.TypeHash) is not { } targetType)
         {
-            ctx.Refusal = CrucibleLang.T("Cannot apply Magmatic Ore to this item.", "无法对此物品使用熔岩矿材。");
+            ctx.Refusal = "Cannot apply Magmatic Ore to this item.";
             // The host only logs `Refusal`; the player sees a refusal only when `ErrorCode` is set, so send the
             // client's own "item cannot be modified" row (ItemErrorTargetUnmodifiable, 0x1902) rather than invent a string.
             ctx.ErrorCode = 0x1902;
@@ -108,7 +108,7 @@ public static class CrucibleItemActions
             ctx.Result = applied;
         else
         {
-            ctx.Refusal = CrucibleLang.T("Cannot apply Magmatic Ore to this item.", "无法对此物品使用熔岩矿材。");
+            ctx.Refusal = "Cannot apply Magmatic Ore to this item.";
             // The host only logs `Refusal`; the player sees a refusal only when `ErrorCode` is set, so send the
             // client's own "item cannot be modified" row (ItemErrorTargetUnmodifiable, 0x1902) rather than invent a string.
             ctx.ErrorCode = 0x1902;
