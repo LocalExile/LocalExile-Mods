@@ -255,6 +255,10 @@ public static class IdolRules
             foreach (var (statName, value) in byName)
             {
                 if (consumed.Contains(statName)) continue;
+                // Atlas keystone marker stats are flags for the keystone itself, not visible modifier lines.
+                // The two without any stat description (Eldritch Gaze, Wrath of the Cosmos) must not fall back
+                // to their internal id.
+                if (statName.StartsWith("atlas_keystone_", StringComparison.Ordinal)) continue;
                 lines.Add(FallbackFormatStat(statName, value));
                 if (maxLines > 0 && lines.Count >= maxLines) break;
             }
