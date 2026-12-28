@@ -5,12 +5,18 @@ namespace Necropolis;
 
 /// <summary>
 /// Shared wire messages exchanged between <c>necropolis.dll</c> (Gateway) and
-/// <c>necropolis.Client.dll</c> (LECE 1.6.0) over channel <c>"necropolis"</c>.
+/// <c>necropolis.Client.dll</c> (LECE 1.6.0+) over channel <c>"necropolis"</c>.
 /// Compiled into both assemblies with zero external dependencies.
 /// </summary>
 public static class NecropolisProtocol
 {
     public const string Channel = "necropolis";
+
+    // Carried by every MorgueStateSyncMsg from a server half that supports the
+    // generation-bearing owner epoch protocol. 0 (a missing field on the wire) is an
+    // older server. This is channel-local on purpose: LECE's ServerHandshake event is
+    // not channel-scoped and another mod's reply must not gate this mod's state.
+    public const int StateEpochProtocolVersion = 1;
 
     // Server -> Client message types
     public const string MsgOpenMorgue = "OpenMorgue";
@@ -37,7 +43,11 @@ public static class NecropolisProtocol
 // Client -> Server requests
 // -------------------------------------------------------------------------
 
-public sealed record MorgueRequestStateMsg(string? ArchetypeOverride = null);
+public sealed record MorgueRequestStateMsg(
+    string? ArchetypeOverride = null,
+    bool? ClientCanRenderChinese = null,
+    string? StateToken = null,
+    long StateGeneration = 0);
 
 public sealed record MorgueCollectMsg();
 
@@ -61,7 +71,9 @@ public sealed record MorgueSetAutoDeleteFilterMsg(bool Enabled, List<string> Rul
 
 public sealed record MorgueDeleteCoffinsMsg(List<long>? LockerIds = null, List<string>? FilterRules = null);
 
-public sealed record MorgueEstimateCraftResultMsg(string? ArchetypeOverride = null);
+public sealed record MorgueEstimateCraftResultMsg(
+    string? ArchetypeOverride = null,
+    string? RequestId = null);
 
 // -------------------------------------------------------------------------
 // Server -> Client state sync
@@ -75,7 +87,8 @@ public sealed record CoffinToastMsg(
     string Tag,
     string SummaryText,
     bool IsDeleted = false,
-    int OwnedCount = 0);
+    int OwnedCount = 0,
+    string? SummaryTextZh = null);
 
 public sealed record MorgueLockerItemDto(
     long Id,
@@ -84,7 +97,8 @@ public sealed record MorgueLockerItemDto(
     string ModId,
     string ModText,
     string MonsterName,
-    bool IsAdjacencyBuffer);
+    bool IsAdjacencyBuffer,
+    string? ModTextZh = null);
 
 public sealed record MorgueGraveDto(
     int SlotId,
@@ -93,7 +107,8 @@ public sealed record MorgueGraveDto(
     string ModId,
     string ModText,
     string MonsterName,
-    double EffectMultiplier);
+    double EffectMultiplier,
+    string? ModTextZh = null);
 
 public sealed record MorgueBasePreviewDto(
     string Name,
@@ -137,7 +152,8 @@ public sealed record MorguePreviewDto(
     int RollBaseHigherLevelCount = 0,
     List<string>? SpecialEffects = null,
     string? GlobalTierCutHint = null,
-    int MaxPossibleBaseSockets = 6);
+    int MaxPossibleBaseSockets = 6,
+    string? UniqueFamilyId = null);
 
 public sealed record MorgueTagSimOddsDto(
     string Tag,
@@ -182,4 +198,90 @@ public sealed record MorgueStateSyncMsg(
     IReadOnlyList<string>? AutoDeleteRules = null,
     double AdjacencyEffectMultiplier = 1.0,
     int AutoDeleteMinItemLevel = 0,
-    MorgueSimulationDto? Simulation = null);
+    MorgueSimulationDto? Simulation = null,
+    string Language = "en",
+    string? DisplayLanguage = null,
+    string? StateToken = null,
+    string? OwnerKey = null,
+    string? SimulationRequestId = null,
+    long StateGeneration = 0,
+    int StateEpochProtocol = 0);
+
+/// <summary>
+/// One client owner epoch: the random token identifies one concrete client instance/rotation
+/// and Generation orders rotations in a way that can survive a client-only mod reload.
+///</summary>
+public readonly record struct NecropolisStateEpoch(string Token, long Generation);
+
+/// <summary>
+/// Thread-safe per-player owner epoch storage. The compare-and-replace decision and the
+/// accepted side effects run under one gate, so an older request that lost the race cannot
+/// later mutate per-player state or emit a snapshot from the newer epoch.
+///</summary>
+public sealed class NecropolisStateEpochTable<TKey> where TKey : notnull
+{
+    readonly object _gate = new();
+    readonly Dictionary<TKey, NecropolisStateEpoch> _epochs = new();
+
+    public static string? NormalizeToken(string? token) =>
+        !string.IsNullOrWhiteSpace(token) && token.Length <= 64
+        && token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? token : null;
+
+    /// <summary>
+    /// Admits <paramref name="generation"/> for <paramref name="key"/> and, when admitted,
+    /// runs <paramref name="onAccepted"/> while the table gate is still held. The callback
+    /// must be short, synchronous and local-memory only: no I/O, blocking, throwing, or
+    /// calls that can re-enter the caller's bridge/handler code. It must not call back into
+    /// this table; the compare/replace and the accepted side effects are one critical section.
+    /// </summary>
+    public bool TryAccept(TKey key, string? token, long generation, Action? onAccepted = null)
+    {
+        string? normalized = NormalizeToken(token);
+        if (normalized is null || generation <= 0)
+            return false;
+
+        lock (_gate)
+        {
+            if (_epochs.TryGetValue(key, out NecropolisStateEpoch current))
+            {
+                if (generation < current.Generation)
+                    return false;
+                if (generation == current.Generation && !string.Equals(normalized, current.Token, StringComparison.Ordinal))
+                    return false;
+                if (generation == current.Generation)
+                {
+                    onAccepted?.Invoke();
+                    return true;
+                }
+            }
+
+            _epochs[key] = new NecropolisStateEpoch(normalized, generation);
+            onAccepted?.Invoke();
+            return true;
+        }
+    }
+
+    public NecropolisStateEpoch Snapshot(TKey key)
+    {
+        lock (_gate)
+            return _epochs.TryGetValue(key, out NecropolisStateEpoch epoch) ? epoch : default;
+    }
+
+    public bool Remove(TKey key)
+    {
+        lock (_gate)
+            return _epochs.Remove(key);
+    }
+
+    public void Clear()
+    {
+        lock (_gate)
+            _epochs.Clear();
+    }
+
+    public int Count
+    {
+        get { lock (_gate) return _epochs.Count; }
+    }
+}

@@ -43,6 +43,10 @@
     <!-- Compile shared contract/filter directly into necropolis.Client.dll so ClientModLoader loads it cleanly in a collectible ALC. -->
     <Compile Include="..\NecropolisMessages.cs" Link="Shared\NecropolisMessages.cs" />
     <Compile Include="..\NecropolisCoffinFilter.cs" Link="Shared\NecropolisCoffinFilter.cs" />
+    <Compile Include="..\NecropolisText.cs" Link="Shared\NecropolisText.cs" />
+
+    <!-- Simplified Chinese LECE wording (English line -> Chinese line), compiled into necropolis.Client.dll. -->
+    <EmbeddedResource Include="lang\zh-CN.tsv" LogicalName="necropolis.zh-CN.tsv" WithCulture="false" />
 
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />

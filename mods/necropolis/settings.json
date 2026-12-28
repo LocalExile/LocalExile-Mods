@@ -4,6 +4,22 @@
     "autoCollectCoffins": "auto_collect_coffins"
   },
   "settings": {
+    "language": {
+      "type": "choice",
+      "default": "en",
+      "label": "Language",
+      "description": "Display language for the mod windows, tooltips and messages.",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "zh-CN",
+          "label": "Simplified Chinese"
+        }
+      ]
+    },
     "coffin_drop_rate_multiplier": {
       "type": "number",
       "default": 1.0,
