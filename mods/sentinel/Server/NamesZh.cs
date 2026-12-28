@@ -2125,9 +2125,14 @@ Zodiac Leather	星辰皮甲
     static Dictionary<string, string>? map;
 
     /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise</summary>
-    internal static string Name(string name)
+    internal static string Name(string name) => Name(null, name, SentinelLang.Zh);
+
+    /// <summary>The name to print for a base type: its Metadata path is tried before the English name
+    /// (a few base types share an English name but have different Chinese names). <paramref name="zh"/> is
+    /// the language the caller captured, so a hot-reload flip cannot mix languages inside one message.</summary>
+    internal static string Name(string? id, string name, bool zh)
     {
-        if (!SentinelLang.Zh) return name;
+        if (!zh) return name;
         if (map is null)
         {
             var m = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -2139,6 +2144,7 @@ Zodiac Leather	星辰皮甲
             }
             map = m;
         }
-        return map.TryGetValue(name, out string? zh) ? zh : name;
+        if (id is not null && map.TryGetValue(id, out string? zhId)) return zhId;
+        return map.TryGetValue(name, out string? zhName) ? zhName : name;
     }
 }
