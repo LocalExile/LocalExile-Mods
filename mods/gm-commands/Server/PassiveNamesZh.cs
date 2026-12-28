@@ -1,47 +1,13 @@
-// Simplified Chinese passive skill names, from the client's PassiveSkills table.
-// Generated from the client's own Simplified Chinese table paired row by row with Data/client.db.
-// Keys are the English display names, values the official Simplified Chinese names.
+// Simplified Chinese passive skill names, from the 3.29.3d client's Simplified Chinese PassiveSkills
+// table (the repo's 3.29-aligned copy, row-paired with Data/client.db), read with the .datc64 layout
+// the server's own DatFile uses. Keys are the English display names, values the official Simplified
+// Chinese names. Only rows whose Chinese differs from the English are listed.
 /// <summary>Official Simplified Chinese names of passive skills and cluster jewel themes.</summary>
 internal static class PassiveNamesZh
 {
     const string Raw = @"
  Death Offering	死亡奉献
  Precursor's Release	先驱的解放
-<<HRB31>>	<<HRB31>
-<<HRB32>>	<<HRB32>
-<<HRB33>>	<<HRB33>
-<<HRB34>>	<<HRB34>
-<<HRB35>>	<<HRB35>
-<<HRB36>>	<<HRB36>
-<<HRB37>>	<<HRB37>
-<<HRB38>>	<<HRB38>
-[DNT - UNUSED]	[DNT - UNUSED
-[DNT - UNUSED] ???	??
-[DNT - UNUSED] Barkskin3	树皮御体
-[DNT - UNUSED] BloodSpells1	血系法术
-[DNT - UNUSED] Foes of the Eldritch	古灵之敌
-[DNT - UNUSED] The Ties that Bind	宿命之缚
-[DNT - UNUSED] Unused	未使用
-[DNT] atlas_mercenary_28	[DNT] atlas_mercenary_2
-[DNT] atlas_mercenary_29	[DNT] atlas_mercenary_2
-[DNT] atlas_mercenary_3	[DNT] atlas_mercenary_
-[DNT] atlas_mercenary_30	[DNT] atlas_mercenary_3
-[DNT] atlas_mercenary_31	[DNT] atlas_mercenary_3
-[DNT] atlas_mercenary_32	[DNT] atlas_mercenary_3
-[DNT] atlas_mercenary_33	[DNT] atlas_mercenary_3
-[DNT] atlas_mercenary_4	[DNT] atlas_mercenary_
-[DNT] atlas_mercenary_5	[DNT] atlas_mercenary_
-[DNT] atlas_mercenary_6	[DNT] atlas_mercenary_
-[DNT] atlas_mercenary_7_	[DNT] atlas_mercenary_7
-[DNT] atlas_mercenary_9	[DNT] atlas_mercenary_
-[DNT] atlas_mercenary_notable_14	[DNT] atlas_mercenary_notable_1
-[DNT] small	[DNT] smal
-[UNUSED] 2H STUFF	[DNT] 双手武器
-[UNUSED] Blood Fury	[UNUSED] Blood Fur
-[UNUSED] NOT USED	[DNT] NOT USE
-[UNUSED] RAT Defensive Notable	[DNT] RAT Defensive Notabl
-[UNUSED] Slamako, Slam's Slam	[UNUSED] Slamako, Slam's Sla
-[UNUSED] SWORD	[DNT] 剑类
 A Noble Quest	崇高的任务
 Above the Clouds	高旋云端
 Absent Warriors	缺席的战士
@@ -61,11 +27,11 @@ Abyssal Depths Chance	绝望深渊几率
 Abyssal Jewel Chance	深渊珠宝几率
 Accelerated Volley	加速齐射
 Accuracy	命中
-Accuracy and Attack Damage	命中和攻击伤害
-Accuracy and Attack Speed	命中和攻击速度
-Accuracy and Critical Strike Chance	命中和暴击率
-Accuracy and Elemental Resistances	命中和元素抗性
 Accuracy Mastery	命中专精
+Accuracy and Attack Damage	命中和攻击伤害
+Accuracy and Attack Speed	命中与攻击速度
+Accuracy and Critical Strike Chance	命中与暴击率
+Accuracy and Elemental Resistances	命中和元素抗性
 Acquired Tolerance	老兵疤痕
 Acrimony	尖刻
 Acrobatics	移形换影
@@ -113,7 +79,6 @@ Amplified Artefacts	增幅神器
 Amplified Energies	增幅活力
 Amplify	增幅
 An Honest Job	辛劳血汗
-an infinite pursuit	以求无涯
 Ancestral Bond	先祖魂约
 Ancestral Defiance	先祖蔑视
 Ancestral Echo	先祖回音
@@ -128,7 +93,7 @@ Ancestral Reach	先祖降临
 Ancestral Spirit	先祖之灵
 Ancient Conflict	上古之战
 Ancient Decay	上古腐坏
-Ancient Wombgift Chance	远古孕育几率
+Ancient Wombgift Chance	远古孕育赠礼几率
 Ancient Writings	远古抄本
 Animal Companion	动物同伴
 Annihilation	横扫千军
@@ -156,8 +121,8 @@ Arcane Recovery	智力防御
 Arcane Retaliation	秘术反击
 Arcane Sanctuary	奥术圣所
 Arcane Will	奥术意志
-Arcanist's and Artisan's Strongbox Chance	奥术师与工匠的保险箱几率
 Arcanist's Dominion	奥术师的统御
+Arcanist's and Artisan's Strongbox Chance	奥术师与工匠的保险箱几率
 Archaeology Tour	考古之旅
 Arcing Blows	电能之击
 Arcing Shot	弧光箭
@@ -170,10 +135,13 @@ Area of Effect, Area Damage	范围效果，范围伤害
 Area of Effect, Blind Effect	范围效果，致盲效果
 Area of Effect, Mine Throwing Speed	范围效果，地雷投掷速度
 Area of Effect, Movement Speed	范围效果，移动速度
-Area of Effect, Trap and Mine Throwing Speed	范围效果，陷阱和地雷投掷速度
 Area of Effect, Trap Throwing Speed	范围效果，陷阱投掷速度
+Area of Effect, Trap and Mine Throwing Speed	范围效果，陷阱和地雷投掷速度
 Armour	护甲
-Armour and Elemental Resistances	护甲
+Armour Display	护甲展示台
+Armour Mastery	护甲专精
+Armour Quality Chance	护甲品质几率
+Armour and Elemental Resistances	护甲和元素抗性
 Armour and Energy Shield	护甲和能量护盾
 Armour and Energy Shield Mastery	护甲和能量护盾专精
 Armour and Energy Shield, Aura Effect	护甲和能量护盾, 光环效果
@@ -189,13 +157,10 @@ Armour and Evasion, Attack Damage while Fortified	护甲、闪避值和护体效
 Armour and Evasion, Aura Effect	护甲和闪避, 光环效果
 Armour and Evasion, Impale Chance	护甲、闪避值和穿刺几率
 Armour and Evasion, Taunt Duration	护甲和闪避, 嘲讽持续时间
-Armour and Guard Skill Cooldown Recovery	护甲和防卫技能冷却回复速度
+Armour and Guard Skill Cooldown Recovery	护甲和防卫技能冷却时间回复
 Armour and Life	护甲和生命
 Armour and Life Regeneration	护甲与生命再生
-Armour Display	护甲展示台
-Armour Mastery	护甲专精
 Armour per Endurance Charge	每个耐力球的护甲值
-Armour Quality Chance	护甲品质几率
 Armour, Attack Speed	护甲, 攻击伤害
 Armour, Chaos Resistance	护甲、混沌抗性
 Armour, Endurance Charge Duration	护甲, 耐力球持续时间
@@ -230,18 +195,15 @@ Astonishing Affliction	惊怖酷刑
 Asylum	逃难所
 Atlas Memories	异界回忆
 Atrophy	萎缩
-Attack and Cast Speed	攻击和施法速度
-Attack and Cast Speed, Accuracy	命中, 攻击速度与施法速度
-Attack and Cast Speed, Damage Over Time	攻击和施法速度, 持续伤害
 Attack Area of Effect	攻击范围效果与命中
 Attack Area of Effect and Accuracy	攻击范围效果与命中
 Attack Cost Efficiency	攻击消耗效能
 Attack Damage	攻击伤害
+Attack Damage Mastery	攻击伤害专精
 Attack Damage and Attack Speed with Shield	持盾攻击伤害和攻击速度
 Attack Damage and Leech	攻击伤害和偷取
 Attack Damage and Speed	攻击伤害和速度
 Attack Damage in Blood Stance	血姿态的攻击伤害
-Attack Damage Mastery	攻击伤害专精
 Attack Damage while Dual Wielding	双持攻击伤害
 Attack Damage while Dual Wielding Mastery	双持攻击伤害专精
 Attack Damage while Fortified	护体时的攻击伤害
@@ -265,7 +227,10 @@ Attack Speed in Sand Stance	沙姿态的攻击速度
 Attack Speed per Frenzy Charge	每个狂怒球的攻击速度
 Attack Speed, Attack Damage	攻击速度、攻击伤害
 Attack Speed, Bleed Chance	攻击速度、流血几率
-Attack Speed, Block Chance	攻击速度、格挡几率
+Attack Speed, Block Chance	攻击速度，格挡几率
+Attack and Cast Speed	攻击和施法速度
+Attack and Cast Speed, Accuracy	命中, 攻击速度与施法速度
+Attack and Cast Speed, Damage Over Time	攻击和施法速度, 持续伤害
 Attributes Mastery	属性专精
 Augury of Penitence	忏悔之兆
 Aul Bloodline	奥尔血脉
@@ -281,15 +246,15 @@ Avoid Interruption while Casting and Elemental Resistances	施法免打断和元
 Avoid Status Ailments	避免异常状态
 Awakened Depths	觉醒黑渊
 Awe and Terror	震慑惊惧
-Axe and Sword Attack Speed	斧剑攻击速度
-Axe and Sword Damage	斧剑伤害
-Axe and Sword Damage Mastery	斧剑伤害专精
-Axe Damage	斧类伤害
+Axe Damage	斧的伤害
 Axe Damage and Accuracy	斧类伤害和命中值
-Axe Damage and Attack Speed	斧类伤害和攻击速度
+Axe Damage and Attack Speed	斧的伤害和攻击速度
 Axe Damage and Critical Strike Chance	斧类伤害和暴击率
 Axe Damage and Impale Chance	斧类伤害和穿刺几率
 Axe Mastery	斧类专精
+Axe and Sword Attack Speed	斧剑攻击速度
+Axe and Sword Damage	斧剑伤害
+Axe and Sword Damage Mastery	斧剑伤害专精
 Azadi Supremacy	阿扎丁霸权
 Back to Basics	返璞归真
 Backstabbing	偷袭
@@ -358,12 +323,12 @@ Blanketed Snow	大雪漫天
 Blast Radius	法术范围增幅
 Blast Waves	冲击波纹
 Blast-Freeze	千里冰封
-Bleed and Critical Strike Chance	流血和暴击几率
 Bleed Avoidance	流血回避率
-Bleed Chance	几率流血
-Bleed Damage and Chance	流血伤害和几率
+Bleed Chance	流血几率
 Bleed Damage Multiplier	流血伤害加成
+Bleed Damage and Chance	流血伤害和几率
 Bleed Duration	流血持续时间
+Bleed and Critical Strike Chance	流血和暴击几率
 Bleeding Mastery	流血专精
 Blessed	受福
 Blessed Rebirth	受福重生
@@ -381,14 +346,14 @@ Blind Duration	致盲持续时间
 Blind Mastery	致盲专精
 Blizzard Caller	呼风唤雪
 Block	格挡
-Block and Armour	格挡与护甲
-Block and Block Recovery	格挡与格挡回复
-Block and Spell Block	格挡和法术格挡
 Block Chance and Attack Damage with Shield	持盾格挡几率和攻击伤害
 Block Chance and Item Rarity	格挡几率和物品稀有度
 Block Luck	自决命运
 Block Mastery	格挡专精
 Block Recovery and Energy Shield	格挡硬直回复和能量护盾
+Block and Armour	格挡与护甲
+Block and Block Recovery	格挡与格挡回复
+Block and Spell Block	格挡和法术格挡
 Blood Artist	赤血造诣
 Blood Drinker	汲血者
 Blood Hunt	猎血寻腥
@@ -428,17 +393,17 @@ Bow Attack Speed and Accuracy	弓类攻击速度和命中值
 Bow Attack Speed and Phasing	弓类攻击速度和迷踪
 Bow Critical Strike Chance and Multiplier	弓类暴击率和暴击加成
 Bow Damage	弓类伤害
+Bow Damage Mastery	弓类伤害专精
+Bow Damage Over Time	弓类持续伤害
 Bow Damage and Accuracy	弓类伤害和命中值
 Bow Damage and Attack Speed	弓类伤害和攻击速度
 Bow Damage and Critical Strike Chance	弓类伤害和暴击率
 Bow Damage and Evasion	弓类伤害和闪避
-Bow Damage Mastery	弓类伤害专精
-Bow Damage Over Time	弓类持续伤害
 Bow Mastery	弓类专精
 Brand Critical Strike Chance	烙印暴击率
 Brand Damage	烙印伤害
-Brand Damage and Duration	烙印伤害和持续时间
 Brand Damage Mastery	烙印伤害专精
+Brand Damage and Duration	烙印伤害和持续时间
 Brand Duration	烙印持续时间
 Brand Equity	公正烙印
 Brand Loyalty	忠诚钢印
@@ -459,7 +424,6 @@ Breachlord	裂隙领主
 Breath of Flames	火焰之息
 Breath of Lightning	闪电之息
 Breath of Rime	霜雪之息
-breathe deep	深呼吸
 Brewed for Potency	力量萃取
 Bribery	贿赂
 Brine Bound	咸潮为疆域
@@ -513,8 +477,8 @@ Cauterisation	焰灼血肉
 Centerpiece	中央装饰
 Cerberus Limb	冥犬残肢
 Chain Distance	连锁距离
-Chain of Command	律令之链
 Chain Reaction	连锁反应
+Chain of Command	律令之链
 Champion	冠军
 Champion of the Cause	起源
 Chance for Extra Fork Projectile	额外投射物分裂几率
@@ -525,27 +489,27 @@ Chance to Block Spell Damage Mastery	法术伤害格挡几率专精
 Chance to Dodge Attacks Mastery	躲避攻击几率专精
 Chance to Ignite	点燃几率
 Chance to Ignite, Freeze and Shock	点燃、感电、冻结几率
-Chance to Poison with Spells	法术中毒几率
+Chance to Poison with Spells	法术至毒几率
 Chance to Suppress Spell Damage	法术压制几率
 Changing Seasons	季节变迁
 Channelling Skill Damage	吟唱技能伤害
 Channelling Skill Damage Mastery	吟唱技能伤害专精
-Chaos and Minion Damage	混沌和召唤生物伤害
 Chaos Bloodline	混沌血脉
 Chaos Damage	混沌伤害
-Chaos Damage and Withered Expiry Rate	混沌伤害和死亡凋零衰退速率
 Chaos Damage Mastery	混沌伤害专精
-Chaos Damage over Time	持续混沌伤害加成
 Chaos Damage Over Time Multiplier	持续混沌伤害加成
+Chaos Damage and Withered Expiry Rate	混沌伤害和死亡凋零衰退速率
+Chaos Damage over Time	持续混沌伤害加成
 Chaos Damage over Time Multiplier Mastery	持续混沌伤害加成专精
 Chaos Inoculation	异灵之体
 Chaos Mastery	混沌专精
 Chaos Reigns	混沌君临
 Chaos Resistance	混沌抗性
+Chaos Resistance Mastery	混沌抗性专精
 Chaos Resistance and Avoidance	混沌抗性和免疫
 Chaos Resistance and Life	混沌抗性和生命
 Chaos Resistance and Minion Damage	混沌抗性与召唤生物伤害
-Chaos Resistance Mastery	混沌抗性专精
+Chaos and Minion Damage	混沌和召唤生物伤害
 Charge Duration	充能时间
 Charge Mastery	充能专精
 Charge on Kill	击败时充能
@@ -553,8 +517,8 @@ Charging Horde	蜂拥而至
 Charisma	魅力
 Charm Socket	咒符插槽
 Chieftain	酋长
-Chill and Freeze Resistance	冰缓和冻结抗性
 Chill Effect	冰缓效果
+Chill and Freeze Resistance	冰缓和冻结抗性
 Chilling Presence	惊寒降临
 Chip Away	开凿
 Chittering Champions	啾鸣勇士
@@ -571,7 +535,7 @@ Claw Attack Speed and Movement Speed	爪类攻击速度和移动速度
 Claw Attack Speed and Poison Chance	爪类攻击速度和中毒几率
 Claw Critical Strike Chance	爪类暴击几率
 Claw Critical Strike Chance and Accuracy	爪类暴击率和命中值
-Claw Critical Strike Chance and Multiplier	爪暴击率和伤害
+Claw Critical Strike Chance and Multiplier	爪的暴击率和暴击伤害加成
 Claw Critical Strike Multiplier	爪类暴击伤害加成
 Claw Damage	爪的伤害
 Claw Damage and Accuracy	爪的伤害和命中
@@ -582,8 +546,8 @@ Clawed Open	利爪撕裂
 Claws of the Falcon	猎鹰之爪
 Claws of the Hawk	鹰隼之爪
 Claws of the Magpie	鹊爪
-Cleansed of Impurity	涤净不洁
 Cleansed Thoughts	净化的思想
+Cleansed of Impurity	涤净不洁
 Cleaving	劈砍
 Clever Construction	聪明的建设
 Clever Thief	机敏猎人
@@ -594,20 +558,20 @@ Cluster Jewel Chance	星团珠宝几率
 Coalwalker	焦炭行者
 Coated Blade	涂抹小刀
 Cold Ailment Duration	冰霜异常状态持续时间
-Cold and Lightning Damage	冰霜与闪电伤害
 Cold Conduction	寒冰导体
 Cold Damage	冰霜伤害
 Cold Damage 	冰霜伤害
+Cold Damage Mastery	冰霜伤害专精
+Cold Damage Over Time Multiplier	冰霜伤害持续伤害加成
 Cold Damage and Cold Ailment Effect	冰霜伤害和冰霜异常状态效果
 Cold Damage and Freeze Chance	冰霜伤害和冻结几率
-Cold Damage Mastery	冰霜伤害专精
 Cold Damage over Time	持续冰霜伤害加成
-Cold Damage Over Time Multiplier	持续冰霜伤害加成
 Cold Damage over Time Multiplier Mastery	持续冰霜伤害加成专精
 Cold Mastery	冰霜专精
 Cold Resistance	冰霜抗性
-Cold Resistance and Effect of Cold Ailments	冰霜抗性和冰霜异常状态效果
 Cold Resistance Mastery	冰霜抗性专精
+Cold Resistance and Effect of Cold Ailments	冰霜抗性和冰霜异常状态效果
+Cold and Lightning Damage	冰霜与闪电伤害
 Cold to the Core	冻彻心扉
 Cold-Blooded Killer	冷血杀手
 Coldhearted Calculation	冷酷计算
@@ -700,23 +664,23 @@ Crystal Skin	魔晶之肤
 Crystalline Carapaces	结晶之壳
 Cult-Leader	祭仪领袖
 Currency Item Womb	通货孕囊
-Curse and Chaos Resistance	诅咒和混沌抗性
 Curse Cast Speed	诅咒施法速度
 Curse Duration	诅咒持续时间
 Curse Effect	诅咒效果
 Curse Effect Mastery	诅咒效果专精
 Curse Effect on Self	自身受到的诅咒效果
 Curse Mana Cost Efficiency	诅咒魔力消耗效能
-Curse Mana Reservation Efficiency	诅咒魔力保留效能
+Curse Mana Reservation Efficiency	诅咒魔力保留效率
 Curse Mastery	诅咒专精
+Curse and Chaos Resistance	诅咒和混沌抗性
 Cyaxan Supremacy	西亚克桑霸权
+DAMAGE FROM MANA	魔力伤害
+DUELIST	决斗者
 Dagger Ailment Damage	匕首异常状态伤害
 Dagger Ailment Damage and Poison Chance	匕首异常状态伤害和中毒几率
-Dagger and Claw Damage	匕爪伤害
-Dagger and Claw Damage Mastery	匕爪伤害专精
 Dagger Critical Strike Chance	匕首暴击率
 Dagger Critical Strike Chance and Leech	匕首暴击率和偷取
-Dagger Critical Strike Chance and Multiplier	匕首暴击率和加成
+Dagger Critical Strike Chance and Multiplier	匕首暴击率和伤害
 Dagger Critical Strike Multiplier	匕首暴击伤害加成
 Dagger Critical Strike Multiplier and Poison Duration	匕首暴击伤害加成和中毒持续时间
 Dagger Damage	匕首伤害
@@ -725,24 +689,25 @@ Dagger Damage and Attack Speed	匕首伤害和攻击速度
 Dagger Damage and Leech	匕首伤害和偷取
 Dagger Damage and Movement Speed	匕首伤害和移动速度
 Dagger Mastery	匕首专精
+Dagger and Claw Damage	匕爪伤害
+Dagger and Claw Damage Mastery	匕爪伤害专精
+Damage Over Time	持续伤害
+Damage Over Time Mastery	持续伤害专精
+Damage Over Time Multiplier	持续伤害加成
+Damage Over Time Multiplier and Life Regeneration	持续伤害加成和生命再生
 Damage against Cursed Enemies	对被诅咒的敌人的伤害
 Damage against Marked Enemy	对被标记敌人的伤害
 Damage and Critical Strike Chance against Shocked	对被感电者的伤害和暴击率
 Damage and Energy Shield	伤害和能量护盾
 Damage and Life	伤害和生命
-Damage and Mana	元素伤害
+Damage and Mana	伤害和魔力
 Damage and Minion Attack and Cast Speed	伤害和召唤生物攻击和施法速度
 Damage and Reduce Enemy Block With Swords	伤害与以剑降挡
 Damage for Chaining Hits and Chain Distance	连锁击中伤害和连锁距离
-DAMAGE FROM MANA	魔力伤害
 Damage if Consumed a Corpse	消耗灵柩伤害
-Damage Over Time	持续伤害
 Damage over Time	持续伤害加成
-Damage Over Time Mastery	持续伤害专精
-Damage Over Time Multiplier	持续伤害加成
-Damage Over Time Multiplier and Life Regeneration	持续伤害加成和生命再生
 Damage over Time Multiplier Mastery	冰霜持续伤害加成专精
-Damage while you have a Herald	捷状态下的伤害
+Damage while you have a Herald	捷效果下的伤害
 Damage while you have a Herald Mastery	捷效果下伤害专精
 Damage with Life Cost Skills	消耗生命施展技能的伤害
 Damage with Two Handed Melee Weapons Mastery	双手近战武器伤害专精
@@ -832,6 +797,7 @@ Devoted Soul	虔信之魂
 Devoted Technique	虔信技法
 Devoted Zeal	虔信热忱
 Devotion	奉献
+Devout Pursuit	虔诚求索
 Devout of Abberath	虔信艾贝拉斯
 Devout of Garukhan	虔信格鲁坎
 Devout of Gruthkul	虔信格鲁丝克
@@ -839,9 +805,8 @@ Devout of Lunaris	虔信月影女神
 Devout of Ralakesh	虔信拉克斯
 Devout of Ryslatha	虔信瑞斯拉萨
 Devout of Solaris	虔信日耀女神
-Devout of the Brine King	虔信惊海之王
 Devout of Yugul	虔信尤格尔
-Devout Pursuit	虔诚求索
+Devout of the Brine King	虔信惊海之王
 Dexterity	敏捷
 Dexterity and Intelligence	敏捷和智慧
 Diamond Skin	晶钻之肤
@@ -888,7 +853,6 @@ Dogged Refusal	严词拒绝
 Domination Shrine Chance	支配神龛几率
 Domination Shrine Duration	支配神龛持续时间
 Domination Shrine Effect	支配神龛效果
-don't panic yet	何须惊恐
 Doom Cast	灭世之灵
 Doomfletch	灭世
 Doryani's Lesson	多里亚尼之训
@@ -902,10 +866,10 @@ Dreamer	幻梦者
 Drive the Destruction	毁灭引擎
 Druidic Rite	德鲁伊的仪式
 Dual Wield Accuracy	双持武器命中
-Dual Wield Attack and Cast Speed	双持攻击与攻击和施法速度
-Dual Wield Attack and Cast Speed and Block	双持攻击与施法速度和格挡
 Dual Wield Attack Speed	双持攻击速度
 Dual Wield Attack Speed and Block	双持攻击速度与格挡
+Dual Wield Attack and Cast Speed	双持攻击与施法速度
+Dual Wield Attack and Cast Speed and Block	双持攻击与施法速度和格挡
 Dual Wield Block	双持武器格挡
 Dual Wield Block and Attack Speed	双持格挡和攻击速度
 Dual Wield Cast Speed	双持施法速度
@@ -918,7 +882,6 @@ Dual Wield Damage and Block	双持伤害和格挡
 Dual Wield Spell Damage and Movement Speed	双持法术伤害和移动速度
 Dual Wield Spell Damage and Spell Block	双持法术伤害和法术格挡
 Dual Wielding Mastery	双持专精
-DUELIST	决斗者
 Duelist Ascendancy	决斗者升华职业
 Duration Mastery	持续时间专精
 Dynamism	神秘远征
@@ -944,9 +907,9 @@ Elegant Form	优雅形体
 Element of Surprise	刺客的机会
 Elemental Adept	元素行家
 Elemental Damage	元素伤害
-Elemental Damage and Resistances	元素伤害和抗性
 Elemental Damage Mastery	元素伤害专精
-Elemental Damage, Attack and Cast Speed	元素伤害，攻击和施法速度
+Elemental Damage and Resistances	元素伤害和抗性
+Elemental Damage, Attack and Cast Speed	元素伤害, 攻击速度和施法速度
 Elemental Damage, Cold Ailment Effect	元素伤害和冰霜异常状态效果
 Elemental Damage, Critical Strike Multiplier	元素伤害, 暴击伤害
 Elemental Damage, Fire Damage over Time Multiplier	元素伤害和持续火焰伤害加成
@@ -974,7 +937,7 @@ Endless Hunger	无尽饥饿
 Endless Munitions	无限弹药
 Endless Tide	无尽之潮
 Endurance	耐力
-Endurance Charge Duration	耐力球持续时间
+Endurance Charge Duration	耐力球持续
 Enduring Bond	持久契约
 Enduring Composure	持久冷静
 Enduring Focus	持久专注
@@ -983,18 +946,18 @@ Enduring Ward	持久结界
 Enemy at the Gates	兵临城下
 Energy From Naught	无中生有
 Energy Shield	能量护盾
+Energy Shield Leech	能量护盾偷取
+Energy Shield Mastery	能量护盾专精
+Energy Shield Recharge Rate	能量护盾充能率
 Energy Shield and Energy Shield Recharge Rate	能量护盾和能量护盾回复率
 Energy Shield and Mana	能量护盾和魔力
 Energy Shield and Mana Regeneration	能量护盾和魔力再生
 Energy Shield and Recovery	能量护盾与回复
-Energy Shield Leech	能量护盾偷取
-Energy Shield Mastery	能量护盾专精
-Energy Shield Recharge Rate	能量护盾充能率
 Energy Shield, Chaos Damage	能量护盾和混沌伤害
-Energy Shield, Cold and Chaos Damage	能量护盾, 冰霜和混沌伤害
 Energy Shield, Cold Damage	能量护盾和冰霜伤害
+Energy Shield, Cold and Chaos Damage	能量护盾, 冰霜和混沌伤害
 Energy Shield, Curse Effect	能量护盾, 诅咒效果
-Energy Shield, Energy Shield Recharge Rate	能量护盾，能量护盾充能率
+Energy Shield, Energy Shield Recharge Rate	能量护盾, 能量护盾充能回复率
 Energy Shield, Power Charge Duration	能量护盾, 暴击球持续时间
 Energy Well	远征老兵
 Enervating Presence	衰颓气场
@@ -1026,9 +989,11 @@ Eternal Suffering	永恒苦难
 Eternal Torment	永恒磨难
 Eternal Youth	青春永驻
 Ethereal Feast	空灵盛宴
-Evasion	闪避值
+Evasion	闪避
+Evasion Mastery	闪避专精
+Evasion Per Frenzy Charge	狂怒球闪避
 Evasion and Blind Effect	闪避和致盲效果
-Evasion and Elemental Resistances	闪避与元素抗性
+Evasion and Elemental Resistances	闪避和元素抗性
 Evasion and Energy Shield	闪避和能量护盾
 Evasion and Energy Shield Mastery	闪避和能量护盾专精
 Evasion and Energy Shield, Attack and Cast Speed	闪避和能量护盾，攻击和施法速度
@@ -1043,8 +1008,6 @@ Evasion and Movement Speed	闪避和移动速度
 Evasion and Phasing	闪避和迷踪
 Evasion and Shrine Effect	闪避和神龛效果
 Evasion and Spell Suppression	闪避和法术压制
-Evasion Mastery	闪避专精
-Evasion Per Frenzy Charge	狂怒球闪避
 Evasion per Frenzy Charge	每个狂怒球的闪避值
 Evasion, Chance to Freeze	闪避、冻结几率
 Evasion, Chance to Ignite	闪避、点燃几率
@@ -1152,43 +1115,43 @@ Fervour	激情
 Fettle	整顿
 Fever for Corruption	腐化狂热
 Fidelitas' Spike	费德利塔斯之锋
-Field Medicine	战地医疗
+Field Medicine	医学领域
 Fiendish Opulence	恶魔的财宝
 Fiery Aegis	烈焰圣护
 Final Blow	殊死一搏
 Finesse	娴熟
 Fingers of Frost	凛冽之指
-Fire and Cold Damage	火焰和冰霜伤害
 Fire Attunement	火冥功
 Fire Damage	火焰伤害
+Fire Damage Mastery	火焰伤害专精
 Fire Damage and Area of Effect	火焰伤害和效果区域
 Fire Damage and Cast Speed	火焰伤害和施法速度
 Fire Damage and Life Regeneration	火焰伤害和生命再生
-Fire Damage Mastery	火焰伤害专精
 Fire Damage over Time	持续火焰伤害加成
 Fire Damage over Time Multiplier Mastery	持续火焰伤害加成专精
 Fire Mastery	火焰专精
 Fire Resistance	火焰抗性
 Fire Resistance Mastery	火焰抗性专精
 Fire Walker	火灵之道
-First to Strike, Last to Fall	嗜战如命
+Fire and Cold Damage	火焰和冰霜伤害
 First Wave	初潮
+First to Strike, Last to Fall	嗜战如命
 Flaring Embers	燃烧的余烬
 Flash Freeze	急速冻结
 Flash of Teeth	寒光利齿
-Flask and Tincture Effect	药剂和酊剂效果
-Flask Charges against Marked Enemy	对被标记敌人的药剂充能
 Flask Charges Gained	药剂充能获取率
 Flask Charges Used	药剂充能获取
+Flask Charges against Marked Enemy	对被标记敌人的药剂充能
 Flask Duration	药剂持续时间
 Flask Duration Mastery	药剂持续时间专精
+Flask Effect Duration	药剂效果持续时间
 Flask Effect and Charges Gained	药剂效果，元素抗性
 Flask Effect and Duration	药剂效果和持续时间
-Flask Effect Duration	药剂效果持续时间
 Flask Effect, Chaos Damage	药剂效果, 持续伤害
 Flask Effect, Poison Duration	药剂效果和中毒持续时间
 Flask Mastery	药剂专精
 Flask Quality Chance	药剂品质几率
+Flask and Tincture Effect	药剂和酊剂效果
 Flawed Seeds	瑕疵种子
 Flaying	剥皮刃
 Flee Chance, Fish Rarity, and Cast Speed	脱钩几率，钓鱼稀有度和施法速度
@@ -1207,14 +1170,14 @@ Forbidden Power	禁忌力量
 Forbidden Secrets	禁忌秘艺
 Forbidden Words	禁断之言
 Force Multiplier	力量倍增
-Force of Darkness	黑暗之力
 Force Shaper	力量成形
+Force of Darkness	黑暗之力
 Forceful Circuit	先祖守卫
 Forceful Skewering	强力穿刺
 Forces of Nature	自然之力
 Foresight	先见之明
-Forest of Ancestors	先祖之林
 Forest Tracking	森林追迹
+Forest of Ancestors	先祖之林
 Forethought	未卜先知
 Forking Angle	分裂角度
 Formless	不守恒态
@@ -1237,8 +1200,8 @@ Frantic Aspect	狂乱之相
 Frantic Mining	狂热采掘
 Free Rewards After Reroll Chance	重置后免费奖励几率
 Freedom of Movement	行动自如
-Freeze and Chill Avoidance	冻结和冰缓回避率
 Freeze Chance	冻结几率
+Freeze and Chill Avoidance	冻结和冰缓回避率
 Frenetic	狂热
 Frenetic Fighter	钢铁之肌
 Frenzy Charge Duration	狂怒球持续时间
@@ -1254,8 +1217,8 @@ Fungal Horizons	真菌视界
 Fungal Remission	菌体缓解
 Furious Assault	狂风扫荡
 Fury Bolts	破空弹
-Fury of Nature	自然之怒
 Fury Valve	愤怒之阀
+Fury of Nature	自然之怒
 Fusillade	聚灵之杖
 Future Anguish	未来的痛楚
 Future Fear	未来的恐惧
@@ -1274,8 +1237,8 @@ Getaway Gambit	逍遥局
 Ghastly Gaze of the Lich	巫妖之惊怖凝视
 Ghorr Follower Chance	咕尔追随者几率
 Ghost Dance	幽灵舞步
-Ghost of the Deep	深渊回魂客
 Ghost Reaver	灵能护体
+Ghost of the Deep	深渊回魂客
 Glacial Cage	冰川牢笼
 Glacial Wave	冰川浪潮
 Gladiator	卫士
@@ -1332,31 +1295,30 @@ Harsh Lessons	严厉教训
 Harvest	古灵庄园
 Harvest Chance	古灵庄园几率
 Harvest Monster Duplication Chance	古灵庄园怪物复制几率
+Harvest Tier 3 Plant Chance	古灵庄园 3 阶作物几率
 Harvest non-Blue Plant Chance	古灵庄园非蓝色作物几率
 Harvest non-Purple Plant Chance	古灵庄园非紫色作物几率
 Harvest non-Yellow Plant Chance	古灵庄园非黄色作物几率
-Harvest Tier 3 Plant Chance	古灵庄园 3 阶作物几率
 Harvester of Foes	斩敌者
 Hasty Demise	迅疾陨灭
 Hatchet Master	斧刃宗师
 Haunted Modifier Effect	纠缠词缀效果
 Haunting Shout	恶灵之嚎
-have you forgotten?	可曾记得？
 Hawksight	鹰眼
 Head Smasher	不屈之志
 Heads	正面朝上
 Headsman	刽子手
-Heart and Soul	心与灵
 Heart Eater	吞心者
+Heart and Soul	心与灵
 Heart of Darkness	黑暗之心
 Heart of Destruction	毁灭之心
 Heart of Flame	火焰之心
 Heart of Ice	冰雪之心
 Heart of Iron	钢铁之心
 Heart of Oak	橡木之心
+Heart of Thunder	雷霆之心
 Heart of the Grove	古灵庄园之心
 Heart of the Warrior	战士之心
-Heart of Thunder	雷霆之心
 Heartseeker	刺心者
 Heartstopper	凝心者
 Hearty	热忱
@@ -1374,10 +1336,10 @@ Heist Contract Lockpicking, Brute Force and Perception Chance	夺宝奇兵解密
 Heist Smuggler's Cache Chance	夺宝奇兵走私犯秘藏几率
 Helmet Crusher	专注大奖
 Hematophagy	吸血
-Herald and Minion Damage	捷技能和召唤生物伤害
 Herald Buff Effect	捷增益效果
 Herald Damage and Buff Effect	捷伤害和增益效果
 Herald Specialty	捷专长
+Herald and Minion Damage	捷技能和召唤生物伤害
 Heraldry	传令者
 Herbalism	药草学
 Hewn Flesh	雕琢肉身
@@ -1412,11 +1374,11 @@ Hunting Season	狩猎季
 Huntleader	猎群首领
 Hypnotic Gaze of the Lich	巫妖之催眠凝视
 Icebind	严冬笼罩
-Ignite and Bleed Duration	点燃和流血持续时间
 Ignite Avoidance	点燃回避率
 Ignite Chance	点燃几率
 Ignite Chance and Duration	点燃几率和持续时间
 Ignite Resistance	点燃抗性
+Ignite and Bleed Duration	点燃和流血持续时间
 Illicit Gains	不当得利
 Illuminated Devotion	无上奉献
 Illuminating Wisps	明光鬼灵
@@ -1426,7 +1388,7 @@ Imbiber's Vow	饮者誓言
 Immune Response	回荡免疫
 Immutable Dogma	恒常教条
 Impact	影响
-Impale Chance	点燃几率
+Impale Chance	穿刺几率
 Impale Chance and Attack Speed	穿刺几率和攻击速度
 Impale Chance and Physical Attack Damage	穿刺几率和物理攻击伤害
 Impale Chance with Two Handed Weapons	双手武器穿刺几率
@@ -1452,7 +1414,7 @@ Increased Chaos Modifier Chance	混沌词缀出现几率提高
 Increased Cold Modifier Chance	冰霜词缀出现几率提高
 Increased Critical Modifier Chance	暴击词缀出现几率提高
 Increased Defences Modifier Chance	防御词缀出现几率提高
-Increased Energy Shield Leeched	能量护盾偷取提高
+Increased Energy Shield Leeched	提高能量护盾偷取
 Increased Fire Modifier Chance	火焰词缀出现几率提高
 Increased Flasks Chance	药剂几率提高
 Increased Gloves Chance	手套几率提高
@@ -1477,7 +1439,7 @@ Increased Speed Modifier Chance	速度词缀出现几率提高
 Increased Two-Handed Melee Weapons Chance	双手近战武器几率提高
 Incursion	穿越
 Incursion Chance	穿越几率
-Incursion Item Quantity	穿越物品数量
+Incursion Item Quantity	侵略物品数量
 Incursion Pack Size	穿越怪物群规模
 Incursion Upgrade Chance	穿越升级几率
 Indiscriminate Revenge	仇怨倾泻
@@ -1532,7 +1494,7 @@ Item Rarity	物品稀有度
 Jagged Technique	锯刃战技
 Jagged Wounds	锯齿创伤
 Jewellery Display	首饰展示台
-Juggernaut	勇士
+Juggernaut	战神
 Juggernaut's Tenacity	巨灵之韧
 Jumbled Abundance	乱世丰饶
 Just in Time!	恰逢其时
@@ -1557,7 +1519,7 @@ Last Rites	最后仪式
 Lasting Impression	持久印象
 Lasting Tempest	持久风暴
 Lava Lash	熔岩之力
-Lavish Wombgift Chance	丰裕孕育几率
+Lavish Wombgift Chance	丰裕孕育赠礼几率
 Lead By Example	按图索骥
 Leader of the Pack	行伍领袖
 Leadership	领导精神
@@ -1593,11 +1555,30 @@ Lethe Shade	忘川之影
 Liberated Knowledge	放荡知识
 Liege of the Primordial	原始之君
 Life	生命
-Life and Armour	生命与护甲
+Life Flask Charge Gain	生命药剂充能获取
+Life Flasks and Flask Duration	生命药剂和药剂持续时间
+Life Gain on Hit	击中生命回复
+Life Leech	生命偷取
+Life Leech Speed	生命偷取速度
+Life Leech Speed and Attack Speed	生命偷取速度和攻击速度
+Life Leech and Attack Speed	生命偷取和攻击速度
+Life Mastery	生命专精
+Life Raker	生命收割
+Life Recoup	生命回收
+Life Recovery rate	生命回复速度
+Life Regeneration	生命再生
+Life Regeneration and Aura Effect	生命再生和光环效果
+Life Regeneration and Minion Life Regeneration	生命再生和召唤生物生命再生
+Life Regeneration per Endurance Charge	耐力球提供生命再生
+Life Regeneration, Fire Damage	生命再生, 火焰伤害
+Life Regeneration, Fire Resistance	生命再生，火焰抗性
+Life Regeneration, Melee Damage	生命再生，近战伤害
+Life Regeneration, Warcry Duration	生命再生、战吼持续时间
+Life and Armour	生命和护甲
 Life and Cost Efficiency	生命与消耗效能
 Life and Elemental Ailment Avoidance	生命和元素异常状态减免
 Life and Elemental Resistances	生命与元素抗性
-Life and Energy Shield	生命与能量护盾
+Life and Energy Shield	生命和能量护盾
 Life and Energy Shield on Kill	击败敌人的生命和能量护盾
 Life and Flasks	生命与药剂
 Life and Life on Kill	生命与击败回复生命
@@ -1610,39 +1591,20 @@ Life and Minion Life	生命和召唤生物生命
 Life and Strength	生命与力量
 Life and Stun Avoidance	生命和眩晕回避率
 Life and Vaal Souls	生命和瓦尔之灵
-Life Flask Charge Gain	生命药剂充能获取
-Life Flasks and Flask Duration	生命药剂和药剂持续时间
 Life from Death	由死复生
-Life Gain on Hit	击中生命回复
-Life Leech	生命偷取
-Life Leech and Attack Speed	生命偷取和攻击速度
-Life Leech Speed	生命偷取速度
-Life Leech Speed and Attack Speed	生命偷取速度和攻击速度
-Life Mastery	生命专精
 Life on Kill against Cursed Enemies	击败被诅咒的敌人获取生命
 Life on Kill and Recoup	击中生命和回收
-Life Raker	生命收割
-Life Recoup	生命回收
-Life Recovery rate	生命回复速度
-Life Regeneration	生命回复
-Life Regeneration and Aura Effect	生命再生和光环效果
-Life Regeneration and Minion Life Regeneration	生命再生和召唤生物生命再生
-Life Regeneration per Endurance Charge	耐力球提供生命再生
-Life Regeneration, Fire Damage	生命再生，火焰伤害
-Life Regeneration, Fire Resistance	生命再生、火焰抗性
-Life Regeneration, Melee Damage	生命再生，近战伤害
-Life Regeneration, Warcry Duration	生命再生、战吼持续时间
 Lifelong Warrior	正义惩击
 Light Eater	光芒吞噬者
-Light of Divinity	神圣启蒙
 Light Radius and Defences	照亮范围和防御
+Light of Divinity	神圣启蒙
 Lightless	无光唯影
 Lightning Ailment Effect	闪电异常状态效果
 Lightning Critical Strike Multiplier	闪电暴击伤害加成
 Lightning Damage	闪电伤害
+Lightning Damage Mastery	闪电伤害专精
 Lightning Damage and Cast Speed	闪电伤害和施法速度
 Lightning Damage and Shock Chance	闪电伤害和感电几率
-Lightning Damage Mastery	闪电伤害专精
 Lightning Mastery	闪电专精
 Lightning Resistance	闪电抗性
 Lightning Resistance Mastery	闪电抗性专精
@@ -1651,7 +1613,7 @@ Like Clockwork	发条狂人
 Lingering Toxins	刺骨羞辱
 Link Cast Speed	连接施法速度
 Link Cast Speed, Light Radius	连接施法速度，照亮范围
-Link Duration	连接持续时间
+Link Duration	羁绊持续时间
 Link Effect	连接效果
 Link Mana Cost Efficiency	羁绊魔力消耗效能
 Link Mastery	连接专精
@@ -1675,21 +1637,22 @@ Lucky Sockets	幸运插槽数
 Luminary	光明使者
 Lust for Carnage	汲血者
 Lycia Bloodline	莉西娅血脉
+MARAUDER	野蛮人
 Mace Accuracy and Attack Speed	锤类命中值和攻击速度
-Mace and Staff Damage	锤杖伤害
-Mace and Staff Damage Mastery	锤杖伤害专精
 Mace Critical Strike Chance	锤类暴击率
-Mace Critical Strike Chance and Multiplier	锤类暴击率和伤害加成
+Mace Critical Strike Chance and Multiplier	锤的暴击率和伤害
 Mace Critical Strike Multiplier	锤类暴击伤害加成
 Mace Damage	锤的伤害
 Mace Damage and Accuracy	锤类伤害和命中值
 Mace Damage and Area of Effect	锤类伤害和效果区域
 Mace Damage and Attack Speed	锤类伤害和攻击速度
 Mace Damage and Critical Strike Chance	锤类伤害和暴击率
-Mace Damage and Reduced Enemy Stun Threshold	锤类伤害和敌人眩晕门槛降低
+Mace Damage and Reduced Enemy Stun Threshold	锤的伤害和减低敌人晕眩门坎
 Mace Damage and Stun Duration	锤类伤害和眩晕持续时间
 Mace Elemental Damage and Accuracy	锤的元素伤害与命中
 Mace Mastery	锤类专精
+Mace and Staff Damage	锤杖伤害
+Mace and Staff Damage Mastery	锤杖伤害专精
 Machinist's Guarantee	破坏者的担保
 Mad Devotion	疯狂奉献
 Mage Bane	破法
@@ -1700,28 +1663,12 @@ Magnifier	放大器
 Malevolent Strands	恶念流丝
 Malicious Intent	不善意图
 Mana	魔力
-Mana and Arcane Surge Effect	魔力和秘术增强效果
-Mana and Aura Area of Effect	魔力和光环效果区域
-Mana and Flask Charges Gained	魔力和药剂充能获取率
-Mana and Flask Effect	魔力和药剂效果
-Mana and Flasks	魔力与药剂
-Mana and Guard Skill Cooldown Recovery	魔力和防卫技能冷却回复速度
-Mana and Increased Mana Cost	魔力和提高魔力消耗
-Mana and Life	魔力和生命
-Mana and Life Regeneration	生命再生和魔力再生
-Mana and Mana Cost Efficiency	魔力和魔力消耗效能
-Mana and Mana on Kill	魔力和击败获取魔力
-Mana and Mana Regeneration	魔力和魔力回复
-Mana and Spell Block	魔力和法术格挡
-Mana and Spell Damage	魔力和法术伤害
 Mana Flask Charge Gain	生命药剂充能获取
 Mana Flasks	魔力药剂
 Mana Flows	魔力之流
 Mana Leech	魔力偷取
 Mana Leech Speed	魔力偷取速度
 Mana Mastery	魔力专精
-Mana on Hit	击中魔力
-Mana on Kill against Cursed Enemies	击败被诅咒的敌人获取魔力
 Mana Regeneration	魔力再生
 Mana Regeneration and Energy Shield Recharge	魔力再生和能量护盾充能
 Mana Regeneration and Intelligence	魔力再生与智慧
@@ -1732,6 +1679,22 @@ Mana Regeneration, Arcane Surge Effect	魔力再生, 秘术增强效果
 Mana Regeneration, Brand Damage	魔力再生，烙印伤害
 Mana Regeneration, Mana	魔力再生, 魔力
 Mana Regeneration, Totem Placement Speed	魔力再生, 图腾放置速度
+Mana and Arcane Surge Effect	魔力和秘术增强效果
+Mana and Aura Area of Effect	魔力和光环效果区域
+Mana and Flask Charges Gained	魔力和药剂充能获取率
+Mana and Flask Effect	魔力和药剂效果
+Mana and Flasks	魔力与药剂
+Mana and Guard Skill Cooldown Recovery	魔力和防卫技能冷却回复速度
+Mana and Increased Mana Cost	魔力和提高魔力消耗
+Mana and Life	魔力和生命
+Mana and Life Regeneration	生命再生和魔力再生
+Mana and Mana Cost Efficiency	魔力与魔力消耗效能
+Mana and Mana Regeneration	魔力和魔力再生
+Mana and Mana on Kill	魔力和击败获取魔力
+Mana and Spell Block	魔力和法术格挡
+Mana and Spell Damage	魔力和法术伤害
+Mana on Hit	击中魔力
+Mana on Kill against Cursed Enemies	击败被诅咒的敌人获取魔力
 Map Boss	地图首领
 Map Boss Rarity	地图首领稀有度
 Map Bosses	地图首领
@@ -1743,7 +1706,6 @@ Map Pack Size	地图怪物群规模
 Map Rare Monsters	地图稀有怪物
 Maps	地图
 Maraketh Legion Chance	马拉克斯军团几率
-MARAUDER	野蛮人
 Marauder Ascendancy	野蛮人升华职业
 Marination	充分浸润
 Marionettes	提线木偶
@@ -1769,21 +1731,21 @@ Master Alchemist	炼金术大师
 Master Distiller	蒸馏大师
 Master Fletcher	飞矢宗师
 Master Mission Chance	大师任务几率
+Master Sapper	工兵大师
+Master Surgeon	手术大师
+Master Toxicist	制毒宗师
 Master of Blades	刀剑之主
 Master of Command	统御之主
 Master of Fear	恐惧之主
 Master of Fire	火焰之主
 Master of Immolation	血脉生烟
 Master of Metal	钢铁大师
+Master of Winter	凛冬之主
+Master of Wounds	创痕主宰
 Master of the Arena	决战宗师
 Master of the Maelstrom	大漩涡之主
 Master of the Storm	醉拳
-Master of Winter	凛冬之主
-Master of Wounds	创痕主宰
-Master Sapper	工兵大师
-Master Surgeon	手术大师
 Master the Fundamentals	规律主宰
-Master Toxicist	制毒宗师
 Masterful Form	大师之形
 Mastermind of Discord	混沌天才
 Maven Chisel Chance	贤主钉几率
@@ -1807,7 +1769,7 @@ Melee Area of Effect	近战效果范围
 Melee Area of Effect and Damage	近战效果区域和伤害
 Melee Attack Speed	近战攻击速度
 Melee Critical Strike Chance	近战暴击率
-Melee Critical Strike Multiplier	近战暴击加成
+Melee Critical Strike Multiplier	近战武器暴击伤害
 Melee Damage	近战伤害
 Melee Damage and Life	近战伤害和生命
 Melee Damage and Splash Area of Effect	近战伤害和溅射效果区域
@@ -1834,14 +1796,14 @@ Might	坚强力量
 Might of the Bear	伟岸熊威
 Mighty Hunter	强力猎人
 Militarism	穷兵黩武
-Mind and Body	灵与肉
 Mind Drinker	汲灵术
 Mind Over Matter	心灵升华
+Mind and Body	灵与肉
 Mindfulness	正念
 Mindless Aggression	盲目挑衅
 Mine Area of Effect	地雷效果区域
 Mine Critical Strike Chance	地雷暴击率
-Mine Critical Strike Chance and Multiplier	地雷暴击率和加成
+Mine Critical Strike Chance and Multiplier	地雷暴击率和伤害加成
 Mine Critical Strike Multiplier	地雷暴击加成
 Mine Damage	地雷伤害
 Mine Damage and Detonation Area of Effect	地雷伤害和引爆效果区域
@@ -1859,11 +1821,11 @@ Minion Block	召唤生物格挡
 Minion Critical Strike Chance	召唤生物暴击率
 Minion Critical Strike Multiplier	召唤生物暴击系数
 Minion Damage	召唤生物伤害
+Minion Damage Mastery	召唤生物伤害专精
 Minion Damage and Attack and Cast Speed	召唤生物伤害与攻击和施法速度
 Minion Damage and Duration	召唤生物伤害和持续时间
 Minion Damage and Life	召唤生物伤害和生命
 Minion Damage and Movement Speed	召唤生物伤害和移动速度
-Minion Damage Mastery	召唤生物伤害专精
 Minion Damage while you have a Herald	捷状态下的召唤生物伤害
 Minion Damage while you have a Herald Mastery	捷效果下召唤生物伤害专精
 Minion Damage, Aura Effect	召唤生物伤害、光环效果
@@ -1872,13 +1834,13 @@ Minion Damage, Mana	召唤生物伤害、魔力
 Minion Damage, Skill Duration	召唤生物伤害、技能持续时间
 Minion Defence Mastery	召唤生物防御专精
 Minion Instability	复仇之灵
-Minion Life	召唤物生命
+Minion Life	召唤生物生命
+Minion Life Mastery	召唤生物生命专精
+Minion Life Regeneration	召唤生物生命再生
 Minion Life and Chaos Resistance	召唤生物生命和混沌抗性
 Minion Life and Damage	召唤生物生命和伤害
 Minion Life and Elemental Resistances	召唤生物生命与元素抗性
 Minion Life and Physical Damage Reduction	召唤生物生命和物理伤害减免
-Minion Life Mastery	召唤生物生命专精
-Minion Life Regeneration	召唤生物生命再生
 Minion Offence Mastery	召唤生物斗志专精
 Minion Spell Block	召唤生物法术格挡
 Minor Fiefdoms	小巧封地
@@ -1949,15 +1911,14 @@ No Witnesses	遁入虚无
 Noble Blood	贵族之血
 Nomadic Teachings	浪客的教诲
 Non-Flammable	不可燃烧
-not a word	无言以对
 Nothingness	万事皆空
 Numbing Elixir	僵化灵药
 Nycta's Lantern	奈可妲之灯
 Oath of Fealty	忠诚誓言
 Oath of Spring	春日誓言
 Oath of Summer	炎夏誓言
-Oath of the Maji	众神之誓
 Oath of Winter	凛冬誓言
+Oath of the Maji	众神之誓
 Obliteration	抹灭
 Obsessed with Vengeance	复仇蔽心
 Obstinate Ancestors	固执先祖
@@ -1969,9 +1930,9 @@ Olroth Bloodline	欧罗什血脉
 Ominous Arrival	噩兆临头
 Ominous Silence	不祥寂静
 One Handed Accuracy	单手武器命中
-One Handed Attack Speed	单手攻击速度
+One Handed Attack Speed	单手武器攻击速度
 One Handed Attack Speed and Ailment Damage	单手武器攻击速度
-One Handed Critical Strike Chance	单手武器暴击率
+One Handed Critical Strike Chance	单手武器命中
 One Handed Damage	单手武器伤害
 One Handed Melee Damage	单手武器近战伤害
 One Man Leaves	女猎手
@@ -1997,6 +1958,7 @@ Overprepared	过度准备
 Overshock	霹雳雷震
 Overwhelm	镇压
 Overwhelming Malice	罪恶滔天
+POWER CHARGE	暴击能量球
 Pack Mentality	兽群思维
 Packed with Energy	能量汇聚
 Pain Attunement	苦痛灵曲
@@ -2037,26 +1999,20 @@ Persistence	锲而不舍
 Personal Combat	私人战斗
 Phase Acrobatics	移灵换影
 Phlebotomist	赤血医师
-Physical and Chaos Damage	物理与混沌伤害
-Physical and Chaos Damage and Life	物理和混沌伤害与生命
-Physical and Elemental Damage	物理和元素伤害
-Physical and Fire Damage	物理和火焰伤害
-Physical and Lightning Damage	物理和闪电伤害
-Physical and Minion Damage	物理和召唤生物伤害
 Physical Attack Damage	物理攻击伤害
 Physical Attack Damage and Life	物理伤害与生命
 Physical Bow Damage	弓类物理伤害
 Physical Bow Damage and Stun Threshold	弓类物理伤害和眩晕门槛
 Physical Damage	物理伤害
-Physical Damage and Attack and Cast Speed	物理伤害和攻击及施法速度
+Physical Damage Mastery	物理伤害专精
+Physical Damage Over Time Multiplier	持续物理伤害加成
+Physical Damage and Attack and Cast Speed	物理伤害、攻击和施法速度
 Physical Damage and Ignore Physical Damage Reduction	物理伤害和忽略物理伤害减免
 Physical Damage and Overwhelm	物理伤害和压制
 Physical Damage and Strength	物理伤害和力量
 Physical Damage as Extra Cold Damage	物理伤害和额外冰霜伤害
 Physical Damage as Extra Fire Damage	将物理伤害转为额外火焰伤害
-Physical Damage Mastery	物理伤害专精
 Physical Damage over Time	持续物理伤害加成
-Physical Damage Over Time Multiplier	持续物理伤害加成
 Physical Damage over Time Multiplier Mastery	持续物理伤害加成专精
 Physical Damage, Armour	物理伤害，护甲
 Physical Damage, Attack Speed	物理攻击伤害, 攻击速度
@@ -2066,8 +2022,14 @@ Physical Damage, Rage on Hit	物理伤害、击中时怒火
 Physical Damage, Warcry Speed	物理攻击伤害、战吼速度
 Physical Mastery	物理专精
 Physical Training	物理训练
+Physical and Chaos Damage	物理和混沌伤害
+Physical and Chaos Damage and Life	物理和混沌伤害与生命
+Physical and Elemental Damage	物理和元素伤害
+Physical and Fire Damage	物理和火焰伤害
+Physical and Lightning Damage	物理和闪电伤害
+Physical and Minion Damage	物理和召唤生物伤害
 Physique	壮硕之体
-Pierce	投射物穿透
+Pierce	贯穿
 Piercing Shots	穿射箭矢
 Pillage and Plunder	巧取豪夺
 Pillaged Treasures	遭劫的宝藏
@@ -2076,15 +2038,15 @@ Pitfighter	深渊斗士
 Plaguebringer	疫病之源
 Planar Tactician	位面军师
 Point Blank	零点射击
-Poison and Bleed Damage	中毒和流血伤害
 Poison Avoidance	中毒回避率
 Poison Chance	中毒几率
 Poison Chance and Damage	中毒几率和伤害
 Poison Chance and Duration	中毒几率和持续时间
+Poison Damage Multiplier	中毒伤害加成
 Poison Damage and Cast Speed	毒性伤害和施法速度
 Poison Damage and Chance	中毒伤害和几率
-Poison Damage Multiplier	中毒伤害加成
 Poison Mastery	中毒专精
+Poison and Bleed Damage	中毒和流血伤害
 Poisonous Fangs	回转死神
 Polaric Devastation	毁灭激波
 Polymath	博学者
@@ -2092,8 +2054,7 @@ Position Proxy	安置代理
 Possessed Carapaces	附身之壳
 Potency of Will	意志之力
 Potent Connections	强效连接
-POWER CHARGE	暴击能量球
-Power Charge Duration	暴击球持续时间
+Power Charge Duration	暴击球持续
 Powerful Assault	横扫千军
 Powerful Bond	戮力同心
 Powerful Precision	极致准心
@@ -2140,14 +2101,14 @@ Projectile Attack Critical Strike Chance	投射物攻击暴击率
 Projectile Attack Critical Strike Chance and Multiplier	投射物攻击暴击率和伤害加成
 Projectile Attack Damage and Speed	投射攻击伤害和速度
 Projectile Damage	投射物伤害
+Projectile Damage Mastery	投射物伤害专精
 Projectile Damage and Accuracy	投射物伤害和命中
 Projectile Damage and Attack Speed	投射物伤害与攻击速度
 Projectile Damage and Dexterity	投射物伤害与敏捷
 Projectile Damage and Speed	投射物伤害和速度
-Projectile Damage Mastery	投射物伤害专精
 Projectile Damage per Enemy Pierced	每个被穿透敌人的投射物伤害
-Projectile Damage, Accuracy	投射物伤害和命中值
-Projectile Damage, Attack Speed	投射物伤害和攻击速度
+Projectile Damage, Accuracy	投射物伤害, 命中率
+Projectile Damage, Attack Speed	投射物伤害, 攻击速度
 Projectile Damage, Critical Strike Chance	投射物伤害, 暴击率
 Projectile Damage, Mark Cast Speed	投射物伤害和印记施法速度
 Projectile Damage, Mirage Archer Duration	投射物伤害和幻影射手持续时间
@@ -2163,7 +2124,7 @@ Protection Mastery	防护专精
 Protracted Battle	旷日持久
 Protracted Siege	围城鏖战
 Prove Yourself Worthy	彰示神威
-Provisioning Wombgift Chance	供养孕育几率
+Provisioning Wombgift Chance	供养孕育赠礼几率
 Provocateur	内奸
 Prowess	英勇
 Punishing Gale	先祖魂约
@@ -2177,10 +2138,11 @@ Pursuit of Faith	信念之诉
 Putrid Conscription	腐臭征役
 Pyromaniac	焚烧
 Quality	品质
-Quick and Deadly	又快又狠
 Quick Getaway	逃之夭夭
 Quick Recovery	快速回复
+Quick and Deadly	又快又狠
 Quickstep	疾步
+RANGER	游侠
 Radiant Crusade	光芒圣战军
 Radiant Faith	信念之辉
 Rage	怒气
@@ -2191,7 +2153,6 @@ Ramako, Sun's Light	雷默科，太阳之光
 Rampager	暴走猛士
 Rampant Growth	野蛮生长
 Rampart	壁垒
-RANGER	游侠
 Ranger Ascendancy	游侠升华职业
 Rare Item Abyssal Socket Chance	稀有物品深渊插槽几率
 Rare Monster Duplication	稀有怪物复制
@@ -2279,10 +2240,10 @@ Risky Exploit	风险利用
 Rite of Ruin	毁灭仪式
 Ritual	驱灵仪式
 Ritual Chance	驱灵仪式几率
-Ritual of Awakening	升华仪式
 Ritual Reroll Cost	驱灵仪式重置消耗
 Ritual Special Reward Chance	驱灵仪式特殊奖励几率
 Ritual Tribute Quantity	驱灵仪式贡品数量
+Ritual of Awakening	升华仪式
 Roaring Challenge	怒嚎挑战
 Robust	健壮
 Rogue Exiles	盗贼流放者
@@ -2304,7 +2265,8 @@ Run Through	飘雪穿云
 Runebinder	符文绑定者
 Runesmith	符文工匠
 Runic Boon	符文赐福
-Saboteur	破坏者
+SIX	六
+Saboteur	怠工者
 Sacred Lands	神圣之地
 Sacrifice	亡灵招集
 Sacrificial Due	应献之祭
@@ -2313,7 +2275,7 @@ Safeguard	护卫
 Sage	贤者
 Salt and Scale	盐与鳞片
 Sanctity	圣洁之力
-Sanctuary	至圣所
+Sanctuary	庇护圣所
 Sanctuary of Thought	意识圣殿
 Sanctum of Thought	思维圣殿
 Sanguimancy	滴血为咒
@@ -2341,9 +2303,9 @@ Screaming Reels	尖鸣鱼线轴
 Screaming Whispers	尖叫低语
 Screams of the Desiccated	枯萎尖叫
 Sea Legs	行船如踏地
-Seal gain frequency	灵记获取频率
 Seal Generation Speed	封印生成速度
 Seal Mender	弥补之印
+Seal gain frequency	灵记获取频率
 Sealed Domain	封印领域
 Seance	降灵
 Searching Gaze of the Lich	巫妖之探索凝视
@@ -2382,8 +2344,8 @@ Shaman's Dominion	萨满圣域
 Shamanistic Fury	萨满之怒
 Shapeless	不成定形
 Shaper	圣杯
-Shaper and Elder Influenced Pack Size	受塑界者和裂界者影响的怪物群规模
 Shaper Influenced Pack Size	受塑界者影响的怪物群规模
+Shaper and Elder Influenced Pack Size	受塑界者和裂界者影响的怪物群规模
 Shaper of Desolation	悲伤织者
 Shaper of Flames	火焰塑形
 Shaper of Storms	风暴塑形
@@ -2434,7 +2396,6 @@ Sinner Saint	罪人之圣
 Sinvicta's Mettle	勇气之魄
 Sione's Ambition	西奥妮的野心
 Sione, Sun's Roar	西奥妮，太阳之啸
-SIX	六
 Skeletal Atrophy	魔侍凋零
 Skill Duration	技能持续时间
 Skilled Poacher	无情蜂拥
@@ -2468,11 +2429,11 @@ Solid Cysts	实心囊肿
 Solidarity	万众一心
 Solipsism	唯我独尊
 Soul Drinker	灵魂饮者
-Soul of Steel	坚钢之灵
 Soul Siphon	灵魂吸收
 Soul Splitting	灵魂裂解
 Soul Taker	开膛斧
 Soul Thief	窃魂者
+Soul of Steel	坚钢之灵
 Sovereignty	主权
 Speaker of the Dead	亡者代言人
 Special Reserve	特别预备
@@ -2483,18 +2444,18 @@ Spell Block and Elemental Resistances	法术格挡和元素抗性
 Spell Critical Strike Chance	法术暴击率
 Spell Critical Strike Multiplier	法术暴击伤害
 Spell Damage	法术伤害
-Spell Damage and Intelligence	法术伤害与智慧
-Spell Damage and Mana	法术伤害和魔力
-Spell Damage and Stun Recovery	法术伤害与晕眩回复
 Spell Damage Mastery	法术伤害专精
 Spell Damage Over Time	持续法术伤害
 Spell Damage Over Time Multiplier	持续法术伤害加成
 Spell Damage Over Time Multiplier and Duration	持续法术伤害加成和持续时间
+Spell Damage and Intelligence	法术伤害与智慧
+Spell Damage and Mana	法术伤害和魔力
+Spell Damage and Stun Recovery	法术伤害与晕眩回复
 Spell Damage per Power Charge	暴击球法术伤害
 Spell Suppression	法术压制
+Spell Suppression Mastery	范围法术压制专精
 Spell Suppression and Energy Shield Recharge Rate	法术压制和能量护盾充能率
 Spell Suppression and Life Flask Recovery	法术压制和生命药剂回复率
-Spell Suppression Mastery	范围法术压制专精
 Spellbreaker	破魔者
 Spellmaster	法术大师
 Spellslinging	节魔咒法
@@ -2503,13 +2464,13 @@ Spiked Concoction	钉刺调和
 Spinecruncher	钻击者
 Spined Arrows	飞旋之箭
 Spirit Draughts	灵魂跳棋
+Spirit Void	精华抽取
 Spirit of Kahuturoa	卡胡图罗阿之魂
 Spirit of Kaom	冈姆之魂
 Spirit of Kiloava	基洛瓦之魂
 Spirit of Rakiata	拉其塔之魂
 Spirit of Utula	尤图拉之魂
 Spirit of War	战争英魂
-Spirit Void	精华抽取
 Spiritual Aid	灵魂援助
 Spiritual Command	灵魂之令
 Spiteful Presence	怨恨姿态
@@ -2517,14 +2478,12 @@ Split Shot	分裂射击
 Spoils of War	战利品
 Spring Back	折回冲刺
 Staff Accuracy	长杖命中
-Staff and Mace Attack Speed and Armour	长杖和锤的攻击速度与护甲
-Staff and Mace Damage	长杖与锤类伤害
 Staff Area of Effect	长杖效果区域
 Staff Attack Speed and Accuracy	长杖攻击速度和命中值
 Staff Block	长杖格挡
 Staff Cast Speed and Block	长杖施法速度和格挡
-Staff Critical Strike Chance	长杖暴击率
-Staff Critical Strike Chance and Multiplier	长杖暴击率和伤害加成
+Staff Critical Strike Chance	长杖暴击几率和品质
+Staff Critical Strike Chance and Multiplier	长杖暴击几率和加成
 Staff Damage and Accuracy	长杖伤害和命中
 Staff Damage and Armour	长杖伤害和护甲
 Staff Damage and Attack Speed	长杖伤害和攻击速度
@@ -2537,6 +2496,8 @@ Staff Spell Block	长杖法术格挡
 Staff Spell Damage	长杖法术伤害
 Staff Spell Damage and Block	长杖法术伤害和格挡
 Staff Spell Damage and Spell Block	长杖法术伤害和法术格挡
+Staff and Mace Attack Speed and Armour	长杖和锤的攻击速度与护甲
+Staff and Mace Damage	长杖和锤的伤害
 Stamina	充沛精力
 Stance Reservation Efficiency	姿态保留效率
 Stance Skill Cooldown Recovery	姿态技能冷却回复
@@ -2603,8 +2564,8 @@ Swift Killer	敏捷克星
 Swift Venoms	迅速致毒
 Swiftfooted	迅捷步
 Sword Accuracy and Critical Strike Chance	剑类命中值和暴击率
-Sword Critical Strike Chance	剑的暴击率
-Sword Critical Strike Chance and Multiplier	剑类暴击率和伤害加成
+Sword Critical Strike Chance	剑类暴击率
+Sword Critical Strike Chance and Multiplier	剑的暴击率和暴击伤害加成
 Sword Critical Strike Multiplier	剑类暴击伤害加成
 Sword Damage	剑类伤害
 Sword Damage and Accuracy	剑的伤害和命中
@@ -2617,6 +2578,7 @@ Syncretism	汇聚
 Synthesis	虚空忆境
 Synthesis Monster Pack Size	虚空忆境怪物群规模
 Synthesised Stability	忆境稳定
+TEMPLAR	圣堂武僧
 Tabula Rasa	无尽之衣
 Tails	反面朝上
 Tainted Carapaces	污秽之壳
@@ -2628,7 +2590,6 @@ Tawhoa's Felling	塔赫亚的砍伐
 Tawhoa, Forest's Strength	森林之力.塔赫亚
 Tempered Arrowheads	淬火箭头
 Tempest Blast	风暴冲击
-TEMPLAR	圣堂武僧
 Templar Ascendancy	圣堂武僧升华职业
 Templar Ingenuity	圣堂奇才
 Templar Legion Chance	圣堂武僧军团几率
@@ -2636,8 +2597,8 @@ Tempt the Storm	风暴之诱
 Tenacity	顽强
 Test of Loyalty	忠诚之试
 Testudo	龟甲盾
-That didn't happen!	根本没这回事！
 That Which You Seek	毕生所求
+That didn't happen!	根本没这回事！
 Thaumophage	奥法蠕虫
 The Agnostic	惘信者
 The Apostate	破弃信仰
@@ -2674,7 +2635,6 @@ The Unseen Hand	无形之手
 The Untouchable	浸骨之寒
 The Vivid Cat	鲜活猎豹
 The Wild Bear	荒野巨熊
-there is more	不止于此
 Thick Skin	强化之肤
 Thief's Craft	盗贼工艺
 Thirst for Battle	处刑者之饿
@@ -2708,17 +2668,16 @@ Torment	苦痛
 Tormented Spirit Chance	罪魂几率
 Tormented Spirit Duration	罪魂持续时间
 Torn Veil	帷幕破碎
-Totem and Brand Damage	图腾和烙印伤害
+Totem Attack Speed	图腾攻击速度
 Totem Attack and Cast Speed	图腾攻击和施法速度
 Totem Attack and Cast Speed, Brand Cast Speed	图腾攻击和施法速度、烙印施法速度
-Totem Attack Speed	图腾攻击速度
 Totem Critical Strike Chance	图腾暴击率
 Totem Critical Strike Chance and Multiplier	图腾暴击率和伤害加成
 Totem Critical Strike Multiplier	图腾暴击伤害加成
 Totem Damage	图腾伤害
+Totem Damage Mastery	图腾伤害专精
 Totem Damage and Life 	图腾伤害和生命
 Totem Damage and Placement Speed	图腾伤害和放置速度
-Totem Damage Mastery	图腾伤害专精
 Totem Life and Damage	图腾生命和伤害
 Totem Life and Elemental Resistances	图腾生命和元素抗性
 Totem Life and Elemental Resistances, Brand Duration	图腾生命、元素抗性、烙印持续时间
@@ -2726,6 +2685,7 @@ Totem Life and Placement Speed	图腾生命和放置速度
 Totem Mastery	图腾专精
 Totem Placement Speed and Brand Range	图腾放置速度和烙印范围
 Totem Placement Speed and Duration	图腾放置速度和持续时间
+Totem and Brand Damage	图腾和烙印伤害
 Totemic Zeal	热情图腾
 Touch of Cruelty	残酷之触
 Toughened Skin	坚韧体肤
@@ -2737,19 +2697,19 @@ Toxic Strikes	涂毒攻击
 Trade Embargo	贸易禁运
 Trail of Destruction	毁灭之路
 Tranquility	宁静
-Trap and Mine Damage	陷阱和地雷伤害
-Trap and Mine Damage and Throwing Speed	陷阱及地雷伤害和投掷速度
-Trap and Mine Damage Mastery	陷阱和地雷伤害专精
-Trap and Mine Throwing Speed	陷阱和地雷投掷速度
 Trap Cooldown Recovery	陷阱冷却回复速度
 Trap Critical Strike Chance and Multiplier	陷阱暴击率和伤害加成
 Trap Damage	陷阱伤害
-Trap Damage and Trigger Area	陷阱伤害和触发半径
+Trap Damage and Trigger Area	陷阱伤害与触发范围
 Trap Mastery	陷阱专精
 Trap Throwing Speed	陷阱投掷速度
 Trap Throwing Speed and Damage	陷阱投掷速度和伤害
 Trap Throwing Speed and Trigger Area	陷阱抛射速度与触发范围
 Trap Trigger Area	陷阱触发区域
+Trap and Mine Damage	陷阱和地雷伤害
+Trap and Mine Damage Mastery	陷阱和地雷伤害专精
+Trap and Mine Damage and Throwing Speed	陷阱及地雷伤害和投掷速度
+Trap and Mine Throwing Speed	陷阱和地雷投掷速度
 Trapping Carapaces	囚困之壳
 Trarthan Vapours	特拉特斯水汽
 Traumatic Experience	创伤经历
@@ -2775,7 +2735,7 @@ Two Handed Melee Accuracy	双手武器近战命中值
 Two Handed Melee Critical Strike Chance and Accuracy	双手武器近战暴击率和命中值
 Two Handed Melee Damage	双手武器近战伤害
 Two Handed Melee Damage and Area of Effect	双手武器近战伤害和效果区域
-Two Handed Melee Damage and Attack Speed	双手武器伤害和攻击速度
+Two Handed Melee Damage and Attack Speed	双手武器近战伤害和攻击速度
 Two Handed Melee Damage and Ignore Physical Damage Reduction	双手近战伤害和忽略物理伤害减免
 Two Handed Melee Damage and Leech	双手武器近战伤害和偷取
 Two Handed Melee Damage and Life Leech Speed	双手武器近战伤害和生命偷取速度
@@ -2848,7 +2808,7 @@ Vaal Dominion	瓦尔统御
 Vaal Legion Chance	瓦尔军团几率
 Vaal Oligarchs	瓦尔巨头
 Vaal Pact	瓦尔冥约
-Vaal Side Area Chance	瓦尔区域几率
+Vaal Side Area Chance	腐化区域物品
 Vaal Side Areas	瓦尔区域
 Vaal Skill Damage	瓦尔技能伤害
 Vaal Skill Damage and Critical Chance	瓦尔技能伤害和暴击率
@@ -2901,15 +2861,15 @@ Volcanic Blood	火山之子
 Voracious Flame	贪婪火焰
 Voracious Throng	贪欲之群
 Votive Hoard	还愿
-wait a little	稍待片刻
+WITCH	女巫
 Waking Dream	好奇的炼金师
 Wall of Muscle	肌肉之墙
 Wall of Steel	钢壁坚垒
-Wand Attack Speed and Accuracy	法杖攻击速度和精准
+Wand Attack Speed and Accuracy	法杖攻击速度和命中值
 Wand Critical Strike Chance and Multiplier	法杖暴击率和伤害
 Wand Damage	法杖伤害
-Wand Damage and Attack Speed	法杖伤害和攻击速度
 Wand Damage Mastery	法杖伤害专精
+Wand Damage and Attack Speed	法杖伤害和攻击速度
 Wand Elemental Damage	法杖元素伤害
 Wand Elemental Damage and Penetration	法杖元素伤害和穿透
 Wand Lightning Damage	法杖闪电伤害
@@ -2919,8 +2879,8 @@ Wand Physical Damage and Attack Speed	法杖物理伤害和攻击速度
 Wandering Path	漫游路径
 Wandslinger	斗杖者之力
 War Bringer	战争使者
-War of Attrition	持久鏖战
 War Supplies	战争补给
+War of Attrition	持久鏖战
 Warcry Area of Effect	战吼效果区域
 Warcry Buff Effect	战吼增益效果
 Warcry Buff Effect Mastery	战吼增益效果专精
@@ -2935,8 +2895,8 @@ Warcry Speed and Exerted Attack Damage	战吼速度和增助攻击伤害
 Ward	结界
 Warden	守望者
 Warden of the Maji	众神守望者
-Warlock of the Mists	迷雾术士
 Warlock Power	术士之力
+Warlock of the Mists	迷雾术士
 Warning Call	警戒之号
 Warrior Training	武士训练
 Warrior's Blood	战士之血
@@ -2946,7 +2906,6 @@ Wasting Affliction	凌虐酷刑
 Watchtowers	守望之塔
 Way of the Blade	刀剑之道
 Way of the Warrior	战士之道
-we know all	万事皆通
 Weapon Artistry	舞刃宗师
 Weapon Cold Damage	武器冰霜伤害
 Weapon Elemental Damage	武器元素伤害
@@ -2976,8 +2935,8 @@ Wild Wisps found	寻找狂野鬼灵
 Wildfire Emissary	野火密使
 Wildwood Blessing	荒林祝福
 Wildwood Primalist	荒林原初者
-Will of Blades	利刃意志
 Will Shaper	勇毅者
+Will of Blades	利刃意志
 Wind Dancer	风舞者
 Wind Ward	风之结界
 Wind-up	螺旋之风
@@ -2988,7 +2947,6 @@ Winter Spirit	物冰转换
 Winter's Embrace	凛冬之拥
 Wisdom of the Glade	原野智慧
 Wish for Death	死亡之愿
-WITCH	女巫
 Witch Ascendancy	女巫升华职业
 Withering Presence	凋零姿态
 Within the Tempest	风暴聚于心
@@ -3010,13 +2968,28 @@ Written in Blood	血书
 Xirgil's Crank	舍吉的手柄
 Yield Upon Yield	节节高产
 You're the crazy one!	你才疯了！
-your mind is destroyed	心智已毁
 Zealot's Oath	狂热誓言
 Zerphi's Heart	泽佛伊之心
+[DNT - UNUSED] ???	???
+[DNT - UNUSED] Barkskin3	树皮御体3
+[DNT - UNUSED] BloodSpells1	血系法术1
+[DNT - UNUSED] Foes of the Eldritch	古灵之敌
+[DNT - UNUSED] The Ties that Bind	宿命之缚
+[DNT - UNUSED] Unused	未使用
+[UNUSED] 2H STUFF	[DNT] 双手武器
+[UNUSED] NOT USED	[DNT] 近战火焰伤害]
+[UNUSED] RAT Defensive Notable	[DNT] RAT Defensive Notable
+[UNUSED] SWORD	[DNT] 剑类
+an infinite pursuit	以求无涯
+breathe deep	深呼吸
+don't panic yet	何须惊恐
+have you forgotten?	可曾记得？
+not a word	无言以对
+there is more	不止于此
+wait a little	稍待片刻
+we know all	万事皆通
+your mind is destroyed	心智已毁
 ";
-
-    /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise.</summary>
-    internal static string Name(string name) => GmLang.Zh ? Of(name) ?? name : name;
 
     static readonly Lazy<Dictionary<string, string>> Map = new(() =>
     {
@@ -3029,6 +3002,10 @@ Zerphi's Heart	泽佛伊之心
         }
         return map;
     });
+
+    /// <summary>The Chinese name of <paramref name="key"/> (an English display name), or null when
+    /// the table has none - the caller keeps its own name then.</summary>
+    internal static string Name(string name) => GmLang.Zh ? Of(name) ?? name : name;
 
     internal static string? Of(string key) => Map.Value.TryGetValue(key, out string? name) ? name : null;
 }
