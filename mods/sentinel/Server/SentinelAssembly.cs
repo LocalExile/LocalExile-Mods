@@ -168,7 +168,7 @@ internal static class SentinelAssembly
         if (Sessions.TryGetValue(player, out var open) && open.CoreId == core.Id && Environment.TickCount64 - open.Opened < 1500) return true;
         if (row != PlayerInventories.MainInventory)
         {
-            string name = type.Name;
+            string name = NamesZh.Name(type.Name);
             await Refuse(player, core, row, zh ? $"{name}：请从背包中使用它。" : $"{name}: use it from your inventory.");
             return true;
         }
@@ -177,7 +177,7 @@ internal static class SentinelAssembly
         var groups = candidates.GroupBy(c => c.Group).Where(g => g.Count() >= 2).Select(g => g.Key).ToHashSet();
         if (groups.Count == 0)
         {
-            await Refuse(player, core, row, zh ? $"{type.Name}：{Needs(kind, zh)}" : $"{type.Name}: {Needs(kind, zh)}");
+            await Refuse(player, core, row, zh ? $"{NamesZh.Name(type.Name)}：{Needs(kind, zh)}" : $"{type.Name}: {Needs(kind, zh)}");
             return true;
         }
         var session = new Session
@@ -247,7 +247,7 @@ internal static class SentinelAssembly
         foreach (var c in candidates)
         {
             string item = NameOf(player, c.Item, zh);
-            string baseType = catalog.ByHash(c.Item.TypeHash)?.Name ?? "";
+            string baseType = NamesZh.Name(catalog.ByHash(c.Item.TypeHash)?.Name ?? "");
             string detail = Detail(catalog, c.Item, zh);
             string mods = SentinelModText.Lines(c.Item, catalog.Mods) is { Count: > 0 } lines
                 ? (zh ? "：" + string.Join("；", lines) : ": " + string.Join("; ", lines))
@@ -311,7 +311,7 @@ internal static class SentinelAssembly
     static string NameOf(Player player, Item item, bool zh)
     {
         var catalog = ItemsFor(player);
-        string baseName = catalog.ByHash(item.TypeHash)?.Name ?? "Item";
+        string baseName = NamesZh.Name(catalog.ByHash(item.TypeHash)?.Name ?? "Item");
         if (!item.Identified) return baseName;
         if (!string.IsNullOrWhiteSpace(item.CustomName)) return item.CustomName;
         if (item.Rarity == ItemRarity.Magic)
