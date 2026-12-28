@@ -70,6 +70,7 @@ Configured via `settings.json`:
   off, a character gets the Controller by picking it up from the first Sentinel Cache. A character that opened that
   cache with version 0.2.1 or earlier but left the Controller on the ground needs this setting on.
 - `empowermentScale` (default `1`, range `0–5`): multiplier on what Empowerment does to an enemy.
+- `language` (default `en`, strict choices `en` and `zh-Hans`): selects Simplified Chinese for server chat replies, refusals, stat descriptions, custom affix names and server-supplied assembly window titles, prompts, candidate details and results. When the client half detects a Chinese client it replaces the candidate item names, base types and the assembly window description label from its own `BaseItemTypes`/`Mods`/`Words`/`CurrencyItems` tables; the candidate detail, mods, title, prompt and result message stay server-supplied. Client on-screen labels follow the game client's detected language. Changing it requires a mod reload. The `/assemble` command's registered usage text stays English in all modes.
 - `rewardChanceScale` (default `1`, range `0–10`): multiplier on the reward modifiers' chances.
 
 ## Mod estimates
