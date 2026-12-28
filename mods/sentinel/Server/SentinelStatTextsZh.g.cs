@@ -15,6 +15,20 @@ static class SentinelStatTextsZh
         1
             #|-1 "阻挡受到的 {0:+d}% 反射伤害" negate 1 canonical_line
         description
+        1 local_maximum_prefixes_allowed_+
+        2
+            -1|1 "允许的前缀 {0:+d}"
+            # "允许的前缀 {0:+d}"
+        description
+        1 local_maximum_suffixes_allowed_+
+        2
+            -1|1 "允许的后缀 {0:+d}"
+            # "允许的后缀 {0:+d}"
+        description
+        1 local_implicit_mod_cannot_be_changed
+        1
+            # "基底词缀不能改变"
+        description
         1 heist_enchantment_attribute_mod_effect_+%
         2
             1|# "外延属性词缀增幅提高 {0}%"
@@ -54,6 +68,11 @@ static class SentinelStatTextsZh
         2
             1 "拥有 1 个深渊插槽" reminderstring ReminderTextAbyssalSockets
             2|# "拥有 {0} 个深渊插槽" reminderstring ReminderTextAbyssalSockets canonical_line
+        description
+        1 local_has_X_sockets
+        2
+            1 "有 1 个插槽"
+            2|# "有 {0} 个插槽"
         description
         1 local_block_chance_+%
         2
@@ -165,6 +184,10 @@ static class SentinelStatTextsZh
         1 local_socketed_support_gem_level_+
         1
             # "此物品上装备的辅助技能石等级 {0:+d}"
+        description
+        1 local_socketed_active_skill_gem_level_+
+        1
+            # "镶嵌的技能宝石等级提高 {0:+d}"
         description
         1 local_socketed_warcry_gem_level_+
         1
@@ -427,6 +450,10 @@ static class SentinelStatTextsZh
             1|# "插槽内的法术魔力消耗提高 {0}%"
             #|-1 "插槽内的法术魔力消耗降低 {0}%" negate 1 canonical_line
         description
+        1 local_display_spend_energy_shield_for_costs_before_mana_for_socketed_skills
+        1
+            # "施放插入的技能时，在消耗魔力前先消耗能量护盾"
+        description
         1 map_num_extra_blights_
         1
             # "该区域会出现一个额外的菌潮遭遇战"
@@ -463,6 +490,18 @@ static class SentinelStatTextsZh
         2
             1|99 "击败敌人时有 {0}% 的几率触发 1 级的狂野怒火"
             100|# "击败敌人时触发 1 级的狂野怒火"
+        description
+        1 local_display_trigger_level_x_fiery_impact_on_melee_hit_with_this_weapon
+        1
+            # "使用该武器近战击中时触发 {0} 级火烈冲击"
+        description
+        1 local_display_trigger_level_x_flame_dash_when_you_use_a_socketed_skill
+        1
+            # "你使用插入的技能时触发 {} 级烈焰冲刺"
+        description
+        1 local_display_trigger_summon_taunting_contraption_on_flask_use
+        1
+            # "你使用药剂时触发 {0} 级召唤嘲讽装置"
         description
         1 trigger_socketed_spells_when_you_focus_%
         2
@@ -824,6 +863,10 @@ static class SentinelStatTextsZh
         1 physical_dot_multiplier_+
         1
             # "{0:+d}% 物理持续伤害加成"
+        description
+        1 bleeding_dot_multiplier_+
+        1
+            # "{0:+d}% 流血持续伤害加成"
         description
         1 fire_dot_multiplier_+
         1
@@ -1613,6 +1656,11 @@ static class SentinelStatTextsZh
             1 "投射物会穿透 1 个额外目标"
             2|# "投射物会穿透 {0} 个额外目标" canonical_line
         description
+        1 arrow_base_number_of_targets_to_pierce
+        2
+            1 "箭矢会穿透 1 个额外目标"
+            2|# "箭矢会穿透 {0} 个额外目标"
+        description
         1 number_of_additional_projectiles
         2
             1 "技能可以额外发射 1 个投射物"
@@ -1924,6 +1972,11 @@ static class SentinelStatTextsZh
             1|# "投射物伤害提高 {0}%"
             #|-1 "投射物伤害降低 {0}%" negate 1
         description
+        1 projectile_attack_damage_+%
+        2
+            1|# "投射物攻击伤害提高 {0}%"
+            #|-1 "投射物攻击伤害降低 {0}%" negate 1
+        description
         1 cast_speed_+%_when_on_low_life
         2
             1|# "低血时施法速度加快 {0}%" reminderstring ReminderTextLowLife
@@ -2193,6 +2246,10 @@ static class SentinelStatTextsZh
         2 base_number_of_zombies_allowed quality_display_raise_zombie_is_gem
         1
             # # "{0:+d} 魔卫复苏数量上限"
+        description
+        1 base_number_of_spectres_allowed
+        1
+            # "{0:+d} 灵体数量上限"
         description
         2 base_number_of_skeletons_allowed quality_display_summon_skeleton_is_gem
         1
@@ -2729,6 +2786,10 @@ static class SentinelStatTextsZh
         1
             # "{0:+d}% 对投射物伤害格挡几率"
         description
+        1 local_all_damage_can_poison
+        1
+            # "用该武器击中时，所有伤害都导致中毒"
+        description
         1 reflect_curses
         1
             # "魔蛊反射"
@@ -2912,6 +2973,70 @@ static class SentinelStatTextsZh
         2
             1|99 "击败敌人时有 {0}% 的几率获得一个暴击球"
             100|# "击败敌人时获得一个暴击球"
+        description
+        1 local_left_ring_slot_base_all_ailment_duration_on_self_+%
+        2
+            1|# "左边的戒指栏位：你处于异常状态的时间增加{0}%" reminderstring ReminderTextAilments
+            #|-1 "左边的戒指栏位：你处于异常状态的时间减少{0}%" negate 1 reminderstring ReminderTextAilments
+        description
+        1 local_left_ring_slot_cold_damage_taken_%_as_fire
+        1
+            1|# "左戒指栏位：受到冰霜伤害的 {0}% 视作火焰伤害"
+        description
+        1 local_left_ring_slot_curse_effect_on_self_+%
+        2
+            1|# "左边的戒指栏位：你受到的诅咒效果增强{0}%"
+            #|-1 "左边的戒指栏位：你受到的诅咒效果减弱{0}%" negate 1
+        description
+        1 local_left_ring_slot_fire_damage_taken_%_as_lightning
+        1
+            1|# "左戒指栏位：受到火焰伤害的 {0}% 视作闪电伤害"
+        description
+        1 local_left_ring_slot_lightning_damage_taken_%_as_cold
+        1
+            1|# "左戒指栏位：受到闪电伤害的 {0}% 视作冰霜伤害"
+        description
+        1 local_left_ring_slot_minion_damage_taken_+%
+        2
+            1|# "左边的戒指栏位：召唤生物受到的伤害增加{0}%"
+            #|-1 "左边的戒指栏位：召唤生物受到的伤害降低{0}%" negate 1
+        description
+        1 local_left_ring_slot_skill_effect_duration_+%
+        2
+            1|# "左边的戒指栏位：技能效果的持续时间增加{0}%"
+            #|-1 "左边的戒指栏位：技能效果的持续时间减少{0}%" negate 1
+        description
+        1 local_right_ring_slot_base_all_ailment_duration_on_self_+%
+        2
+            1|# "右边的戒指栏位：你处于异常状态的时间增加{0}%" reminderstring ReminderTextAilments
+            #|-1 "右边的戒指栏位：你处于异常状态的时间减少{0}%" negate 1 reminderstring ReminderTextAilments
+        description
+        1 local_right_ring_slot_cold_damage_taken_%_as_lightning
+        1
+            1|# "右戒指栏位：受到冰霜伤害的 {0}% 视作闪电伤害"
+        description
+        1 local_right_ring_slot_curse_effect_on_self_+%
+        2
+            1|# "右边的戒指栏位：你受到的诅咒效果增强{0}%"
+            #|-1 "右边的戒指栏位：你受到的诅咒效果减弱{0}%" negate 1
+        description
+        1 local_right_ring_slot_fire_damage_taken_%_as_cold
+        1
+            1|# "右戒指栏位：受到火焰伤害的 {0}% 视作冰霜伤害"
+        description
+        1 local_right_ring_slot_lightning_damage_taken_%_as_fire
+        1
+            1|# "右戒指栏位：受到闪电伤害的 {0}% 视作火焰伤害"
+        description
+        1 local_right_ring_slot_minion_damage_taken_+%
+        2
+            1|# "右边的戒指栏位：召唤生物受到的伤害提高{0}%"
+            #|-1 "右边的戒指栏位：召唤生物受到的伤害降低{0}%" negate 1
+        description
+        1 local_right_ring_slot_skill_effect_duration_+%
+        2
+            1|# "右边的戒指栏位：技能效果持续时间增加{0}%"
+            #|-1 "右边的戒指栏位：技能效果持续时间减少{0}%" negate 1
         description
         1 no_critical_strike_multiplier
         1
@@ -3208,10 +3333,34 @@ static class SentinelStatTextsZh
             1|99 "击中时有 {0}% 的几率使目标中毒" reminderstring ReminderTextPoison
             100|# "击中时使目标中毒" reminderstring ReminderTextPoison
         description
+        1 fire_damage_taken_%_as_cold
+        1
+            1|# "受到击中火焰伤害的 {0}% 视作冰霜伤害"
+        description
+        1 fire_damage_taken_%_as_lightning
+        1
+            1|# "受到击中火焰伤害的 {0}% 视作闪电伤害"
+        description
+        1 cold_damage_taken_%_as_fire
+        1
+            1|# "受到击中冰霜伤害的 {0}% 视作火焰伤害"
+        description
+        1 cold_damage_taken_%_as_lightning
+        1
+            1|# "受到击中冰霜伤害的 {0}% 视作闪电伤害"
+        description
+        1 lightning_damage_taken_%_as_fire
+        1
+            1|# "受到击中闪电伤害的 {0}% 视作火焰伤害"
+        description
         1 base_poison_damage_+%
         2
             1|# "中毒伤害提高 {0}%"
             #|-1 "中毒伤害降低 {0}%" negate 1
+        description
+        1 lightning_damage_taken_%_as_cold
+        1
+            1|# "受到击中闪电伤害的 {0}% 视作冰霜伤害"
         description
         1 movement_speed_+%_during_flask_effect
         2
@@ -3510,6 +3659,11 @@ static class SentinelStatTextsZh
         1 auras_grant_damage_+%_to_you_and_your_allies
         1
             # "你技能的光环可使你和周围友军的伤害提高 {0}%" reminderstring ReminderTextAurasOnlyAffectThingsTheyAffect
+        description
+        1 placing_traps_cooldown_recovery_+%
+        2
+            1|# "陷阱冷却回复速度加快 {0}%"
+            #|-1 "陷阱冷却回复速度减慢 {0}%" negate 1
         description
         1 phasing_for_4_seconds_on_kill_%
         2
@@ -3827,6 +3981,10 @@ static class SentinelStatTextsZh
         2
             1|# "你技能的非诅咒类光环效果提高 {0}%"
             #|-1 "你技能的非诅咒类光环效果降低 {0}%" negate 1
+        description
+        1 fishing_bite_sensitivity_+%
+        1
+            # "鱼咬的灵敏度提高 {0}%" reminderstring ReminderTextFishBiteSensitivity
         description
         1 map_monster_drop_higher_level_gear
         2
@@ -5613,6 +5771,10 @@ static class SentinelStatTextsZh
         1
             # "赤炼球上限 {0:+d}"
         description
+        1 local_physical_damage_%_to_convert_to_a_random_element
+        1
+            1|# "该武器击中后造成的 {0}% 物理伤害转换为一种随机元素伤害"
+        description
         1 travel_skill_cooldown_speed_+%
         2
             1|# "旅行技能的冷却回复率提高 {0}%"
@@ -5854,10 +6016,18 @@ static class SentinelStatTextsZh
             1|# "攻击暴击率提高 {0}%"
             #|-1 "攻击暴击率降低 {0}%" negate 1
         description
+        1 attack_critical_strikes_ignore_elemental_resistances
+        1
+            # "暴击攻击无视敌人的元素抗性"
+        description
         1 attack_mana_cost_+%
         2
             1|# "攻击的魔力消耗提高 {0}%"
             #|-1 "攻击的魔力消耗降低 {0}%" negate 1 canonical_line
+        description
+        2 attack_minimum_added_lightning_damage_per_200_accuracy_rating attack_maximum_added_lightning_damage_per_200_accuracy_rating
+        1
+            # # "每 200 点命中值都附加 {0} 到 {1} 点攻击闪电伤害"
         description
         1 attack_speed_+%_if_rare_or_unique_enemy_nearby
         2
@@ -6231,6 +6401,11 @@ static class SentinelStatTextsZh
             1|# "七伤破的晕眩持续时间延长 {0}%"
             #|-1 "七伤破的晕眩持续时间缩短 {0}%" negate 1
         description
+        1 boots_implicit_accuracy_rating_+%_final
+        2
+            1|# "总命中值总增 {0}%"
+            #|-1 "总命中值总降 {0}%" negate 1
+        description
         1 boots_implicit_ground_brittle_duration_ms
         1
             # "移动时留下易碎地面，持续 {0} 秒" milliseconds_to_seconds 1 reminderstring ReminderTextBrittleGround
@@ -6242,6 +6417,26 @@ static class SentinelStatTextsZh
         1 boots_implicit_ground_scorched_duration_ms
         1
             # "移动时留下烧灼地面，持续 {0} 秒" milliseconds_to_seconds 1 reminderstring ReminderTextScorchedGround
+        description
+        1 breach_ring_chayula_implicit
+        1
+            1|# "无法随机出非混沌伤害类型的词缀" reminderstring ReminderTextDamageTypes
+        description
+        1 breach_ring_esh_implicit
+        1
+            1|# "无法随机出非闪电伤害类型的词缀" reminderstring ReminderTextDamageTypes
+        description
+        1 breach_ring_tul_implicit
+        1
+            1|# "无法随机出非冰霜伤害类型的词缀" reminderstring ReminderTextDamageTypes
+        description
+        1 breach_ring_uulnetol_implicit
+        1
+            1|# "无法随机出非物理伤害类型的词缀" reminderstring ReminderTextDamageTypes
+        description
+        1 breach_ring_xoph_implicit
+        1
+            1|# "无法随机出非火焰伤害类型的词缀" reminderstring ReminderTextDamageTypes
         description
         1 buff_time_passed_+%_only_buff_category
         2
@@ -6287,6 +6482,10 @@ static class SentinelStatTextsZh
         1 cannot_regenerate_energy_shield
         1
             # "你无法再生能量护盾"
+        description
+        1 cannot_use_flask_in_fifth_slot
+        1
+            # "不能使用第五栏的药剂"
         description
         1 carrion_golem_impale_on_hit_if_same_number_of_summoned_chaos_golems
         1
@@ -6552,6 +6751,10 @@ static class SentinelStatTextsZh
         1 chance_to_gain_onslaught_on_flask_use_%
         1
             # "使用药剂时有 {0}% 的几率获得猛攻效果"
+        description
+        1 chance_to_gain_skill_cost_as_mana_when_paid_%
+        1
+            # "你施放技能时有 {0}% 的几率得到等于其花费的魔力"
         description
         1 chance_to_inflict_brittle_on_enemy_on_block_%
         2
@@ -7415,6 +7618,11 @@ static class SentinelStatTextsZh
             1 "消耗总计 200 魔力后获得 1 个狂怒球"
             1|# "消耗总计 200 魔力后获得 {0} 个狂怒球"
         description
+        1 gain_X_random_charges_every_6_seconds
+        2
+            1 "每 6 秒获得一个耐力球、狂怒球或暴击球"
+            2|# "每 6 秒获得 {} 个耐力球、狂怒球或暴击球"
+        description
         1 gain_arcane_surge_on_kill_chance_%
         2
             1|99 "你击败敌人时有 {0}% 的几率获得秘术增强" reminderstring ReminderTextArcaneSurge
@@ -7453,6 +7661,10 @@ static class SentinelStatTextsZh
         1 gain_x_rage_on_attack_hit
         1
             # "攻击击中时获得 {0} 点怒火" reminderstring ReminderTextRage reminderstring ReminderTextRageOnHit
+        description
+        1 gain_x_rage_on_melee_hit
+        1
+            # "近战击中时获得 {0} 点怒火" reminderstring ReminderTextRage reminderstring ReminderTextRageOnHit
         description
         1 galvanic_arrow_and_storm_rain_skill_repeat_count_if_mined
         2
@@ -8123,6 +8335,10 @@ static class SentinelStatTextsZh
             1 "念动飞箭额外改变 {0} 次方向"
             2|# "念动飞箭额外改变 {0} 次方向"
         description
+        1 kinetic_wand_implicit_cannot_roll_caster_modifiers
+        1
+            # "不能附加法术相关属性修正"
+        description
         1 lancing_steel_damage_+%
         2
             1|# "断金之刃的伤害提高 {0}%"
@@ -8264,6 +8480,10 @@ static class SentinelStatTextsZh
             1|99 "攻击击中时有 {0}% 的几率穿刺敌人" reminderstring ReminderTextImpale
             100|# "攻击击中时穿刺敌人" reminderstring ReminderTextImpale
         description
+        1 local_can_be_anointed
+        1
+            # "可以涂油"
+        description
         1 local_chance_for_bleeding_damage_+100%_final_inflicted_with_this_weapon
         1
             # "使用此武器攻击所造成的流血效果有 {0}% 的几率使流血伤害总增 100%" reminderstring ReminderTextBleeding
@@ -8305,10 +8525,23 @@ static class SentinelStatTextsZh
             1|# "周围敌人受到的物理伤害提高 {0}%"
             #|-1 "周围敌人受到的物理伤害降低 {0}%" negate 1
         description
+        1 local_display_self_crushed
+        1
+            # "你被碾压了" reminderstring ReminderTextCrushedNoDuration
+        description
         1 local_double_damage_with_attacks_chance_%
         2
             100 "使用该武器攻击造成双倍伤害"
             1|99 "使用该武器攻击有 {0}% 的几率造成双倍伤害"
+        description
+        1 local_hits_ignore_enemy_monster_physical_damage_reduction_%_chance
+        2
+            1|99 "该武器的击中有 {0}% 的几率忽略敌人的物理伤害减免"
+            100|# "该武器的击中忽略敌人的物理伤害减免"
+        description
+        1 local_item_can_roll_all_influences
+        1
+            # "具有裂界者、塑界者和所有征服者影响效果"
         description
         1 local_item_quality_+
         1
@@ -8318,9 +8551,18 @@ static class SentinelStatTextsZh
         1
             # "物品卖的钱更多"
         description
+        1 local_item_stats_are_doubled_in_breach
+        1
+            # "属性在裂隙内得到加倍"
+        description
         1 local_life_leech_from_any_damage_permyriad
         1
             1|# "攻击伤害的 {0}% 转化为生命偷取" divide_by_one_hundred 1 reminderstring ReminderTextLifeLeech
+        description
+        1 local_maim_on_hit_%
+        2
+            1|99 "击中时有 {0}% 的几率造成瘫痪" reminderstring ReminderTextMaim
+            100|# "击中时造成瘫痪" reminderstring ReminderTextMaim
         description
         1 local_mana_leech_from_any_damage_permyriad
         1
@@ -8331,10 +8573,20 @@ static class SentinelStatTextsZh
             1|99 "击中时有 {0}% 的几率使目标中毒" reminderstring ReminderTextPoison
             100|# "击中时使目标中毒" reminderstring ReminderTextPoison
         description
+        1 local_prefix_mod_effect_+%
+        2
+            1|# "前缀幅度提高 {0}%"
+            #|-1 "前缀幅度降低 {0}%" negate 1
+        description
         1 local_sentinel_drone_difficulty_+%
         2
             1|# "赋能增加{}%" reminderstring ReminderTextEmpowerment
             #|-1 "赋能减少{}%" negate 1 reminderstring ReminderTextEmpowerment
+        description
+        1 local_suffix_mod_effect_+%
+        2
+            1|# "后缀幅度提高 {0}%"
+            #|-1 "后缀幅度降低 {0}%" negate 1
         description
         1 local_weapon_passive_tree_granted_passive_hash
         1
@@ -9507,6 +9759,10 @@ static class SentinelStatTextsZh
         1
             # "产生徘徊之刃的技能的徘徊之刃上限 {:+d}"
         description
+        1 maximum_power_and_endurance_charges_+
+        1
+            # "暴击球和耐力球上限 {:+d}"
+        description
         1 melee_attack_number_of_spirit_strikes
         2
             1 "非瓦尔打击技能以周围额外 {0} 名敌人为目标"
@@ -9604,6 +9860,11 @@ static class SentinelStatTextsZh
         2
             1|# "火屑地雷投掷速度加快 {0}%"
             #|-1 "火屑地雷投掷速度减慢 {0}%" negate 1
+        description
+        1 movement_skills_cooldown_speed_+%
+        2
+            1|# "位移技能的的冷却恢复速度加快 {0}%"
+            #|-1 "位移技能的的冷却恢复速度减慢 {0}%" negate 1
         description
         1 movement_speed_+%_if_below_100_dexterity
         2
@@ -10454,6 +10715,11 @@ static class SentinelStatTextsZh
             1 "你的陷阱和地雷使用的技能额外连锁一次"
             2|# "你的陷阱和地雷使用的技能额外连锁 {0} 次"
         description
+        1 trap_skill_effect_duration_+%
+        2
+            1|# "陷阱技能的技能效果持续时间延长 {0}%"
+            #|-1 "陷阱技能的技能效果持续时间缩短 {0}%" negate 1
+        description
         1 trap_spread_+%
         2
             1|# "陷阱扩散范围扩大 {0}%"
@@ -10491,6 +10757,10 @@ static class SentinelStatTextsZh
         1 unearth_additional_corpse_level
         1
             # "亵渎之矛生成 {0:+d} 级的灵柩"
+        description
+        1 vaal_skill_gem_level_+
+        1
+            # "所有瓦尔主动技能石等级 {0:+d}"
         description
         1 vampiric_link_duration_+%
         2
@@ -10579,6 +10849,11 @@ static class SentinelStatTextsZh
         2
             1|# "战吼的增益效果提高 {0}%"
             #|-1 "战吼的增益效果降低 {0}%" negate 1
+        description
+        1 warcry_empowers_next_x_melee_attacks
+        2
+            1 "战吼增助 {0} 次额外攻击"
+            # "战吼增助 {0} 次额外攻击"
         description
         1 water_sphere_cold_lightning_exposure_%
         1
@@ -10914,6 +11189,10 @@ static class SentinelStatTextsZh
         1 keystone_sacred_bastion
         1
             # "失衡卫士" reminderstring ReminderTextKeystoneSacredBastion reminderstring ReminderTextDefendPercentArmour
+        description
+        1 keystone_secrets_of_suffering
+        1
+            # "苦难秘辛" reminderstring ReminderTextKeystoneSecretsOfSuffering reminderstring ReminderTextScorch reminderstring ReminderTextBrittle reminderstring ReminderTextSapped
         description
         1 keystone_solipsism
         1
