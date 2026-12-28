@@ -163,8 +163,8 @@ internal sealed class ExilePanel : IDisposable
         var lines = new List<TooltipLine>
         {
             // The panel already shows the mercenary's name and the wager; the tooltip only explains the effect.
-            new(zh ? $"获胜后遭遇战排除该类型佣兵 {ExileRules.Duration} 次"
-                   : $"Win to exclude this mercenary type from encounters {ExileRules.Duration} times.", "rgb(227, 194, 146)"),
+            new(zh ? $"获胜后可在接下来 {ExileRules.Duration} 次自然遭遇中排除 {attr}。"
+                   : $"Win to exclude {attr} for {ExileRules.Duration} natural encounters.", "rgb(227, 194, 146)"),
             new(zh ? "不获得雇佣、临时招募、物品或令状" : "No hire, temporary recruit, item or Warrant."),
             new(zh ? "令状召唤绕过排除，不消耗次数" : "Warrant calls bypass exclusions and do not count."),
             new(zh ? $"生效中的放逐（{state.Exiled.Length}/{ExileRules.Limit}）"
