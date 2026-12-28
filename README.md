@@ -87,12 +87,8 @@ versions it works with. The maintainers publish the releases of the mods in this
 | Mod | What it does |
 |---|---|
 | [autoidentify](mods/autoidentify/) | Magic, rare and unique items drop already identified; pick which rarities in the settings. |
-| [biggerstacks](mods/biggerstacks/) | Raises per-cell stack limits in the player inventory and normal stash tabs for ordinary stackable item types. |
 | [crucible](mods/crucible/) | Restore the Crucible league with weapon and shield passive trees, league drops, Geodes, Remnants, the Forge of the Titans combining bench and furnaces, and an optional LECE plugin for the native Forge interface (a league's mod) |
-| [currencyaura](mods/currencyaura/) | Auto-loots currency, and optionally divination cards, scarabs and fragments, near you like gold, with an optional delay so you still see the drops land. |
 | [deathrecap](mods/deathrecap/) | A Path of Exile 2 style Death Summary for PoE1: after you die, see how much damage you took and how fast, each damage type taken and mitigated with paired DoTs, numbered scrollable attackers, active ailments and debuffs, and the killing blow. Alt+D toggles the panel (LECE); /recap prints it in chat. Lightweight and tested on a live client for performance checks. |
-| [deposit](mods/deposit/) | /deposit at your stash empties currency, fragments, divination cards, essences, gems and flasks from your inventory into their special tabs in one go. Choose which tabs it fills and which items it keeps; gear always stays. |
-| [endlessstrand](mods/endlessstrand/) | A league with no campaign: one map from level 1 to 100, picks that stack until you die, Pacts, a Forge, Endless runs and Prestige (a league's mod) |
 | [equipmentfusion](mods/equipmentfusion/) | Adds non-weapon skin-transfer donor attributes and independently calculated defences automatically. |
 | [fastcampaign](mods/fastcampaign/) | A faster campaign: 5x kill experience, +50% movement speed, and /fast lists the commands that skip ahead. |
 | [globalchat](mods/globalchat/) | Talk to other LocalExile players: global, trade and whisper chat go through the LocalExile global chat server. |
@@ -101,27 +97,20 @@ versions it works with. The maintainers publish the releases of the mods in this
 | [idols](mods/idols/) | Legacy of Phrecia's Idols: items with map modifiers that affect every map you open while they lie in the Idol inventory, with an optional LECE 32-cell Idol Board (a league's mod) |
 | [itemquantity](mods/itemquantity/) | 10 times as many item drops from every kill. |
 | [itemrarity](mods/itemrarity/) | 10 times the chance of magic, rare and unique equipment. |
+| [legacydrops](mods/legacydrops/) | Opt-in legacy and owner-directed drop policies: retired/legacy uniques on bosses, Delve/Mirage substitutes, shipping specials, Rotting Legion on Blighted maps, and half-weight quality currency. |
 | [liveeconomy](mods/liveeconomy/) | Faustus's Currency Exchange as a live market: the official Path of Exile leagues' prices, a spread, depth, and orders that fill with time. |
 | [lootweights](mods/lootweights/) | Tune drop quantity, rarity, gold, maps, item kinds, map cards and scarabs, and single currencies, cards and scarabs. |
 | [mercenaries326](mods/mercenaries326/) | Hire permanent mercenaries on any class, duel to exile attribute types for ten encounters, and customize unique armour, encounter levels and Luminary bonuses. |
 | [mirage](mods/mirage/) | The Mirage league (3.28): Faridun's captive djinn, Wishes and mirage areas in maps, in every league and Standard. |
 | [necropolis](mods/necropolis/) | Core Necropolis corpse-crafting in a 2D 64-plot Morgue & Coffin Locker UI with magnetic auto-collect and Undertaker Arimor. |
 | [nessadevelopmenttabs](mods/nessadevelopmenttabs/) | Nessa sells Awakened Gems, Exceptional Gems, Maps, Originator Maps and Unique Maps in the leagues that list this mod (a league's mod) |
-| [overlay](mods/overlay/) | Dear ImGui and ImPlot in-game overlay and shared Mod-Tab Hub powered by LECE 1.5.0+ (DX12 and Vulkan). Includes live Status, Player, Entities, Mod Tabs, Console, Help command forms, World/Travel, Character tools, interactive server walkable Minimap with right-click teleport, Sync drift and Timing charts, Packet counters, Capture Checklist with click-through HUD strip, Log, and Settings. Insert toggles; /overlay prints a chat summary without LECE. |
-| [passiveloadouts](mods/passiveloadouts/) | Keep several named passive skill trees per character and switch between them from tabs on the passive tree (LECE) or with /tree, as the Atlas keeps its trees. |
-| [passivemultiplier](mods/passivemultiplier/) | Separate multipliers for every passive point source: the passive skill tree, ascendancy, the Atlas tree, Wildwood ascendancy and the Genesis Tree. |
+| [overlay](mods/overlay/) | Dear ImGui and ImPlot in-game overlay and shared Mod-Tab Hub powered by LECE 1.6.0+ (DX12 and Vulkan). Includes live Status, Player, Entities, Mod Tabs, Console, Help command forms, World/Travel, Character tools, interactive server walkable Minimap with right-click teleport, Sync drift and Timing charts, Packet counters, Capture Checklist with click-through HUD strip, Log, and Settings. Insert toggles; /overlay prints a chat summary without LECE. |
 | [petloot](mods/petloot/) | Worn pets collect selected currency with per-character filters and an immediate pause switch. |
 | [phreciaascendancies](mods/phreciaascendancies/) | Legacy of Phrecia's alternate ascendancy classes and the Phrecia league, which also needs the idols mod (a league's mod) |
-| [playerbots](mods/playerbots/) | Server-driven characters that play the campaign, visit the towns and can join a party, so a server feels lived in (a league's mod) |
-| [prestige](mods/prestige/) | Retire your exile with Navali, earn a permanent bonus or gold, and begin another life with your waypoints and Book of Lives (a league's mod) |
-| [sentinel](mods/sentinel/) | Restore the Sentinel league (3.18.0e): Stalker, Pandemonium and Apex Sentinels that drop from monsters, deploy from the league HUD, empower enemies and grant rewards, with the Sentinel Controller, Sentinel Caches, unique Sentinels, Power Cores and Recombinators, the 3.18.0 drop levels and modifier weights, and an optional LECE plugin for the assembly window (a league's mod) |
-| [survivors](mods/survivors/) | The Survivors league: survive the horde; skills cast themselves, and each run level offers an upgrade (a league's mod) |
-| [thirdringslot](mods/thirdringslot/) | Gives every character the third ring slot, the stat The Unseen Hand ascendancy passive grants. |
+| [sentinel](mods/sentinel/) | Restore the Sentinel league (3.18.0e): Stalker, Pandemonium and Apex Sentinels that drop from monsters, deploy from the league HUD, empower enemies and grant rewards, with the Sentinel Controller, Sentinel Caches, unique Sentinels, Power Cores and Recombinators, the 3.18.0 drop levels and modifier weights, and an optional LECE plugin for the assembly window and for the Sentinel slots next to another league's interface (a league's mod) |
 | [toptieronly](mods/toptieronly/) | Forces currency-crafted and/or ground-dropped modifiers to roll the highest tier allowed by the item's Item Level, grants independent perfect numeric rolls for Currency, Ground Loot, Crafting Bench, Uniques, Implicits, and Sacred Orb / Ground Base Item Defence Percentile, and excludes Maps. |
-| [uniquetracker](mods/uniquetracker/) | Highlights dropped unique items missing from your Unique Stash Tab with configurable ground beams, minimap icons, and chat alerts (English & Chinese). |
 | [vaalgemmax](mods/vaalgemmax/) | Applies customizable guaranteed outcomes (Max Level +1, 23% Quality, Vaal variant) when corrupting a Skill Gem with a Vaal Orb. |
 | [waypoint-tools](mods/waypoint-tools/) | Lets Waypoint's tools reach the game without the client control bridge: the item crafter gives its items through it. |
-| [zoom](mods/zoom/) | A wider view in normal play: the camera stands further back, and /zoom sets how far. |
 <!-- mods-table:end -->
 
 ## Contributing

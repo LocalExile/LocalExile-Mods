@@ -9,10 +9,11 @@ using GameServer.Core.Protocol.Instance;
 namespace GameServer.Mods.Sentinel;
 
 /// <summary>
-/// The LECE messages of the Sentinel Assembly window: NMOD envelopes on LECE's host ruleset (0xA0) over S→C 0x02c9
-/// and C→S 0x02ca. An envelope is, big-endian: u32 magic "NMOD", u16 protocol, u16 length + channel, u16 length + type,
-/// u32 length + JSON payload, i64 sequence. A client whose handshake lists this mod gets the window; others never get
-/// a message and use the chat. JSON is written and read by hand, so System.Text.Json caches none of the mod's types.
+/// The LECE messages of the client half (the Sentinel Assembly window, the league category): NMOD envelopes on LECE's
+/// host ruleset (0xA0) over S→C 0x02c9 and C→S 0x02ca. An envelope is, big-endian: u32 magic "NMOD", u16 protocol,
+/// u16 length + channel, u16 length + type, u32 length + JSON payload, i64 sequence. A client whose handshake lists
+/// this mod gets the messages; others never get one and use the chat. JSON is written and read by hand, so
+/// System.Text.Json caches none of the mod's types.
 /// </summary>
 internal static class SentinelBridge
 {
@@ -49,9 +50,17 @@ internal static class SentinelBridge
         }
     }
 
+    /// <summary>The category of each connection's area, worked out once, and the number of its client's last request.
+    /// Only the runtime's own types, so the table does not hold the mod's assembly after an unload.</summary>
+    static readonly ConditionalWeakTable<Player, StrongBox<(int Category, int Request)>> Categories = new();
+
     internal static bool HasWindow(Player player) => Clients.TryGetValue(player, out var ready) && ready.Value;
 
-    internal static void Forget(Player player) => Clients.Remove(player);
+    internal static void Forget(Player player)
+    {
+        Clients.Remove(player);
+        Categories.Remove(player);
+    }
 
     /// <summary>C→S 0x02ca: the handshake (left for the other mods too) and this mod's own messages.</summary>
     internal static async Task<bool> Receive(Player player, byte[] message, Func<Player, string, JsonElement, Task> handle)
@@ -68,6 +77,7 @@ internal static class SentinelBridge
             bool installed = Lists(json, SentinelAssemblyProtocol.ModId);
             Clients.AddOrUpdate(player, new StrongBox<bool>(installed));
             if (!BusAnswers()) await Send(player, HostChannel, "ServerHandshake", ServerHandshake);
+            if (installed) await SendCategory(player);
             return false;
         }
         if (channel != Channel) return false;
@@ -75,10 +85,29 @@ internal static class SentinelBridge
         try
         {
             using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind == JsonValueKind.Object) await handle(player, type, document.RootElement);
+            var body = document.RootElement;
+            if (body.ValueKind != JsonValueKind.Object) return true;
+            if (type != nameof(SentinelLeagueCategoryRequest)) await handle(player, type, body);
+            else if (body.TryGetProperty("request", out var number) && number.ValueKind == JsonValueKind.Number
+                && number.TryGetInt32(out int request) && request > 0)
+                await SendCategory(player, request);
         }
         catch (JsonException) { }
         return true;
+    }
+
+    /// <summary>Sends the category for a handshake, or for the client's request. LECE repeats a handshake that is
+    /// answered slowly, so one can come after a request: its message then has that request's number.</summary>
+    static Task<bool> SendCategory(Player player, int? asked = null)
+    {
+        var known = Categories.GetValue(player, static p => new((SentinelModule.OtherCategory(p), 0)));
+        if (asked is { } number) known.Value.Request = number;
+        var (category, request) = known.Value;
+        return Send(player, nameof(SentinelLeagueCategory), json =>
+        {
+            json.WriteNumber("category", category);
+            json.WriteNumber("request", request);
+        });
     }
 
     internal static Task<bool> Send(Player player, string type, Action<Utf8JsonWriter> write, bool whileLeaving = false)

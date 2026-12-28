@@ -48,7 +48,8 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         bool EnableLoyalBodyguard = true,
         bool EnableBestowedKnighthood = true,
         bool EnableLegendaryArmsDamageBonus = true,
-        bool EnableLuminarySmallNodes = true);
+        bool EnableLuminarySmallNodes = true,
+        string Language = "en");
 
     readonly record struct AreaMeta(
         int Act,
@@ -63,13 +64,17 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
     readonly NativeBridgeProtocol _bridge = new();
     Dictionary<string, AreaMeta> _areas = new(StringComparer.OrdinalIgnoreCase);
     Settings _settings = new();
-    volatile bool _disposed;
+    readonly object _languageOwner = new();
+    int _disposed;
     Action<string> _log = _ => { };
 
     public void Load(IModContext mod)
     {
         _log = mod.Log;
         _settings = mod.Settings<Settings>();
+        // The gateway validates `language` against settings.json before Load runs, so only "en"/"zh-Hans"
+        // can reach here; the check below is the same strict comparison for defense in depth.
+        MercenaryLang.Own(_languageOwner, IsSimplifiedChinese(_settings.Language));
         _areas = LoadAreas();
 
         string id = mod.Manifest.Id;
@@ -84,6 +89,8 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             _bridge.HandleAsync(player, payload, RefreshState, RequestExile));
         GameEvents.PlayerLeaving.Add(id, OnPlayerLeaving);
 
+        // Command usage is EN-only: ChatCommands shares one Usage string with /commands, /com and the CLI
+        // JSON, and ShortUsage splits on the ASCII " (" separator, which fullwidth parentheses defeat.
         GameEvents.Command(id, "merc326",
             "/merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]] (3.26 Mercenaries status & vanilla client fallbacks)",
             HandleCommand);
@@ -100,12 +107,18 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        // Clear the shared switch first: late unawaited state syncs from the shutdown notify below must
+        // not pick up a language this instance no longer owns.
+        MercenaryLang.Release(_languageOwner);
         bool reloading = ModHost.AnyReloading;
         NotifyOnlinePlayers(enabled: false, reloading);
         _bridge.Clear(reloading);
     }
+
+    static bool IsSimplifiedChinese(string? language) =>
+        // Strict: settings.json exposes exactly "en" and "zh-Hans"; no alias branches.
+        string.Equals(language, "zh-Hans", StringComparison.Ordinal);
 
     // ---- Player Stats (always-on 3.26 core + configurable Luminary toggles) ----------------------------------------------------
 
@@ -347,56 +360,83 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
                 await HandleEquipUniqueBodyArmourFallback(player, args);
                 return;
             default:
-                await player.Commands!.Reply("Usage: /merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]]");
-                return;
+                {
+                    bool zh = MercenaryLang.Zh;
+                    await player.Commands!.Reply(zh
+                        ? "用法：/merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]]"
+                        : "Usage: /merc326 [status | hire [join|reserve] | exile [replace <attr>] | equip [1-3]]");
+                    return;
+                }
         }
     }
 
     Task ReplyStatus(Player player)
     {
         var s = _settings;
+        // Snapshot the language once so a concurrent reload cannot mix EN and ZH lines in one reply.
+        bool zh = MercenaryLang.Zh;
         var native = _bridge.StatusOf(player);
         string clientMode = native switch
         {
-            NativeBridgeProtocol.ClientStatus.Plugin => "LECE plugin connected",
-            NativeBridgeProtocol.ClientStatus.Host => "LECE without mercenaries326 plugin",
-            _ => "Vanilla client"
+            NativeBridgeProtocol.ClientStatus.Plugin => zh ? "LECE 插件已连接" : "LECE plugin connected",
+            NativeBridgeProtocol.ClientStatus.Host => zh ? "LECE 已连接，但未安装 mercenaries326 插件" : "LECE without mercenaries326 plugin",
+            _ => zh ? "原版客户端" : "Vanilla client"
         };
         var entries = ActiveExiles(player);
+        // The zh-Hans line uses descriptive names instead of the raw config keys. Three of the ten keys are general mod
+        // options (allowUniqueBodyArmour, spawnInAllZones, scaleMapMercenaryLevelToPlayer) and the seven enable* keys
+        // are 3.26 mercenary passive/node toggles; none of them has an authoritative zh-Hans name here, so the Chinese
+        // labels describe the effect instead of claiming an official term. The en line keeps the raw config keys.
+        // Both lines are player-facing text, not commands.
+        string settingsLine = zh
+            ? $"设置：允许传奇胸甲={OnOff(s.AllowUniqueBodyArmour, zh)}；全区域刷新={OnOff(s.SpawnInAllZones, zh)}；" +
+              $"地图佣兵等级随玩家={OnOff(s.ScaleMapMercenaryLevelToPlayer, zh)}；贵族之血伤害惩罚={OnOff(s.EnableNobleBloodDamagePenalty, zh)}；效忠誓言={OnOff(s.EnableOathOfFealty, zh)}；" +
+              $"金色荣光={OnOff(s.EnableGoldenGlory, zh)}；忠诚保镖={OnOff(s.EnableLoyalBodyguard, zh)}；" +
+              $"受封骑士={OnOff(s.EnableBestowedKnighthood, zh)}；传奇之兵伤害加成={OnOff(s.EnableLegendaryArmsDamageBonus, zh)}；" +
+              $"光耀小点={OnOff(s.EnableLuminarySmallNodes, zh)}"
+            : "Settings: " +
+              $"uniqueBodyArmour={OnOff(s.AllowUniqueBodyArmour, zh)}, spawnInAllZones={OnOff(s.SpawnInAllZones, zh)}, " +
+              $"scaleMapMercenaryLevelToPlayer={OnOff(s.ScaleMapMercenaryLevelToPlayer, zh)}, nobleBloodPenalty={OnOff(s.EnableNobleBloodDamagePenalty, zh)}, oathOfFealty={OnOff(s.EnableOathOfFealty, zh)}, " +
+              $"goldenGlory={OnOff(s.EnableGoldenGlory, zh)}, loyalBodyguard={OnOff(s.EnableLoyalBodyguard, zh)}, " +
+              $"bestowedKnighthood={OnOff(s.EnableBestowedKnighthood, zh)}, legendaryArms={OnOff(s.EnableLegendaryArmsDamageBonus, zh)}, " +
+              $"luminarySmallNodes={OnOff(s.EnableLuminarySmallNodes, zh)}";
         string text = string.Join('\n',
-            $"3.26 Mercenaries active — {clientMode}",
-            $"Exiled ({entries.Length}/{ExileRules.Limit}): {Describe(entries)}",
-            $"Settings: uniqueBodyArmour={OnOff(s.AllowUniqueBodyArmour)}, spawnInAllZones={OnOff(s.SpawnInAllZones)}, " +
-            $"scaleMapMercenaryLevelToPlayer={OnOff(s.ScaleMapMercenaryLevelToPlayer)}, nobleBloodPenalty={OnOff(s.EnableNobleBloodDamagePenalty)}, oathOfFealty={OnOff(s.EnableOathOfFealty)}, " +
-            $"goldenGlory={OnOff(s.EnableGoldenGlory)}, loyalBodyguard={OnOff(s.EnableLoyalBodyguard)}, " +
-            $"bestowedKnighthood={OnOff(s.EnableBestowedKnighthood)}, legendaryArms={OnOff(s.EnableLegendaryArmsDamageBonus)}, " +
-            $"luminarySmallNodes={OnOff(s.EnableLuminarySmallNodes)}",
-            "Commands: /merc326 status | /merc326 hire [join|reserve] | /merc326 exile [replace <attr>] | /merc326 equip [1-3]");
+            zh ? $"3.26 佣兵已启用 —— {clientMode}" : $"3.26 Mercenaries active — {clientMode}",
+            zh ? $"已放逐（{entries.Length}/{ExileRules.Limit}）：{Describe(entries, zh)}"
+               : $"Exiled ({entries.Length}/{ExileRules.Limit}): {Describe(entries, zh)}",
+            settingsLine,
+            zh ? "命令：/merc326 status | /merc326 hire [join|reserve] | /merc326 exile [replace <attr>] | /merc326 equip [1-3]"
+               : "Commands: /merc326 status | /merc326 hire [join|reserve] | /merc326 exile [replace <attr>] | /merc326 equip [1-3]");
         return player.Commands!.Reply(text);
     }
 
     async Task HandleHireFallback(Player player, string[] args)
     {
+        bool zh = MercenaryLang.Zh;
         if (args.Length > 2 || (args.Length == 2 && !args[1].Equals("join", StringComparison.OrdinalIgnoreCase)
             && !args[1].Equals("reserve", StringComparison.OrdinalIgnoreCase)))
         {
-            await player.Commands!.Reply("Usage: /merc326 hire [join|reserve]");
+            await player.Commands!.Reply(zh ? "用法：/merc326 hire [join|reserve]" : "Usage: /merc326 hire [join|reserve]");
             return;
         }
         bool join = args.Length < 2 || args[1].Equals("join", StringComparison.OrdinalIgnoreCase);
         var result = await GameEvents.RequestMercenaryEncounterAction(
             new MercenaryEncounterRequest(player, MercenaryEncounterOfferKind.Hire) { JoinImmediately = join });
         await player.Commands!.Reply(result == MercenaryEncounterActionResult.Accepted
-            ? $"Hire duel accepted. Victory sends this permanent mercenary to your {(join ? "party" : "reserve")}."
-            : Refusal(result));
+            ? (zh ? $"已接受雇佣决斗。获胜后该永久佣兵会加入你的{(join ? "队伍" : "后备")}。"
+                  : $"Hire duel accepted. Victory sends this permanent mercenary to your {(join ? "party" : "reserve")}.")
+            : Refusal(result, zh));
         await RefreshState(player);
     }
 
     async Task HandleEquipUniqueBodyArmourFallback(Player player, string[] args)
     {
+        bool zh = MercenaryLang.Zh;
         if (!_settings.AllowUniqueBodyArmour)
         {
-            await player.Commands!.Reply("Unique Body Armour equipping is disabled in mercenaries326 settings (allowUniqueBodyArmour = false).");
+            await player.Commands!.Reply(zh
+                ? "mercenaries326 设置中已禁用传奇胸甲装备（allowUniqueBodyArmour = false）。"
+                : "Unique Body Armour equipping is disabled in mercenaries326 settings (allowUniqueBodyArmour = false).");
             return;
         }
 
@@ -406,7 +446,9 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         {
             if (args.Length > 2 || !int.TryParse(args[1], out int slotNum) || slotNum is < 1 or > 3)
             {
-                await player.Commands!.Reply("Usage: /merc326 equip [1-3] (optional permanent mercenary slot 1..3).");
+                await player.Commands!.Reply(zh
+                    ? "用法：/merc326 equip [1-3]（可选：永久佣兵槽位 1..3）。"
+                    : "Usage: /merc326 equip [1-3] (optional permanent mercenary slot 1..3).");
                 return;
             }
             targetKey = (byte)(slotNum - 1);
@@ -416,7 +458,9 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             var keys = roster.Slots.Keys.Where(k => k <= 2).Order().ToArray();
             if (keys.Length > 1)
             {
-                await player.Commands!.Reply($"Choose a permanent slot with /merc326 equip [1-3]. Occupied slots: {string.Join(", ", keys.Select(k => k + 1))}.");
+                await player.Commands!.Reply(zh
+                    ? $"请用 /merc326 equip [1-3] 选择永久槽位。已占用槽位：{string.Join("、", keys.Select(k => k + 1))}。"
+                    : $"Choose a permanent slot with /merc326 equip [1-3]. Occupied slots: {string.Join(", ", keys.Select(k => k + 1))}.");
                 return;
             }
             if (keys.Length == 1) targetKey = keys[0];
@@ -426,8 +470,8 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             || PlayerInventories.MercenaryRowForKey(key) is not byte mercRow)
         {
             await player.Commands!.Reply(targetKey is byte missing
-                ? $"Permanent mercenary slot {missing + 1} is empty."
-                : "No permanent mercenary found. Hire a mercenary first.");
+                ? (zh ? $"永久佣兵槽位 {missing + 1} 为空。" : $"Permanent mercenary slot {missing + 1} is empty.")
+                : (zh ? "未找到永久佣兵。请先雇佣一名佣兵。" : "No permanent mercenary found. Hire a mercenary first."));
             return;
         }
 
@@ -443,7 +487,9 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         {
             if (!IsUniqueBodyArmour(held.Item) || !held.Item.Identified)
             {
-                await player.Commands!.Reply("Identify the unique body armour on your cursor or clear your cursor first.");
+                await player.Commands!.Reply(zh
+                    ? "请先鉴定鼠标光标上的传奇胸甲，或先清空光标。"
+                    : "Identify the unique body armour on your cursor or clear your cursor first.");
                 return;
             }
 
@@ -452,16 +498,21 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
                 : null;
 
             var displaced = items.DisplacedByPlace(mercRow, 0, 0, shapeOf);
+            // refusal/why are server framework reason strings (English); they stay verbatim inside the localized sentence.
             if (GameEvents.FirstInventoryRefusal(player, mercRow, held.Item, displaced, 0, 0) is { } refusal)
             {
-                await player.Commands!.Reply($"Cannot equip onto mercenary slot {key + 1}: {refusal}.");
+                await player.Commands!.Reply(zh
+                    ? $"无法装备到佣兵槽位 {key + 1}：{refusal}。"
+                    : $"Cannot equip onto mercenary slot {key + 1}: {refusal}.");
                 return;
             }
 
             var placed = items.Place(mercRow, 0, 0, shapeOf, out string why, player: player);
             if (placed is null)
             {
-                await player.Commands!.Reply($"Cannot equip onto mercenary slot {key + 1}: {why}.");
+                await player.Commands!.Reply(zh
+                    ? $"无法装备到佣兵槽位 {key + 1}：{why}。"
+                    : $"Cannot equip onto mercenary slot {key + 1}: {why}.");
                 return;
             }
 
@@ -486,15 +537,20 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         if (choices.Length != 1)
         {
             await player.Commands!.Reply(choices.Length > 1
-                ? "More than one unique body armour found. Hold the one to equip on your cursor."
-                : "Hold an identified unique body armour on your cursor or put one in your inventory.");
+                ? (zh ? "找到多件传奇胸甲。请把要装备的那一件拿在鼠标光标上。"
+                      : "More than one unique body armour found. Hold the one to equip on your cursor.")
+                : (zh ? "请把已鉴定的传奇胸甲拿在鼠标光标上，或放入背包。"
+                      : "Hold an identified unique body armour on your cursor or put one in your inventory."));
             return;
         }
         var (sourceRow, bagItem) = choices[0];
         var existingBody = items.Items(mercRow).FirstOrDefault(i => i.X == 0);
+        // bagRefusal is a server framework reason string (English); it stays verbatim inside the localized sentence.
         if (GameEvents.FirstInventoryRefusal(player, mercRow, bagItem.Item, existingBody, 0, 0) is { } bagRefusal)
         {
-            await player.Commands!.Reply($"Cannot equip onto mercenary slot {key + 1}: {bagRefusal}.");
+            await player.Commands!.Reply(zh
+                ? $"无法装备到佣兵槽位 {key + 1}：{bagRefusal}。"
+                : $"Cannot equip onto mercenary slot {key + 1}: {bagRefusal}.");
             return;
         }
 
@@ -513,8 +569,10 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
             bool moved = items.Items(mercRow).Any(i => i.X == 0 && i.Y == 0 && i.Id == id)
                 && !items.Items(source).Any(i => i.Id == id);
             return player.Commands!.Reply(moved
-                ? $"Equipped unique body armour on permanent mercenary slot {key + 1}."
-                : $"Could not equip body armour on slot {key + 1}. Check inventory space, level and armour type.");
+                ? (zh ? $"已为永久佣兵槽位 {key + 1} 装备传奇胸甲。"
+                      : $"Equipped unique body armour on permanent mercenary slot {key + 1}.")
+                : (zh ? $"无法为槽位 {key + 1} 装备胸甲。请检查背包空间、等级与护甲类型。"
+                      : $"Could not equip body armour on slot {key + 1}. Check inventory space, level and armour type."));
         }
     }
 
@@ -584,5 +642,5 @@ public sealed partial class Mercenaries326Mod : IMod, IDisposable
         sources[stat] = (int)Math.Clamp(next, int.MinValue, int.MaxValue);
     }
 
-    static string OnOff(bool value) => value ? "on" : "off";
+    static string OnOff(bool value, bool zh) => value ? (zh ? "开" : "on") : (zh ? "关" : "off");
 }
