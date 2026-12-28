@@ -51,17 +51,28 @@ public static class IdolBoardGeometry
         int height,
         IReadOnlyCollection<PlacedIdolItem> existing,
         out string reason,
-        uint? ignoreItemId = null)
+        uint? ignoreItemId = null) =>
+        CanPlace(col, row, width, height, existing, out reason, ignoreItemId, chinese: false);
+
+    public static bool CanPlace(
+        int col,
+        int row,
+        int width,
+        int height,
+        IReadOnlyCollection<PlacedIdolItem> existing,
+        out string reason,
+        uint? ignoreItemId,
+        bool chinese)
     {
         if (!IsValidIdolSize(width, height))
         {
-            reason = $"Invalid Idol size {width}x{height}.";
+            reason = chinese ? $"无效的神像尺寸 {width}x{height}。" : $"Invalid Idol size {width}x{height}.";
             return false;
         }
 
         if (col < 0 || row < 0 || col > Columns - width || row > Rows - height)
         {
-            reason = $"Cell ({col}, {row}) with size {width}x{height} is outside the 6x6 Idol Board.";
+            reason = chinese ? $"格子（{col}，{row}）的尺寸 {width}x{height} 超出 6x6 神像板。" : $"Cell ({col}, {row}) with size {width}x{height} is outside the 6x6 Idol Board.";
             return false;
         }
 
@@ -71,7 +82,7 @@ public static class IdolBoardGeometry
             {
                 if (IsCornerBlocked(c, r))
                 {
-                    reason = $"Corner cell ({c}, {r}) is locked on the 32-cell Idol Board.";
+                    reason = chinese ? $"32 格神像板上的角落格（{c}，{r}）已锁定。" : $"Corner cell ({c}, {r}) is locked on the 32-cell Idol Board.";
                     return false;
                 }
             }
@@ -88,7 +99,7 @@ public static class IdolBoardGeometry
             bool overlapsY = row < other.Row + other.Height && row + height > other.Row;
             if (overlapsX && overlapsY)
             {
-                reason = $"Cell ({col}, {row}) overlaps placed Idol '{other.Name}' at ({other.Col}, {other.Row}).";
+                reason = chinese ? $"格子（{col}，{row}）与（{other.Col}，{other.Row}）已放置的神像“{other.Name}”重叠。" : $"Cell ({col}, {row}) overlaps placed Idol '{other.Name}' at ({other.Col}, {other.Row}).";
                 return false;
             }
         }

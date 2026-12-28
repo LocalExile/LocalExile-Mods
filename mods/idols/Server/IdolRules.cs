@@ -45,6 +45,7 @@ public static class IdolRules
     static Dictionary<ushort, string> VisualIcons = new();
     static Dictionary<uint, string> WordTexts = new();
     static StatDescriptions? StatDescriptionCatalog;
+    static StatDescriptions? ZhStatDescriptionCatalog;
 
     public static void LoadGameData()
     {
@@ -86,19 +87,25 @@ public static class IdolRules
         VisualIcons = visuals;
 
         StatDescriptionCatalog = ClientTables.Has("stat_descriptions") ? StatDescriptions.Load() : null;
+        ZhStatDescriptionCatalog = StatDescriptions.Parse(
+            (IdolsStatTextsZh.Text + "\n" + IdolsAtlasStatTextsZh.Text).Split('\n').Select(l => l.TrimEnd('\r')));
     }
 
     /// <summary>Why this Idol may not join the ones placed, or null: a unique Idol is limited to its
     /// UniqueMapRelicLimits count (one of each) across both row 62 and row 89. When <paramref name="replaced"/> is the
     /// item being swapped out (or migrated between rows), it is not counted toward the limit.</summary>
-    public static string? LimitRefusal(PlayerInventories items, Item idol, InventoryItem? replaced = null)
+    public static string? LimitRefusal(PlayerInventories items, Item idol, InventoryItem? replaced = null) =>
+        LimitRefusal(items, idol, replaced, IdolsLang.Zh);
+
+    internal static string? LimitRefusal(PlayerInventories items, Item idol, InventoryItem? replaced, bool zh)
     {
         if (idol.Rarity != ItemRarity.Unique || idol.NameWords.Count == 0
             || !UniqueLimits.TryGetValue(idol.NameWords[0], out int limit)) return null;
         int placed = items.Items(Row).Concat(items.Items(BoardRow)).Count(i =>
             (replaced is null || i.Id != replaced.Id)
             && i.Item.Rarity == ItemRarity.Unique && i.Item.NameWords.Contains(idol.NameWords[0]));
-        return placed >= limit ? $"this unique Idol is limited to {limit}" : null;
+        if (placed < limit) return null;
+        return zh ? $"这种传奇神像仅限放置 {limit} 个" : $"this unique Idol is limited to {limit}";
     }
 
     /// <summary>Resolves the real 2D DDS icon path of an Idol from <c>ItemVisualIdentity</c> (handling unique art too).</summary>
@@ -112,16 +119,19 @@ public static class IdolRules
     }
 
     /// <summary>Resolves the display name of an Idol (unique name, rare words, magic affixes, or base name).</summary>
-    public static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods)
+    public static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods) =>
+        DisplayNameOf(item, baseType, mods, IdolsLang.Zh);
+
+    internal static string DisplayNameOf(Item item, ItemCatalog.BaseType baseType, ModCatalog mods, bool zh)
     {
-        if (!item.Identified) return $"{baseType.Name} (Unidentified)";
+        if (!item.Identified) return zh ? $"{NamesZh.Name(baseType.Name)}（未鉴定）" : $"{baseType.Name} (Unidentified)";
 
         if (item.Rarity is ItemRarity.Unique or ItemRarity.Rare && item.NameWords.Count > 0)
         {
             var words = new List<string>(item.NameWords.Count);
             foreach (uint wordHash in item.NameWords)
                 if (WordTexts.TryGetValue(wordHash, out string? text) && !string.IsNullOrWhiteSpace(text))
-                    words.Add(text);
+                    words.Add(zh && WordsZh.TryGet(wordHash, out string? zhText) && !string.IsNullOrWhiteSpace(zhText) ? zhText : text);
             if (words.Count > 0) return string.Join(" ", words);
         }
 
@@ -136,10 +146,10 @@ public static class IdolRules
                 else if (def.GenerationType == ItemRolls.Suffix) suffix ??= def.Name;
             }
             if (prefix is not null || suffix is not null)
-                return string.Join(" ", new[] { prefix, baseType.Name, suffix }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                return string.Join(" ", new[] { prefix, zh ? NamesZh.Name(baseType.Name) : baseType.Name, suffix }.Where(s => !string.IsNullOrWhiteSpace(s)));
         }
 
-        return baseType.Name;
+        return zh ? NamesZh.Name(baseType.Name) : baseType.Name;
     }
 
     /// <summary>Formats all visible modifier lines of a single Idol via <see cref="StatDescriptions"/>.</summary>
@@ -182,7 +192,7 @@ public static class IdolRules
         return result;
     }
 
-    static readonly Regex StatPlaceholderRegex = new(@"\{(\d+)(?::([^}]*))?\}", RegexOptions.Compiled);
+    static readonly Regex StatPlaceholderRegex = new(@"\{(\d*)(?::([^}]*))?\}", RegexOptions.Compiled);
 
     /// <summary>Formats summed stat values into human-readable PoE stat description lines.</summary>
     public static string[] FormatStatLines(IReadOnlyDictionary<uint, int> stats, int maxLines = 0)
@@ -199,7 +209,7 @@ public static class IdolRules
 
         var lines = new List<string>();
         var consumed = new HashSet<string>(StringComparer.Ordinal);
-        var descriptions = StatDescriptionCatalog;
+        var descriptions = IdolsLang.Zh ? ZhStatDescriptionCatalog ?? StatDescriptionCatalog : StatDescriptionCatalog;
 
         if (descriptions is not null)
         {
@@ -245,6 +255,10 @@ public static class IdolRules
             foreach (var (statName, value) in byName)
             {
                 if (consumed.Contains(statName)) continue;
+                // Atlas keystone marker stats are flags for the keystone itself, not visible modifier lines.
+                // The two without any stat description (Eldritch Gaze, Wrath of the Cosmos) must not fall back
+                // to their internal id.
+                if (statName.StartsWith("atlas_keystone_", StringComparison.Ordinal)) continue;
                 lines.Add(FallbackFormatStat(statName, value));
                 if (maxLines > 0 && lines.Count >= maxLines) break;
             }
@@ -348,8 +362,12 @@ public static class IdolRules
 
         string rendered = StatPlaceholderRegex.Replace(variant.Text, match =>
         {
-            if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx)
-                || idx < 0 || idx >= values.Length)
+            // The client tables carry bare `{}` and `{:+d}` placeholders; an empty index means the first value.
+            int idx = 0;
+            if (match.Groups[1].Value.Length > 0
+                && !int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out idx))
+                return match.Value;
+            if (idx < 0 || idx >= values.Length)
                 return match.Value;
             string spec = match.Groups[2].Success ? match.Groups[2].Value : string.Empty;
             bool signed = spec.Contains('+', StringComparison.Ordinal);
