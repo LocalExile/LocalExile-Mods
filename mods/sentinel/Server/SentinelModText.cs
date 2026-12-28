@@ -33,9 +33,10 @@ internal static partial class SentinelModText
 
     static StatDescriptions Other => other ??= StatDescriptions.Load();
 
-    /// <summary>The 3.30 client's own Simplified Chinese wording of every stat it describes
-    /// (<see cref="SentinelStatTextsZh"/>, from its stat_descriptions.csd); used in zh-Hans before the English
-    /// client.db table.</summary>
+    /// <summary>The 3.29.3d client's own Simplified Chinese wording of the stats the Sentinel assembly shows
+    /// (<see cref="SentinelStatTextsZh"/>, from its stat_descriptions.txt, atlas_stat_descriptions.txt and
+    /// map_stat_descriptions.txt, trimmed to Sentinel items and Recombinator candidates); used in zh-Hans before
+    /// the English client.db table.</summary>
     static StatDescriptions ClientZh => clientZh ??= StatDescriptions.Parse(SentinelStatTextsZh.Text.Split('\n').Select(l => l.TrimEnd('\r')));
 
     /// <summary>The item's lines: implicits first, then explicits, each mod's described stats in order.</summary>
