@@ -277,7 +277,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
     /// <summary>Rebuilds the registered layout in the resolved client language, then reopens whatever was on screen so
     /// the new markup is the one drawn.</summary>
-    void RelocalizeChrome(IClientContext ctx)
+    internal void RelocalizeChrome(IClientContext ctx)
     {
         bool wasOpen = IsOpen;
         bool hadButton = _button is not null;

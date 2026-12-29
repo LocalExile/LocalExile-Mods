@@ -3767,6 +3767,8 @@ Zorioc, the Storm	暴风之兆佐里欧克
 placeholder boss	路霸
 ";
 
+    // Note: "placeholder boss" -> "路霸" is intentional and comes verbatim from client.db
+    // MonsterVarieties._row=1168 (Metadata/Monsters/ZombieDismember/ZombieBossEmerge).
     static readonly Lazy<Dictionary<string, string>> MonstersMap = new(() => Split(Monsters));
 
     /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise.</summary>

@@ -30,7 +30,10 @@ When you die, Death Recap summarizes monster hits, reflected and self-inflicted 
 
 ## Requirements
 
-- **LocalExile with the `SelfHitTaken` hook** ([LocalExile/LocalExile#2743](https://github.com/LocalExile/LocalExile/pull/2743); the versions are listed in `mod.json`): 1.4.0 reads reflected and self-inflicted damage from it. The monster hit, damage-over-time, and active-debuff hooks come from [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861). An older LocalExile needs Death Recap 1.3.8.
+- **LocalExile with the [`SelfHitTaken` hook](https://github.com/LocalExile/LocalExile/pull/2743).** Death Recap
+  1.4.0 uses it to record reflected and self-inflicted damage. On releases without this hook, use a compatible
+  version of Death Recap 1.3.x. The monster hit, damage-over-time and active-debuff hooks come from
+  [LocalExile/LocalExile#1861](https://github.com/LocalExile/LocalExile/pull/1861).
 - **LECE (optional):** Client SDK `>= 1.6.11 < 2.0.0` on 3.29.3c / 3.29.3d for the native HUD panel; without LECE, `/recap` works in chat. The localization APIs the panel uses (`IDatTables.ActiveLanguage`, `IDatTables.GetTable`) have existed since 1.6.0; `1.6.11` is the floor this panel is built and tested against, not a localization requirement.
 - **Server half 1.3.4 or newer:** `mod.json` refuses an older server half. 1.3.4 is the first server half that skips its own on-death chat line when the client half posts the summary itself (`SupportsClientChatSummary`, read from the handshake); a 1.3.0–1.3.3 server half would post a second, English line next to the client's localized one. Separately, 1.3.0 changed the recap payload on the wire — the killing blow is structured data (`kind`, `attacker`, `damage`, `type`, `amount`) instead of one preformatted string — so a 1.2.4 or older server half would fail to deserialize the notification instead of showing the panel.
   The reverse direction is handled too: the server half reads the client half's version from its handshake and only sends the
