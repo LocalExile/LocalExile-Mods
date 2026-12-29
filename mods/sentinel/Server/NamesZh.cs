@@ -2128,8 +2128,9 @@ Zodiac Leather	星辰皮甲
     static readonly Lazy<Dictionary<string, string>> map = new(() =>
     {
         var m = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string line in Raw.Split('\n'))
+        foreach (string raw in Raw.Split('\n'))
         {
+            string line = raw.TrimEnd('\r');
             int tab = line.IndexOf('\t');
             if (tab <= 0) continue;
             m[line[..tab]] = line[(tab + 1)..];

@@ -2995,7 +2995,7 @@ your mind is destroyed	心智已毁
 
     static readonly Lazy<Dictionary<string, string>> Map = new(() =>
     {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string line in Raw.Split('\n'))
         {
             int tab = line.IndexOf('\t');

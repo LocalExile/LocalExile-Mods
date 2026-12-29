@@ -566,7 +566,6 @@ internal static class SentinelAssembly
             "sentinel assembly");
         await Program.Send(player, InstanceItems.ItemUsed(core.Item.TypeHash, PlayerInventories.InventoryId(main), core.Id),
             "0x0263 sentinel assembly used");
-        string name = NameOf(player, made, zh);
         string? shownNote = LocalizeNote(note, zh);
         // Chinese names the outcome only: the server's catalog has English base names, and the client shows the
         // Chinese one on the item itself. English keeps the name, as 3.18 does.
@@ -578,6 +577,7 @@ internal static class SentinelAssembly
         }
         else
         {
+            string name = NameOf(player, made, zh);
             string? baseName = catalog.ByHash(made.TypeHash)?.Name;
             string named = baseName is null || baseName == name ? name : $"{name} ({baseName})";
             text = $"Sentinel Assembly: created {named}{(shownNote is null ? "" : " — " + shownNote)}.";

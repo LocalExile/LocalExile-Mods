@@ -141,8 +141,18 @@ internal static partial class SentinelModText
             // A wording flag on the stat's canonical line; it changes no number.
             case "canonical_stat": break;
             // The stat stores the PassiveSkillGraphId as a signed 16-bit value: -28849 is graph id 36687.
-            case "passive_hash": name = PassiveName(unchecked((ushort)(int)Math.Round(value))); break;
-            case "weapon_tree_unique_base_type_name": name = UniqueBaseName((int)Math.Round(value)); break;
+            case "passive_hash":
+            {
+                int rounded = (int)Math.Round(value);
+                if (rounded is >= short.MinValue and <= ushort.MaxValue) name = PassiveName(unchecked((ushort)rounded));
+                break;
+            }
+            case "weapon_tree_unique_base_type_name":
+            {
+                double rounded = Math.Round(value);
+                if (rounded is >= int.MinValue and <= int.MaxValue) name = UniqueBaseName((int)rounded);
+                break;
+            }
         }
     }
 
@@ -157,14 +167,19 @@ internal static partial class SentinelModText
         return null;
     }
 
-    /// <summary>The base type's name for a <c>weapon_tree_unique_base_type_name</c> stat value (a row of
-    /// WeaponPassiveTreeUniqueBaseTypes), or null when the tables do not hold it.</summary>
-    static string? UniqueBaseName(int row)
+    /// <summary>The base type's name for a <c>weapon_tree_unique_base_type_name</c> stat value (the 1-based id in
+    /// WeaponPassiveTreeUniqueBaseTypes.__col1; 0 means "of this Base Type"), or null when the tables do not hold it.</summary>
+    static string? UniqueBaseName(int id)
     {
         if (ClientTables.TableOrNull("WeaponPassiveTreeUniqueBaseTypes") is not { } bases) return null;
-        if (bases.Row(row) is not { } entry || entry.IntOrNull("UniqueBase") is not int baseRow) return null;
-        if (Program.Items.Row(baseRow) is not { } baseType) return null;
-        return NamesZh.Name(baseType.Id, baseType.Name, SentinelLang.Zh);
+        foreach (var entry in bases)
+        {
+            if (entry.IntOrNull("__col1") != id) continue;
+            if (entry.IntOrNull("UniqueBase") is not int baseRow) return null;
+            if (Program.Items.Row(baseRow) is not { } baseType) return null;
+            return NamesZh.Name(baseType.Id, baseType.Name, SentinelLang.Zh);
+        }
+        return null;
     }
 
     static string Format(double value, int decimals) =>
