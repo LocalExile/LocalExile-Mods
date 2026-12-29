@@ -188,6 +188,10 @@ public sealed class NecropolisClientMod : IClientMod
 
     bool _showAutoDeleteFilterWindow;
     readonly HashSet<string> _autoDeleteRulesDraft = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> _autoDeleteDraftScratch = new(StringComparer.OrdinalIgnoreCase);
+    readonly List<MorgueGraveDto> _sigGravesScratch = new();
+    readonly List<MorgueBasePreviewDto> _sigBasesScratch = new();
+    readonly List<MorgueTagEffectDto> _sigTagsScratch = new();
     int _autoDeleteMinLevelDraft;
     string _cachedAutoDeleteMinLevelLabel = "Auto-delete below iLvl: Off (all levels kept)";
     string _autoDeleteSearch = string.Empty;
@@ -1335,6 +1339,12 @@ public sealed class NecropolisClientMod : IClientMod
         RequestState();
     }
 
+    (string Token, long Generation) CaptureStateEpoch()
+    {
+        lock (_stateLock)
+            return (_stateToken, _ownerGeneration);
+    }
+
     bool SendAction<T>(T msg, string msgType, string? expectedStateToken = null, long? expectedStateGeneration = null, Action<bool>? completed = null)
     {
         try
@@ -1985,12 +1995,17 @@ public sealed class NecropolisClientMod : IClientMod
         string takeSelLabel = NecropolisText.T($"Take Selected to Inv ({selCount})##tab_take_sel");
         if (ui.Button(takeSelLabel, FitWidth(ui, takeSelLabel, 210f), FitHeight(ui, 30f)))
         {
-            SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory, completed: delivered =>
+            var (token, generation) = CaptureStateEpoch();
+            SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory, token, generation, completed: delivered =>
             {
                 if (!delivered) return;
                 lock (_fontLock)
                 {
-                    lock (_stateLock) _selectedLockerIds.Clear();
+                    lock (_stateLock)
+                    {
+                        if (!StateTokenMatchesLocked(token, generation)) return;
+                        _selectedLockerIds.Clear();
+                    }
                 }
             });
         }
@@ -2016,13 +2031,17 @@ public sealed class NecropolisClientMod : IClientMod
                 float snapped = MathF.Round(Math.Clamp(toastDur, 0.0f, 10.0f) * 2f) * 0.5f;
                 if (MathF.Abs(snapped - snap.ToastDurationSec) > 0.01f)
                 {
-                    SendAction(new MorgueSetToastDurationMsg(snapped), NecropolisProtocol.MsgSetToastDuration, completed: delivered =>
+                    var (token, generation) = CaptureStateEpoch();
+                    SendAction(new MorgueSetToastDurationMsg(snapped), NecropolisProtocol.MsgSetToastDuration, token, generation, completed: delivered =>
                     {
                         if (!delivered) return;
                         lock (_fontLock)
                         {
                             lock (_stateLock)
+                            {
+                                if (_unloading || !StateTokenMatchesLocked(token, generation)) return;
                                 _state = _state with { ToastDurationSec = snapped };
+                            }
                         }
                     });
                 }
@@ -2392,13 +2411,15 @@ public sealed class NecropolisClientMod : IClientMod
         {
             if (_selectedLockerIds.Count > 0)
             {
-                SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory, completed: delivered =>
+                var (token, generation) = CaptureStateEpoch();
+                SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory, token, generation, completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
                     {
                         lock (_stateLock)
                         {
+                            if (!StateTokenMatchesLocked(token, generation)) return;
                             _selectedLockerIds.Clear();
                             _selectedLockerId = 0;
                             _selectedStackKey = null;
@@ -3291,7 +3312,30 @@ public sealed class NecropolisClientMod : IClientMod
             if (ui.Combo("##necro_arch", ref idx, archetypeLabels))
             {
                 _selectedArchetypeIndex = idx;
-                RequestState(snap.AvailableArchetypes[idx]);
+                string nextArch = snap.AvailableArchetypes[idx];
+                lock (_stateLock)
+                {
+                    if (ReferenceEquals(_state, snap))
+                    {
+                        _state = _state with { SelectedArchetype = nextArch, Preview = null };
+                        snap = _state;
+                    }
+                    else
+                    {
+                        snap = snap with { SelectedArchetype = nextArch, Preview = null };
+                    }
+                    RebuildPreviewCaches(null);
+                    if (_simRequestId is not null)
+                    {
+                        _simInFlight = false;
+                        _simInFlightSinceTicks = 0;
+                        _simRequestId = null;
+                        _simRequestSignature = 0;
+                    }
+                    if (_cachedSimulation is not null)
+                        _simStale = true;
+                }
+                RequestState(nextArch);
             }
         }
 
@@ -3706,7 +3750,7 @@ public sealed class NecropolisClientMod : IClientMod
         _ownerStateReady = true;
     }
 
-    static long ComputeCraftConfigSignature(MorgueStateSyncMsg msg)
+    long ComputeCraftConfigSignature(MorgueStateSyncMsg msg)
     {
         if (msg.BuriedGraves.Count == 0)
             return 0;
@@ -3730,7 +3774,17 @@ public sealed class NecropolisClientMod : IClientMod
                 return;
             }
             Add(value.Length);
-            foreach (char c in value) Add(c);
+            for (int i = 0; i < value.Length; i++) Add(value[i]);
+        }
+        void AddStringUpper(string? value)
+        {
+            if (value is null)
+            {
+                Add(-1);
+                return;
+            }
+            Add(value.Length);
+            for (int i = 0; i < value.Length; i++) Add(char.ToUpperInvariant(value[i]));
         }
         void AddDouble(double value)
         {
@@ -3740,10 +3794,18 @@ public sealed class NecropolisClientMod : IClientMod
         }
         void AddBool(bool value) => Add(value ? 1 : 0);
 
-        AddString(msg.SelectedArchetype.ToUpperInvariant());
+        AddStringUpper(msg.SelectedArchetype);
         Add(msg.BuriedGraves.Count);
-        foreach (var g in msg.BuriedGraves.OrderBy(g => g.SlotId).ThenBy(g => g.ModId, StringComparer.Ordinal))
+        _sigGravesScratch.Clear();
+        _sigGravesScratch.AddRange(msg.BuriedGraves);
+        _sigGravesScratch.Sort(static (a, b) =>
         {
+            int c = a.SlotId.CompareTo(b.SlotId);
+            return c != 0 ? c : StringComparer.Ordinal.Compare(a.ModId, b.ModId);
+        });
+        for (int i = 0; i < _sigGravesScratch.Count; i++)
+        {
+            var g = _sigGravesScratch[i];
             Add(g.SlotId);
             Add(g.CorpseLevel);
             AddString(g.CorpseType);
@@ -3758,14 +3820,22 @@ public sealed class NecropolisClientMod : IClientMod
             Add(p.CorpseCount);
             Add(p.AverageCorpseLevel);
             Add(p.FinalItemLevel);
-            foreach (var b in p.TopBases.OrderBy(b => b.Name, StringComparer.Ordinal))
+            _sigBasesScratch.Clear();
+            _sigBasesScratch.AddRange(p.TopBases);
+            _sigBasesScratch.Sort(static (a, b) => StringComparer.Ordinal.Compare(a.Name, b.Name));
+            for (int i = 0; i < _sigBasesScratch.Count; i++)
             {
+                var b = _sigBasesScratch[i];
                 AddString(b.Name);
                 AddDouble(b.ProbabilityPct);
             }
-            foreach (var t in p.TagEffects.OrderBy(t => t.Tag, StringComparer.OrdinalIgnoreCase))
+            _sigTagsScratch.Clear();
+            _sigTagsScratch.AddRange(p.TagEffects);
+            _sigTagsScratch.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Tag, b.Tag));
+            for (int i = 0; i < _sigTagsScratch.Count; i++)
             {
-                AddString(t.Tag.ToUpperInvariant());
+                var t = _sigTagsScratch[i];
+                AddStringUpper(t.Tag);
                 AddDouble(t.WeightBonusPct);
                 AddDouble(t.TierRating);
                 AddDouble(t.CondensingPct);
@@ -4911,10 +4981,13 @@ public sealed class NecropolisClientMod : IClientMod
             }
             ui.Separator();
 
-            HashSet<string> draftRules;
+            _autoDeleteDraftScratch.Clear();
             lock (_stateLock)
-                draftRules = new HashSet<string>(_autoDeleteRulesDraft, StringComparer.OrdinalIgnoreCase);
-            bool changed = DrawTagSubTagSelector(ui, "autodel", draftRules, ref _autoDeleteSearch, out bool cleared);
+            {
+                foreach (string rule in _autoDeleteRulesDraft)
+                    _autoDeleteDraftScratch.Add(rule);
+            }
+            bool changed = DrawTagSubTagSelector(ui, "autodel", _autoDeleteDraftScratch, ref _autoDeleteSearch, out bool cleared);
             if (changed || cleared)
             {
                 lock (_stateLock)
@@ -4922,7 +4995,7 @@ public sealed class NecropolisClientMod : IClientMod
                     if (_ownerStateReady && !_unloading)
                     {
                         _autoDeleteRulesDraft.Clear();
-                        foreach (string rule in draftRules)
+                        foreach (string rule in _autoDeleteDraftScratch)
                             _autoDeleteRulesDraft.Add(rule);
                     }
                 }
@@ -5024,16 +5097,13 @@ public sealed class NecropolisClientMod : IClientMod
             _autoDeleteSyncDueTicks = 0;
             _showAutoDeleteFilterWindow = false;
             _autoDeleteFilterRect = default;
-            if (!restored)
+            _autoDeleteRulesDraft.Clear();
+            if (msg.AutoDeleteRules is { Count: > 0 })
             {
-                _autoDeleteRulesDraft.Clear();
-                if (msg.AutoDeleteRules is { Count: > 0 })
-                {
-                    foreach (string rule in msg.AutoDeleteRules)
-                        _autoDeleteRulesDraft.Add(rule);
-                }
-                UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
+                foreach (string rule in msg.AutoDeleteRules)
+                    _autoDeleteRulesDraft.Add(rule);
             }
+            UpdateAutoDeleteMinLevelDraft(msg.AutoDeleteMinItemLevel);
         }
         else if (!restored && !_showAutoDeleteFilterWindow && !_hasPendingAutoDeleteSync)
         {
@@ -5217,13 +5287,15 @@ public sealed class NecropolisClientMod : IClientMod
             string deleteSelLabel = NecropolisText.T($"Delete Selected ({selCount} coffins)##del_sel_btn");
             if (ui.Button(deleteSelLabel, FitWidth(ui, deleteSelLabel, 230f), FitHeight(ui, 30f)))
             {
-                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins, completed: delivered =>
+                var (token, generation) = CaptureStateEpoch();
+                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins, token, generation, completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
                     {
                         lock (_stateLock)
                         {
+                            if (!StateTokenMatchesLocked(token, generation)) return;
                             _selectedLockerIds.Clear();
                             _showDeleteCoffinsWindow = false;
                         }
@@ -5268,12 +5340,17 @@ public sealed class NecropolisClientMod : IClientMod
             string deleteMatchLabel = NecropolisText.T($"Delete Matching ({matchCount})##del_match_btn");
             if (ui.Button(deleteMatchLabel, FitWidth(ui, deleteMatchLabel, 190f), FitHeight(ui, 30f)))
             {
-                SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins, completed: delivered =>
+                var (token, generation) = CaptureStateEpoch();
+                SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins, token, generation, completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
                     {
-                        lock (_stateLock) _showDeleteCoffinsWindow = false;
+                        lock (_stateLock)
+                        {
+                            if (!StateTokenMatchesLocked(token, generation)) return;
+                            _showDeleteCoffinsWindow = false;
+                        }
                     }
                 });
             }
@@ -5303,12 +5380,17 @@ public sealed class NecropolisClientMod : IClientMod
         {
             if (!_confirmBeforeDelete && _selectedLockerIds.Count > 0)
             {
-                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins, completed: delivered =>
+                var (token, generation) = CaptureStateEpoch();
+                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins, token, generation, completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
                     {
-                        lock (_stateLock) _selectedLockerIds.Clear();
+                        lock (_stateLock)
+                        {
+                            if (!StateTokenMatchesLocked(token, generation)) return;
+                            _selectedLockerIds.Clear();
+                        }
                     }
                 });
             }

@@ -255,6 +255,12 @@ public static class CrucibleTreeEngine
         return CrucibleTreeStorage.WithTree(target, updated, mods);
     }
 
+    /// <summary>True when <paramref name="target"/> has a revealed Crucible tree whose experience is already
+    /// at or above the tier-5 cap for its balance item level.</summary>
+    public static bool IsAtMaximumExperience(Item target, ModCatalog mods) =>
+        CrucibleTreeStorage.GetTree(target, mods) is { HasTree: true } tree
+        && tree.Experience >= (uint)CrucibleTables.Current.BalanceFor((int)Math.Max(1, tree.BalanceItemLevel)).Bar5;
+
     /// <summary>Applies a Magmatic Ore: its stored experience as it is, because the ore shows that number
     /// (ClientStrings 5210). Null when the ore does nothing.</summary>
     public static Item? ApplyMagmaticOre(
@@ -262,8 +268,7 @@ public static class CrucibleTreeEngine
     {
         if (storedExperience == 0 || !CanChannelInForge(target, type, mods)) return null;
         // ClientStrings 6797: "Crucible Passive Skill Tree is already at maximum experience".
-        if (CrucibleTreeStorage.GetTree(target, mods) is { HasTree: true } tree
-            && tree.Experience >= (uint)CrucibleTables.Current.BalanceFor((int)Math.Max(1, tree.BalanceItemLevel)).Bar5)
+        if (IsAtMaximumExperience(target, mods))
             return null;
         return AwardExperience(target, type, mods, storedExperience, random, out _, out _, hardMode);
     }

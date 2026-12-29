@@ -36,6 +36,8 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(_ClientSdk)' != ''">
+    <InternalsVisibleTo Include="DeathRecap.Client.Tests" />
+
     <!-- Compile shared contract directly into deathrecap.Client.dll so ClientModLoader loads it cleanly in a collectible ALC. -->
     <Compile Include="..\DeathRecapContract.cs" Link="Shared\DeathRecapContract.cs" />
     <Compile Include="..\DeathRecapText.cs" Link="Shared\DeathRecapText.cs" />

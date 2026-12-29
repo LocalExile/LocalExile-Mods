@@ -652,7 +652,138 @@ public sealed partial class OverlayClientMod
 
     // ───────────────────────── RESEARCH: Capture Checklist ─────────────────────────
 
-    void LoadChecklists(string modDir)
+    readonly object _checklistGate = new();
+    int _checklistLoadGen;
+    bool _checklistLoadInFlight;
+    bool _checklistLoadTargetZh;
+    PendingChecklistLoad? _pendingChecklistLoad;
+
+    sealed record PendingChecklistLoad(int Generation, bool Zh, List<ChecklistDoc> FileDocs, List<string> Warnings);
+
+    void ResetChecklistLoadState()
+    {
+        Interlocked.Increment(ref _checklistLoadGen);
+        lock (_checklistGate)
+        {
+            _checklistLoadInFlight = false;
+            _pendingChecklistLoad = null;
+        }
+        _checklistsLoaded = false;
+    }
+
+    void DrainPendingChecklists(IClientContext ctx)
+    {
+        PendingChecklistLoad? ready = null;
+        lock (_checklistGate)
+        {
+            if (_pendingChecklistLoad is { } p)
+            {
+                ready = p;
+                _pendingChecklistLoad = null;
+            }
+        }
+        if (ready is null || ready.Generation != Volatile.Read(ref _checklistLoadGen) || _unloading) return;
+        foreach (string warn in ready.Warnings)
+            ctx.Logger.Warn(warn);
+        ApplyLoadedChecklists(ready.FileDocs);
+        _checklistsLoaded = true;
+        _checklistsZh = ready.Zh;
+    }
+
+    void StartChecklistLoadAsync(string modDir, bool targetZh, bool force = false)
+    {
+        if (_checklists.Count == 0)
+            ApplyLoadedChecklists([]);
+
+        int gen;
+        lock (_checklistGate)
+        {
+            if (!force && _checklistLoadInFlight && _checklistLoadTargetZh == targetZh) return;
+            _checklistLoadInFlight = true;
+            _checklistLoadTargetZh = targetZh;
+            gen = Interlocked.Increment(ref _checklistLoadGen);
+        }
+
+        _ = Task.Run(() =>
+        {
+            List<ChecklistDoc> docs = [];
+            List<string> warnings = [];
+            try
+            {
+                if (_unloading || Volatile.Read(ref _checklistLoadGen) != gen) return;
+                (docs, warnings) = ReadFileChecklists(modDir);
+            }
+            catch (Exception ex)
+            {
+                warnings.Add($"Failed to load checklists from '{modDir}': {ex.Message}");
+            }
+            finally
+            {
+                lock (_checklistGate)
+                {
+                    if (Volatile.Read(ref _checklistLoadGen) == gen)
+                    {
+                        if (!_unloading)
+                            _pendingChecklistLoad = new PendingChecklistLoad(gen, targetZh, docs, warnings);
+                        _checklistLoadInFlight = false;
+                    }
+                }
+            }
+        });
+    }
+
+    static (List<ChecklistDoc> Docs, List<string> Warnings) ReadFileChecklists(string modDir)
+    {
+        var docs = new List<ChecklistDoc>();
+        var warnings = new List<string>();
+        string folder = Path.Combine(modDir, "checklists");
+        if (!Directory.Exists(folder)) return (docs, warnings);
+
+        string[] files;
+        try
+        {
+            files = Directory.GetFiles(folder, "*.json");
+        }
+        catch (Exception ex)
+        {
+            warnings.Add($"Failed to enumerate checklists in '{folder}': {ex.Message}");
+            return (docs, warnings);
+        }
+
+        foreach (string file in files.OrderBy(static f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                JsonElement r = doc.RootElement;
+                string name = r.TryGetProperty("name", out var np) && np.ValueKind == JsonValueKind.String
+                    ? np.GetString() ?? Path.GetFileNameWithoutExtension(file)
+                    : Path.GetFileNameWithoutExtension(file);
+                var steps = new List<ChecklistStep>();
+                if (r.TryGetProperty("steps", out var sp) && sp.ValueKind == JsonValueKind.Array)
+                {
+                    int idx = 1;
+                    foreach (JsonElement item in sp.EnumerateArray())
+                    {
+                        string id = item.TryGetProperty("id", out var ip) && ip.ValueKind == JsonValueKind.String ? ip.GetString() ?? $"s{idx}" : $"s{idx}";
+                        string title = item.TryGetProperty("title", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() ?? id : id;
+                        string hint = item.TryGetProperty("hint", out var hp) && hp.ValueKind == JsonValueKind.String ? hp.GetString() ?? "" : "";
+                        steps.Add(new ChecklistStep(id, title, hint));
+                        idx++;
+                    }
+                }
+                if (steps.Count > 0) docs.Add(new ChecklistDoc("file:" + Path.GetFileName(file), name, steps));
+            }
+            catch (Exception ex)
+            {
+                warnings.Add($"Skipped invalid checklist '{Path.GetFileName(file)}': {ex.Message}");
+            }
+        }
+
+        return (docs, warnings);
+    }
+
+    void ApplyLoadedChecklists(List<ChecklistDoc> fileDocs)
     {
         string unsavedNote = _stepNoteInput;
         var savedSteps = new Dictionary<(string Doc, string Step), (string Status, string Note)>();
@@ -676,40 +807,7 @@ public sealed partial class OverlayClientMod
             new("transition", OverlayClientLang.T("Change areas", "切换区域"), OverlayClientLang.T("Enter an adjacent area and confirm minimap reloads.", "进入相邻区域并确认小地图重新加载。")),
             new("snapshot", OverlayClientLang.T("Capture snapshot (Home)", "捕获快照（Home）"), OverlayClientLang.T("Confirm screen.png, state.txt, and log.txt are written.", "确认已写入 screen.png、state.txt 和 log.txt。")),
         ]));
-
-        string folder = Path.Combine(modDir, "checklists");
-        if (Directory.Exists(folder))
-        {
-            foreach (string file in Directory.GetFiles(folder, "*.json").OrderBy(static f => f, StringComparer.OrdinalIgnoreCase))
-            {
-                try
-                {
-                    using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                    JsonElement r = doc.RootElement;
-                    string name = r.TryGetProperty("name", out var np) && np.ValueKind == JsonValueKind.String
-                        ? np.GetString() ?? Path.GetFileNameWithoutExtension(file)
-                        : Path.GetFileNameWithoutExtension(file);
-                    var steps = new List<ChecklistStep>();
-                    if (r.TryGetProperty("steps", out var sp) && sp.ValueKind == JsonValueKind.Array)
-                    {
-                        int idx = 1;
-                        foreach (JsonElement item in sp.EnumerateArray())
-                        {
-                            string id = item.TryGetProperty("id", out var ip) && ip.ValueKind == JsonValueKind.String ? ip.GetString() ?? $"s{idx}" : $"s{idx}";
-                            string title = item.TryGetProperty("title", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() ?? id : id;
-                            string hint = item.TryGetProperty("hint", out var hp) && hp.ValueKind == JsonValueKind.String ? hp.GetString() ?? "" : "";
-                            steps.Add(new ChecklistStep(id, title, hint));
-                            idx++;
-                        }
-                    }
-                    if (steps.Count > 0) _checklists.Add(new ChecklistDoc("file:" + Path.GetFileName(file), name, steps));
-                }
-                catch (Exception ex)
-                {
-                    _ctx?.Logger.Warn($"Skipped invalid checklist '{Path.GetFileName(file)}': {ex.Message}");
-                }
-            }
-        }
+        _checklists.AddRange(fileDocs);
 
         foreach (ChecklistDoc doc in _checklists)
             foreach (ChecklistStep step in doc.Steps)
