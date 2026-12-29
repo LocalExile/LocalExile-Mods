@@ -443,6 +443,27 @@ public static class IdolRules
         return held;
     }
 
+    /// <summary>Remove Idol stats that can force encounters even where the server skips random league content.
+    /// Filter before merging so the map's own modifiers stay intact.</summary>
+    public static void DropExtraEncounters(MapDevice.MapArea area, Dictionary<uint, int> idols)
+    {
+        if (TakesExtraEncounters(area)) return;
+        idols.Remove(Stat.MapNumExtraStrongboxes);
+        idols.Remove(Stat.MapNumExtraHarbingers);
+        idols.Remove(Stat.MapSpawnExtraTormentSpirits);
+        // Possessed exiles enable Torment even in empty arenas. It can then roll spirits around the boss.
+        idols.Remove(Stat.MapRogueExilesPossessedPctChance);
+        idols.Remove(Stat.MapBossChanceToBeSurroundedBySpiritsPct);
+    }
+
+    // Blighted and Valdo maps skip Atlas stats. Four boss arenas also need an explicit exclusion because
+    // the device treats their map items as unique maps.
+    static bool TakesExtraEncounters(MapDevice.MapArea area) =>
+        area.UsesAtlas && (MapDevices.IsRandomLeagueMapArea(area.Hash16)
+            || (MapDevices.IsUniqueMapArea(area.Hash16) && MapDevices.IsMapArea(area.Hash16)
+                && !MapDevices.IsRecipeArea(area.Hash16) && area.Id is not ("MapWorldsShapersRealm"
+                    or "MapAtlasShapersRealm" or "Synthesis_MapBoss" or "MapWorldsUltimatumBossArena")));
+
     /// <summary>The map's modifiers with the Idols' stats added: unscaled, as the device's fragments are, so the map's
     /// modifier effect does not multiply them. The map names the Atlas families its stats belong to.</summary>
     public static MapMods With(MapMods mods, IReadOnlyDictionary<uint, int> idols)
