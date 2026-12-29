@@ -2346,10 +2346,6 @@ static class SentinelStatTextsZh
             1|# "纪律的光环效果提高 {0}%"
             #|-1 "纪律的光环效果降低 {0}%" negate 1
         description
-        1 cannot_be_poisoned
-        1
-            1|# "不会中毒"
-        description
         1 chance_to_be_poisoned_%
         1
             1|# "{0:+d}% 的几率被中毒"
@@ -4298,11 +4294,6 @@ static class SentinelStatTextsZh
             1|# "迅捷的保留效果提高 {0}%"
             #|-1 "迅捷的保留效果降低 {0}%" negate 1 canonical_line
         description
-        1 offering_spells_effect_+%
-        2
-            1|# "奉献效果提高 {0}%"
-            #|-1 "奉献效果降低 {0}%" negate 1
-        description
         1 base_stone_golem_granted_buff_effect_+%
         2
             1|# "巨石魔像给予你的增益效果提高 {0}%"
@@ -4469,10 +4460,6 @@ static class SentinelStatTextsZh
         2
             1|# "你被晕眩的时间延长 {0}%"
             #|-1 "你被晕眩的时间缩短 {0}%" negate 1
-        description
-        1 base_cannot_gain_bleeding
-        1
-            # "免疫流血"
         description
         1 base_avoid_bleed_%
         1
@@ -7155,11 +7142,6 @@ static class SentinelStatTextsZh
         1 spirit_offering_critical_strike_multiplier_+
         1
             # "灵魂奉献能使暴击伤害加成提高{:+d}%"
-        description
-        1 splitting_steel_area_of_effect_+%
-        2
-            1|# "分裂钢刃的效果区域扩大 {0}%"
-            #|-1 "分裂钢刃的效果区域缩小 {0}%" negate 1
         description
         1 splitting_steel_area_of_effect_+%
         2
