@@ -443,19 +443,21 @@ public static class IdolRules
         return held;
     }
 
-    /// <summary>Takes the extra strongboxes and Tormented Spirits off the Idols' stats where they have no place. The
-    /// server creates both by their count alone, even where it allows no other league content, and takes only the Atlas
-    /// tree's own off in a boss arena; an Idol's come with the opening.</summary>
+    /// <summary>Remove Idol stats that can force encounters even where the server skips random league content.
+    /// Filter before merging so the map's own modifiers stay intact.</summary>
     public static void DropExtraEncounters(MapDevice.MapArea area, Dictionary<uint, int> idols)
     {
         if (TakesExtraEncounters(area)) return;
         idols.Remove(Stat.MapNumExtraStrongboxes);
+        idols.Remove(Stat.MapNumExtraHarbingers);
         idols.Remove(Stat.MapSpawnExtraTormentSpirits);
+        // Possessed exiles enable Torment even in empty arenas. It can then roll spirits around the boss.
+        idols.Remove(Stat.MapRogueExilesPossessedPctChance);
+        idols.Remove(Stat.MapBossChanceToBeSurroundedBySpiritsPct);
     }
 
-    // A regular or a unique map whose run takes the Atlas's stats (a Blighted or a Valdo map's does not). The rest a Map
-    // Device opens is no map: boss arenas, vaults, safehouses, Atzoatl, Breach and Legion domains, Simulacrums. A map
-    // item leads to some boss arenas as well; those are named here.
+    // Blighted and Valdo maps skip Atlas stats. Four boss arenas also need an explicit exclusion because
+    // the device treats their map items as unique maps.
     static bool TakesExtraEncounters(MapDevice.MapArea area) =>
         area.UsesAtlas && (MapDevices.IsRandomLeagueMapArea(area.Hash16)
             || (MapDevices.IsUniqueMapArea(area.Hash16) && MapDevices.IsMapArea(area.Hash16)
