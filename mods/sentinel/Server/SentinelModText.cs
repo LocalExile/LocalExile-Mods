@@ -90,10 +90,9 @@ internal static partial class SentinelModText
                 if (index < 0 || index >= shown.Length) return m.Value;
                 // passive_hash and weapon_tree_unique_base_type_name replace the number with a name.
                 if (named[index] is { Length: > 0 } name) return name;
-                string spec = m.Groups[2].Success ? m.Groups[2].Value : string.Empty;
-                bool signed = spec.Contains('+', StringComparison.Ordinal);
-                bool integer = spec.Contains('d', StringComparison.Ordinal);
-                string number = Format(shown[index], integer ? 0 : decimals[index]);
+                // `+d` / `+` ask for the sign; the client keeps the handler's decimals (+0.1 metres, not +0).
+                bool signed = m.Groups[2].Success && m.Groups[2].Value.Contains('+', StringComparison.Ordinal);
+                string number = Format(shown[index], decimals[index]);
                 return signed && shown[index] > 0 ? "+" + number : number;
             });
         }
@@ -162,7 +161,8 @@ internal static partial class SentinelModText
     {
         if (ClientTables.TableOrNull("WeaponPassiveTreeUniqueBaseTypes") is not { } bases) return null;
         if (bases.Row(row) is not { } entry || entry.IntOrNull("UniqueBase") is not int baseRow) return null;
-        return Program.Items.Row(baseRow)?.Name;
+        if (Program.Items.Row(baseRow) is not { } baseType) return null;
+        return NamesZh.Name(baseType.Id, baseType.Name, SentinelLang.Zh);
     }
 
     static string Format(double value, int decimals) =>
