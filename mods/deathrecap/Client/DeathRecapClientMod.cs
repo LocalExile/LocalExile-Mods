@@ -682,7 +682,8 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             var a = r?.Attackers.ElementAtOrDefault(idx);
-            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(AttackerName(a with { Reflected = false }, zh), zh ? 21 : 17)}"));
+            string name = a is null ? "" : Clip(AttackerName(a with { Reflected = false }, zh), zh ? 21 : 17);
+            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {name}"));
             // One line per attacker: the name on the left and its share of the damage on the right. The damage
             // amount, the damage types and the hit count stay in the hover tooltip, where there is room for them.
             Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{Pct(a.Damage, r!.TotalDamage)}%"));
@@ -856,7 +857,8 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
-            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {AttackerName(a, zh)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
+            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}",
+                () => ($"{idx + 1}. {AttackerName(a, zh)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
         }
         string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName);
         if (_killingZone is { } zone && LineColumns(killingText) > KillingBlowMaxChars)
@@ -1229,7 +1231,8 @@ public sealed class DeathRecapClientMod : IClientMod
             // Name left, share right; both single line. Below the name, only the mark of reflected damage. Details live
             // in the hover tooltip.
             Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 8, RightWidth - 172, 26, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
-            Label(sb, "\t", $"attacker_sub_{i}", rx + 14, ry + 32, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small", Parchment);
+            Label(sb, "\t", $"attacker_sub_{i}", rx + 14, ry + 32, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small",
+                Parchment);
             Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 8, 130, 26, "MiddleRight", "Fonts.SmallNormalSC", Gold);
         }
         sb.AppendLine("\tbegin Frame");

@@ -46,10 +46,10 @@ public static class DeathRecapProtocol
 public sealed record DeathRecapType(string Type, int Taken, int Mitigated, int OverTime = 0);
 
 /// <summary>One attacker: its name, hits landed, total damage taken from it and the per-type split
-/// (<see cref="DeathRecapProtocol.Types"/> order). <see cref="Reflected"/> marks the damage it dealt back to the player's
-/// own hits (reflect, thorns, impale), which is listed apart from the hits it landed itself.</summary>
-public sealed record DeathRecapAttacker(string Name, int Hits, int Damage, int Physical, int Fire, int Cold, int Lightning, int Chaos,
-    bool Reflected = false);
+/// (<see cref="DeathRecapProtocol.Types"/> order). <see cref="Reflected"/> marks the damage it dealt back to the
+/// player's own hits (reflect, thorns, impale), which is listed apart from the hits it landed itself.</summary>
+public sealed record DeathRecapAttacker(string Name, int Hits, int Damage, int Physical, int Fire, int Cold,
+    int Lightning, int Chaos, bool Reflected = false);
 
 /// <summary>Fetch the last recap on this connection, including after a mod reload.</summary>
 public sealed record DeathRecapRequest;
@@ -73,7 +73,7 @@ public sealed record DeathRecapNotification(
 /// Shocked, Bleeding, Poisoned), a display name, and the tooltip's lines (damage, stacks, time left).</summary>
 public sealed record DeathRecapDebuff(string Kind, string Name, IReadOnlyList<string> Lines);
 
-/// <summary>Structured killing-blow data. Kind: none, hit, last_hit, dot. Attacker/Damage/Type/Reflected are set for hits;
-/// Amount/Type are set for damage over time.</summary>
-public sealed record DeathRecapKillingBlow(string Kind, string Attacker = "", int Damage = 0, int Type = -1, int Amount = 0,
-    bool Reflected = false);
+/// <summary>Structured killing-blow data. Kind: none, hit, last_hit, dot. Attacker/Damage/Type/Reflected are set for
+/// hits; Amount/Type are set for damage over time.</summary>
+public sealed record DeathRecapKillingBlow(string Kind, string Attacker = "", int Damage = 0, int Type = -1,
+    int Amount = 0, bool Reflected = false);

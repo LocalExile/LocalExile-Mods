@@ -80,7 +80,8 @@ public static class DeathRecapText
     /// player's own hits.</summary>
     public static string AttackerName(string name, bool reflected, bool zh, Func<string, string>? monsterName = null)
     {
-        string shown = name == DeathRecapProtocol.SelfName ? zh ? "自己" : name : monsterName is null ? name : monsterName(name);
+        string shown = name == DeathRecapProtocol.SelfName ? zh ? "自己" : name
+            : monsterName is null ? name : monsterName(name);
         return reflected ? shown + ReflectedMark(zh) : shown;
     }
 

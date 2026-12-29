@@ -113,7 +113,11 @@ internal sealed class NativeBridgeProtocol
         return true;
     }
 
-    public Task SendRecapAsync(Player player, DeathRecapNotification recap)
+    public Task SendRecapAsync(Player player, DeathRecapNotification recap) =>
+        SendEnvelopeAsync(player, ModChannel, DeathRecapProtocol.RecapNotificationType, Payload(recap),
+            "0x02c9 deathrecap recap");
+
+    internal static string Payload(DeathRecapNotification recap)
     {
         var buffer = new ArrayBufferWriter<byte>(1024);
         using (var w = new Utf8JsonWriter(buffer))
@@ -172,8 +176,7 @@ internal sealed class NativeBridgeProtocol
             w.WriteEndArray();
             w.WriteEndObject();
         }
-        return SendEnvelopeAsync(player, ModChannel, DeathRecapProtocol.RecapNotificationType,
-            Encoding.UTF8.GetString(buffer.WrittenSpan), "0x02c9 deathrecap recap");
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     static bool ParseHasPlugin(string payloadJson, out Version? version, out string? prerelease)
