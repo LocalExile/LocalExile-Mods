@@ -2003,7 +2003,7 @@ public sealed class NecropolisClientMod : IClientMod
                 {
                     lock (_stateLock)
                     {
-                        if (!StateTokenMatchesLocked(token, generation)) return;
+                        if (_unloading || !StateTokenMatchesLocked(token, generation)) return;
                         _selectedLockerIds.Clear();
                     }
                 }
@@ -2419,7 +2419,7 @@ public sealed class NecropolisClientMod : IClientMod
                     {
                         lock (_stateLock)
                         {
-                            if (!StateTokenMatchesLocked(token, generation)) return;
+                            if (_unloading || !StateTokenMatchesLocked(token, generation)) return;
                             _selectedLockerIds.Clear();
                             _selectedLockerId = 0;
                             _selectedStackKey = null;
@@ -3311,29 +3311,29 @@ public sealed class NecropolisClientMod : IClientMod
             var archetypeLabels = snap.AvailableArchetypes.Select(a => NecropolisText.T(a)).ToList();
             if (ui.Combo("##necro_arch", ref idx, archetypeLabels))
             {
-                _selectedArchetypeIndex = idx;
                 string nextArch = snap.AvailableArchetypes[idx];
                 lock (_stateLock)
                 {
                     if (ReferenceEquals(_state, snap))
                     {
+                        _selectedArchetypeIndex = idx;
                         _state = _state with { SelectedArchetype = nextArch, Preview = null };
                         snap = _state;
+                        RebuildPreviewCaches(null);
+                        if (_simRequestId is not null)
+                        {
+                            _simInFlight = false;
+                            _simInFlightSinceTicks = 0;
+                            _simRequestId = null;
+                            _simRequestSignature = 0;
+                        }
+                        if (_cachedSimulation is not null)
+                            _simStale = true;
                     }
                     else
                     {
                         snap = snap with { SelectedArchetype = nextArch, Preview = null };
                     }
-                    RebuildPreviewCaches(null);
-                    if (_simRequestId is not null)
-                    {
-                        _simInFlight = false;
-                        _simInFlightSinceTicks = 0;
-                        _simRequestId = null;
-                        _simRequestSignature = 0;
-                    }
-                    if (_cachedSimulation is not null)
-                        _simStale = true;
                 }
                 RequestState(nextArch);
             }
@@ -5029,7 +5029,8 @@ public sealed class NecropolisClientMod : IClientMod
         {
             lock (_stateLock)
             {
-                if (_simRequestId == requestId && StateTokenMatchesLocked(requestToken, requestGeneration))
+                if (_unloading || !StateTokenMatchesLocked(requestToken, requestGeneration)) return;
+                if (_simRequestId == requestId)
                 {
                     _simInFlight = false;
                     _simInFlightSinceTicks = 0;
@@ -5295,7 +5296,7 @@ public sealed class NecropolisClientMod : IClientMod
                     {
                         lock (_stateLock)
                         {
-                            if (!StateTokenMatchesLocked(token, generation)) return;
+                            if (_unloading || !StateTokenMatchesLocked(token, generation)) return;
                             _selectedLockerIds.Clear();
                             _showDeleteCoffinsWindow = false;
                         }
@@ -5348,7 +5349,7 @@ public sealed class NecropolisClientMod : IClientMod
                     {
                         lock (_stateLock)
                         {
-                            if (!StateTokenMatchesLocked(token, generation)) return;
+                            if (_unloading || !StateTokenMatchesLocked(token, generation)) return;
                             _showDeleteCoffinsWindow = false;
                         }
                     }
@@ -5388,7 +5389,7 @@ public sealed class NecropolisClientMod : IClientMod
                     {
                         lock (_stateLock)
                         {
-                            if (!StateTokenMatchesLocked(token, generation)) return;
+                            if (_unloading || !StateTokenMatchesLocked(token, generation)) return;
                             _selectedLockerIds.Clear();
                         }
                     }
