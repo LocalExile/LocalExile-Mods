@@ -45,6 +45,8 @@ public class DeathRecapTests
         Assert.Equal((DeathRecapProtocol.SelfName, false, 2, 100), (self.Name, self.Reflected, self.Hits, self.Damage));
         Assert.Equal("Killing blow: Yourself, 60 (Physical)",
             DeathRecapText.FormatKillingBlow(recap.KillingBlow, zh: false));
+        Assert.Equal("致命一击：自己，60（物理）",
+            DeathRecapText.FormatKillingBlow(recap.KillingBlow, zh: true, monsterName: _ => "怪物"));
     }
 
     [Theory]
@@ -82,6 +84,8 @@ public class DeathRecapTests
 
         Assert.Equal(recap.Attackers, read.Attackers);
         Assert.Equal(recap.KillingBlow, read.KillingBlow);
+        Assert.Equal("致命一击：西拉克（反射），300（物理）",
+            DeathRecapText.FormatKillingBlow(read.KillingBlow, zh: true, monsterName: n => n == "Hillock" ? "西拉克" : n));
         Assert.Equal(recap.Types, read.Types);
         Assert.Equal((recap.TotalDamage, recap.Hits, recap.Seconds), (read.TotalDamage, read.Hits, read.Seconds));
     }
@@ -92,7 +96,8 @@ public class DeathRecapTests
         // The server half's payload before 1.4.0.
         const string old = """
             {"openPanel":false,"totalDamage":5,"seconds":0,"hits":1,"types":[],
-             "attackers":[{"name":"Hillock","hits":1,"damage":5,"physical":5,"fire":0,"cold":0,"lightning":0,"chaos":0}],
+             "attackers":[{"name":"Hillock","hits":1,"damage":5,"physical":5,
+                           "fire":0,"cold":0,"lightning":0,"chaos":0}],
              "killingBlow":{"kind":"hit","attacker":"Hillock","damage":5,"type":0,"amount":0},"debuffs":[]}
             """;
 
