@@ -682,11 +682,12 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             var a = r?.Attackers.ElementAtOrDefault(idx);
-            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(DeathRecapClientLang.MonsterName(a.Name), 21)}"));
+            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(AttackerName(a with { Reflected = false }, zh), zh ? 21 : 17)}"));
             // One line per attacker: the name on the left and its share of the damage on the right. The damage
             // amount, the damage types and the hit count stay in the hover tooltip, where there is room for them.
             Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{Pct(a.Damage, r!.TotalDamage)}%"));
-            Set(_attackerSub[i], "");
+            // Below the name, where a long name cannot push it out: it tells the row from the same monster's own hits.
+            Set(_attackerSub[i], a is { Reflected: true } ? DeathRecapText.ReflectedMark(zh).Trim() : "");
         }
 
         if (_attackerScrollThumb is { } thumb)
@@ -855,7 +856,7 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
-            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {DeathRecapClientLang.MonsterName(a.Name)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
+            RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {AttackerName(a, zh)}", AttackerLines(a, r.TotalDamage, zh)), IsDebuff: false));
         }
         string killingText = DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, DeathRecapClientLang.MonsterName);
         if (_killingZone is { } zone && LineColumns(killingText) > KillingBlowMaxChars)
@@ -913,6 +914,9 @@ public sealed class DeathRecapClientMod : IClientMod
         _hovered = hit.Id;
         ShowTip(tip.Title, tip.Lines, hit.Cell.Rect, styleDamageTypes: hit.IsDebuff);
     }
+
+    static string AttackerName(DeathRecapAttacker a, bool zh) =>
+        DeathRecapText.AttackerName(a.Name, a.Reflected, zh, DeathRecapClientLang.MonsterName);
 
     static string[] AttackerLines(DeathRecapAttacker a, int total, bool zh)
     {
@@ -1222,8 +1226,10 @@ public sealed class DeathRecapClientMod : IClientMod
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
-            // Name left, share right; both single line. Details live in the hover tooltip.
+            // Name left, share right; both single line. Below the name, only the mark of reflected damage. Details live
+            // in the hover tooltip.
             Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 8, RightWidth - 172, 26, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
+            Label(sb, "\t", $"attacker_sub_{i}", rx + 14, ry + 32, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small", Parchment);
             Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 8, 130, 26, "MiddleRight", "Fonts.SmallNormalSC", Gold);
         }
         sb.AppendLine("\tbegin Frame");

@@ -146,6 +146,7 @@ internal sealed class NativeBridgeProtocol
                 w.WriteNumber("cold", a.Cold);
                 w.WriteNumber("lightning", a.Lightning);
                 w.WriteNumber("chaos", a.Chaos);
+                w.WriteBoolean("reflected", a.Reflected);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -155,6 +156,7 @@ internal sealed class NativeBridgeProtocol
             w.WriteNumber("damage", recap.KillingBlow.Damage);
             w.WriteNumber("type", recap.KillingBlow.Type);
             w.WriteNumber("amount", recap.KillingBlow.Amount);
+            w.WriteBoolean("reflected", recap.KillingBlow.Reflected);
             w.WriteEndObject();
             w.WriteStartArray("debuffs");
             foreach (var d in recap.Debuffs)

@@ -7,7 +7,7 @@ using GameServer.Modding;
 namespace LocalExile.Mods.DeathRecap;
 
 /// <summary>
-/// Keeps ten seconds of monster hits and damage over time in this area. The recap reports actual life and energy
+/// Keeps ten seconds of monster hits, reflected and self-inflicted hits, and damage over time in this area. The recap reports actual life and energy
 /// shield lost, the damage types, attackers, and the latest snapshot of active ailments and debuffs.
 /// </summary>
 public sealed class DeathRecapMod : IMod, IDisposable
@@ -27,7 +27,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
     internal readonly record struct Hit(
         double Now, uint AttackerId, string Attacker, int Damage, bool Lethal,
         int T0, int T1, int T2, int T3, int T4,
-        int M0, int M1, int M2, int M3, int M4)
+        int M0, int M1, int M2, int M3, int M4, bool Reflected = false)
     {
         public int TakenAt(int i) => i switch { 0 => T0, 1 => T1, 2 => T2, 3 => T3, _ => T4 };
     }
@@ -55,7 +55,12 @@ public sealed class DeathRecapMod : IMod, IDisposable
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
-        _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, OnHit));
+        _subscriptions.Add(GameEvents.MonsterHitTaken.Add(id, hit =>
+            OnHit(hit.Player, hit.AttackerId, NameOf(hit.Attacker), hit.Incoming, hit.Taken, hit.Damage, reflected: false, hit.Now)));
+        // Reflect, thorns, impales and self-damage are not monster hits, so MonsterHitTaken never reports them.
+        _subscriptions.Add(GameEvents.SelfHitTaken.Add(id, hit =>
+            OnHit(hit.Player, hit.Source?.ObjectId ?? 0, hit.Source is { } source ? NameOf(source) : DeathRecapProtocol.SelfName,
+                hit.Incoming, hit.Taken, hit.Damage, hit.Reflected && hit.Source is not null, hit.Now)));
         _subscriptions.Add(GameEvents.PlayerDamageOverTime.Add(id, OnDamageOverTime));
         _subscriptions.Add(GameEvents.PlayerDeath.Add(id, OnDeath));
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, (player, instance) =>
@@ -103,36 +108,37 @@ public sealed class DeathRecapMod : IMod, IDisposable
     };
 
     // Under the combat lock: zero-allocation struct enqueue, debuffs captured immediately on lethal hits or at 2 Hz.
-    void OnHit(MonsterHitTaken hit)
+    void OnHit(Player player, uint attackerId, string attacker, DamagePacket incoming, DamagePacket landedByType, int damage,
+        bool reflected, double now)
     {
-        if (hit.Damage == 0 && hit.Incoming.MinTotal == 0) return;
+        if (damage == 0 && incoming.MinTotal == 0) return;
         // The event measures total life/ES loss. Round cumulative shares so even a one-point hit balances.
         Span<int> taken = stackalloc int[5];
         Span<int> mitigated = stackalloc int[5];
-        double landedTotal = hit.Taken.MinTotal;
+        double landedTotal = landedByType.MinTotal;
         double cumulative = 0;
         int previous = 0;
         for (int i = 0; i < Order.Length; i++)
         {
             DamageType type = Order[i];
-            double landed = hit.Taken[type].Min;
+            double landed = landedByType[type].Min;
             cumulative += landed;
-            int assigned = landedTotal > 0 ? (int)Math.Round(hit.Damage * (cumulative / landedTotal)) : 0;
+            int assigned = landedTotal > 0 ? (int)Math.Round(damage * (cumulative / landedTotal)) : 0;
             taken[i] = assigned - previous;
             previous = assigned;
             // On death the resource loss is capped at remaining life. Overkill is not mitigation.
-            double afterDefences = hit.Player.PlayerLife == 0 ? landed : taken[i];
-            mitigated[i] = (int)Math.Clamp(Math.Round(hit.Incoming[type].Min - afterDefences), 0, int.MaxValue);
+            double afterDefences = player.PlayerLife == 0 ? landed : taken[i];
+            mitigated[i] = (int)Math.Clamp(Math.Round(incoming[type].Min - afterDefences), 0, int.MaxValue);
         }
 
-        var state = _states.GetOrAdd(hit.Player, static _ => new State());
-        var entry = new Hit(hit.Now, hit.AttackerId, NameOf(hit.Attacker), hit.Damage, hit.Player.PlayerLife == 0,
-            taken[0], taken[1], taken[2], taken[3], taken[4], mitigated[0], mitigated[1], mitigated[2], mitigated[3], mitigated[4]);
+        var state = _states.GetOrAdd(player, static _ => new State());
+        var entry = new Hit(now, attackerId, attacker, damage, player.PlayerLife == 0,
+            taken[0], taken[1], taken[2], taken[3], taken[4], mitigated[0], mitigated[1], mitigated[2], mitigated[3], mitigated[4], reflected);
         lock (state.Gate)
         {
-            ObserveDebuffs(state, hit.Player, hit.Now, entry.Lethal);
+            ObserveDebuffs(state, player, now, entry.Lethal);
             state.Hits.Enqueue(entry);
-            Prune(state, hit.Now);
+            Prune(state, now);
         }
     }
 
@@ -226,9 +232,10 @@ public sealed class DeathRecapMod : IMod, IDisposable
         }
     }
 
-    sealed class AttackerAcc(string name)
+    sealed class AttackerAcc(string name, bool reflected)
     {
         public readonly string Name = name;
+        public readonly bool Reflected = reflected;
         public int Hits, Damage, T0, T1, T2, T3, T4;
     }
 
@@ -240,7 +247,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         Span<int> taken = stackalloc int[5];
         Span<int> mitigated = stackalloc int[5];
         Span<int> overTime = stackalloc int[5];
-        var attackerMap = new Dictionary<uint, AttackerAcc>(Math.Min(hits.Count, 16));
+        var attackerMap = new Dictionary<(uint Id, bool Reflected), AttackerAcc>(Math.Min(hits.Count, 16));
         int totalDamage = 0;
 
         for (int h = 0; h < hits.Count; h++)
@@ -249,8 +256,8 @@ public sealed class DeathRecapMod : IMod, IDisposable
             totalDamage += hit.Damage;
             taken[0] += hit.T0; taken[1] += hit.T1; taken[2] += hit.T2; taken[3] += hit.T3; taken[4] += hit.T4;
             mitigated[0] += hit.M0; mitigated[1] += hit.M1; mitigated[2] += hit.M2; mitigated[3] += hit.M3; mitigated[4] += hit.M4;
-            if (!attackerMap.TryGetValue(hit.AttackerId, out var acc))
-                attackerMap[hit.AttackerId] = acc = new AttackerAcc(hit.Attacker);
+            if (!attackerMap.TryGetValue((hit.AttackerId, hit.Reflected), out var acc))
+                attackerMap[(hit.AttackerId, hit.Reflected)] = acc = new AttackerAcc(hit.Attacker, hit.Reflected);
             acc.Hits++;
             acc.Damage += hit.Damage;
             acc.T0 += hit.T0; acc.T1 += hit.T1; acc.T2 += hit.T2; acc.T3 += hit.T3; acc.T4 += hit.T4;
@@ -272,7 +279,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
 
         var attackers = new List<DeathRecapAttacker>(attackerMap.Count);
         foreach (var acc in attackerMap.Values)
-            attackers.Add(new DeathRecapAttacker(acc.Name, acc.Hits, acc.Damage, acc.T0, acc.T1, acc.T2, acc.T3, acc.T4));
+            attackers.Add(new DeathRecapAttacker(acc.Name, acc.Hits, acc.Damage, acc.T0, acc.T1, acc.T2, acc.T3, acc.T4, acc.Reflected));
         attackers.Sort((a, b) => b.Damage.CompareTo(a.Damage));
 
         double first = Math.Min(hits.Count > 0 ? hits[0].Now : double.MaxValue, ticks.Count > 0 ? ticks[0].Now : double.MaxValue);
@@ -294,7 +301,8 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 int v = last.TakenAt(i);
                 if (v > topVal) { topVal = v; top = i; }
             }
-            killing = new DeathRecapKillingBlow(last.Lethal ? "hit" : "last_hit", last.Attacker, last.Damage, topVal > 0 ? top : -1);
+            killing = new DeathRecapKillingBlow(last.Lethal ? "hit" : "last_hit", last.Attacker, last.Damage, topVal > 0 ? top : -1,
+                Reflected: last.Reflected);
             end = last.Now;
         }
         return new(totalDamage, end - first, hits.Count, types, attackers, killing, debuffs);
@@ -598,8 +606,8 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 : string.Create(c, $"{x.t.Type} {x.t.Taken:N0} ({x.t.Mitigated:N0} mitigated{OverTimeSuffix(x.t.OverTime, zh)})")));
         foreach (var a in r.Attackers)
             yield return zh
-                ? string.Create(c, $"  {NamesZh.Name(a.Name)}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次")
-                : string.Create(c, $"  {a.Name}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)");
+                ? string.Create(c, $"  {DeathRecapText.AttackerName(a.Name, a.Reflected, zh, NamesZh.Name)}：{a.Damage:N0}（{Pct(a.Damage, r.TotalDamage)}%），命中 {a.Hits} 次")
+                : string.Create(c, $"  {DeathRecapText.AttackerName(a.Name, a.Reflected, zh)}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)");
         foreach (var d in r.Debuffs)
         {
             var (name, lines) = DeathRecapText.LocalizeDebuff(d, zh);
