@@ -227,7 +227,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (player.Commands is { } chat)
         {
             bool zh = DeathRecapLang.Zh; // one snapshot: a reload can change the setting while this reply is awaited
-            string killing = DeathRecapText.FormatKillingBlow(recap.KillingBlow, zh, NamesZh.Name);
+            string killing = DeathRecapText.FormatKillingBlow(recap.KillingBlow, zh, zh ? NamesZh.Name : null);
             await chat.Reply(recap.TotalDamage == 0 && recap.Hits == 0
                 ? zh ? "死亡回顾：最近 10 秒内没有伤害记录。" : "Death Recap: no damage recorded in your last 10 seconds."
                 : zh
@@ -622,7 +622,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
             var (name, lines) = DeathRecapText.LocalizeDebuff(d, zh);
             yield return $"  {name}{(zh ? "：" : ": ")}{string.Join(zh ? "、" : ", ", lines)}";
         }
-        yield return DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, NamesZh.Name);
+        yield return DeathRecapText.FormatKillingBlow(r.KillingBlow, zh, zh ? NamesZh.Name : null);
     }
 
     internal static int Pct(int part, int whole) => whole <= 0 ? 0 : (int)Math.Round(100.0 * part / whole);

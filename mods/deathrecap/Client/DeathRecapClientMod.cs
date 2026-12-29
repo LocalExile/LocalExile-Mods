@@ -22,8 +22,8 @@ public sealed class DeathRecapClientMod : IClientMod
     const int TitleHeight = 36;
     const int SectionHeader = 32;
     const int TypeRow = 60;
-    // One line per attacker now (name + share); 56 keeps the zh-Hans line box clear of its neighbours.
-    const int AttackerRow = 56;
+    // The name and damage share sit above the optional reflected mark. Leave 4 px between the two CJK line boxes.
+    const int AttackerRow = 66;
     const int IconSize = 32; // MonsterResistanceIcon* sprites are 32x32
     const int AttackersHeight = SectionHeader + 6 + (DeathRecapProtocol.AttackerRows * AttackerRow) + 6;
     const int SlotSize = 66; // 1.66x larger debuff icon box
@@ -682,10 +682,9 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             var a = r?.Attackers.ElementAtOrDefault(idx);
-            string name = a is null ? "" : Clip(AttackerName(a with { Reflected = false }, zh), zh ? 21 : 17);
+            string name = a is null ? "" : Clip(AttackerName(a with { Reflected = false }, zh), 21);
             Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {name}"));
-            // One line per attacker: the name on the left and its share of the damage on the right. The damage
-            // amount, the damage types and the hit count stay in the hover tooltip, where there is room for them.
+            // The hover tooltip gives the damage amount, damage types and hit count.
             Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{Pct(a.Damage, r!.TotalDamage)}%"));
             // Below the name, where a long name cannot push it out: it tells the row from the same monster's own hits.
             Set(_attackerSub[i], a is { Reflected: true } ? DeathRecapText.ReflectedMark(zh).Trim() : "");
@@ -1225,15 +1224,18 @@ public sealed class DeathRecapClientMod : IClientMod
         // Wide enough for "1-4/27 · 命中 34" on one line at the zh-Hans font size; the header text left of it
         // has room for the count only.
         Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 244, y + 2, 234, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
+        const int shareWidth = 64; // Up to 100%, with space for the scrollbar to its right.
+        int shareX = rx + RightWidth - 30 - shareWidth;
+        int nameX = rx + 14, nameWidth = shareX - 6 - nameX;
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
-            // Name left, share right; both single line. Below the name, only the mark of reflected damage. Details live
-            // in the hover tooltip.
-            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 8, RightWidth - 172, 26, "MiddleLeft", "Fonts.SmallNormalSC", Gold);
-            Label(sb, "\t", $"attacker_sub_{i}", rx + 14, ry + 32, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small",
-                Parchment);
-            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 8, 130, 26, "MiddleRight", "Fonts.SmallNormalSC", Gold);
+            Label(sb, "\t", $"attacker_main_{i}", nameX, ry + 2, nameWidth, 30,
+                "MiddleLeft", "Fonts.Small", Gold);
+            Label(sb, "\t", $"attacker_sub_{i}", nameX, ry + 36, nameWidth, 26,
+                "MiddleLeft", "Fonts.Small", Parchment);
+            Label(sb, "\t", $"attacker_value_{i}", shareX, ry + 2, shareWidth, 30,
+                "MiddleRight", "Fonts.SmallNormalSC", Gold);
         }
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = attacker_scroll_track;");
