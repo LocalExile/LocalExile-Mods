@@ -24,15 +24,19 @@ public sealed class IdolStatLocalizationTests
         IdolsLang.Own(token, simplifiedChinese: true);
         try
         {
-            // IdolsAtlasStatTextsZh.g.cs:54 — bare `{}` placeholder
+            // IdolsAtlasStatTextsZh.g.cs (`atlas_keystone_maven_spawns_extra_map_bosses_while_witnessing_chance_%`):
+            // bare `{}` placeholder.
             uint mavenStat = StatId("atlas_keystone_maven_spawns_extra_map_bosses_while_witnessing_chance_%");
             string[] mavenLines = IdolRules.FormatStatLines(new Dictionary<uint, int> { [mavenStat] = 35 });
             Assert.NotEmpty(mavenLines);
             Assert.Contains("35%", mavenLines[0]);
             Assert.DoesNotContain(mavenLines, l => l.Contains("{}"));
 
-            // IdolsAtlasStatTextsZh.g.cs:819-821 — bare `{}` placeholder
-            uint incursionStat = StatId("map_incursion_chance_for_additional_upgrade_when_killing_non_resident_architect_%");
+            // IdolsAtlasStatTextsZh.g.cs
+            // (`map_incursion_chance_for_additional_upgrade_when_killing_non_resident_architect_%`):
+            // bare `{}` placeholder.
+            uint incursionStat = StatId(
+                "map_incursion_chance_for_additional_upgrade_when_killing_non_resident_architect_%");
             string[] incursionLines = IdolRules.FormatStatLines(new Dictionary<uint, int> { [incursionStat] = 40 });
             Assert.Single(incursionLines);
             Assert.Contains("40%", incursionLines[0]);
@@ -52,13 +56,15 @@ public sealed class IdolStatLocalizationTests
         IdolsLang.Own(token, simplifiedChinese: true);
         try
         {
-            // IdolsAtlasStatTextsZh.g.cs:1163-1167 — upstream 2-stat variant `0 1|99` uses `{0}` instead of `{1}`.
+            // IdolsAtlasStatTextsZh.g.cs (`map_area_rogue_exiles_soul_eater_%_chance`):
+            // upstream 2-stat variant `0 1|99` uses `{0}` instead of `{1}`.
             // Ensure IdolRules renders safely without throwing or leaving raw `{0}`/`{1}` tokens behind.
             uint soulEater = StatId("map_area_rogue_exiles_soul_eater_%_chance");
             string[] lines = IdolRules.FormatStatLines(new Dictionary<uint, int> { [soulEater] = 25 });
             Assert.Single(lines);
             Assert.Contains("噬魂者", lines[0]);
-            // Upstream `{0}` typo at :1167 formats missing stat 0 as 0% rather than soulEater (25).
+            // Upstream `{0}` typo on `map_area_rogue_exiles_soul_eater_%_chance` formats missing stat 0 as 0%
+            // rather than soulEater (25).
             Assert.Contains("0%", lines[0]);
             Assert.DoesNotContain("{", lines[0]);
         }

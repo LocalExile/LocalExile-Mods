@@ -373,31 +373,34 @@ public sealed partial class OverlayClientMod : IClientMod
             life.Frame -= OnFrameTick;
 
             ReleaseMinimapTexture(ov);
-            Interlocked.Increment(ref _cjkFontLoadGen);
             OverlayFontHandle pendingFont = default;
+            OverlayFontHandle activeFont = default;
             lock (_fontLoadGate)
             {
+                Interlocked.Increment(ref _cjkFontLoadGen);
                 if (_pendingCjkFont is { Handle.IsValid: true } pending)
                     pendingFont = pending.Handle;
                 _pendingCjkFont = null;
                 _cjkFontLoadInFlight = false;
                 _cjkFontLoadingScale = 0f;
+                activeFont = _cjkFont;
+                _cjkFont = default;
             }
             if (pendingFont.IsValid) { try { ov.DestroyFont(pendingFont); } catch { } }
-            if (_cjkFont.IsValid) { try { ov.DestroyFont(_cjkFont); } catch { } }
+            if (activeFont.IsValid) { try { ov.DestroyFont(activeFont); } catch { } }
             DrainRetiredFonts(ov);
         }
         else
         {
-            Interlocked.Increment(ref _cjkFontLoadGen);
             lock (_fontLoadGate)
             {
+                Interlocked.Increment(ref _cjkFontLoadGen);
                 _pendingCjkFont = null;
                 _cjkFontLoadInFlight = false;
                 _cjkFontLoadingScale = 0f;
+                _cjkFont = default;
             }
         }
-        _cjkFont = default;
         _cjkFontScale = 0f;
         _cjkFontRetryAtMs = 0;
         _cjkFontWarned = false;
@@ -789,44 +792,48 @@ public sealed partial class OverlayClientMod : IClientMod
         float quantized = MathF.Round(fontSize * 4f) / 4f;
         long now = Environment.TickCount64;
         // Apply any font loaded on the background worker before checking if we need a new load.
-        PendingFontLoad? ready = null;
+        PendingFontLoad? failedLoad = null;
+        OverlayFontHandle toRetire = default;
         lock (_fontLoadGate)
         {
-            if (_pendingCjkFont is { } p)
+            if (_pendingCjkFont is { } res)
             {
-                ready = p;
                 _pendingCjkFont = null;
-            }
-        }
-        if (ready is { } res)
-        {
-            if (res.Generation == Volatile.Read(ref _cjkFontLoadGen) && !_unloading)
-            {
-                if (res.Handle.IsValid)
+                if (!_unloading && res.Generation == Volatile.Read(ref _cjkFontLoadGen))
                 {
-                    if (_cjkFont.IsValid) RetireFont(_cjkFont, ctx.Game.Overlay);
-                    _cjkFont = res.Handle;
-                    _cjkFontScale = res.Scale;
-                    _cjkFontPendingScale = res.Scale;
-                    _cjkFontPendingAtMs = 0;
-                    _cjkFontRetryAtMs = 0;
-                    _cjkFontWarned = false;
-                }
-                else
-                {
-                    _cjkFontRetryAtMs = now + CjkFontRetryMs;
-                    if (!_cjkFontWarned)
+                    if (res.Handle.IsValid)
                     {
-                        _cjkFontWarned = true;
-                        ctx.Logger.Warn(res.Error is not null
-                            ? $"[overlay] Failed to load CJK font: {res.Error}"
-                            : "[overlay] CJK font hkyt.ttf could not be loaded (invalid handle); retrying at most once every 5 s.");
+                        if (_cjkFont.IsValid) toRetire = _cjkFont;
+                        _cjkFont = res.Handle;
+                        _cjkFontScale = res.Scale;
+                        _cjkFontPendingScale = res.Scale;
+                        _cjkFontPendingAtMs = 0;
+                        _cjkFontRetryAtMs = 0;
+                        _cjkFontWarned = false;
+                    }
+                    else
+                    {
+                        failedLoad = res;
                     }
                 }
+                else if (res.Handle.IsValid)
+                {
+                    toRetire = res.Handle;
+                }
             }
-            else if (res.Handle.IsValid)
+        }
+        if (toRetire.IsValid)
+            RetireFont(toRetire, ctx.Game.Overlay);
+        if (failedLoad is { } failed)
+        {
+            _cjkFontRetryAtMs = now + CjkFontRetryMs;
+            if (!_cjkFontWarned)
             {
-                RetireFont(res.Handle, ctx.Game.Overlay);
+                _cjkFontWarned = true;
+                ctx.Logger.Warn(failed.Error is not null
+                    ? $"[overlay] Failed to load CJK font: {failed.Error}"
+                    : "[overlay] CJK font hkyt.ttf could not be loaded (invalid handle); "
+                      + "retrying at most once every 5 s.");
             }
         }
 
@@ -858,7 +865,8 @@ public sealed partial class OverlayClientMod : IClientMod
                 bool startLoad = false;
                 lock (_fontLoadGate)
                 {
-                    if (!_cjkFontLoadInFlight || Math.Abs(_cjkFontLoadingScale - quantized) > 0.001f)
+                    if (!_unloading
+                        && (!_cjkFontLoadInFlight || Math.Abs(_cjkFontLoadingScale - quantized) > 0.001f))
                     {
                         _cjkFontLoadInFlight = true;
                         _cjkFontLoadingScale = quantized;

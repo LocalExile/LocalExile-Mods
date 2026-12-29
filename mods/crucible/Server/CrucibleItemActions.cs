@@ -87,7 +87,8 @@ public static class CrucibleItemActions
 
     // ClientStrings._row + 1 wire codes for item-use refusals:
     // row 6401 = ItemErrorTargetUnmodifiable ("Target is unmodifiable.")
-    // row 6797 = ItemErrorTargetWeaponTreeAtMaximumExperience ("Crucible Passive Skill Tree is already at maximum experience")
+    // row 6797 = ItemErrorTargetWeaponTreeAtMaximumExperience
+    //            ("Crucible Passive Skill Tree is already at maximum experience")
     internal const ushort ItemErrorTargetUnmodifiable = 6401 + 1; // 0x1902
     internal const ushort ItemErrorTargetWeaponTreeAtMaximumExperience = 6797 + 1; // 0x1A8E
 

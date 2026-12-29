@@ -281,7 +281,8 @@ public sealed class CrucibleTests : IDisposable
             Assert.NotNull(emptyOreCtx.Refusal);
             Assert.Equal(CrucibleItemActions.ItemErrorTargetUnmodifiable, emptyOreCtx.ErrorCode);
 
-            // Max-XP weapon tree refusal returns ItemErrorTargetWeaponTreeAtMaximumExperience (ClientStrings._row 6797 -> 0x1A8E).
+            // Max-XP weapon tree refusal returns ItemErrorTargetWeaponTreeAtMaximumExperience
+            // (ClientStrings._row 6797 -> 0x1A8E).
             uint bar5At84 = (uint)CrucibleTables.Current.BalanceFor(84).Bar5;
             var maxedTree = CrucibleTreeStorage.GetTree(commitCtx.Result!, mods)! with { Experience = bar5At84 };
             var maxedBow = CrucibleTreeStorage.WithTree(commitCtx.Result!, maxedTree, mods);
@@ -293,7 +294,8 @@ public sealed class CrucibleTests : IDisposable
             Assert.Equal((ushort)0x1A8E, maxXpCtx.ErrorCode);
 
             // Empty ore on a max-XP bow still returns ItemErrorTargetUnmodifiable.
-            var emptyOnMaxCtx = new CurrencyUseContext(player, oreItem with { GemExperience = 0 }, maxedBow, new Random(1));
+            var emptyOnMaxCtx = new CurrencyUseContext(
+                player, oreItem with { GemExperience = 0 }, maxedBow, new Random(1));
             await GameEvents.RunCurrencyUse(emptyOnMaxCtx);
             Assert.Null(emptyOnMaxCtx.Result);
             Assert.Equal(CrucibleItemActions.ItemErrorTargetUnmodifiable, emptyOnMaxCtx.ErrorCode);

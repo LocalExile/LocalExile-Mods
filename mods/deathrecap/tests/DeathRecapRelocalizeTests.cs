@@ -47,14 +47,15 @@ public sealed class DeathRecapRelocalizeTests
             FakeWindow firstPanel = harness.ActivePanelWindow!;
             FakeWindow firstButton = harness.ActiveButtonWindow!;
 
-            // Flip client language to Simplified Chinese and invoke RelocalizeChrome while both panel and button are visible.
+            // Flip client language to Simplified Chinese and invoke RelocalizeChrome while both windows are visible.
             harness.ActiveLanguage = "Simplified Chinese";
             DeathRecapClientLang.Init(harness.Context);
             Assert.True(DeathRecapClientLang.IsZh());
 
             mod.RelocalizeChrome(harness.Context);
 
-            // Both windows were closed and reopened with localized Chinese markup, without sending any new DeathRecapRequest.
+            // Both windows were closed and reopened with localized Chinese markup,
+            // without sending any new DeathRecapRequest.
             Assert.False(firstPanel.IsOpen);
             Assert.False(firstButton.IsOpen);
             Assert.Equal(2, harness.PanelCreates);
@@ -65,7 +66,9 @@ public sealed class DeathRecapRelocalizeTests
             Assert.NotSame(firstButton, harness.ActiveButtonWindow);
             Assert.Equal(1, harness.SentRequests);
             Assert.Contains("死亡摘要", harness.RegisteredFiles[DeathRecapProtocol.PanelUiPath]);
-            Assert.Contains(DeathRecapProtocol.ButtonWindowId, harness.RegisteredFiles[DeathRecapProtocol.ButtonUiPath]);
+            Assert.Contains(
+                DeathRecapProtocol.ButtonWindowId,
+                harness.RegisteredFiles[DeathRecapProtocol.ButtonUiPath]);
         }
         finally
         {
@@ -99,7 +102,10 @@ public sealed class DeathRecapRelocalizeTests
 
             var files = Proxy<IFileOverlayService>((name, args) =>
             {
-                if (name == "RegisterVirtualTextFile" && args.Length >= 2 && args[0] is string textPath && args[1] is string text)
+                if (name == "RegisterVirtualTextFile"
+                    && args.Length >= 2
+                    && args[0] is string textPath
+                    && args[1] is string text)
                 {
                     RegisteredFiles[textPath] = text;
                     return NoopDisposable.Instance;
@@ -185,7 +191,8 @@ public sealed class DeathRecapRelocalizeTests
 
             var camera = Proxy<ICameraService>((name, _) => name switch
             {
-                "GetState" => new CameraState(true, default, default, 1f, 0f, 1f, 60f, 1920f, 1080f, Array.Empty<float>()),
+                "GetState" => new CameraState(
+                    true, default, default, 1f, 0f, 1f, 60f, 1920f, 1080f, Array.Empty<float>()),
                 _ => null,
             });
 

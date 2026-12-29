@@ -765,9 +765,16 @@ public sealed partial class OverlayClientMod
                     int idx = 1;
                     foreach (JsonElement item in sp.EnumerateArray())
                     {
-                        string id = item.TryGetProperty("id", out var ip) && ip.ValueKind == JsonValueKind.String ? ip.GetString() ?? $"s{idx}" : $"s{idx}";
-                        string title = item.TryGetProperty("title", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() ?? id : id;
-                        string hint = item.TryGetProperty("hint", out var hp) && hp.ValueKind == JsonValueKind.String ? hp.GetString() ?? "" : "";
+                        string id = item.TryGetProperty("id", out var ip) && ip.ValueKind == JsonValueKind.String
+                            ? ip.GetString() ?? $"s{idx}"
+                            : $"s{idx}";
+                        string title = item.TryGetProperty("title", out var tp)
+                            && tp.ValueKind == JsonValueKind.String
+                            ? tp.GetString() ?? id
+                            : id;
+                        string hint = item.TryGetProperty("hint", out var hp) && hp.ValueKind == JsonValueKind.String
+                            ? hp.GetString() ?? ""
+                            : "";
                         steps.Add(new ChecklistStep(id, title, hint));
                         idx++;
                     }

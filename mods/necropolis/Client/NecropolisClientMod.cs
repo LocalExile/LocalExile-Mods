@@ -1996,7 +1996,12 @@ public sealed class NecropolisClientMod : IClientMod
         if (ui.Button(takeSelLabel, FitWidth(ui, takeSelLabel, 210f), FitHeight(ui, 30f)))
         {
             var (token, generation) = CaptureStateEpoch();
-            SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory, token, generation, completed: delivered =>
+            SendAction(
+                new MorgueWithdrawMsg(0, [.. _selectedLockerIds]),
+                NecropolisProtocol.MsgWithdrawToInventory,
+                token,
+                generation,
+                completed: delivered =>
             {
                 if (!delivered) return;
                 lock (_fontLock)
@@ -2032,7 +2037,12 @@ public sealed class NecropolisClientMod : IClientMod
                 if (MathF.Abs(snapped - snap.ToastDurationSec) > 0.01f)
                 {
                     var (token, generation) = CaptureStateEpoch();
-                    SendAction(new MorgueSetToastDurationMsg(snapped), NecropolisProtocol.MsgSetToastDuration, token, generation, completed: delivered =>
+                    SendAction(
+                        new MorgueSetToastDurationMsg(snapped),
+                        NecropolisProtocol.MsgSetToastDuration,
+                        token,
+                        generation,
+                        completed: delivered =>
                     {
                         if (!delivered) return;
                         lock (_fontLock)
@@ -2412,7 +2422,12 @@ public sealed class NecropolisClientMod : IClientMod
             if (_selectedLockerIds.Count > 0)
             {
                 var (token, generation) = CaptureStateEpoch();
-                SendAction(new MorgueWithdrawMsg(0, [.. _selectedLockerIds]), NecropolisProtocol.MsgWithdrawToInventory, token, generation, completed: delivered =>
+                SendAction(
+                    new MorgueWithdrawMsg(0, [.. _selectedLockerIds]),
+                    NecropolisProtocol.MsgWithdrawToInventory,
+                    token,
+                    generation,
+                    completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
@@ -4987,7 +5002,8 @@ public sealed class NecropolisClientMod : IClientMod
                 foreach (string rule in _autoDeleteRulesDraft)
                     _autoDeleteDraftScratch.Add(rule);
             }
-            bool changed = DrawTagSubTagSelector(ui, "autodel", _autoDeleteDraftScratch, ref _autoDeleteSearch, out bool cleared);
+            bool changed = DrawTagSubTagSelector(
+                ui, "autodel", _autoDeleteDraftScratch, ref _autoDeleteSearch, out bool cleared);
             if (changed || cleared)
             {
                 lock (_stateLock)
@@ -5289,7 +5305,12 @@ public sealed class NecropolisClientMod : IClientMod
             if (ui.Button(deleteSelLabel, FitWidth(ui, deleteSelLabel, 230f), FitHeight(ui, 30f)))
             {
                 var (token, generation) = CaptureStateEpoch();
-                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins, token, generation, completed: delivered =>
+                SendAction(
+                    new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]),
+                    NecropolisProtocol.MsgDeleteCoffins,
+                    token,
+                    generation,
+                    completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
@@ -5342,7 +5363,12 @@ public sealed class NecropolisClientMod : IClientMod
             if (ui.Button(deleteMatchLabel, FitWidth(ui, deleteMatchLabel, 190f), FitHeight(ui, 30f)))
             {
                 var (token, generation) = CaptureStateEpoch();
-                SendAction(new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]), NecropolisProtocol.MsgDeleteCoffins, token, generation, completed: delivered =>
+                SendAction(
+                    new MorgueDeleteCoffinsMsg(FilterRules: [.. _deleteFilterRules]),
+                    NecropolisProtocol.MsgDeleteCoffins,
+                    token,
+                    generation,
+                    completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
@@ -5382,7 +5408,12 @@ public sealed class NecropolisClientMod : IClientMod
             if (!_confirmBeforeDelete && _selectedLockerIds.Count > 0)
             {
                 var (token, generation) = CaptureStateEpoch();
-                SendAction(new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]), NecropolisProtocol.MsgDeleteCoffins, token, generation, completed: delivered =>
+                SendAction(
+                    new MorgueDeleteCoffinsMsg(LockerIds: [.. _selectedLockerIds]),
+                    NecropolisProtocol.MsgDeleteCoffins,
+                    token,
+                    generation,
+                    completed: delivered =>
                 {
                     if (!delivered) return;
                     lock (_fontLock)
