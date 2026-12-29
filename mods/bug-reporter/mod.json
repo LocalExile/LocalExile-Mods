@@ -1,0 +1,43 @@
+{
+  "id": "bug-reporter",
+  "name": "Advanced Bug Reporter",
+  "description": "In-game bug reporting modal with a toggleable PoE HUD menu button, configurable quick-open keybind, optional local-only screenshot capture, and draft or direct issue submission.",
+  "author": "PonyWarrior",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.10.0-beta"
+  ],
+  "tags": [
+    "UI",
+    "Developer",
+    "Quality of Life"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": true,
+    "sdkVersionRange": ">=1.6.11 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "bug-reporter.Client.dll",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "bug-reporter",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": false,
+      "channelName": "bug-reporter"
+    }
+  }
+}
