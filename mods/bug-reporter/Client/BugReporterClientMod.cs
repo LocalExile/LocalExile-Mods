@@ -1,3 +1,4 @@
+using System.Text;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -28,8 +29,12 @@ public sealed class BugReporterClientMod : IClientMod
     BugReporterSettings _settings = new();
     string _settingsPath = "";
     string _screenshotsDir = "";
-    volatile bool _unloading;
+    int _unloading;
+    int _activeAsyncOps;
+    int _unloadCtsDisposed;
     CancellationTokenSource? _unloadCts;
+
+    bool IsUnloading => Volatile.Read(ref _unloading) != 0;
 
     IHudMenuEntry? _hudMenuEntry;
     IDisposable? _keybindRegistration;
@@ -70,10 +75,14 @@ public sealed class BugReporterClientMod : IClientMod
     {
         ArgumentNullException.ThrowIfNull(context);
         _ctx = context;
-        _unloading = false;
+        Volatile.Write(ref _unloading, 0);
+        Volatile.Write(ref _activeAsyncOps, 0);
+        Volatile.Write(ref _unloadCtsDisposed, 0);
         _unloadCts = new CancellationTokenSource();
 
-        string dir = context.ModDirectory;
+        string dir = !string.IsNullOrWhiteSpace(context.ModDataDirectory)
+            ? context.ModDataDirectory
+            : context.ModDirectory;
         _settingsPath = Path.Combine(dir, BugReporterSettings.FileName);
         _screenshotsDir = Path.Combine(dir, "screenshots");
         _settings = BugReporterSettings.Load(_settingsPath, msg => context.Logger.Warn(msg));
@@ -103,7 +112,9 @@ public sealed class BugReporterClientMod : IClientMod
 
     public void Unload()
     {
-        _unloading = true;
+        if (Interlocked.Exchange(ref _unloading, 1) != 0)
+            return;
+
         // IOverlayService exposes no out-of-frame SetHotkeyCapture(false) API (only IOverlayDraw during render);
         // clear local capture state so no further capture events are processed on unload.
         _capturingKeybind = false;
@@ -114,14 +125,6 @@ public sealed class BugReporterClientMod : IClientMod
         ++_requestSeq;
         _pendingScreenshotPng = null;
 
-        CancellationTokenSource? cts = Interlocked.Exchange(ref _unloadCts, null);
-        if (cts is not null)
-        {
-            try { cts.Cancel(); }
-            catch (ObjectDisposedException) { }
-            cts.Dispose();
-        }
-
         if (_ctx is { } ctx)
         {
             ctx.Game.Overlay.HotkeyCaptured -= OnHotkeyCaptured;
@@ -131,14 +134,54 @@ public sealed class BugReporterClientMod : IClientMod
 
         DisposeHudMenuEntry();
         DisposeKeybindRegistration();
+
+        CancellationTokenSource? cts = Volatile.Read(ref _unloadCts);
+        if (cts is not null)
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        TryDisposeUnloadCtsIfIdle();
         _ctx = null;
+    }
+
+    bool TryEnterAsyncOp(out CancellationToken ct)
+    {
+        Interlocked.Increment(ref _activeAsyncOps);
+        if (IsUnloading || Volatile.Read(ref _unloadCts) is not { } cts)
+        {
+            ExitAsyncOp();
+            ct = default;
+            return false;
+        }
+
+        ct = cts.Token;
+        return true;
+    }
+
+    void ExitAsyncOp()
+    {
+        if (Interlocked.Decrement(ref _activeAsyncOps) == 0 && IsUnloading)
+            TryDisposeUnloadCtsIfIdle();
+    }
+
+    void TryDisposeUnloadCtsIfIdle()
+    {
+        if (IsUnloading
+            && Volatile.Read(ref _activeAsyncOps) == 0
+            && Interlocked.Exchange(ref _unloadCtsDisposed, 1) == 0)
+        {
+            CancellationTokenSource? cts = Interlocked.Exchange(ref _unloadCts, null);
+            cts?.Dispose();
+        }
     }
 
     void OnGameThread(Action action)
     {
-        if (_unloading || _ctx is not { } ctx) return;
+        if (IsUnloading || _ctx is not { } ctx) return;
         if (ctx.Scheduler.IsOnGameThread) action();
-        else ctx.Scheduler.RunOnGameThread(() => { if (!_unloading) action(); });
+        else ctx.Scheduler.RunOnGameThread(() => { if (!IsUnloading) action(); });
     }
 
     void OnDisconnected(string? _)
@@ -219,7 +262,7 @@ public sealed class BugReporterClientMod : IClientMod
 
     void OnKeybindTriggered()
     {
-        if (_unloading || !_settings.KeybindEnabled || _capturingKeybind)
+        if (IsUnloading || !_settings.KeybindEnabled || _capturingKeybind)
             return;
 
         OnGameThread(() =>
@@ -233,7 +276,7 @@ public sealed class BugReporterClientMod : IClientMod
 
     void OpenModal()
     {
-        if (_unloading) return;
+        if (IsUnloading) return;
         _isOpen = true;
         _requestFocusSummary = true;
     }
@@ -246,7 +289,7 @@ public sealed class BugReporterClientMod : IClientMod
 
     void OnShortcutPressed(OverlayShortcut shortcut)
     {
-        if (_unloading || !_isOpen) return;
+        if (IsUnloading || !_isOpen) return;
         if (shortcut == OverlayShortcut.Escape)
         {
             if (_capturingKeybind)
@@ -264,7 +307,7 @@ public sealed class BugReporterClientMod : IClientMod
 
     void OnHotkeyCaptured(ushort vk)
     {
-        if (_unloading || !_capturingKeybind || _ctx is not { } ctx) return;
+        if (IsUnloading || !_capturingKeybind || _ctx is not { } ctx) return;
 
         if (vk == 0x1B) // VK_ESCAPE cancels capture
         {
@@ -319,7 +362,7 @@ public sealed class BugReporterClientMod : IClientMod
 
     void DrawFrame(IOverlayDraw ui)
     {
-        if (_unloading || _ctx is not { } ctx) return;
+        if (IsUnloading || _ctx is not { } ctx) return;
 
         OverlayState st = ui.State;
         if (!_isOpen && _capturingKeybind)
@@ -566,20 +609,17 @@ public sealed class BugReporterClientMod : IClientMod
     {
         if (_inFlight) return;
 
-        string summary = _summary.Trim();
-        if (summary.Length == 0)
+        string summary = SanitizeSingleLine(_summary);
+        if (summary.Length < BugReporterProtocol.MinSummaryLength)
         {
-            SetErrorStatus("Please enter a short summary before submitting.");
+            SetErrorStatus($"Summary must be at least {BugReporterProtocol.MinSummaryLength} characters.");
             _requestFocusSummary = true;
             return;
         }
 
-        if (summary.Length > BugReporterProtocol.MaxSummaryLength)
-            summary = summary[..BugReporterProtocol.MaxSummaryLength];
+        summary = TruncateSafe(summary, BugReporterProtocol.MaxSummaryLength);
 
-        string description = _description.Trim();
-        if (description.Length > BugReporterProtocol.MaxDescriptionLength)
-            description = description[..BugReporterProtocol.MaxDescriptionLength];
+        string description = TruncateSafe(_description.Trim(), BugReporterProtocol.MaxDescriptionLength);
 
         int categoryIdx = Math.Clamp(_categoryIndex, 0, BugReporterProtocol.Categories.Length - 1);
         string category = BugReporterProtocol.Categories[categoryIdx];
@@ -600,38 +640,52 @@ public sealed class BugReporterClientMod : IClientMod
 
         if (_settings.SaveLocalScreenshot)
         {
-            CancellationToken ct = _unloadCts?.Token ?? CancellationToken.None;
+            if (!TryEnterAsyncOp(out CancellationToken ct))
+            {
+                _inFlight = false;
+                _activeRequestId = 0;
+                return;
+            }
+
             _ = Task.Run(async () =>
             {
-                byte[]? png = null;
                 try
                 {
-                    png = await ctx.Game.Overlay.CaptureScreenshotPngAsync(
-                        includeOverlay: false,
-                        timeoutMs: 3000,
-                        cancellationToken: ct).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    ctx.Logger.Warn($"Local screenshot capture failed: {ex.Message}");
-                }
+                    byte[]? png = null;
+                    try
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        png = await ctx.Game.Overlay.CaptureScreenshotPngAsync(
+                            includeOverlay: false,
+                            timeoutMs: 3000,
+                            cancellationToken: ct).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        ctx.Logger.Warn($"Local screenshot capture failed: {ex.Message}");
+                    }
 
-                if (ct.IsCancellationRequested || _unloading)
-                    return;
-
-                OnGameThread(() =>
-                {
-                    if (_unloading || !_inFlight || seq != _activeRequestId)
+                    if (ct.IsCancellationRequested || IsUnloading)
                         return;
 
-                    _pendingScreenshotPng = png;
-                    SendRequest(ctx, request);
-                });
-            }, ct);
+                    OnGameThread(() =>
+                    {
+                        if (IsUnloading || !_inFlight || seq != _activeRequestId)
+                            return;
+
+                        _pendingScreenshotPng = png;
+                        SendRequest(ctx, request);
+                    });
+                }
+                finally
+                {
+                    ExitAsyncOp();
+                }
+            });
         }
         else
         {
@@ -657,7 +711,7 @@ public sealed class BugReporterClientMod : IClientMod
 
     void OnSubmitResponse(BugReportSubmitResponse response)
     {
-        if (_unloading || !_inFlight || response.RequestId != _activeRequestId)
+        if (IsUnloading || !_inFlight || response.RequestId != _activeRequestId)
             return;
 
         _inFlight = false;
@@ -692,8 +746,17 @@ public sealed class BugReporterClientMod : IClientMod
                 : (!string.IsNullOrWhiteSpace(response.ReportId) ? response.ReportId.Trim() : "draft");
             _statusIssueUrl = null;
             _statusIssueLabel = null;
-            _statusMessage =
-                $"Draft saved (#{shortId}) - confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
+            if (!string.IsNullOrWhiteSpace(response.Error))
+            {
+                string err = response.Error.Trim();
+                _statusMessage =
+                    $"{err} (#{shortId}) - confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
+            }
+            else
+            {
+                _statusMessage =
+                    $"Draft saved (#{shortId}) - confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
+            }
         }
 
         if (screenshotPng is { Length: > 0 })
@@ -707,9 +770,9 @@ public sealed class BugReporterClientMod : IClientMod
 
     void SaveLocalScreenshotAsync(byte[] png, string? reportId, string? shortId, int statusSeq)
     {
-        if (_unloading || _ctx is not { } ctx) return;
+        if (IsUnloading || _ctx is not { } ctx) return;
         string screenshotsDir = _screenshotsDir;
-        CancellationToken ct = _unloadCts?.Token ?? CancellationToken.None;
+        if (!TryEnterAsyncOp(out CancellationToken ct)) return;
 
         string safeName = ChooseSafeScreenshotName(reportId, shortId);
 
@@ -730,19 +793,40 @@ public sealed class BugReporterClientMod : IClientMod
                     return;
                 }
 
-                Directory.CreateDirectory(fullDir);
-                tmpPath = Path.GetFullPath(Path.Combine(fullDir, $"{safeName}.{Environment.TickCount64}.tmp"));
-                if (!tmpPath.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase))
+                if (IsReparsePoint(fullDir))
+                {
+                    ctx.Logger.Warn($"Rejected bug report screenshots directory reparse point '{fullDir}'.");
                     return;
+                }
+
+                Directory.CreateDirectory(fullDir);
+                if (IsReparsePoint(fullDir) || IsReparsePoint(destPath))
+                {
+                    ctx.Logger.Warn("Rejected bug report screenshot reparse point target.");
+                    return;
+                }
+
+                tmpPath = Path.GetFullPath(Path.Combine(fullDir, $"{safeName}.{Guid.NewGuid():N}.tmp"));
+                if (!tmpPath.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase) || IsReparsePoint(tmpPath))
+                {
+                    tmpPath = null;
+                    return;
+                }
 
                 await File.WriteAllBytesAsync(tmpPath, png, ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
+                if (IsReparsePoint(destPath))
+                {
+                    ctx.Logger.Warn("Rejected bug report screenshot reparse point target.");
+                    return;
+                }
+
                 File.Move(tmpPath, destPath, overwrite: true);
                 tmpPath = null;
 
                 OnGameThread(() =>
                 {
-                    if (_unloading || _statusSeq != statusSeq) return;
+                    if (IsUnloading || _statusSeq != statusSeq) return;
                     _statusScreenshotPath = destPath;
                 });
             }
@@ -761,8 +845,10 @@ public sealed class BugReporterClientMod : IClientMod
                     try { File.Delete(tmpPath); }
                     catch { /* best effort cleanup */ }
                 }
+
+                ExitAsyncOp();
             }
-        }, ct);
+        });
     }
 
     void SetErrorStatus(string message)
@@ -774,6 +860,33 @@ public sealed class BugReporterClientMod : IClientMod
         _statusIssueUrl = null;
         _statusIssueLabel = null;
         _statusScreenshotPath = null;
+    }
+
+    static bool IsReparsePoint(string path) =>
+        Path.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+
+    static string TruncateSafe(string value, int maxChars)
+    {
+        if (value.Length <= maxChars)
+            return value;
+        int len = maxChars;
+        if (len > 0 && char.IsHighSurrogate(value[len - 1]))
+            len--;
+        return value[..len];
+    }
+
+    static string SanitizeSingleLine(string input)
+    {
+        if (string.IsNullOrEmpty(input)) return string.Empty;
+        var sb = new StringBuilder(input.Length);
+        foreach (char c in input)
+        {
+            if (c is '\r' or '\n' or '\t')
+                sb.Append(' ');
+            else if (!char.IsControl(c))
+                sb.Append(c);
+        }
+        return sb.ToString().Trim();
     }
 
     static string FormatIssueLabel(string url)

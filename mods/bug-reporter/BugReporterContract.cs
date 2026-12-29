@@ -15,6 +15,7 @@ public static class BugReporterProtocol
     public const string SubmitRequestType = nameof(BugReportSubmitRequest);
     public const string SubmitResponseType = nameof(BugReportSubmitResponse);
 
+    public const int MinSummaryLength = 3;
     public const int MaxSummaryLength = 200;
     public const int MaxDescriptionLength = 4000;
     public const int MaxCategoryLength = 32;
@@ -23,10 +24,10 @@ public static class BugReporterProtocol
     public static readonly string[] Categories =
     [
         "gameplay",
+        "combat",
+        "quest",
         "ui",
         "crash",
-        "visual",
-        "performance",
         "other",
     ];
 }

@@ -14,10 +14,13 @@ namespace LocalExile.Mods.BugReporter;
 public sealed class BugReporterMod : IMod, IDisposable
 {
     const int MaxPayloadChars = 16_384;
+    const long MinRequestIntervalMs = 500;
+    const int BoundedRequestIdScanChars = 256;
 
     sealed class PlayerGate
     {
         public int InFlight;
+        public long LastMessageTickMs = long.MinValue;
     }
 
     static readonly HashSet<string> AllowedCategories = new(
@@ -28,8 +31,12 @@ public sealed class BugReporterMod : IMod, IDisposable
     readonly List<IDisposable> _subscriptions = [];
     readonly ConditionalWeakTable<Player, PlayerGate> _gates = new();
     readonly CancellationTokenSource _disposeCts = new();
-    volatile bool _disposed;
+    int _disposed;
+    int _activeHandlers;
+    int _ctsDisposed;
     Action<string>? _log;
+
+    bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     public void Load(IModContext mod)
     {
@@ -52,19 +59,32 @@ public sealed class BugReporterMod : IMod, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        try { _disposeCts.Cancel(); }
-        catch (ObjectDisposedException) { }
-        _disposeCts.Dispose();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
 
         foreach (IDisposable sub in _subscriptions)
             sub.Dispose();
         _subscriptions.Clear();
+
+        try { _disposeCts.Cancel(); }
+        catch (ObjectDisposedException) { }
+
+        TryDisposeCtsIfIdle();
+
         _bridge.SetLogger(null);
         _bridge.Clear();
         _gates.Clear();
         _log = null;
+    }
+
+    void TryDisposeCtsIfIdle()
+    {
+        if (IsDisposed
+            && Volatile.Read(ref _activeHandlers) == 0
+            && Interlocked.Exchange(ref _ctsDisposed, 1) == 0)
+        {
+            _disposeCts.Dispose();
+        }
     }
 
     async Task<bool> OnChannelMessageAsync(Player player, string messageType, string payloadJson)
@@ -72,93 +92,114 @@ public sealed class BugReporterMod : IMod, IDisposable
         if (!string.Equals(messageType, BugReporterProtocol.SubmitRequestType, StringComparison.Ordinal))
             return false;
 
-        if (_disposed || !NativeBridgeProtocol.CanSend(player))
-            return true;
-
-        if (payloadJson.Length > MaxPayloadChars)
-        {
-            await TrySendResponseAsync(
-                player,
-                new BugReportSubmitResponse(false, Error: "Bug report payload is too large.")).ConfigureAwait(false);
-            return true;
-        }
-
-        if (!TryParseRequest(
-                payloadJson,
-                out BugReportSubmitRequest? request,
-                out int requestId,
-                out string? validationError))
-        {
-            await TrySendResponseAsync(
-                player,
-                new BugReportSubmitResponse(
-                    false,
-                    Error: validationError ?? "Invalid bug report request.",
-                    RequestId: requestId)).ConfigureAwait(false);
-            return true;
-        }
-
-        PlayerGate gate = _gates.GetOrCreateValue(player);
-        if (Interlocked.CompareExchange(ref gate.InFlight, 1, 0) != 0)
-        {
-            await TrySendResponseAsync(
-                player,
-                new BugReportSubmitResponse(
-                    false,
-                    Error: "Another bug report request is already in progress.",
-                    RequestId: request!.RequestId)).ConfigureAwait(false);
-            return true;
-        }
-
+        Interlocked.Increment(ref _activeHandlers);
         try
         {
-            BugReportOutcome outcome = await Game.BugReports.CaptureAsync(
-                player,
-                new BugReportRequest(
-                    request!.Summary,
-                    request.Description,
-                    request.Category,
-                    request.SubmitNow),
-                _disposeCts.Token).ConfigureAwait(false);
-
-            if (_disposed)
+            if (IsDisposed || !NativeBridgeProtocol.CanSend(player))
                 return true;
 
-            var response = new BugReportSubmitResponse(
-                Ok: outcome.Ok,
-                ReportId: outcome.ReportId,
-                ShortId: outcome.ShortId,
-                IssueUrl: outcome.IssueUrl,
-                Error: outcome.Error,
-                RequestId: request.RequestId);
+            PlayerGate gate = _gates.GetOrCreateValue(player);
+            long nowMs = Environment.TickCount64;
+            long prevMs = Volatile.Read(ref gate.LastMessageTickMs);
+            if (prevMs != long.MinValue && nowMs - prevMs < MinRequestIntervalMs)
+                return true;
+            if (Interlocked.CompareExchange(ref gate.LastMessageTickMs, nowMs, prevMs) != prevMs)
+                return true;
 
-            await TrySendResponseAsync(player, response).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (_disposed || _disposeCts.IsCancellationRequested)
-        {
-            // Mod is unloading; suppress post-unload response.
-        }
-        catch (Exception ex)
-        {
-            _log?.Invoke($"Bug report capture failed for player: {ex.Message}");
-            await TrySendResponseAsync(
-                player,
-                new BugReportSubmitResponse(
-                    false,
-                    Error: "Server error while capturing bug report.",
-                    RequestId: request!.RequestId)).ConfigureAwait(false);
+            if (payloadJson.Length > MaxPayloadChars)
+            {
+                int oversizedRequestId = TryExtractRequestIdBounded(payloadJson);
+                await TrySendResponseAsync(
+                    player,
+                    new BugReportSubmitResponse(
+                        false,
+                        Error: "Bug report payload is too large.",
+                        RequestId: oversizedRequestId)).ConfigureAwait(false);
+                return true;
+            }
+
+            if (!TryParseRequest(
+                    payloadJson,
+                    out BugReportSubmitRequest? request,
+                    out int requestId,
+                    out string? validationError))
+            {
+                await TrySendResponseAsync(
+                    player,
+                    new BugReportSubmitResponse(
+                        false,
+                        Error: validationError ?? "Invalid bug report request.",
+                        RequestId: requestId)).ConfigureAwait(false);
+                return true;
+            }
+
+            if (Interlocked.CompareExchange(ref gate.InFlight, 1, 0) != 0)
+            {
+                await TrySendResponseAsync(
+                    player,
+                    new BugReportSubmitResponse(
+                        false,
+                        Error: "Another bug report request is already in progress.",
+                        RequestId: request!.RequestId)).ConfigureAwait(false);
+                return true;
+            }
+
+            CancellationToken ct = _disposeCts.Token;
+            try
+            {
+                BugReportOutcome outcome = await Game.BugReports.CaptureAsync(
+                    player,
+                    new BugReportRequest(
+                        request!.Summary,
+                        request.Description,
+                        request.Category,
+                        request.SubmitNow),
+                    ct).ConfigureAwait(false);
+
+                if (IsDisposed)
+                    return true;
+
+                var response = new BugReportSubmitResponse(
+                    Ok: outcome.Ok,
+                    ReportId: outcome.ReportId,
+                    ShortId: outcome.ShortId,
+                    IssueUrl: outcome.IssueUrl,
+                    Error: outcome.Error,
+                    RequestId: request.RequestId);
+
+                await TrySendResponseAsync(player, response).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (IsDisposed || ct.IsCancellationRequested)
+            {
+                // Mod is unloading; suppress post-unload response.
+            }
+            catch (Exception ex)
+            {
+                _log?.Invoke($"Bug report capture failed for player: {ex.Message}");
+                await TrySendResponseAsync(
+                    player,
+                    new BugReportSubmitResponse(
+                        false,
+                        Error: "Server error while capturing bug report.",
+                        RequestId: request!.RequestId)).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref gate.InFlight, 0);
+            }
+
+            return true;
         }
         finally
         {
-            Interlocked.Exchange(ref gate.InFlight, 0);
+            if (Interlocked.Decrement(ref _activeHandlers) == 0 && IsDisposed)
+                TryDisposeCtsIfIdle();
         }
-
-        return true;
     }
 
     async Task TrySendResponseAsync(Player player, BugReportSubmitResponse response)
     {
-        if (_disposed || !NativeBridgeProtocol.CanSend(player)) return;
+        if (IsDisposed || !NativeBridgeProtocol.CanSend(player)) return;
         try
         {
             await _bridge.SendResponseAsync(player, response).ConfigureAwait(false);
@@ -212,9 +253,9 @@ public sealed class BugReporterMod : IMod, IDisposable
                 rawCategory = rawCategory.ToLowerInvariant();
 
             string summary = SanitizeSingleLine(NativeBridgeProtocol.GetString(root, "summary", ""));
-            if (summary.Length == 0)
+            if (summary.Length < BugReporterProtocol.MinSummaryLength)
             {
-                error = "Summary is required.";
+                error = $"Summary must be at least {BugReporterProtocol.MinSummaryLength} characters.";
                 return false;
             }
             if (summary.Length > BugReporterProtocol.MaxSummaryLength)
@@ -244,6 +285,52 @@ public sealed class BugReporterMod : IMod, IDisposable
             error = "Invalid JSON in bug report request.";
             return false;
         }
+    }
+
+    static int TryExtractRequestIdBounded(string payloadJson)
+    {
+        if (string.IsNullOrEmpty(payloadJson))
+            return 0;
+
+        int headLen = Math.Min(BoundedRequestIdScanChars, payloadJson.Length);
+        if (TryScanRequestId(payloadJson.AsSpan(0, headLen), out int id))
+            return id;
+
+        if (payloadJson.Length > BoundedRequestIdScanChars)
+        {
+            int tailStart = payloadJson.Length - BoundedRequestIdScanChars;
+            if (TryScanRequestId(payloadJson.AsSpan(tailStart), out id))
+                return id;
+        }
+
+        return 0;
+    }
+
+    static bool TryScanRequestId(ReadOnlySpan<char> slice, out int requestId)
+    {
+        requestId = 0;
+        const string needle = "\"requestId\"";
+        int idx = slice.IndexOf(needle, StringComparison.OrdinalIgnoreCase);
+        if (idx < 0)
+            return false;
+
+        int i = idx + needle.Length;
+        while (i < slice.Length && char.IsWhiteSpace(slice[i]))
+            i++;
+        if (i >= slice.Length || slice[i] != ':')
+            return false;
+        i++;
+        while (i < slice.Length && char.IsWhiteSpace(slice[i]))
+            i++;
+
+        int start = i;
+        if (i < slice.Length && slice[i] == '-')
+            i++;
+        int digitStart = i;
+        while (i < slice.Length && char.IsAsciiDigit(slice[i]))
+            i++;
+
+        return i > digitStart && int.TryParse(slice[start..i], out requestId);
     }
 
     static string SanitizeSingleLine(string input)

@@ -24,6 +24,8 @@ internal sealed class NativeBridgeProtocol
     public const string ClientHandshakeType = "ClientHandshake";
     public const string ServerHandshakeType = "ServerHandshake";
     const string GatewayBusDomainKey = "LocalExile.NativeMods.GatewayBus.v1";
+    const int MaxResponseFieldChars = 512;
+    const int MaxResponseIdChars = 128;
 
     public static readonly JsonDocumentOptions UntrustedJsonOptions = new()
     {
@@ -93,19 +95,24 @@ internal sealed class NativeBridgeProtocol
     public Task SendResponseAsync(Player player, BugReportSubmitResponse response)
     {
         if (!CanSend(player)) return Task.CompletedTask;
+        string? reportId = TruncateSafe(response.ReportId, MaxResponseIdChars);
+        string? shortId = TruncateSafe(response.ShortId, MaxResponseIdChars);
+        string? issueUrl = TruncateSafe(response.IssueUrl, MaxResponseFieldChars);
+        string? error = TruncateSafe(response.Error, MaxResponseFieldChars);
+
         var buffer = new ArrayBufferWriter<byte>(256);
         using (var w = new Utf8JsonWriter(buffer))
         {
             w.WriteStartObject();
             w.WriteBoolean("ok", response.Ok);
             w.WriteNumber("requestId", response.RequestId);
-            if (response.ReportId is not null) w.WriteString("reportId", response.ReportId);
+            if (reportId is not null) w.WriteString("reportId", reportId);
             else w.WriteNull("reportId");
-            if (response.ShortId is not null) w.WriteString("shortId", response.ShortId);
+            if (shortId is not null) w.WriteString("shortId", shortId);
             else w.WriteNull("shortId");
-            if (response.IssueUrl is not null) w.WriteString("issueUrl", response.IssueUrl);
+            if (issueUrl is not null) w.WriteString("issueUrl", issueUrl);
             else w.WriteNull("issueUrl");
-            if (response.Error is not null) w.WriteString("error", response.Error);
+            if (error is not null) w.WriteString("error", error);
             else w.WriteNull("error");
             w.WriteEndObject();
         }
@@ -115,6 +122,16 @@ internal sealed class NativeBridgeProtocol
             BugReporterProtocol.SubmitResponseType,
             Encoding.UTF8.GetString(buffer.WrittenSpan),
             "0x02c9 bug-reporter response");
+    }
+
+    static string? TruncateSafe(string? value, int maxChars)
+    {
+        if (value is null || value.Length <= maxChars)
+            return value;
+        int len = maxChars;
+        if (len > 0 && char.IsHighSurrogate(value[len - 1]))
+            len--;
+        return value[..len];
     }
 
     async Task SendEnvelopeAsync(
