@@ -8,6 +8,7 @@
   <ItemGroup>
     <Using Include="Program" Static="true" />
     <Using Include="Game" Static="true" />
+    <InternalsVisibleTo Include="GameServer.Gateway.Tests" />
   </ItemGroup>
 
 </Project>

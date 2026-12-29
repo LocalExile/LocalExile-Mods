@@ -85,6 +85,13 @@ public static class CrucibleItemActions
         return true;
     }
 
+    // ClientStrings._row + 1 wire codes for item-use refusals:
+    // row 6401 = ItemErrorTargetUnmodifiable ("Target is unmodifiable.")
+    // row 6797 = ItemErrorTargetWeaponTreeAtMaximumExperience
+    //            ("Crucible Passive Skill Tree is already at maximum experience")
+    internal const ushort ItemErrorTargetUnmodifiable = 6401 + 1; // 0x1902
+    internal const ushort ItemErrorTargetWeaponTreeAtMaximumExperience = 6797 + 1; // 0x1A8E
+
     /// <summary><see cref="GameEvents.CurrencyUse"/> handler for <c>Magmatic Ore</c>.</summary>
     public static Task OnCurrencyUse(CurrencyUseContext ctx)
     {
@@ -98,7 +105,7 @@ public static class CrucibleItemActions
             ctx.Refusal = "Cannot apply Magmatic Ore to this item.";
             // The host only logs `Refusal`; the player sees a refusal only when `ErrorCode` is set, so send the
             // client's own "item cannot be modified" row (ItemErrorTargetUnmodifiable, 0x1902) rather than invent a string.
-            ctx.ErrorCode = 0x1902;
+            ctx.ErrorCode = ItemErrorTargetUnmodifiable;
             return Task.CompletedTask;
         }
 
@@ -106,12 +113,19 @@ public static class CrucibleItemActions
         bool hardMode = LeagueFor(ctx.Player).HardMode;
         if (CrucibleTreeEngine.ApplyMagmaticOre(ctx.Target, targetType, catalog.Mods, ctx.Random, storedXp, hardMode) is { } applied)
             ctx.Result = applied;
+        else if (storedXp > 0
+            && CrucibleTreeEngine.CanChannelInForge(ctx.Target, targetType, catalog.Mods)
+            && CrucibleTreeEngine.IsAtMaximumExperience(ctx.Target, catalog.Mods))
+        {
+            ctx.Refusal = "Crucible Passive Skill Tree is already at maximum experience.";
+            ctx.ErrorCode = ItemErrorTargetWeaponTreeAtMaximumExperience;
+        }
         else
         {
             ctx.Refusal = "Cannot apply Magmatic Ore to this item.";
             // The host only logs `Refusal`; the player sees a refusal only when `ErrorCode` is set, so send the
             // client's own "item cannot be modified" row (ItemErrorTargetUnmodifiable, 0x1902) rather than invent a string.
-            ctx.ErrorCode = 0x1902;
+            ctx.ErrorCode = ItemErrorTargetUnmodifiable;
         }
 
         return Task.CompletedTask;
