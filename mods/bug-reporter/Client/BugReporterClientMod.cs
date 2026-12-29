@@ -559,7 +559,7 @@ public sealed class BugReporterClientMod : IClientMod
         }
 
         if (!string.IsNullOrEmpty(_statusScreenshotPath))
-            ui.TextDisabled($"Local screenshot saved: {_statusScreenshotPath}");
+            ui.TextWrapped($"Local screenshot saved: {_statusScreenshotPath}");
     }
 
     void BeginSubmit(IClientContext ctx, bool submitNow)
@@ -693,7 +693,7 @@ public sealed class BugReporterClientMod : IClientMod
             _statusIssueUrl = null;
             _statusIssueLabel = null;
             _statusMessage =
-                $"Draft saved (#{shortId}) — confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
+                $"Draft saved (#{shortId}) - confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
         }
 
         if (screenshotPng is { Length: > 0 })
