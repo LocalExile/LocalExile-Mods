@@ -66,6 +66,7 @@ public sealed class IdolsModule : IModule, IDisposable
             var idols = IdolRules.Placed(ItemsOf(player), ItemsFor(player));
             if (idols.Count == 0) return;
             var stats = ItemModStats.Sum(idols, ItemsFor(player).Mods);
+            IdolRules.DropExtraEncounters(opening.Area, stats);
             request.Opening = opening with { Mods = IdolRules.With(opening.Mods, stats) };
             Console.WriteLine($"[gateway] {player.Connection.Remote} {CharacterName(player)}: {idols.Count} Idol(s) add {stats.Count} stat(s) to {opening.Area.Name}");
         });

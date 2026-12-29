@@ -443,6 +443,25 @@ public static class IdolRules
         return held;
     }
 
+    /// <summary>Takes the extra strongboxes and Tormented Spirits off the Idols' stats where they have no place. The
+    /// server creates both by their count alone, even where it allows no other league content, and takes only the Atlas
+    /// tree's own off in a boss arena; an Idol's come with the opening.</summary>
+    public static void DropExtraEncounters(MapDevice.MapArea area, Dictionary<uint, int> idols)
+    {
+        if (TakesExtraEncounters(area)) return;
+        idols.Remove(Stat.MapNumExtraStrongboxes);
+        idols.Remove(Stat.MapSpawnExtraTormentSpirits);
+    }
+
+    // A regular or a unique map whose run takes the Atlas's stats (a Blighted or a Valdo map's does not). The rest a Map
+    // Device opens is no map: boss arenas, vaults, safehouses, Atzoatl, Breach and Legion domains, Simulacrums. A map
+    // item leads to some boss arenas as well; those are named here.
+    static bool TakesExtraEncounters(MapDevice.MapArea area) =>
+        area.UsesAtlas && (MapDevices.IsRandomLeagueMapArea(area.Hash16)
+            || (MapDevices.IsUniqueMapArea(area.Hash16) && MapDevices.IsMapArea(area.Hash16)
+                && !MapDevices.IsRecipeArea(area.Hash16) && area.Id is not ("MapWorldsShapersRealm"
+                    or "MapAtlasShapersRealm" or "Synthesis_MapBoss" or "MapWorldsUltimatumBossArena")));
+
     /// <summary>The map's modifiers with the Idols' stats added: unscaled, as the device's fragments are, so the map's
     /// modifier effect does not multiply them. The map names the Atlas families its stats belong to.</summary>
     public static MapMods With(MapMods mods, IReadOnlyDictionary<uint, int> idols)

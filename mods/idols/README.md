@@ -2,6 +2,8 @@
 
 Legacy of Phrecia's Idols (3.25): items with map modifiers that affect every map you open while they lie in the Idol
 inventory, and are not used up. Monsters in maps drop them, the 41 unique ones too, and Faustus gambles them.
+Their extra Strongboxes and Tormented Spirits appear in regular and unique maps only, not in boss arenas, reliquary
+vaults and the other places a map device opens.
 
 - **With the optional LECE client half (`idols.Client.dll`):** unlocks the full **32-cell Phrecia Idol Board** (a 6×6
   grid with the 4 corner cells locked), persisted automatically in `characters.db` inside `MapRelics1` (inventory row
