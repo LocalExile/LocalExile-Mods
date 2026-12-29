@@ -270,7 +270,10 @@ public sealed class SentinelClientMod : IClientMod
             float right = context.Game.Screens.GetPanelControl(GamePanel.Inventory) is { Visible: true } inventory
                 && inventory.Rect is { Width: > 0 } panel ? panel.X : width;
             float x = Math.Max(BorderRoom, (right - rect.Width) / 2);
-            if (Math.Abs(rect.X - x) > 1f) window.MoveTo(x, rect.Y);
+            // A long candidate list makes the frame taller than the screen, and the layout centres it, which pushes
+            // the title and its close button past the top edge. Keep the frame inside the screen instead.
+            float y = Math.Clamp(rect.Y, 0f, Math.Max(0f, 1600f - rect.Height));
+            if (Math.Abs(rect.X - x) > 1f || Math.Abs(rect.Y - y) > 1f) window.MoveTo(x, y);
         }
         catch (Exception ex)
         {

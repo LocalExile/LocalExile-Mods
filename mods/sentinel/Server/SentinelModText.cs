@@ -140,7 +140,8 @@ internal static partial class SentinelModText
             case "locations_to_metres": value /= 10; decimals = 1; break;
             // A wording flag on the stat's canonical line; it changes no number.
             case "canonical_stat": break;
-            case "passive_hash": name = PassiveName((int)Math.Round(value)); break;
+            // The stat stores the PassiveSkillGraphId as a signed 16-bit value: -28849 is graph id 36687.
+            case "passive_hash": name = PassiveName(unchecked((ushort)(int)Math.Round(value))); break;
             case "weapon_tree_unique_base_type_name": name = UniqueBaseName((int)Math.Round(value)); break;
         }
     }
@@ -151,7 +152,8 @@ internal static partial class SentinelModText
     {
         if (ClientTables.TableOrNull("PassiveSkills") is not { } passives) return null;
         foreach (var row in passives)
-            if (row.IntOrNull("PassiveSkillGraphId") == graphId) return row.Text("Name");
+            if (row.IntOrNull("PassiveSkillGraphId") == graphId && row.Text("Name") is { Length: > 0 } name)
+                return PassiveNamesZh.Name(name);
         return null;
     }
 
