@@ -79,7 +79,8 @@ internal sealed class BugReporterSettings
 
     static bool TryGetBool(JsonElement obj, string name, out bool value)
     {
-        if (obj.TryGetProperty(name, out JsonElement prop) && prop.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        if (obj.TryGetProperty(name, out JsonElement prop)
+            && prop.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             value = prop.GetBoolean();
             return true;

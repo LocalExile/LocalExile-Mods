@@ -20,11 +20,15 @@ public sealed class BugReporterMod : IMod, IDisposable
         public int InFlight;
     }
 
-    static readonly HashSet<string> AllowedCategories = new(BugReporterProtocol.Categories, StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> AllowedCategories = new(
+        BugReporterProtocol.Categories,
+        StringComparer.OrdinalIgnoreCase);
 
     readonly NativeBridgeProtocol _bridge = new();
     readonly List<IDisposable> _subscriptions = [];
     readonly ConditionalWeakTable<Player, PlayerGate> _gates = new();
+    readonly CancellationTokenSource _disposeCts = new();
+    volatile bool _disposed;
     Action<string>? _log;
 
     public void Load(IModContext mod)
@@ -48,9 +52,16 @@ public sealed class BugReporterMod : IMod, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        try { _disposeCts.Cancel(); }
+        catch (ObjectDisposedException) { }
+        _disposeCts.Dispose();
+
         foreach (IDisposable sub in _subscriptions)
             sub.Dispose();
         _subscriptions.Clear();
+        _bridge.SetLogger(null);
         _bridge.Clear();
         _gates.Clear();
         _log = null;
@@ -61,25 +72,41 @@ public sealed class BugReporterMod : IMod, IDisposable
         if (!string.Equals(messageType, BugReporterProtocol.SubmitRequestType, StringComparison.Ordinal))
             return false;
 
-        if (player.Closed || player.LeavingArea)
+        if (_disposed || !NativeBridgeProtocol.CanSend(player))
             return true;
 
         if (payloadJson.Length > MaxPayloadChars)
         {
-            await TrySendResponseAsync(player, new BugReportSubmitResponse(false, Error: "Bug report payload is too large.")).ConfigureAwait(false);
+            await TrySendResponseAsync(
+                player,
+                new BugReportSubmitResponse(false, Error: "Bug report payload is too large.")).ConfigureAwait(false);
             return true;
         }
 
-        if (!TryParseRequest(payloadJson, out BugReportSubmitRequest? request, out string? validationError))
+        if (!TryParseRequest(
+                payloadJson,
+                out BugReportSubmitRequest? request,
+                out int requestId,
+                out string? validationError))
         {
-            await TrySendResponseAsync(player, new BugReportSubmitResponse(false, Error: validationError ?? "Invalid bug report request.")).ConfigureAwait(false);
+            await TrySendResponseAsync(
+                player,
+                new BugReportSubmitResponse(
+                    false,
+                    Error: validationError ?? "Invalid bug report request.",
+                    RequestId: requestId)).ConfigureAwait(false);
             return true;
         }
 
         PlayerGate gate = _gates.GetOrCreateValue(player);
         if (Interlocked.CompareExchange(ref gate.InFlight, 1, 0) != 0)
         {
-            await TrySendResponseAsync(player, new BugReportSubmitResponse(false, Error: "Another bug report request is already in progress.")).ConfigureAwait(false);
+            await TrySendResponseAsync(
+                player,
+                new BugReportSubmitResponse(
+                    false,
+                    Error: "Another bug report request is already in progress.",
+                    RequestId: request!.RequestId)).ConfigureAwait(false);
             return true;
         }
 
@@ -91,21 +118,35 @@ public sealed class BugReporterMod : IMod, IDisposable
                     request!.Summary,
                     request.Description,
                     request.Category,
-                    request.SubmitNow)).ConfigureAwait(false);
+                    request.SubmitNow),
+                _disposeCts.Token).ConfigureAwait(false);
+
+            if (_disposed)
+                return true;
 
             var response = new BugReportSubmitResponse(
                 Ok: outcome.Ok,
                 ReportId: outcome.ReportId,
                 ShortId: outcome.ShortId,
                 IssueUrl: outcome.IssueUrl,
-                Error: outcome.Error);
+                Error: outcome.Error,
+                RequestId: request.RequestId);
 
             await TrySendResponseAsync(player, response).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_disposed || _disposeCts.IsCancellationRequested)
+        {
+            // Mod is unloading; suppress post-unload response.
         }
         catch (Exception ex)
         {
             _log?.Invoke($"Bug report capture failed for player: {ex.Message}");
-            await TrySendResponseAsync(player, new BugReportSubmitResponse(false, Error: "Server error while capturing bug report.")).ConfigureAwait(false);
+            await TrySendResponseAsync(
+                player,
+                new BugReportSubmitResponse(
+                    false,
+                    Error: "Server error while capturing bug report.",
+                    RequestId: request!.RequestId)).ConfigureAwait(false);
         }
         finally
         {
@@ -117,10 +158,14 @@ public sealed class BugReporterMod : IMod, IDisposable
 
     async Task TrySendResponseAsync(Player player, BugReportSubmitResponse response)
     {
-        if (player.Closed || player.LeavingArea) return;
+        if (_disposed || !NativeBridgeProtocol.CanSend(player)) return;
         try
         {
             await _bridge.SendResponseAsync(player, response).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (NativeBridgeProtocol.IsOutputFailure(player, ex))
+        {
+            // Player disconnected or output closed while sending.
         }
         catch (Exception ex)
         {
@@ -128,14 +173,19 @@ public sealed class BugReporterMod : IMod, IDisposable
         }
     }
 
-    static bool TryParseRequest(string payloadJson, out BugReportSubmitRequest? request, out string? error)
+    static bool TryParseRequest(
+        string payloadJson,
+        out BugReportSubmitRequest? request,
+        out int requestId,
+        out string? error)
     {
         request = null;
+        requestId = 0;
         error = null;
 
         try
         {
-            using var doc = JsonDocument.Parse(payloadJson);
+            using var doc = JsonDocument.Parse(payloadJson, NativeBridgeProtocol.UntrustedJsonOptions);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
                 error = "Malformed bug report payload.";
@@ -143,6 +193,7 @@ public sealed class BugReporterMod : IMod, IDisposable
             }
 
             JsonElement root = doc.RootElement;
+            requestId = NativeBridgeProtocol.GetInt(root, "requestId", 0);
             string rawAction = NativeBridgeProtocol.GetString(root, "action", "capture").Trim();
             bool submitNow = NativeBridgeProtocol.GetBool(root, "submitNow",
                 fallback: string.Equals(rawAction, "submit", StringComparison.OrdinalIgnoreCase));
@@ -184,7 +235,8 @@ public sealed class BugReporterMod : IMod, IDisposable
                 Category: rawCategory,
                 Summary: summary,
                 Description: description,
-                SubmitNow: submitNow);
+                SubmitNow: submitNow,
+                RequestId: requestId);
             return true;
         }
         catch (JsonException)

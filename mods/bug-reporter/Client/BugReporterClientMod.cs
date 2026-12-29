@@ -1,4 +1,3 @@
-using System.Text;
 using LocalExile.Client.Sdk;
 using LocalExile.Client.Sdk.Engine;
 
@@ -13,15 +12,24 @@ public sealed class BugReporterClientMod : IClientMod
 {
     const int DefaultKeybindVk = 0x79; // VK_F10
     const long RequestTimeoutMs = 20_000;
+    const int MaxScreenshotNameLength = 64;
     const string HudSpriteNormal = "Art/2DArt/UIImages/InGame/HUDOptionsPanelNormal";
     const string HudSpriteHover = "Art/2DArt/UIImages/InGame/HUDOptionsPanelHover";
     const string HudSpritePressed = "Art/2DArt/UIImages/InGame/HUDOptionsPanelDown";
+
+    static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
 
     IClientContext? _ctx;
     BugReporterSettings _settings = new();
     string _settingsPath = "";
     string _screenshotsDir = "";
     volatile bool _unloading;
+    CancellationTokenSource? _unloadCts;
 
     IHudMenuEntry? _hudMenuEntry;
     IDisposable? _keybindRegistration;
@@ -47,6 +55,8 @@ public sealed class BugReporterClientMod : IClientMod
     bool _inFlightSubmitNow;
     long _inFlightStartedMs;
     int _requestSeq;
+    int _activeRequestId;
+    int _statusSeq;
     byte[]? _pendingScreenshotPng;
 
     bool _hasStatus;
@@ -61,6 +71,7 @@ public sealed class BugReporterClientMod : IClientMod
         ArgumentNullException.ThrowIfNull(context);
         _ctx = context;
         _unloading = false;
+        _unloadCts = new CancellationTokenSource();
 
         string dir = context.ModDirectory;
         _settingsPath = Path.Combine(dir, BugReporterSettings.FileName);
@@ -85,16 +96,31 @@ public sealed class BugReporterClientMod : IClientMod
 
         context.Game.Lifecycle.Disconnected += OnDisconnected;
 
+        string kbState = _settings.KeybindEnabled ? CurrentKeybindLabel(context) : "disabled";
         context.Logger.Info(
-            $"Advanced Bug Reporter client plugin loaded (HUD menu={_settings.ShowHudMenuButton}, keybind={(_settings.KeybindEnabled ? CurrentKeybindLabel(context) : "disabled")}).");
+            $"Advanced Bug Reporter client plugin loaded (HUD menu={_settings.ShowHudMenuButton}, keybind={kbState}).");
     }
 
     public void Unload()
     {
         _unloading = true;
+        // IOverlayService exposes no out-of-frame SetHotkeyCapture(false) API (only IOverlayDraw during render);
+        // clear local capture state so no further capture events are processed on unload.
         _capturingKeybind = false;
+        _sentCapturing = false;
         _isOpen = false;
+        _inFlight = false;
+        _activeRequestId = 0;
+        ++_requestSeq;
         _pendingScreenshotPng = null;
+
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _unloadCts, null);
+        if (cts is not null)
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+            cts.Dispose();
+        }
 
         if (_ctx is { } ctx)
         {
@@ -120,6 +146,8 @@ public sealed class BugReporterClientMod : IClientMod
         OnGameThread(() =>
         {
             _inFlight = false;
+            _activeRequestId = 0;
+            ++_requestSeq;
             _pendingScreenshotPng = null;
             _capturingKeybind = false;
         });
@@ -256,7 +284,10 @@ public sealed class BugReporterClientMod : IClientMod
         if (_keybindRegistration is null && _settings.KeybindEnabled)
             ApplyKeybindRegistration(ctx);
 
-        if (ctx.Game.Input.Keybinds.Rebind(BugReporterProtocol.OpenKeybindId, newChord, out IReadOnlyList<KeybindConflict> conflicts))
+        if (ctx.Game.Input.Keybinds.Rebind(
+                BugReporterProtocol.OpenKeybindId,
+                newChord,
+                out IReadOnlyList<KeybindConflict> conflicts))
         {
             _capturingKeybind = false;
             if (conflicts.Count > 0)
@@ -311,8 +342,11 @@ public sealed class BugReporterClientMod : IClientMod
         if (_inFlight && Environment.TickCount64 - _inFlightStartedMs > RequestTimeoutMs)
         {
             _inFlight = false;
+            _activeRequestId = 0;
+            ++_requestSeq;
             _pendingScreenshotPng = null;
-            SetErrorStatus("Timed out waiting for server response. Make sure the server half of bug-reporter is loaded.");
+            SetErrorStatus(
+                "Timed out waiting for server response. Make sure the server half of bug-reporter is loaded.");
         }
 
         DrawModal(ui, ctx, st);
@@ -335,7 +369,10 @@ public sealed class BugReporterClientMod : IClientMod
         ui.SetNextWindowBgAlpha(1.0f);
 
         bool open = _isOpen;
-        bool visible = ui.BeginWindow("Submit Bug Report###bug_reporter_modal", ref open, OverlayWindowFlags.NoCollapse);
+        bool visible = ui.BeginWindow(
+            "Submit Bug Report###bug_reporter_modal",
+            ref open,
+            OverlayWindowFlags.NoCollapse);
         if (!open)
             CloseModal();
 
@@ -429,7 +466,10 @@ public sealed class BugReporterClientMod : IClientMod
             if (_inFlight)
             {
                 ui.Spacing();
-                ui.TextColored(OverlayColors.Accent, _inFlightSubmitNow ? "Submitting bug report..." : "Saving bug report draft...");
+                string statusText = _inFlightSubmitNow
+                    ? "Submitting bug report..."
+                    : "Saving bug report draft...";
+                ui.TextColored(OverlayColors.Accent, statusText);
             }
             else if (_hasStatus)
             {
@@ -541,23 +581,26 @@ public sealed class BugReporterClientMod : IClientMod
         if (description.Length > BugReporterProtocol.MaxDescriptionLength)
             description = description[..BugReporterProtocol.MaxDescriptionLength];
 
-        string category = BugReporterProtocol.Categories[Math.Clamp(_categoryIndex, 0, BugReporterProtocol.Categories.Length - 1)];
+        int categoryIdx = Math.Clamp(_categoryIndex, 0, BugReporterProtocol.Categories.Length - 1);
+        string category = BugReporterProtocol.Categories[categoryIdx];
         string action = submitNow ? "submit" : "capture";
 
+        int seq = ++_requestSeq;
         _inFlight = true;
         _inFlightSubmitNow = submitNow;
         _inFlightStartedMs = Environment.TickCount64;
+        _activeRequestId = seq;
         _hasStatus = false;
         _statusIssueUrl = null;
         _statusIssueLabel = null;
         _statusScreenshotPath = null;
         _pendingScreenshotPng = null;
-        int seq = ++_requestSeq;
 
-        var request = new BugReportSubmitRequest(action, category, summary, description, submitNow);
+        var request = new BugReportSubmitRequest(action, category, summary, description, submitNow, seq);
 
         if (_settings.SaveLocalScreenshot)
         {
+            CancellationToken ct = _unloadCts?.Token ?? CancellationToken.None;
             _ = Task.Run(async () =>
             {
                 byte[]? png = null;
@@ -565,22 +608,30 @@ public sealed class BugReporterClientMod : IClientMod
                 {
                     png = await ctx.Game.Overlay.CaptureScreenshotPngAsync(
                         includeOverlay: false,
-                        timeoutMs: 3000).ConfigureAwait(false);
+                        timeoutMs: 3000,
+                        cancellationToken: ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
                 }
                 catch (Exception ex)
                 {
                     ctx.Logger.Warn($"Local screenshot capture failed: {ex.Message}");
                 }
 
+                if (ct.IsCancellationRequested || _unloading)
+                    return;
+
                 OnGameThread(() =>
                 {
-                    if (_unloading || !_inFlight || seq != _requestSeq)
+                    if (_unloading || !_inFlight || seq != _activeRequestId)
                         return;
 
                     _pendingScreenshotPng = png;
                     SendRequest(ctx, request);
                 });
-            });
+            }, ct);
         }
         else
         {
@@ -597,6 +648,8 @@ public sealed class BugReporterClientMod : IClientMod
         catch (Exception ex)
         {
             _inFlight = false;
+            _activeRequestId = 0;
+            ++_requestSeq;
             _pendingScreenshotPng = null;
             SetErrorStatus($"Failed to send bug report request: {ex.Message}");
         }
@@ -604,9 +657,11 @@ public sealed class BugReporterClientMod : IClientMod
 
     void OnSubmitResponse(BugReportSubmitResponse response)
     {
-        if (_unloading) return;
+        if (_unloading || !_inFlight || response.RequestId != _activeRequestId)
+            return;
 
         _inFlight = false;
+        _activeRequestId = 0;
         byte[]? screenshotPng = _pendingScreenshotPng;
         _pendingScreenshotPng = null;
 
@@ -618,13 +673,10 @@ public sealed class BugReporterClientMod : IClientMod
             return;
         }
 
-        string? savedScreenshotPath = null;
-        if (screenshotPng is { Length: > 0 })
-            savedScreenshotPath = TrySaveLocalScreenshot(screenshotPng, response.ReportId, response.ShortId);
-
+        int statusSeq = ++_statusSeq;
         _hasStatus = true;
         _statusOk = true;
-        _statusScreenshotPath = savedScreenshotPath;
+        _statusScreenshotPath = null;
 
         if (!string.IsNullOrWhiteSpace(response.IssueUrl))
         {
@@ -640,8 +692,12 @@ public sealed class BugReporterClientMod : IClientMod
                 : (!string.IsNullOrWhiteSpace(response.ReportId) ? response.ReportId.Trim() : "draft");
             _statusIssueUrl = null;
             _statusIssueLabel = null;
-            _statusMessage = $"Draft saved (#{shortId}) — confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
+            _statusMessage =
+                $"Draft saved (#{shortId}) — confirm via /bug confirm {shortId} or Waypoint Bug reports tab.";
         }
+
+        if (screenshotPng is { Length: > 0 })
+            SaveLocalScreenshotAsync(screenshotPng, response.ReportId, response.ShortId, statusSeq);
 
         // Clear inputs on success so the player can immediately file another report if needed.
         _summary = "";
@@ -649,28 +705,69 @@ public sealed class BugReporterClientMod : IClientMod
         _clearInputsNextFrame = true;
     }
 
-    string? TrySaveLocalScreenshot(byte[] png, string? reportId, string? shortId)
+    void SaveLocalScreenshotAsync(byte[] png, string? reportId, string? shortId, int statusSeq)
     {
-        try
+        if (_unloading || _ctx is not { } ctx) return;
+        string screenshotsDir = _screenshotsDir;
+        CancellationToken ct = _unloadCts?.Token ?? CancellationToken.None;
+
+        string safeName = ChooseSafeScreenshotName(reportId, shortId);
+
+        _ = Task.Run(async () =>
         {
-            string rawName = !string.IsNullOrWhiteSpace(reportId)
-                ? reportId.Trim()
-                : (!string.IsNullOrWhiteSpace(shortId) ? shortId.Trim() : DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
-            string safeName = SanitizeFileName(rawName);
-            Directory.CreateDirectory(_screenshotsDir);
-            string path = Path.Combine(_screenshotsDir, safeName + ".png");
-            File.WriteAllBytes(path, png);
-            return path;
-        }
-        catch (Exception ex)
-        {
-            _ctx?.Logger.Warn($"Failed to write local bug report screenshot: {ex.Message}");
-            return null;
-        }
+            string? tmpPath = null;
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                string fullDir = Path.GetFullPath(screenshotsDir);
+                string dirPrefix = fullDir.EndsWith(Path.DirectorySeparatorChar)
+                    ? fullDir
+                    : fullDir + Path.DirectorySeparatorChar;
+                string destPath = Path.GetFullPath(Path.Combine(fullDir, safeName + ".png"));
+                if (!destPath.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    ctx.Logger.Warn("Rejected bug report screenshot path outside screenshots directory.");
+                    return;
+                }
+
+                Directory.CreateDirectory(fullDir);
+                tmpPath = Path.GetFullPath(Path.Combine(fullDir, $"{safeName}.{Environment.TickCount64}.tmp"));
+                if (!tmpPath.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                await File.WriteAllBytesAsync(tmpPath, png, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                File.Move(tmpPath, destPath, overwrite: true);
+                tmpPath = null;
+
+                OnGameThread(() =>
+                {
+                    if (_unloading || _statusSeq != statusSeq) return;
+                    _statusScreenshotPath = destPath;
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                // Unloading; best-effort cleanup in finally.
+            }
+            catch (Exception ex)
+            {
+                ctx.Logger.Warn($"Failed to write local bug report screenshot: {ex.Message}");
+            }
+            finally
+            {
+                if (tmpPath is not null)
+                {
+                    try { File.Delete(tmpPath); }
+                    catch { /* best effort cleanup */ }
+                }
+            }
+        }, ct);
     }
 
     void SetErrorStatus(string message)
     {
+        ++_statusSeq;
         _hasStatus = true;
         _statusOk = false;
         _statusMessage = message;
@@ -690,17 +787,38 @@ public sealed class BugReporterClientMod : IClientMod
         return url;
     }
 
-    static string SanitizeFileName(string input)
+    static string ChooseSafeScreenshotName(string? reportId, string? shortId)
     {
-        var sb = new StringBuilder(input.Length);
-        foreach (char c in input)
+        if (TryValidateScreenshotName(reportId, out string validReportId))
+            return validReportId;
+        if (TryValidateScreenshotName(shortId, out string validShortId))
+            return validShortId;
+        return $"br-screenshot-{DateTime.UtcNow.Ticks}";
+    }
+
+    static bool TryValidateScreenshotName(string? raw, out string valid)
+    {
+        valid = string.Empty;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+
+        string trimmed = raw.Trim();
+        if (trimmed.Length == 0 || trimmed.Length > MaxScreenshotNameLength)
+            return false;
+
+        foreach (char c in trimmed)
         {
-            if (char.IsLetterOrDigit(c) || c is '-' or '_' or '.')
-                sb.Append(c);
-            else
-                sb.Append('_');
+            bool isAsciiAlnum = (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9');
+            if (!isAsciiAlnum && c is not ('-' or '_'))
+                return false;
         }
-        string result = sb.ToString().Trim('.');
-        return result.Length > 0 ? result : "bug-report";
+
+        if (ReservedDeviceNames.Contains(trimmed))
+            return false;
+
+        valid = trimmed;
+        return true;
     }
 }

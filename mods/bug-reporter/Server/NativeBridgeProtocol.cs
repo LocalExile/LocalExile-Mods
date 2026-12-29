@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -23,6 +24,12 @@ internal sealed class NativeBridgeProtocol
     public const string ClientHandshakeType = "ClientHandshake";
     public const string ServerHandshakeType = "ServerHandshake";
     const string GatewayBusDomainKey = "LocalExile.NativeMods.GatewayBus.v1";
+
+    public static readonly JsonDocumentOptions UntrustedJsonOptions = new()
+    {
+        AllowDuplicateProperties = false,
+        MaxDepth = 8,
+    };
 
     sealed class ClientStatus
     {
@@ -76,14 +83,22 @@ internal sealed class NativeBridgeProtocol
         return await onMessage(player, messageType, payloadJson).ConfigureAwait(false);
     }
 
+    public static bool CanSend(Player player) =>
+        !player.Closed && !player.LeavingArea && player.HasClient && !Program.OutputEnded(player);
+
+    public static bool IsOutputFailure(Player player, Exception ex) =>
+        ex is IOException or SocketException or ObjectDisposedException
+        || (ex is OperationCanceledException or InvalidOperationException && Program.OutputEnded(player));
+
     public Task SendResponseAsync(Player player, BugReportSubmitResponse response)
     {
-        if (player.Closed || player.LeavingArea) return Task.CompletedTask;
+        if (!CanSend(player)) return Task.CompletedTask;
         var buffer = new ArrayBufferWriter<byte>(256);
         using (var w = new Utf8JsonWriter(buffer))
         {
             w.WriteStartObject();
             w.WriteBoolean("ok", response.Ok);
+            w.WriteNumber("requestId", response.RequestId);
             if (response.ReportId is not null) w.WriteString("reportId", response.ReportId);
             else w.WriteNull("reportId");
             if (response.ShortId is not null) w.WriteString("shortId", response.ShortId);
@@ -102,25 +117,37 @@ internal sealed class NativeBridgeProtocol
             "0x02c9 bug-reporter response");
     }
 
-    Task SendEnvelopeAsync(Player player, string channel, string messageType, string payloadJson, string label)
+    async Task SendEnvelopeAsync(
+        Player player,
+        string channel,
+        string messageType,
+        string payloadJson,
+        string label)
     {
-        if (player.Closed || player.LeavingArea) return Task.CompletedTask;
+        if (!CanSend(player)) return;
         long seq = Interlocked.Increment(ref _sequence);
         byte[] envelope = EncodeEnvelope(channel, messageType, payloadJson, seq);
         if (envelope.Length > 65_500)
         {
             _log?.Invoke($"Dropped oversized {channel}/{messageType} frame ({envelope.Length} bytes > 65500).");
-            return Task.CompletedTask;
+            return;
         }
         byte[] packet = InstanceRulesets.Data(HostRulesetId, envelope);
-        return Program.Send(player, packet, label);
+        try
+        {
+            await Program.Send(player, packet, label).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsOutputFailure(player, ex))
+        {
+            // Player disconnected or output closed while sending.
+        }
     }
 
     static bool ParseHasPlugin(string payloadJson)
     {
         try
         {
-            using var doc = JsonDocument.Parse(payloadJson);
+            using var doc = JsonDocument.Parse(payloadJson, UntrustedJsonOptions);
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
             if (!TryGetPropertyIgnoreCase(doc.RootElement, "installedMods", out JsonElement modsProp)
                 && !TryGetPropertyIgnoreCase(doc.RootElement, "mods", out modsProp))
@@ -167,8 +194,16 @@ internal sealed class NativeBridgeProtocol
             : fallback;
 
     public static bool GetBool(JsonElement obj, string name, bool fallback = false) =>
-        TryGetPropertyIgnoreCase(obj, name, out JsonElement v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False
+        TryGetPropertyIgnoreCase(obj, name, out JsonElement v)
+        && v.ValueKind is JsonValueKind.True or JsonValueKind.False
             ? v.GetBoolean()
+            : fallback;
+
+    public static int GetInt(JsonElement obj, string name, int fallback = 0) =>
+        TryGetPropertyIgnoreCase(obj, name, out JsonElement v)
+        && v.ValueKind == JsonValueKind.Number
+        && v.TryGetInt32(out int parsed)
+            ? parsed
             : fallback;
 
     static bool HasExternalGatewayBus() =>
@@ -231,7 +266,11 @@ internal sealed class NativeBridgeProtocol
         return buffer;
     }
 
-    public static bool TryDecodeEnvelope(ReadOnlySpan<byte> frame, out string channel, out string messageType, out string payloadJson)
+    public static bool TryDecodeEnvelope(
+        ReadOnlySpan<byte> frame,
+        out string channel,
+        out string messageType,
+        out string payloadJson)
     {
         channel = string.Empty;
         messageType = string.Empty;
