@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
 
 namespace GameServer.Mods.Sentinel;
@@ -79,15 +80,21 @@ internal static partial class SentinelModText
             if (!variant.Conditions.Select((c, i) => Meets(c, i < raw.Length ? raw[i] : 0)).All(m => m)) continue;
             var shown = raw.Select(v => (double)v).ToArray();
             var decimals = new int[shown.Length];
+            var named = new string?[shown.Length];
             foreach (var (handler, stat) in variant.Handlers)
-                if (stat >= 1 && stat <= shown.Length) Apply(handler, ref shown[stat - 1], ref decimals[stat - 1]);
+                if (stat >= 1 && stat <= shown.Length) Apply(handler, ref shown[stat - 1], ref decimals[stat - 1], ref named[stat - 1]);
             int next = 0;
             return Placeholder().Replace(variant.Text, m =>
             {
                 int index = m.Groups[1].Value is { Length: > 0 } n ? int.Parse(n, CultureInfo.InvariantCulture) : next++;
                 if (index < 0 || index >= shown.Length) return m.Value;
-                string number = Format(shown[index], decimals[index]);
-                return m.Groups[2].Value == "+d" && shown[index] > 0 ? "+" + number : number;
+                // passive_hash and weapon_tree_unique_base_type_name replace the number with a name.
+                if (named[index] is { Length: > 0 } name) return name;
+                string spec = m.Groups[2].Success ? m.Groups[2].Value : string.Empty;
+                bool signed = spec.Contains('+', StringComparison.Ordinal);
+                bool integer = spec.Contains('d', StringComparison.Ordinal);
+                string number = Format(shown[index], integer ? 0 : decimals[index]);
+                return signed && shown[index] > 0 ? "+" + number : number;
             });
         }
         return null;
@@ -105,7 +112,7 @@ internal static partial class SentinelModText
             && (high == "#" || !int.TryParse(high, out int max) || value <= max);
     }
 
-    static void Apply(string handler, ref double value, ref int decimals)
+    static void Apply(string handler, ref double value, ref int decimals, ref string? name)
     {
         switch (handler)
         {
@@ -126,7 +133,36 @@ internal static partial class SentinelModText
             case "deciseconds_to_seconds": value /= 10; decimals = 1; break;
             case "60%_of_value": value *= .6; break;
             case "multiplicative_damage_modifier": value += 100; break;
+            case "divide_by_one_thousand": value /= 1000; decimals = 2; break;
+            case "divide_by_one_hundred_0dp": value = Math.Round(value / 100); break;
+            case "divide_by_five": value /= 5; decimals = 2; break;
+            case "divide_by_twenty": value /= 20; decimals = 2; break;
+            case "old_leech_permyriad": value /= 100; decimals = 2; break;
+            case "locations_to_metres": value /= 10; decimals = 1; break;
+            // A wording flag on the stat's canonical line; it changes no number.
+            case "canonical_stat": break;
+            case "passive_hash": name = PassiveName((int)Math.Round(value)); break;
+            case "weapon_tree_unique_base_type_name": name = UniqueBaseName((int)Math.Round(value)); break;
         }
+    }
+
+    /// <summary>The passive's name for a <c>passive_hash</c> stat value (a PassiveSkillGraphId), or null when the
+    /// table does not hold it.</summary>
+    static string? PassiveName(int graphId)
+    {
+        if (ClientTables.TableOrNull("PassiveSkills") is not { } passives) return null;
+        foreach (var row in passives)
+            if (row.IntOrNull("PassiveSkillGraphId") == graphId) return row.Text("Name");
+        return null;
+    }
+
+    /// <summary>The base type's name for a <c>weapon_tree_unique_base_type_name</c> stat value (a row of
+    /// WeaponPassiveTreeUniqueBaseTypes), or null when the tables do not hold it.</summary>
+    static string? UniqueBaseName(int row)
+    {
+        if (ClientTables.TableOrNull("WeaponPassiveTreeUniqueBaseTypes") is not { } bases) return null;
+        if (bases.Row(row) is not { } entry || entry.IntOrNull("UniqueBase") is not int baseRow) return null;
+        return Program.Items.Row(baseRow)?.Name;
     }
 
     static string Format(double value, int decimals) =>
