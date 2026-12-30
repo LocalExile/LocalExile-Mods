@@ -185,12 +185,17 @@ them.
 
 LocalExile 0.10.0-beta (needs `GemSources.ImbuedSupports` and linked imbued-support resolution from LocalExile#2546,
 in addition to the instance copy/hold hand-overs and Faridun area stats from LocalExile#2440). Path of Exile 3.29.3c and
-3.29.3d. The 3.29 client already has Faridun's objects, monsters, chests and wish window, so the rest of the mod needs
-no client mod.
+3.29.3d. The 3.29 client already has Faridun's objects, monsters, chests and wish window. Ordinary Mirage encounters
+work without the optional client component.
+
+**The Black Barya.** Enable Mirage's LECE client component in Waypoint and restart the game. In Standard, the
+Atlas node for The Black Barya should appear next to Iceberg once that part of the Atlas is visible. Select the
+node and place one Black Barya in its single slot. The data patch removes entry 1 from the `FaridunBoss` node's
+`QuestStates` list. It leaves the Atlas connections, exploration progress and map device recipe unchanged.
 
 **Empowered Mirage maps and the optional client plugin.** The 3.29 client's map-device validator refuses a map with the
 `MapEnchantmentFaridunOverrun` enchantment unless the current area's league category is Mirage (58). Every league's own
 category is kept (Allflame plays its areas in 59, which its Deepwater world-panel pin needs), so opening an Empowered
 Mirage map in another league needs the optional **LECE 1.8+ client half** (`mirage.Client.dll`, built from `Client/`).
-It is `required: false`: everything else works without LECE. The plugin hooks only that validation's enchant probe and
-leaves tooltips and the normal map checks unchanged; the map then opens and its Mirage covers the whole map.
+The plugin hooks the enchantment check only during map device validation. It
+leaves tooltips and the normal map checks unchanged. The Mirage covers the whole map when it opens.

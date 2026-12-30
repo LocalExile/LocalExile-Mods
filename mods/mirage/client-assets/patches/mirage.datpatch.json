@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "modId": "mirage",
+  "tables": {
+    "AtlasNode": {
+      "modify": [
+        {
+          "id": "FaridunBoss",
+          "arrayOps": {
+            "QuestStates": { "removeItems": [1] }
+          }
+        }
+      ]
+    }
+  }
+}
