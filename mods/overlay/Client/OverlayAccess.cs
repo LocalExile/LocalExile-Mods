@@ -83,6 +83,7 @@ internal sealed class BridgeLink
     long _nowMs, _nextHelloMs, _askedMs, _unansweredSinceMs;
 
     public OverlayHelloAck? Hello { get; private set; }
+    public bool InArea => _inArea;
 
     public LinkState State =>
         !_inGame ? LinkState.NotInGame
@@ -131,7 +132,12 @@ internal sealed class BridgeLink
         if (_polls++ == 0) _unansweredSinceMs = _nowMs;
     }
 
-    public void Heard() => _polls = 0;
+    public void Heard()
+    {
+        _polls = 0;
+        _seen = true;
+        _none = false;
+    }
 
     /// <summary>The server overlay was reloaded, so its permissions may differ. The answer belongs to this area.</summary>
     public void Refreshing(long nowMs) => _askedMs = nowMs;

@@ -105,7 +105,7 @@ internal sealed class ActionHistory(int capacity)
             (DateTime since, uint walk, int step) = on ? (_walked.Since, _walked.Walk, _walked.Step + 1) : (row.Utc, row.Instance, 1);
             _open[row.Instance] = (since, walk, step);
             row = row with { Walk = walk, Step = step };
-            if (_cutShort is { } cut && row.Source != ActionSource.Server && row.Utc - cut.Utc < AtOnce && (cut.NextSkillId == 0 || cut.NextSkillId == row.SkillId))
+            if (_cutShort is { } cut && row.Source != ActionSource.Server && row.Utc - cut.Utc < AtOnce && cut.NextSkillId == row.SkillId)
                 cut.End = ActionEnd.Replaced;
         }
         else if (row.Kind is ActionRowKind.Ended && _open.Remove(row.Instance, out var started))
@@ -271,6 +271,7 @@ internal sealed class ServerActions(int capacity)
             _areas.Clear();
         }
         Session = reply.Session;
+        // Written on every reply: a reply that overtakes the client's own area change names the new stay too early, and the next one corrects it.
         _areas[reply.Stay] = _area;
         NewInstants.Clear();
         foreach (OverlayServerAction e in reply.Events)

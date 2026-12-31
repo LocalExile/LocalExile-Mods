@@ -143,6 +143,10 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(ActionEnd.Interrupted, cut.End);
         h.Add(Row(ActionRowKind.Started, 5, ms: 703) with { SkillId = 9 });
         Assert.Equal(ActionEnd.Replaced, cut.End);
+        // Without the name of what was waiting nothing can be said about who took over.
+        cut = h.Add(Row(ActionRowKind.Ended, 5, ms: 800) with { End = ActionEnd.Replaced });
+        h.Add(Row(ActionRowKind.Started, 6, ms: 800) with { SkillId = 9 });
+        Assert.Equal(ActionEnd.Interrupted, cut.End);
     }
 
     [Fact]
@@ -227,9 +231,14 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(30, s.Find(0, Me, 0x8005, 1)!.ReplyMs);
         Assert.Null(s.Find(1, Me, 0x8005, 1));
         Assert.NotNull(s.Find(1, Me, 0x8001, 1));
+        // A reply can overtake the client's own area change. The next one puts the stay right.
+        s.Read(Reply(1) with { Stay = 8 });
+        s.NewArea(2);
+        s.Read(Reply(1, new OverlayServerAction(4, 9050, 2, Me, 1, 0x8002, Stay: 8)) with { Stay = 8 });
+        Assert.NotNull(s.Find(2, Me, 0x8002, 1));
         // Nothing was recorded for a stay that never got an answer.
-        s.Read(Reply(1, new OverlayServerAction(4, 9100, 2, Me, 1, 0x8009, Stay: 6)) with { Stay = 7 });
-        Assert.Null(s.Find(1, Me, 0x8009, 1));
+        s.Read(Reply(1, new OverlayServerAction(5, 9100, 2, Me, 1, 0x8009, Stay: 6)) with { Stay = 7 });
+        Assert.Null(s.Find(2, Me, 0x8009, 1));
     }
 
     [Fact]
@@ -300,6 +309,18 @@ public sealed class OverlayClientLogicTests
         // Another server may really have no overlay.
         link.Disconnected();
         Assert.Equal(LinkState.NoServerHalf, After(link, 121_000, 140_000));
+    }
+
+    [Fact]
+    public void Any_message_from_the_overlay_closes_the_chat_route()
+    {
+        var link = new BridgeLink();
+        Assert.Equal(LinkState.NoServerHalf, After(link, 0, 9000));
+        link.AreaEntered();
+        link.AreaLeft();
+        link.Heard();
+        Assert.Equal(LinkState.NotResponding, After(link, 9100, 60_000));
+        Assert.False(Access.For(Need.Commands, link.State, link.Hello).Ok);
     }
 
     [Fact]

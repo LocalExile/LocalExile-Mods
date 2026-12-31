@@ -307,6 +307,8 @@ public sealed partial class OverlayClientMod : IClientMod
         life.AreaLeft += OnAreaLeft;
         life.Disconnected += OnDisconnected;
         life.Frame += OnFrameTick;
+        // Loaded again in the middle of an area: nothing will report entering it.
+        if (context.Game.Screens.IsInGame) _link.AreaEntered();
 
         context.Logger.Info("In-Game Overlay client plugin loaded (Insert toggles, Home captures snapshot).");
     }
@@ -429,6 +431,8 @@ public sealed partial class OverlayClientMod : IClientMod
 
     void OnAreaEntered(AreaEventArgs args)
     {
+        // LECE reports leaving an area on the way out of the game world, but not on a jump straight to another area.
+        if (_link.InArea) LeaveArea();
         _link.AreaEntered();
         AddLinkEvent($"Entered {args.AreaId}", $"进入 {args.AreaId}", OverlayColors.Text);
         _capture?.Break(OverlayClientLang.IsZh() ? $"进入 {args.AreaId}" : $"Entered {args.AreaId}");
@@ -446,13 +450,21 @@ public sealed partial class OverlayClientMod : IClientMod
 
     void OnAreaLeft(string areaId)
     {
-        _link.AreaLeft();
-        if (_hello is null) ForgetServerData();
         AddLinkEvent($"Left {areaId}", $"离开 {areaId}", OverlayColors.Muted);
         _capture?.Break(OverlayClientLang.IsZh() ? $"离开 {areaId}" : $"Left {areaId}");
+        LeaveArea();
+    }
+
+    void LeaveArea()
+    {
+        _link.AreaLeft();
+        if (_hello is null) ForgetServerData();
         _serverActions.NewArea(++_history.Area);
         _lastSync = null;
         _lastSyncAtMs = 0;
+        // The question may have gone to the server of the old area, which will not answer it any more.
+        _syncAskedAt = 0;
+        _syncReplyMs = -1;
         ResetDrift();
         _minimapChunks.Clear();
         _minimapChunkCount = 0;
@@ -468,25 +480,18 @@ public sealed partial class OverlayClientMod : IClientMod
         _worldSnapshot = null;
         _packetSnap = null;
         _packetSnapReceivedUtc = default;
-        _syncAskedAt = 0;
-        _syncReplyMs = -1;
     }
 
     void OnDisconnected(string? _)
     {
-        _link.Disconnected();
-        ForgetServerData();
         AddLinkEvent("Disconnected from the area server", "已与区域服务器断开", OverlayColors.Bad);
         _capture?.Break(OverlayClientLang.T("Disconnected", "已断开连接"));
-        _serverActions.NewArea(++_history.Area);
-        _lastSync = null;
-        _lastSyncAtMs = 0;
+        LeaveArea();
+        _link.Disconnected();
+        ForgetServerData();
         _lastServerGen = 0;
-        ResetDrift();
         _minimapAreaHash = 0;
         _minimapAreaSeed = 0;
-        _minimapChunks.Clear();
-        _minimapChunkCount = 0;
         _minimapRequestedHash = 0;
         _minimapRequestedSeed = 0;
         _cachedEntities = [];
@@ -591,7 +596,7 @@ public sealed partial class OverlayClientMod : IClientMod
         catch (Exception) { return false; }
     }
 
-    void TellNotSent() => AddToast(T("Not sent: there is no connection to the server.", "未发送：没有与服务器的连接。"), OverlayColors.Bad, replaceDuplicate: true);
+    void TellNotSent() => AddToast(T("Not sent. LECE could not reach the server.", "未发送。LECE 无法连接到服务器。"), OverlayColors.Bad, replaceDuplicate: true);
 
     void OnCommandListChunk(OverlayCmdList msg)
     {
@@ -764,7 +769,7 @@ public sealed partial class OverlayClientMod : IClientMod
 
         string line = trimmed.StartsWith('/') ? trimmed : "/" + trimmed;
         try { ctx.Game.Chat.SendLine(line); }
-        catch (InvalidOperationException)
+        catch (Exception)
         {
             TellNotSent();
             return new(id, "");
