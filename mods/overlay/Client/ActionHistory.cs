@@ -105,7 +105,7 @@ internal sealed class ActionHistory(int capacity)
             (DateTime since, uint walk, int step) = on ? (_walked.Since, _walked.Walk, _walked.Step + 1) : (row.Utc, row.Instance, 1);
             _open[row.Instance] = (since, walk, step);
             row = row with { Walk = walk, Step = step };
-            if (_cutShort is { } cut && row.Source != ActionSource.Server && row.Utc - cut.Utc < AtOnce && cut.NextSkillId == row.SkillId)
+            if (_cutShort is { } cut && row.Source != ActionSource.Server && row.Utc - cut.Utc < AtOnce && cut.NextSkillId != 0 && cut.NextSkillId == row.SkillId)
                 cut.End = ActionEnd.Replaced;
         }
         else if (row.Kind is ActionRowKind.Ended && _open.Remove(row.Instance, out var started))

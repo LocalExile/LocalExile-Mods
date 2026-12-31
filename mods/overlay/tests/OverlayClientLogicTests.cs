@@ -134,8 +134,8 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(ActionEnd.Interrupted, cut.End);
         h.Add(Row(ActionRowKind.Started, 2, ms: 530));
         Assert.Equal(ActionEnd.Interrupted, cut.End);
-        cut = h.Add(Row(ActionRowKind.Ended, 2, ms: 600) with { End = ActionEnd.Replaced });
-        h.Add(Row(ActionRowKind.Started, 3, ms: 600));
+        cut = h.Add(Row(ActionRowKind.Ended, 2, ms: 600) with { End = ActionEnd.Replaced, NextSkillId = 9 });
+        h.Add(Row(ActionRowKind.Started, 3, ms: 600) with { SkillId = 9 });
         Assert.Equal(ActionEnd.Replaced, cut.End);
         // The next step of a held walk is not what was waiting.
         cut = h.Add(Row(ActionRowKind.Ended, 3, ms: 700) with { End = ActionEnd.Replaced, NextSkillId = 9 });
@@ -145,7 +145,7 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(ActionEnd.Replaced, cut.End);
         // Without the name of what was waiting nothing can be said about who took over.
         cut = h.Add(Row(ActionRowKind.Ended, 5, ms: 800) with { End = ActionEnd.Replaced });
-        h.Add(Row(ActionRowKind.Started, 6, ms: 800) with { SkillId = 9 });
+        h.Add(Row(ActionRowKind.Started, 6, ms: 800));
         Assert.Equal(ActionEnd.Interrupted, cut.End);
     }
 
