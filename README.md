@@ -108,8 +108,6 @@ versions it works with. The maintainers publish the releases of the mods in this
 | [petloot](mods/petloot/) | Worn pets collect selected currency with per-character filters and an immediate pause switch. |
 | [phreciaascendancies](mods/phreciaascendancies/) | Legacy of Phrecia's alternate ascendancy classes and the Phrecia league, which also needs the idols mod (a league's mod) |
 | [sentinel](mods/sentinel/) | Restore the Sentinel league (3.18.0e): Stalker, Pandemonium and Apex Sentinels that drop from monsters, deploy from the league HUD, empower enemies and grant rewards, with the Sentinel Controller, Sentinel Caches, unique Sentinels, Power Cores and Recombinators, the 3.18.0 drop levels and modifier weights, and an optional LECE plugin for the assembly window and for the Sentinel slots next to another league's interface (a league's mod) |
-| [toptieronly](mods/toptieronly/) | Forces currency-crafted and/or ground-dropped modifiers to roll the highest tier allowed by the item's Item Level, grants independent perfect numeric rolls for Currency, Ground Loot, Crafting Bench, Uniques, Implicits, and Sacred Orb / Ground Base Item Defence Percentile, and excludes Maps. |
-| [vaalgemmax](mods/vaalgemmax/) | Applies customizable guaranteed outcomes (Max Level +1, 23% Quality, Vaal variant) when corrupting a Skill Gem with a Vaal Orb. |
 | [waypoint-tools](mods/waypoint-tools/) | Lets Waypoint's tools reach the game without the client control bridge: the item crafter gives its items through it. |
 <!-- mods-table:end -->
 
