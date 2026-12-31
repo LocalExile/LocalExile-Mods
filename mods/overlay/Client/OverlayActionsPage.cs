@@ -41,13 +41,17 @@ public sealed partial class OverlayClientMod
         if (now - _actionsAskedMs < (_moreActions ? 50 : open ? 250 : 1500)) return;
         _actionsAskedMs = now;
         _moreActions = false;
-        ctx.Net.Send(new OverlayActionReq(_serverActions.Session, _serverActions.Last), OverlayProtocol.ActionReqType);
+        TrySend(new OverlayActionReq(_serverActions.Session, _serverActions.Last), OverlayProtocol.ActionReqType);
     }
 
     void OnActionTimes(OverlayActionResp reply)
     {
-        if (_serverActions.Read(reply) is > 0 and var lost)
+        long? lost = _serverActions.Read(reply);
+        if (lost > 0)
             _history.Note(DateTime.UtcNow, OverlayClientLang.IsZh() ? $"服务器有 {lost} 条记录未能送达" : $"{lost} server record(s) did not fit and are missing");
+        // After a pause of its own the client already marks its rows as not watched.
+        else if (lost is null && _serverRecords)
+            _history.Note(DateTime.UtcNow, T("The server started a new record. Some of its earlier answers are missing", "服务器开始了新的记录，之前的部分回答缺失"));
         _serverRecords = _history.Watched = true;
         _serverRepliedUtc = DateTime.UtcNow;
         foreach ((OverlayServerAction asked, ServerAction action) in _serverActions.NewInstants)
@@ -123,7 +127,7 @@ public sealed partial class OverlayClientMod
         if (server is not null) return (server.Label(zh), server.StartedMs != 0 ? OverlayColors.Ok : OverlayColors.Text);
         if (!row.Watched) return (zh ? "未观察" : "not watched", OverlayUi.Faint);
         if (row.Sequence == 0) return (zh ? "无编号" : "no number", OverlayUi.Faint);
-        if (row.Area == _history.Area && _serverRepliedUtc < row.Utc.AddMilliseconds(500)) return ("...", OverlayColors.Muted);
+        if (_serverRepliedUtc < row.Utc.AddMilliseconds(500)) return ("...", OverlayColors.Muted);
         return (zh ? "未看到" : "not seen", OverlayColors.Muted);
     }
 
@@ -281,7 +285,10 @@ public sealed partial class OverlayClientMod
             d.Add(T("Server got it", "服务器收到"), server.ReceivedMs == 0 ? T("not seen", "未看到") : Clock(server.ReceivedMs) + (server.RequestInferred ? T(" (inferred: Lockstep requests carry no number)", "（推断：Lockstep 请求不带编号）") : "")
                     + (server.Requests > 1 ? zh ? $"，共请求 {server.Requests} 次" : $", asked {server.Requests} times" : ""), null,
                 T("Server clock. Compare it with other server times, not with the client time.", "服务器时钟。请与其他服务器时间比较，不要与客户端时间比较。"));
-            d.Add(T("Server started it", "服务器开始"), server.StartedMs == 0 ? T("not seen", "未看到") : Clock(server.StartedMs) + (server.ReplyMs is { } ms ? zh ? $"，{ms} 毫秒后" : $", {ms} ms later" : ""));
+            string about = server.Inferred ? zh ? "约 " : "~" : "";
+            d.Add(server.Instant ? T("Server used it", "服务器使用") : T("Server started it", "服务器开始"),
+                server.StartedMs == 0 ? T("not seen", "未看到") : Clock(server.StartedMs) + (server.ReplyMs is { } ms ? zh ? $"，{about}{ms} 毫秒后" : $", {about}{ms} ms later" : "")
+                    + (server.Instant ? T(" (matched by skill alone)", "（仅按技能匹配）") : ""));
             if (server.ChannelEndedMs != 0) d.Add(T("Server ended channel", "服务器结束引导"), Clock(server.ChannelEndedMs));
         }
     }
@@ -341,7 +348,7 @@ public sealed partial class OverlayClientMod
                     {
                         w.WriteNumber("serverReceivedMs", server.ReceivedMs);
                         w.WriteNumber("serverStartedMs", server.StartedMs);
-                        w.WriteBoolean("serverRequestInferred", server.RequestInferred);
+                        w.WriteBoolean("serverRequestInferred", server.Inferred);
                     }
                 }
                 w.WriteEndObject();

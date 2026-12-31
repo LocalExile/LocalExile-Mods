@@ -71,20 +71,23 @@ internal sealed class BridgeLink
 {
     /// <summary>The mod counts as missing when the hello of this number is due and none was answered (about 6 s).</summary>
     public const int HellosBeforeGivingUp = 4;
+    /// <summary>Silence is this many questions without an answer over this long, so one slow command does not count.</summary>
     public const int PollsBeforeSilent = 5;
+    public const long SilentAfterMs = 3000;
     /// <summary>An answer this soon after a question is taken as its answer.</summary>
     const long AnswerWithinMs = 3000;
 
     OverlayHelloAck? _nextArea;
-    bool _inGame, _inArea, _seen;
+    bool _inGame, _inArea, _seen, _none;
     int _hellos, _polls;
-    long _nextHelloMs, _askedMs;
+    long _nowMs, _nextHelloMs, _askedMs, _unansweredSinceMs;
 
     public OverlayHelloAck? Hello { get; private set; }
 
     public LinkState State =>
         !_inGame ? LinkState.NotInGame
-        : Hello is not null ? _polls >= PollsBeforeSilent ? LinkState.NotResponding : LinkState.Connected
+        : Hello is not null ? _polls >= PollsBeforeSilent && _nowMs - _unansweredSinceMs >= SilentAfterMs ? LinkState.NotResponding : LinkState.Connected
+        : _none ? LinkState.NoServerHalf
         : _hellos < HellosBeforeGivingUp ? LinkState.Waiting
         : _seen ? LinkState.NotResponding : LinkState.NoServerHalf;
 
@@ -92,6 +95,7 @@ internal sealed class BridgeLink
     public bool WantsHello(long nowMs, bool inGame)
     {
         _inGame = inGame;
+        _nowMs = nowMs;
         if (State is LinkState.NotInGame or LinkState.Connected || nowMs < _nextHelloMs) return false;
         _nextHelloMs = nowMs + (_hellos == 0 ? 1000 : State is LinkState.NoServerHalf ? 10_000 : 2500);
         _hellos++;
@@ -99,9 +103,13 @@ internal sealed class BridgeLink
         return true;
     }
 
+    /// <summary>The hello could not be sent, so its silence says nothing about the server.</summary>
+    public void HelloNotSent() => _hellos--;
+
     /// <summary>The player asked for a new handshake: start counting again.</summary>
     public void Retry()
     {
+        _none = false;
         _hellos = _polls = 0;
         _nextHelloMs = 0;
         Hello = null;
@@ -113,11 +121,16 @@ internal sealed class BridgeLink
         if (_inArea && Hello is not null && nowMs - _askedMs > AnswerWithinMs) _nextArea = hello;
         Hello = hello;
         _seen = true;
+        _none = false;
         _hellos = _polls = 0;
         _nextHelloMs = 0;
     }
 
-    public void Polled() => _polls++;
+    public void Polled()
+    {
+        if (_polls++ == 0) _unansweredSinceMs = _nowMs;
+    }
+
     public void Heard() => _polls = 0;
 
     /// <summary>The server overlay was reloaded, so its permissions may differ. The answer belongs to this area.</summary>
@@ -128,6 +141,8 @@ internal sealed class BridgeLink
     /// <summary>Permissions belong to one area's connection. They end with it unless the next one was already greeted.</summary>
     public void AreaLeft()
     {
+        // The other areas of a server without the mod do not have it either, so they need no new wait.
+        _none = !_seen && (_none || _hellos >= HellosBeforeGivingUp);
         _inArea = false;
         Hello = _nextArea;
         _nextArea = null;
@@ -139,7 +154,7 @@ internal sealed class BridgeLink
     {
         AreaLeft();
         Hello = null;
-        _seen = _inGame = false;
+        _seen = _none = _inGame = false;
     }
 }
 
@@ -160,7 +175,8 @@ public sealed partial class OverlayClientMod
     /// <summary>Whether a registered command can run. An unknown list counts as "maybe".</summary>
     Access CheckCommand(string name)
     {
-        Access access = Check(Need.Commands);
+        // The overlay's own command exists only where the overlay does.
+        Access access = Check(name == OwnId ? Need.Gm : Need.Commands);
         return !access.Ok || _commands.Count == 0 || HasCommand(name) ? access
             : new(false, OverlayClientLang.IsZh() ? $"服务器未注册 /{name}。" : $"The server has no /{name} command.");
     }

@@ -174,6 +174,7 @@ public sealed record OverlayActionReq(long Session = 0, long After = 0);
 /// <summary>One thing the server did with an action. Times are the server's clock.</summary>
 /// <param name="Kind">1 request received, 2 start sent, 3 channel end sent, 4 instant skill request received, 5 instant skill use sent.</param>
 /// <param name="Sequence">Number shared with the client. 0 for Lockstep requests and instant skills, which have none.</param>
+/// <param name="Stay">Which stay in an area it belongs to. Object ids and numbers can repeat in the next one.</param>
 public sealed record OverlayServerAction(
     long Order,
     long TimeMs,
@@ -183,14 +184,17 @@ public sealed record OverlayServerAction(
     ushort Sequence,
     uint TargetId = 0,
     int X = 0,
-    int Y = 0);
+    int Y = 0,
+    long Stay = 0);
 
 /// <param name="Session">Changes when the server started recording again, so earlier actions are missing.</param>
 /// <param name="Lost">Actions dropped before the client asked for them.</param>
 /// <param name="More">Whether another request returns more at once.</param>
+/// <param name="Stay">The stay of the connection that answered. Events from before an area change carry an earlier one.</param>
 public sealed record OverlayActionResp(
     long Session,
     long ServerTimeMs,
     long Lost,
     bool More,
-    IReadOnlyList<OverlayServerAction> Events);
+    IReadOnlyList<OverlayServerAction> Events,
+    long Stay = 0);

@@ -29,7 +29,7 @@ public sealed class OverlayActionWatchTests
     public void Reading_continues_after_the_last_order_and_counts_what_was_overwritten()
     {
         var log = new ActionWatch.Log(session: 1);
-        void Add(int count) { for (int i = 0; i < count; i++) log.Add(i, ActionWatch.Started, 77, 0x4000, 1, 0, 0, 0); }
+        void Add(int count) { for (int i = 0; i < count; i++) log.Add(new(0, i, ActionWatch.Started, 77, 0x4000, 1)); }
 
         Assert.Equal((0L, false, 0), Shape(log.Read(0)));
         Add(3);

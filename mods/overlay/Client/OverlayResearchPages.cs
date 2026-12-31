@@ -118,7 +118,7 @@ public sealed partial class OverlayClientMod
         _minimapRequestedSeed = _lastSync?.AreaSeed ?? ctx.Game.Lifecycle.CurrentArea?.AreaSeed ?? 0;
         _minimapChunks.Clear();
         _minimapChunkCount = 0;
-        ctx.Net.Send(new OverlayMinimapReq(_minimapRequestedHash), OverlayProtocol.MinimapReqType);
+        TrySend(new OverlayMinimapReq(_minimapRequestedHash), OverlayProtocol.MinimapReqType);
     }
 
     void OnMinimapChunk(OverlayMinimapChunk chunk)
@@ -506,9 +506,9 @@ public sealed partial class OverlayClientMod
 
     void RequestPackets(bool reset)
     {
-        if (_ctx is not { } ctx || !Check(reset ? Need.Gm : Need.Packets).Ok || !Check(Need.Packets).Ok) return;
+        if (!Check(reset ? Need.Gm : Need.Packets).Ok || !Check(Need.Packets).Ok) return;
         _lastPacketReqMs = Environment.TickCount64;
-        ctx.Net.Send(new OverlayPacketReq(reset, 128), OverlayProtocol.PacketReqType);
+        TrySend(new OverlayPacketReq(reset, 128), OverlayProtocol.PacketReqType);
     }
 
     void OnPacketResp(OverlayPacketResp resp)
@@ -529,7 +529,7 @@ public sealed partial class OverlayClientMod
         ui.SameLine();
         if (ui.SmallButton(OverlayClientLang.T("Refresh", "刷新"))) RequestPackets(reset: false);
         ui.SameLine();
-        if (ui.SmallButton(OverlayClientLang.T("Reset Counters", "重置计数器"))) RequestPackets(reset: true);
+        if (OverlayUi.Button(ui, OverlayClientLang.T("Reset Counters", "重置计数器"), Check(Need.Gm), small: true)) RequestPackets(reset: true);
 
         if (_packetSnap is { } ps)
             ui.TextDisabled(zh
@@ -1132,7 +1132,7 @@ public sealed partial class OverlayClientMod
             }
             catch (JsonException) { return """{"error":"invalid_json"}"""; }
         }
-        RequestSyncIfIdle(Environment.TickCount64);
+        RequestSyncIfIdle(Environment.TickCount64, shown: true);
         return BuildDriftJson();
     }
 

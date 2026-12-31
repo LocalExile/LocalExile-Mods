@@ -105,7 +105,8 @@ internal sealed class ActionHistory(int capacity)
             (DateTime since, uint walk, int step) = on ? (_walked.Since, _walked.Walk, _walked.Step + 1) : (row.Utc, row.Instance, 1);
             _open[row.Instance] = (since, walk, step);
             row = row with { Walk = walk, Step = step };
-            if (_cutShort is not null && row.Source != ActionSource.Server && row.Utc - _cutShort.Utc < AtOnce) _cutShort.End = ActionEnd.Replaced;
+            if (_cutShort is { } cut && row.Source != ActionSource.Server && row.Utc - cut.Utc < AtOnce && (cut.NextSkillId == 0 || cut.NextSkillId == row.SkillId))
+                cut.End = ActionEnd.Replaced;
         }
         else if (row.Kind is ActionRowKind.Ended && _open.Remove(row.Instance, out var started))
             row = row with { Duration = row.Utc - started.Since, Walk = started.Walk, Step = started.Step };
@@ -118,7 +119,7 @@ internal sealed class ActionHistory(int capacity)
         if (row.End == ActionEnd.Replaced) (_cutShort = row).End = ActionEnd.Interrupted;
         long at = _added;
         // The server's rows arrive late. Put them where they belong among the newest.
-        for (; row.Source == ActionSource.Server && at - 1 > Math.Max(_cleared, _added - 64) && _rows[(at - 1) % capacity].Utc > row.Utc; at--)
+        for (; row.Source == ActionSource.Server && at - 1 > Math.Max(_cleared, _added - 256) && _rows[(at - 1) % capacity].Utc > row.Utc; at--)
             _rows[at % capacity] = _rows[(at - 1) % capacity];
         _rows[at % capacity] = row;
         return row;
@@ -186,7 +187,12 @@ internal sealed class ActionHistory(int capacity)
                         folded = row.Instance;
                         continue;
                     }
-                    if (row.Kind == ActionRowKind.Started && (row.Instance == folded || (goesOn = row.Step > 1))) continue;
+                    if (row.Kind == ActionRowKind.Started && row.Instance == folded)
+                    {
+                        folded = 0;
+                        continue;
+                    }
+                    if (row.Kind == ActionRowKind.Started && (goesOn = row.Step > 1)) continue;
                 }
                 if (!moves && row.Movement || !rejected && row.Kind == ActionRowKind.Rejected) continue;
                 if (text.Length > 0 && !Matches(row, text)) continue;
@@ -214,6 +220,8 @@ internal sealed class ServerAction
     public long LastAskedMs;
     /// <summary>The request carried no number (Lockstep) and was matched by skill and order alone.</summary>
     public bool RequestInferred;
+    /// <summary>The request and the start were paired by skill, not by a shared number.</summary>
+    public bool Inferred => RequestInferred || Instant;
     /// <summary>Server time between receiving the request and sending the start.</summary>
     public long? ReplyMs => ReceivedMs != 0 && StartedMs != 0 ? StartedMs - ReceivedMs : null;
 
@@ -240,8 +248,10 @@ internal sealed class ServerActions(int capacity)
     const long LongestGuessMs = 2000, ReusedAfterMs = 60_000, SamePressMs = 250;
     readonly Dictionary<(int Area, uint Object, ushort Sequence), ServerAction> _actions = [];
     readonly Queue<(int, uint, ushort)> _order = [];
-    readonly Dictionary<(uint Object, ushort Skill), long> _requests = [];
-    readonly Dictionary<(uint Object, ushort Skill), ServerAction> _instants = [];
+    readonly Dictionary<(int Area, uint Object, ushort Skill), long> _requests = [];
+    readonly Dictionary<(int Area, uint Object, ushort Skill), ServerAction> _instants = [];
+    /// <summary>The client's area number for each of the server's stays.</summary>
+    readonly Dictionary<long, int> _areas = [];
 
     int _area;
 
@@ -255,30 +265,38 @@ internal sealed class ServerActions(int capacity)
     public long? Read(OverlayActionResp reply)
     {
         bool restarted = Session != 0 && Session != reply.Session;
-        if (Session != reply.Session) Last = 0;
+        if (Session != reply.Session)
+        {
+            Last = 0;
+            _areas.Clear();
+        }
         Session = reply.Session;
+        _areas[reply.Stay] = _area;
         NewInstants.Clear();
         foreach (OverlayServerAction e in reply.Events)
         {
             // Two requests can be under way at once; the second reply repeats the first.
             if (e.Order <= Last) continue;
             Last = e.Order;
-            Add(e);
+            // The first reply after an area change still brings the last events of the one before. A stay that never got a
+            // reply is unknown here, and none of its rows expect one.
+            if (_areas.TryGetValue(e.Stay, out int area)) Add(e, area);
         }
         return restarted ? null : reply.Lost;
     }
 
-    void Add(OverlayServerAction e)
+    void Add(OverlayServerAction e, int area)
     {
+        var bySkill = (area, e.ObjectId, e.SkillId);
         if (e.Kind == 1 && e.Sequence == 0)
         {
             if (_requests.Count > 64) _requests.Clear();
-            _requests[(e.ObjectId, e.SkillId)] = e.TimeMs;
+            _requests[bySkill] = e.TimeMs;
             return;
         }
         if (e.Kind == 4)
         {
-            if (_instants.TryGetValue((e.ObjectId, e.SkillId), out ServerAction? open) && e.TimeMs - open.LastAskedMs <= SamePressMs)
+            if (_instants.TryGetValue(bySkill, out ServerAction? open) && e.TimeMs - open.LastAskedMs <= SamePressMs)
             {
                 open.Requests++;
                 open.LastAskedMs = e.TimeMs;
@@ -286,16 +304,16 @@ internal sealed class ServerActions(int capacity)
             }
             if (_instants.Count > 64) _instants.Clear();
             var instant = new ServerAction { SkillId = e.SkillId, Instant = true, ReceivedMs = e.TimeMs, LastAskedMs = e.TimeMs };
-            _instants[(e.ObjectId, e.SkillId)] = instant;
+            _instants[bySkill] = instant;
             NewInstants.Add((e, instant));
             return;
         }
         if (e.Kind == 5)
         {
-            if (_instants.Remove((e.ObjectId, e.SkillId), out ServerAction? asked) && e.TimeMs - asked.LastAskedMs <= LongestGuessMs) asked.StartedMs = e.TimeMs;
+            if (_instants.Remove(bySkill, out ServerAction? asked) && e.TimeMs - asked.LastAskedMs <= LongestGuessMs) asked.StartedMs = e.TimeMs;
             return;
         }
-        var key = (_area, e.ObjectId, e.Sequence);
+        var key = (area, e.ObjectId, e.Sequence);
         if (!_actions.TryGetValue(key, out ServerAction? action)
             || e.TimeMs - Math.Max(action.ReceivedMs, action.StartedMs) > ReusedAfterMs)
         {
@@ -313,7 +331,7 @@ internal sealed class ServerActions(int capacity)
             case 2 when action.StartedMs == 0:
                 action.StartedMs = e.TimeMs;
                 if (action.ReceivedMs == 0 && e.Sequence >= 0x8000
-                    && _requests.Remove((e.ObjectId, e.SkillId), out long askedMs) && e.TimeMs - askedMs <= LongestGuessMs)
+                    && _requests.Remove(bySkill, out long askedMs) && e.TimeMs - askedMs <= LongestGuessMs)
                     (action.ReceivedMs, action.RequestInferred) = (askedMs, true);
                 break;
             case 3 when action.ChannelEndedMs == 0: action.ChannelEndedMs = e.TimeMs; break;
@@ -325,10 +343,5 @@ internal sealed class ServerActions(int capacity)
         _actions.TryGetValue((area, objectId, sequence), out ServerAction? a) && (skill == 0 || a.SkillId == 0 || a.SkillId == skill) ? a : null;
 
     /// <summary>Later actions belong to a new stay. Those of earlier ones stay available to the rows still listed.</summary>
-    public void NewArea(int area)
-    {
-        _area = area;
-        _requests.Clear();
-        _instants.Clear();
-    }
+    public void NewArea(int area) => _area = area;
 }

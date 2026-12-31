@@ -433,7 +433,11 @@ public sealed partial class OverlayClientMod
                 OverlayCmdEntry c = _commands[i];
                 if (!c.Name.Contains(cmdQ, StringComparison.OrdinalIgnoreCase)) continue;
                 shown++;
-                ui.BeginDisabled(!commands.Ok);
+                if (!commands.Ok)
+                {
+                    ui.TextDisabled(zh ? $"命令 /{c.Name}  -  {commands.Reason}" : $"Command /{c.Name}  -  {commands.Reason}");
+                    continue;
+                }
                 if (ui.Selectable(zh ? $"命令 /{c.Name}##pal_c_{i}" : $"Command /{c.Name}##pal_c_{i}"))
                 {
                     _consoleInput = "/" + c.Name + " ";
@@ -442,7 +446,6 @@ public sealed partial class OverlayClientMod
                     OpenPage("console");
                     Close();
                 }
-                ui.EndDisabled();
             }
         }
         ui.EndChild();

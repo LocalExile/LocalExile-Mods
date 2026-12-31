@@ -156,10 +156,13 @@ public sealed partial class OverlayClientMod
         id.Add(T("Name", "名称"), me?.CharacterName ?? sync?.CharacterName ?? Unknown);
         id.Add(T("Class", "职业"), me is null ? Unknown : ClassText(me));
         id.Add(T("Level", "等级"), me is null ? Unknown : zh ? $"{me.Level}，经验 {me.Experience:N0}" : $"{me.Level}, {me.Experience:N0} experience");
-        id.Add(T("League", "联盟"), sync?.League ?? Unknown);
-        id.Add(T("Gold", "金币"), sync is null ? Unknown : sync.Gold.ToString("N0", Inv), null, T("Reported by the server.", "由服务器报告。"));
-        id.Add(T("Passives", "天赋"), sync is null ? Unknown : zh ? $"已分配 {sync.PassiveCount}，重置点 {sync.RefundPoints}" : $"{sync.PassiveCount} allocated, {sync.RefundPoints} refund point(s)", null, T("Reported by the server.", "由服务器报告。"));
-        id.Add(T("Waypoints", "传送点"), sync is null ? Unknown : zh ? $"{sync.WaypointCount} 个，任务旗标 {sync.QuestFlagCount}" : $"{sync.WaypointCount}, with {sync.QuestFlagCount} quest flag(s)", null, T("Reported by the server.", "由服务器报告。"));
+        void FromServer(string key, string? value) => id.Add(key,
+            value is null ? Unknown : fresh ? value : zh ? $"{value}（{age / 1000} 秒前）" : $"{value} ({age / 1000} s old)",
+            value is null || fresh ? null : OverlayColors.Warn, T("Reported by the server.", "由服务器报告。"));
+        FromServer(T("League", "联盟"), sync?.League);
+        FromServer(T("Gold", "金币"), sync?.Gold.ToString("N0", Inv));
+        FromServer(T("Passives", "天赋"), sync is null ? null : zh ? $"已分配 {sync.PassiveCount}，重置点 {sync.RefundPoints}" : $"{sync.PassiveCount} allocated, {sync.RefundPoints} refund point(s)");
+        FromServer(T("Waypoints", "传送点"), sync is null ? null : zh ? $"{sync.WaypointCount} 个，任务旗标 {sync.QuestFlagCount}" : $"{sync.WaypointCount}, with {sync.QuestFlagCount} quest flag(s)");
         id.Add(T("World position", "世界坐标"), local is null ? Unknown : $"{local.Position.X:0}, {local.Position.Y:0}, {local.Position.Z:0}");
 
         _pools.Clear();

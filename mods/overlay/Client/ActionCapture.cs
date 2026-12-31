@@ -74,12 +74,12 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
 
     void OnDied(PlayerDiedEventArgs e)
     {
-        if (IsLocal(e.EntityId)) history.Break(DateTime.UtcNow, OverlayClientLang.T("You died", "您已死亡"));
+        if (IsLocal(e.EntityId)) history.Note(DateTime.UtcNow, OverlayClientLang.T("You died", "您已死亡"));
     }
 
     void OnRespawned(PlayerRespawnedEventArgs e)
     {
-        if (IsLocal(e.EntityId)) history.Break(DateTime.UtcNow, OverlayClientLang.T("You are alive again", "您已复活"));
+        if (IsLocal(e.EntityId)) history.Note(DateTime.UtcNow, OverlayClientLang.T("You are alive again", "您已复活"));
     }
 
     /// <summary>Call once per frame. Does nothing when LECE reports the actions.</summary>

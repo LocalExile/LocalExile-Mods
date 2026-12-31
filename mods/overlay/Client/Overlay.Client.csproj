@@ -34,6 +34,7 @@
     <ClientSdkVersion Condition="'$(ClientSdkVersion)' == ''">1.6.0</ClientSdkVersion>
     <_SdkPlayerTypes>$(NativeModsDir)src\LocalExile.Client.Sdk\Engine\GameStateTypes.cs</_SdkPlayerTypes>
     <_HasActionEvents Condition="'$(_ClientSdk)' == 'project' and Exists('$(_SdkPlayerTypes)')">$([System.IO.File]::ReadAllText('$(_SdkPlayerTypes)').Contains('record PlayerActionEvent'))</_HasActionEvents>
+    <_HasActionEvents Condition="'$(_ClientSdk)' == 'hostdll'">$([System.IO.File]::ReadAllText('$(_LocalHostSdkPath)').Contains('PlayerActionEvent'))</_HasActionEvents>
     <_HasActionEvents Condition="'$(_ClientSdk)' == 'package' and $([MSBuild]::VersionGreaterThan('$(ClientSdkVersion)', '1.9.0'))">true</_HasActionEvents>
     <DefineConstants Condition="'$(_HasActionEvents)' == 'true'">$(DefineConstants);LECE_ACTION_EVENTS</DefineConstants>
 

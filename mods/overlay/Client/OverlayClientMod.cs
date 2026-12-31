@@ -450,8 +450,7 @@ public sealed partial class OverlayClientMod : IClientMod
         if (_hello is null) ForgetServerData();
         AddLinkEvent($"Left {areaId}", $"离开 {areaId}", OverlayColors.Muted);
         _capture?.Break(OverlayClientLang.IsZh() ? $"离开 {areaId}" : $"Left {areaId}");
-        _history.Area++;
-        _serverActions.NewArea(_history.Area);
+        _serverActions.NewArea(++_history.Area);
         _lastSync = null;
         _lastSyncAtMs = 0;
         ResetDrift();
@@ -479,6 +478,7 @@ public sealed partial class OverlayClientMod : IClientMod
         ForgetServerData();
         AddLinkEvent("Disconnected from the area server", "已与区域服务器断开", OverlayColors.Bad);
         _capture?.Break(OverlayClientLang.T("Disconnected", "已断开连接"));
+        _serverActions.NewArea(++_history.Area);
         _lastSync = null;
         _lastSyncAtMs = 0;
         _lastServerGen = 0;
@@ -528,8 +528,8 @@ public sealed partial class OverlayClientMod : IClientMod
                 _settingsDirtyAtMs = now;
         }
         bool visible = ctx.Game.Overlay.IsVisible;
-        if (_link.WantsHello(now, ctx.Game.Screens.IsInGame)) TrySendHello();
-        else if (visible) RequestSyncIfIdle(now);
+        if (!_link.WantsHello(now, ctx.Game.Screens.IsInGame)) RequestSyncIfIdle(now, visible);
+        else if (!TrySendHello()) _link.HelloNotSent();
         ReportLinkChanges();
         TickActions(ctx, now, visible);
 
@@ -549,7 +549,7 @@ public sealed partial class OverlayClientMod : IClientMod
             // No server data is a gap in the chart, not a zero.
             if (_lastSync is { } sync && now - _lastSyncAtMs < SyncStaleMs)
             {
-                PushSample(_tickMsRing, ref _tickMsHead, ref _tickMsCount, sync.TickMs);
+                if (sync.TickMs > 0f) PushSample(_tickMsRing, ref _tickMsHead, ref _tickMsCount, sync.TickMs);
                 if (Check(Need.Packets).Ok) PushSample(_pktRateRing, ref _pktRateHead, ref _pktRateCount, sync.OutgoingPacketsPerSec);
             }
         }
@@ -557,32 +557,41 @@ public sealed partial class OverlayClientMod : IClientMod
 
     const long SyncStaleMs = 2500;
 
-    /// <summary>Asks for server data unless an older server overlay is sending it by itself. Shared with the control port.</summary>
-    void RequestSyncIfIdle(long now)
+    /// <summary>
+    /// Asks for server data unless an older server overlay is sending it by itself. While hidden it asks now and then, so that
+    /// the control port still notices a server that went silent.
+    /// </summary>
+    void RequestSyncIfIdle(long now, bool shown)
     {
         if (_ctx is not { } ctx || _hello is not { } hello || !ctx.Game.Screens.IsInGame) return;
         bool asksOnly = hello.OverlayVersion is not null;
         // Only pages that show live server values need them at the server's full rate.
-        long every = asksOnly ? _activePage is "status" or "player.overview" or "sync" or "timing" or "minimap" ? Math.Max(hello.SyncIntervalMs, 100) : 1000
-            : Math.Max(hello.SyncIntervalMs, 400);
+        long every = !shown ? Math.Max(hello.SyncIntervalMs, 2000)
+            : !asksOnly ? Math.Max(hello.SyncIntervalMs, 400)
+            : _activePage is "status" or "player.overview" or "sync" or "timing" or "minimap" ? Math.Max(hello.SyncIntervalMs, 100)
+            : Math.Max(hello.SyncIntervalMs, 1000);
         if (now - _lastSyncReqMs < every || !asksOnly && now - _lastSyncAtMs < Math.Max(hello.SyncIntervalMs * 2, 500)) return;
 
         _lastSyncReqMs = now;
-        try
-        {
-            ctx.Net.Send(new OverlaySyncReq(ctx.Game.Lifecycle.CurrentArea?.Hash16 ?? 0), OverlayProtocol.SyncReqType);
-            _link.Polled();
-            if (_syncAskedAt == 0) _syncAskedAt = Stopwatch.GetTimestamp();
-        }
-        catch (Exception) { }
+        if (!TrySend(new OverlaySyncReq(ctx.Game.Lifecycle.CurrentArea?.Hash16 ?? 0), OverlayProtocol.SyncReqType)) return;
+        _link.Polled();
+        if (_syncAskedAt == 0) _syncAskedAt = Stopwatch.GetTimestamp();
     }
 
-    void TrySendHello()
+    bool TrySendHello() => _ctx is { } ctx && TrySend(new OverlayHelloReq(ctx.Manifest.Version, ctx.SdkVersion), OverlayProtocol.HelloReqType);
+
+    /// <summary>LECE throws while there is no connection, and switches a mod off after a few errors it did not catch.</summary>
+    bool TrySend<T>(T message, string type) where T : class
     {
-        if (_ctx is not { } ctx) return;
-        try { ctx.Net.Send(new OverlayHelloReq(ctx.Manifest.Version, ctx.SdkVersion), OverlayProtocol.HelloReqType); }
-        catch (Exception) { }
+        try
+        {
+            _ctx?.Net.Send(message, type);
+            return _ctx is not null;
+        }
+        catch (Exception) { return false; }
     }
+
+    void TellNotSent() => AddToast(T("Not sent: there is no connection to the server.", "未发送：没有与服务器的连接。"), OverlayColors.Bad, replaceDuplicate: true);
 
     void OnCommandListChunk(OverlayCmdList msg)
     {
@@ -723,7 +732,7 @@ public sealed partial class OverlayClientMod : IClientMod
         }
     }
 
-    /// <summary>How a command left, or why it did not. <paramref name="Refused"/> is empty when it was sent.</summary>
+    /// <summary>How a command left, or why it was refused. Both are empty when sending failed.</summary>
     readonly record struct SentCommand(int RequestId, string Via, string Refused = "");
 
     SentCommand? SendCommand(string raw)
@@ -748,12 +757,18 @@ public sealed partial class OverlayClientMod : IClientMod
         int id = Interlocked.Increment(ref _nextReqId);
         if (_link.State != LinkState.NoServerHalf)
         {
-            ctx.Net.Send(new OverlayCmdReq(id, trimmed), OverlayProtocol.CmdReqType);
-            return new(id, "overlay_bridge");
+            if (TrySend(new OverlayCmdReq(id, trimmed), OverlayProtocol.CmdReqType)) return new(id, "overlay_bridge");
+            TellNotSent();
+            return new(id, "");
         }
 
         string line = trimmed.StartsWith('/') ? trimmed : "/" + trimmed;
-        ctx.Game.Chat.SendLine(line);
+        try { ctx.Game.Chat.SendLine(line); }
+        catch (InvalidOperationException)
+        {
+            TellNotSent();
+            return new(id, "");
+        }
         lock (_dataGate)
         {
             _results.Insert(0, new ResultEntry(DateTime.UtcNow, id, line, null, 0, [OverlayClientLang.T("Sent as chat because this server has no overlay mod. The answer appears in chat.", "此服务器没有覆盖层模组，已作为聊天发送。结果会显示在聊天中。")]));
@@ -772,23 +787,23 @@ public sealed partial class OverlayClientMod : IClientMod
 
     void SendWorldAction(string action, int x = 0, int y = 0, string target = "", bool flagValue = true)
     {
-        if (_ctx is not { } ctx || !Allowed(NeedOf(action))) return;
+        if (!Allowed(NeedOf(action))) return;
         int id = Interlocked.Increment(ref _nextReqId);
-        ctx.Net.Send(new OverlayWorldAction(id, action, x, y, target, flagValue), OverlayProtocol.WorldActionType);
+        if (!TrySend(new OverlayWorldAction(id, action, x, y, target, flagValue), OverlayProtocol.WorldActionType)) TellNotSent();
     }
 
     void SendCharAction(string action, long value = 0)
     {
-        if (_ctx is not { } ctx || !Allowed(Need.CharacterEdits)) return;
+        if (!Allowed(Need.CharacterEdits)) return;
         int id = Interlocked.Increment(ref _nextReqId);
-        ctx.Net.Send(new OverlayCharAction(id, action, value), OverlayProtocol.CharActionType);
+        if (!TrySend(new OverlayCharAction(id, action, value), OverlayProtocol.CharActionType)) TellNotSent();
     }
 
     void RequestWorldSnapshot()
     {
-        if (_ctx is not { } ctx || _hello is null) return;
+        if (_hello is null) return;
         _lastWorldReqMs = Environment.TickCount64;
-        ctx.Net.Send(new OverlayWorldReq(_areaSearch.Trim(), 120), OverlayProtocol.WorldReqType);
+        TrySend(new OverlayWorldReq(_areaSearch.Trim(), 120), OverlayProtocol.WorldReqType);
     }
 
     // ───────────────────────── Root Draw Frame ─────────────────────────
@@ -1502,7 +1517,8 @@ public sealed partial class OverlayClientMod : IClientMod
         ui.SeparatorText(OverlayClientLang.T("Quick Actions & Coordinates", "快捷操作与坐标"));
         Access travel = Check(Need.Travel);
         Access teleport = Check(Need.Teleport);
-        if (!teleport.Ok || !travel.Ok) ui.TextColored(OverlayColors.Warn, teleport.Ok ? travel.Reason : teleport.Reason);
+        if (!teleport.Ok) ui.TextColored(OverlayColors.Warn, teleport.Reason);
+        if (!travel.Ok && travel.Reason != teleport.Reason) ui.TextColored(OverlayColors.Warn, travel.Reason);
 
         ui.BeginDisabled(!teleport.Ok);
         ui.SetNextItemWidth(100f * ui.Scale);
@@ -1515,7 +1531,7 @@ public sealed partial class OverlayClientMod : IClientMod
         ui.EndDisabled();
 
         ui.SameLine();
-        if (ui.Button(OverlayClientLang.T("Use Spawn", "使用出生点")) && _minimapGridW > 0)
+        if (OverlayUi.Button(ui, OverlayClientLang.T("Use Spawn", "使用出生点"), _minimapGridW > 0 ? Access.Yes : new(false, T("The area map has not arrived yet.", "区域地图尚未到达。"))))
         {
             _tpX = _minimapSpawnX;
             _tpY = _minimapSpawnY;
@@ -1807,7 +1823,7 @@ public sealed partial class OverlayClientMod : IClientMod
         }
         else
         {
-            ui.TextDisabled(OverlayClientLang.T("Connect to an instance server to view active server permissions.", "连接到实例服务器后查看当前服务器权限。"));
+            ui.TextDisabled(Check(Need.Server).Reason);
         }
 
         ui.Spacing();
@@ -1947,11 +1963,11 @@ public sealed partial class OverlayClientMod : IClientMod
         catch (Exception ex)
         {
             _ctx?.Logger.Warn($"Failed to load overlay settings '{_settingsPath}': {ex.Message}");
-            // Opening another page saves the settings again, so keep the file that could not be read.
-            try { File.Copy(_settingsPath, _settingsPath + ".bad", overwrite: true); }
-            catch (Exception) { }
+            _settingsUnread = true;
         }
     }
+
+    bool _settingsUnread;
 
     void SaveClientSettings()
     {
@@ -1985,6 +2001,9 @@ public sealed partial class OverlayClientMod : IClientMod
                 w.WriteEndArray();
                 w.WriteEndObject();
             });
+            // Opening another page saves the settings too, so keep a copy of the file that could not be read.
+            if (_settingsUnread) File.Copy(_settingsPath, _settingsPath + ".bad", overwrite: true);
+            _settingsUnread = false;
             string tmp = _settingsPath + ".tmp";
             File.WriteAllText(tmp, json, new UTF8Encoding(false));
             File.Move(tmp, _settingsPath, overwrite: true);
@@ -2074,6 +2093,9 @@ public sealed partial class OverlayClientMod : IClientMod
                             w.WriteString("reason", sent.Refused);
                             w.WriteEndObject();
                         });
+                    // LECE can reject a send at once, for example without a connection.
+                    if (sent.Via.Length == 0)
+                        return """{"queued":false,"error":"send_failed"}""";
                     return WriteJson(w =>
                     {
                         w.WriteStartObject();
@@ -2085,12 +2107,6 @@ public sealed partial class OverlayClientMod : IClientMod
                     });
                 }
             }
-        }
-        catch (InvalidOperationException ex)
-        {
-            // LECE can reject a send synchronously, e.g. chat at the login screen.
-            _ctx?.Logger.Warn($"Command could not be queued: {ex.Message}");
-            return """{"queued":false,"error":"send_failed"}""";
         }
         catch (JsonException) { }
         return """{"queued":false,"ok":false,"error":"missing_command"}""";

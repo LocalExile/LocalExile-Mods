@@ -117,6 +117,13 @@ public sealed class OverlayClientLogicTests
         h.Add(Row(ActionRowKind.Ended, 2, ms: 300, movement: true) with { End = ActionEnd.HandedOver });
         Assert.Equal([5, 4, 3], Ids(h));
         Assert.Equal(5, h.Count);
+        // LECE counts from one again when recording restarts. Only the one start belongs to the end that was left out.
+        h.Clear();
+        h.Add(Row(ActionRowKind.Started, 1, ms: 400, movement: true));
+        h.Break(Start.AddMilliseconds(500), "Recording started");
+        h.Add(Row(ActionRowKind.Started, 1, ms: 600, movement: true));
+        h.Add(Row(ActionRowKind.Ended, 1, ms: 600, movement: true) with { End = ActionEnd.HandedOver });
+        Assert.Equal([7, 6], Ids(h));
     }
 
     [Fact]
@@ -129,6 +136,12 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(ActionEnd.Interrupted, cut.End);
         cut = h.Add(Row(ActionRowKind.Ended, 2, ms: 600) with { End = ActionEnd.Replaced });
         h.Add(Row(ActionRowKind.Started, 3, ms: 600));
+        Assert.Equal(ActionEnd.Replaced, cut.End);
+        // The next step of a held walk is not what was waiting.
+        cut = h.Add(Row(ActionRowKind.Ended, 3, ms: 700) with { End = ActionEnd.Replaced, NextSkillId = 9 });
+        h.Add(Row(ActionRowKind.Started, 4, ms: 702, movement: true) with { SkillId = 7 });
+        Assert.Equal(ActionEnd.Interrupted, cut.End);
+        h.Add(Row(ActionRowKind.Started, 5, ms: 703) with { SkillId = 9 });
         Assert.Equal(ActionEnd.Replaced, cut.End);
     }
 
@@ -205,6 +218,21 @@ public sealed class OverlayClientLogicTests
     }
 
     [Fact]
+    public void Answers_that_were_still_on_their_way_belong_to_the_area_before()
+    {
+        var s = new ServerActions(10);
+        s.Read(Reply(1, new OverlayServerAction(1, 1000, 1, Me, 1, 0, Stay: 4)) with { Stay = 4 });
+        s.NewArea(1);
+        s.Read(Reply(1, new(2, 1030, 2, Me, 1, 0x8005, Stay: 4), new(3, 9000, 2, Me, 1, 0x8001, Stay: 5)) with { Stay = 5 });
+        Assert.Equal(30, s.Find(0, Me, 0x8005, 1)!.ReplyMs);
+        Assert.Null(s.Find(1, Me, 0x8005, 1));
+        Assert.NotNull(s.Find(1, Me, 0x8001, 1));
+        // Nothing was recorded for a stay that never got an answer.
+        s.Read(Reply(1, new OverlayServerAction(4, 9100, 2, Me, 1, 0x8009, Stay: 6)) with { Stay = 7 });
+        Assert.Null(s.Find(1, Me, 0x8009, 1));
+    }
+
+    [Fact]
     public void Server_actions_stay_bounded()
     {
         var s = new ServerActions(10);
@@ -233,6 +261,20 @@ public sealed class OverlayClientLogicTests
         Assert.True(Access.For(Need.Commands, link.State, link.Hello).Ok);
         Assert.False(Access.For(Need.Gm, link.State, link.Hello).Ok);
         Assert.False(Access.For(Need.Travel, link.State, link.Hello).Ok);
+        // The next area of the same server needs no new wait. Another server does.
+        link.AreaLeft();
+        Assert.Equal(LinkState.NoServerHalf, After(link, 9100, 9200));
+        link.Disconnected();
+        Assert.Equal(LinkState.Waiting, After(link, 9300, 9400));
+    }
+
+    [Fact]
+    public void Hellos_that_could_not_be_sent_say_nothing_about_the_server()
+    {
+        var link = new BridgeLink();
+        for (long t = 0; t <= 60_000; t += 100)
+            if (link.WantsHello(t, inGame: true)) link.HelloNotSent();
+        Assert.Equal(LinkState.Waiting, link.State);
     }
 
     [Fact]
@@ -243,10 +285,13 @@ public sealed class OverlayClientLogicTests
         link.Answered(Hello(gm: false), 50);
         link.AreaEntered();
         Assert.False(Access.For(Need.Commands, link.State, link.Hello).Ok);
+        link.WantsHello(500, true);
         for (int i = 0; i < BridgeLink.PollsBeforeSilent; i++) link.Polled();
-        Assert.Equal(LinkState.NotResponding, link.State);
+        // One slow command must not look like a dead server.
+        Assert.Equal(LinkState.Connected, After(link, 600, 500 + BridgeLink.SilentAfterMs - 100));
+        Assert.Equal(LinkState.NotResponding, After(link, 4000, 4000));
         link.Retry();
-        Assert.Equal(LinkState.NotResponding, After(link, 1000, 60_000));
+        Assert.Equal(LinkState.NotResponding, After(link, 5000, 60_000));
         Assert.False(Access.For(Need.Commands, link.State, link.Hello).Ok);
         link.Heard();
         link.AreaLeft();

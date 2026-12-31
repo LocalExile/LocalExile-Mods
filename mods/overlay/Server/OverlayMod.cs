@@ -219,10 +219,10 @@ public sealed class OverlayMod : IMod, IDisposable
         long now = Environment.TickCount64;
         // Budget() locks and copies the whole ring.
         if (state.TimingAtMs != 0 && now - state.TimingAtMs < 1000) return state.Timing;
-        state.TimingAtMs = now;
         var frames = player.Frames.Budget().AsSpan();
         if (frames.Length > 31) frames = frames[^31..];
-        if (frames.Length < 2) return state.Timing = default;
+        if (frames.Length < 2) return default;
+        state.TimingAtMs = now;
         double work = 0, most = 0;
         foreach (ref readonly var frame in frames)
         {
@@ -1136,9 +1136,11 @@ public sealed class OverlayMod : IMod, IDisposable
                 if (e.TargetId != 0) w.WriteNumber("targetId", e.TargetId);
                 w.WriteNumber("x", e.X);
                 w.WriteNumber("y", e.Y);
+                w.WriteNumber("stay", e.Stay);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteNumber("stay", answer.Stay);
             w.WriteEndObject();
         });
     }

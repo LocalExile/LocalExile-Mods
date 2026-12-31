@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using GameServer.Core.Protocol.Instance;
 
 namespace LocalExile.Mods.Overlay;
@@ -22,12 +23,12 @@ internal sealed class ActionWatch
         public readonly long Session = session;
         public long AskedAtMs;
 
-        public void Add(long timeMs, int kind, uint objectId, ushort skill, ushort sequence, uint target, int x, int y)
+        public void Add(OverlayServerAction action)
         {
             lock (_ring)
             {
                 long order = ++_last;
-                _ring[order % Capacity] = new(order, timeMs, kind, objectId, skill, sequence, target, x, y);
+                _ring[order % Capacity] = action with { Order = order };
             }
         }
 
@@ -47,9 +48,15 @@ internal sealed class ActionWatch
     }
 
     readonly ConcurrentDictionary<Guid, Log> _logs = new();
-    long _sessions = Environment.TickCount64;
+    readonly ConditionalWeakTable<Player, StrongBox<long>> _stays = new();
+    long _sessions = Environment.TickCount64, _lastStay;
 
     static long UtcMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    long StayOf(Player player) => _stays.GetValue(player, _ => new(Interlocked.Increment(ref _lastStay))).Value;
+
+    void Add(Log log, Player player, int kind, ushort skill, ushort sequence, uint target, int x, int y) =>
+        log.Add(new(0, UtcMs, kind, player.Id, skill, sequence, target, x, y, StayOf(player)));
 
     Log? Of(Player player)
     {
@@ -70,7 +77,7 @@ internal sealed class ActionWatch
         Log log = _logs.GetOrAdd(id, _ => new Log(Interlocked.Increment(ref _sessions)));
         Volatile.Write(ref log.AskedAtMs, now);
         var (lost, more, events) = log.Read(log.Session == session ? after : 0);
-        return new(log.Session, UtcMs, lost, more, events);
+        return new(log.Session, UtcMs, lost, more, events, StayOf(player));
     }
 
     public void Forget(Player player)
@@ -89,27 +96,27 @@ internal sealed class ActionWatch
             // The server also makes 0x25 messages of its own; their sequences start at 0x8000.
             case InstanceProtocol.UseSkillAtLocationId when !player.Connection.LockstepConfirmed:
                 var at = InstanceProtocol.ReadUseSkillAtLocation(bytes);
-                if (at.Slot < 0x8000) log.Add(UtcMs, Received, player.Id, at.SkillId, at.Slot, 0, at.X, at.Y);
+                if (at.Slot < 0x8000) Add(log, player, Received, at.SkillId, at.Slot, 0, at.X, at.Y);
                 break;
             case InstanceTransfer.UseSkillOnObjectId when !player.Connection.LockstepConfirmed:
                 var on = InstanceTransfer.ReadUseSkillOnObject(bytes);
-                if (on.Sequence < 0x8000) log.Add(UtcMs, Received, player.Id, on.SkillId, on.Sequence, on.TargetId, 0, 0);
+                if (on.Sequence < 0x8000) Add(log, player, Received, on.SkillId, on.Sequence, on.TargetId, 0, 0);
                 break;
             case InstanceProtocol.LockstepMoveStartId:
                 var move = InstanceProtocol.ReadLockstepMoveStart(bytes);
-                log.Add(UtcMs, Received, player.Id, move.SkillId, 0, 0, move.Dx, move.Dy);
+                Add(log, player, Received, move.SkillId, 0, 0, move.Dx, move.Dy);
                 break;
             case InstanceProtocol.LockstepUseOnObjectId:
                 var use = InstanceProtocol.ReadLockstepUseOnObject(bytes);
-                log.Add(UtcMs, Received, player.Id, use.SkillId, 0, use.ObjectId, 0, 0);
+                Add(log, player, Received, use.SkillId, 0, use.ObjectId, 0, 0);
                 break;
             case InstanceProtocol.UseInstantSkillAtLocationId:
                 var spot = InstanceProtocol.ReadUseInstantSkillAtLocation(bytes);
-                log.Add(UtcMs, InstantReceived, player.Id, spot.SkillId, 0, 0, (int)spot.X, (int)spot.Y);
+                Add(log, player, InstantReceived, spot.SkillId, 0, 0, (int)spot.X, (int)spot.Y);
                 break;
             case InstanceProtocol.UseInstantSkillId:
                 var self = InstanceProtocol.ReadUseInstantSkill(bytes);
-                log.Add(UtcMs, InstantReceived, player.Id, self.SkillId, 0, self.TargetId, 0, 0);
+                Add(log, player, InstantReceived, self.SkillId, 0, self.TargetId, 0, 0);
                 break;
         }
     }
@@ -122,16 +129,16 @@ internal sealed class ActionWatch
         if (bytes[1] == 0xae)
         {
             if (bytes.Length >= 14)
-                log.Add(UtcMs, ChannelEnded, player.Id, 0, BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(12)), 0, 0, 0);
+                Add(log, player, ChannelEnded, 0, BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(12)), 0, 0, 0);
         }
         else if (bytes[1] == 0xce)
         {
             // S→C 0x1ce: object, order, checkpoint, skill, sequence, flags. Flag 0x80 marks one the server triggered by itself.
             if (bytes.Length >= 18 && (bytes[17] & 0x80) == 0)
-                log.Add(UtcMs, InstantUsed, player.Id, BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(12)), 0, 0, 0, 0);
+                Add(log, player, InstantUsed, BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(12)), 0, 0, 0, 0);
         }
         else if (TryReadStart(bytes, out var start))
-            log.Add(UtcMs, Started, player.Id, start.Skill, start.Sequence, start.Target, start.X, start.Y);
+            Add(log, player, Started, start.Skill, start.Sequence, start.Target, start.X, start.Y);
     }
 
     /// <summary>

@@ -91,9 +91,9 @@ public sealed partial class OverlayClientMod
 
     void ReloadClientHalf(IClientContext ctx)
     {
-        // The reload unloads this very object, so nothing here may run after it.
         ctx.Logger.Info("Overlay reload requested from the Status page.");
-        _ = ctx.Mods.ReloadModAsync(OwnId);
+        // LECE does it before it returns, so this object is unloaded by now.
+        if (ctx.Mods.ReloadModAsync(OwnId).Exception is { } failed) ctx.Logger.Error($"Overlay reload failed: {failed.InnerException?.Message}");
     }
 
     void DrawFeatures(IOverlayDraw ui)
@@ -185,7 +185,7 @@ public sealed partial class OverlayClientMod
         p.Clear();
         p.Add(T("Client frames", "客户端帧率"), $"{st.Fps:0} FPS, {(st.Fps > 0 ? 1000f / st.Fps : 0):0.0} ms");
         // Before 1.2.0 the server sent a constant here, not a measurement.
-        p.Add(T("Server frames", "服务器帧"), details is null ? Unknown : zh ? $"每 {sync!.TickMs:0.0} 毫秒一帧" : $"one every {sync!.TickMs:0.0} ms", ageColor);
+        p.Add(T("Server frames", "服务器帧"), details is null || sync!.TickMs <= 0f ? Unknown : zh ? $"每 {sync!.TickMs:0.0} 毫秒一帧" : $"one every {sync!.TickMs:0.0} ms", ageColor);
         p.Add(T("Server frame work", "服务器帧耗时"), details is null ? Unknown : zh ? $"平均 {details.WorkMs:0.00} 毫秒，最高 {details.MaxWorkMs:0.00} 毫秒" : $"{details.WorkMs:0.00} ms average, {details.MaxWorkMs:0.00} ms highest", ageColor,
             T("Time the server spent on this area's recent frames.", "服务器在此区域最近几帧上花费的时间。"));
         Access packets = Check(Need.Packets);
@@ -248,7 +248,7 @@ public sealed partial class OverlayClientMod
             _features.Add(new(T("Commands", "命令"), FeatureState.Limited, T("Sent as chat, answered in chat.", "作为聊天发送，结果显示在聊天中。")));
         else Add(T("Commands", "命令"), Need.Commands, "");
         // item_give belongs to the GM Commands mod and to nothing else.
-        _features.Add(_link.State == LinkState.NotResponding ? new(T("GM Commands mod", "GM 命令模组"), FeatureState.Off, Check(Need.Server).Reason)
+        _features.Add(_link.State is LinkState.NotResponding or LinkState.NoServerHalf ? new(T("GM Commands mod", "GM 命令模组"), FeatureState.Off, Check(Need.Server).Reason)
             : _commands.Count == 0 ? new(T("GM Commands mod", "GM 命令模组"), FeatureState.Off, T("Unknown until the server sends its command list.", "服务器发送命令列表前未知。"))
             : HasCommand("item_give") ? new(T("GM Commands mod", "GM 命令模组"), FeatureState.Ready, "")
             : new(T("GM Commands mod", "GM 命令模组"), FeatureState.Off, T("Not installed on this server. Its commands are missing from Console and Help.", "此服务器未安装。控制台与帮助中没有其命令。")));
