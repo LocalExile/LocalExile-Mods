@@ -1,0 +1,253 @@
+using System.Runtime.CompilerServices;
+using LocalExile.Client.Sdk;
+using LocalExile.Client.Sdk.Engine;
+
+namespace LocalExile.Mods.Overlay.Client;
+
+/// <summary>
+/// Watches the local player's actions and adds them to a history. LECE's own action events are used where this LECE and game
+/// build have them. Otherwise the character is looked at once per frame, which can miss short actions and never knows why
+/// one ended.
+/// </summary>
+internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
+{
+    readonly ActionNames _names = new(ctx);
+    IDisposable? _events;
+    ActorStateInfo? _last;
+    uint _sampled;
+    (uint Main, uint Move) _open;
+
+    public bool Running { get; private set; }
+    public DateTime SinceUtc { get; private set; }
+    /// <summary>LECE's events rather than samples. Only meaningful while running.</summary>
+    public bool Exact => _events is not null;
+    public ActionNames Names => _names;
+
+    /// <summary>Whether LECE can report actions itself, without starting anything.</summary>
+    public static bool ExactAvailable(IClientContext ctx)
+    {
+#if LECE_ACTION_EVENTS
+        try { return LeceActionEvents.Available(ctx); }
+        catch (Exception e) when (e is MissingMemberException or TypeLoadException) { }
+#endif
+        return false;
+    }
+
+    public void Start()
+    {
+        if (Running) return;
+        Running = true;
+        SinceUtc = DateTime.UtcNow;
+        _last = null;
+        _open = default;
+#if LECE_ACTION_EVENTS
+        if (ExactAvailable(ctx)) _events = LeceActionEvents.Subscribe(ctx, history, _names);
+#endif
+        ctx.Game.Player.PlayerDied += OnDied;
+        ctx.Game.Player.PlayerRespawned += OnRespawned;
+        history.Break(SinceUtc, OverlayClientLang.T("Recording started", "开始记录"));
+    }
+
+    public void Stop()
+    {
+        if (!Running) return;
+        Running = false;
+        _events?.Dispose();
+        _events = null;
+        ctx.Game.Player.PlayerDied -= OnDied;
+        ctx.Game.Player.PlayerRespawned -= OnRespawned;
+        history.Break(DateTime.UtcNow, OverlayClientLang.T("Recording stopped", "停止记录"));
+    }
+
+    /// <summary>Adds a dividing line, for example at an area change.</summary>
+    public void Break(string text)
+    {
+        if (!Running) return;
+        _last = null;
+        _open = default;
+        _names.Forget();
+        history.Break(DateTime.UtcNow, text);
+    }
+
+    // LECE raises these for every player in the area.
+    bool IsLocal(uint entityId) => ctx.Game.World.GetLocalPlayer() is not { } me || me.EntityId == entityId;
+
+    void OnDied(PlayerDiedEventArgs e)
+    {
+        if (IsLocal(e.EntityId)) history.Break(DateTime.UtcNow, OverlayClientLang.T("You died", "您已死亡"));
+    }
+
+    void OnRespawned(PlayerRespawnedEventArgs e)
+    {
+        if (IsLocal(e.EntityId)) history.Break(DateTime.UtcNow, OverlayClientLang.T("You are alive again", "您已复活"));
+    }
+
+    /// <summary>Call once per frame. Does nothing when LECE reports the actions.</summary>
+    public void Frame()
+    {
+        if (!Running || Exact || ctx.Game.Player.GetActorState() is not { } now) return;
+        ActorStateInfo? last = _last;
+        _last = now;
+        // LECE's "current skill id" is the action's type; the skill is looked up from it.
+        bool ran = last is { IsExecutingAction: true }, runs = now.IsExecutingAction;
+        bool same = ran && runs && last!.CurrentActionSeq == now.CurrentActionSeq && last.CurrentSkillId == now.CurrentSkillId;
+        if (ran && !same) Add(last!, ActionRowKind.Ended, movement: false, _open.Main);
+        if (runs && !same) Add(now, ActionRowKind.Started, movement: false, _open.Main = ++_sampled);
+
+        ushort walked = last?.QueuedSkillId ?? 0;
+        if (walked == now.QueuedSkillId) return;
+        if (walked != 0) Add(last!, ActionRowKind.Ended, movement: true, _open.Move);
+        if (now.QueuedSkillId != 0) Add(now, ActionRowKind.Started, movement: true, _open.Move = ++_sampled);
+    }
+
+    void Add(ActorStateInfo state, ActionRowKind kind, bool movement, uint instance)
+    {
+        ushort type = movement ? state.QueuedSkillId : state.CurrentSkillId;
+        ushort skill = _names.SkillOf(type);
+        history.Add(new(DateTime.UtcNow, kind, ActionSource.ClientSample)
+        {
+            Frame = ctx.Game.Lifecycle.FrameCount,
+            Movement = movement,
+            End = kind == ActionRowKind.Ended ? ActionEnd.Gone : ActionEnd.None,
+            Instance = instance,
+            EntityId = state.EntityId,
+            SkillId = skill,
+            TypeId = type,
+            // The walking slot's number and target are not in the snapshot.
+            Sequence = movement ? (ushort)0 : state.CurrentActionSeq,
+            Flags = movement ? (ushort)0 : state.CurrentActionFlags,
+            TargetEntityId = movement ? 0 : state.TargetEntityId,
+            TargetX = movement ? 0 : state.TargetGridX,
+            TargetY = movement ? 0 : state.TargetGridY,
+            Name = _names.Of(skill, type),
+        });
+    }
+}
+
+/// <summary>Readable names for skill and action type ids, from the game's own tables.</summary>
+internal sealed class ActionNames(IClientContext ctx)
+{
+    readonly Dictionary<ushort, (string Name, ushort Type)> _skills = [];
+    Dictionary<ushort, string>? _types;
+    long _readAtMs;
+
+    /// <summary>Skill ids belong to the character's current gems, so they are read again after an area change.</summary>
+    public void Forget() => _skills.Clear();
+
+    public string Of(ushort skill, ushort type)
+    {
+        if (skill != 0 && Skill(skill) is { Length: > 0 } name) return name;
+        return TypeName(type);
+    }
+
+    public string TypeName(ushort type)
+    {
+        if (type == 0) return "-";
+        if (_types is null)
+        {
+            _types = [];
+            if (ctx.Game.DatTables.GetTable("ActionTypes") is { } table)
+                foreach (IDatRow row in table.Rows)
+                    _types.TryAdd((ushort)row.GetInt32("HASH16"), row.GetString("Id"));
+        }
+        return _types.TryGetValue(type, out string? id) && id.Length > 0 ? id : $"0x{type:x4}";
+    }
+
+    /// <summary>The skill that uses this action type, or 0 when none or several do.</summary>
+    public ushort SkillOf(ushort type)
+    {
+        if (type == 0) return 0;
+        Refresh(force: false);
+        ushort found = 0;
+        foreach (var (id, skill) in _skills)
+        {
+            if (skill.Type != type) continue;
+            if (found != 0) return 0;
+            found = id;
+        }
+        return found;
+    }
+
+    string? Skill(ushort id)
+    {
+        if (_skills.TryGetValue(id, out var known)) return known.Name;
+        Refresh(force: true);
+        return _skills.TryGetValue(id, out known) ? known.Name : null;
+    }
+
+    void Refresh(bool force)
+    {
+        long now = Environment.TickCount64;
+        // Reading every skill is not free, and an id nobody knows would ask again on each action.
+        if (!force && _skills.Count > 0 || now - _readAtMs < 1000) return;
+        _readAtMs = now;
+        foreach (ActorSkillInfo s in ctx.Game.Player.GetSkills())
+        {
+            string name = ctx.Game.DatTables.FindRowById("ActiveSkills", s.InternalId)?.GetString("DisplayedName") ?? "";
+            _skills[s.SkillId] = (name.Length > 0 ? name : s.InternalId, s.ActionTypeId);
+        }
+    }
+}
+
+#if LECE_ACTION_EVENTS
+/// <summary>The only code that names LECE's action events. On a LECE without them it does not load, and sampling takes over.</summary>
+static class LeceActionEvents
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static bool Available(IClientContext ctx) => ctx.Game.Player.ActionEventsAvailable;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static IDisposable Subscribe(IClientContext ctx, ActionHistory history, ActionNames names)
+    {
+        IPlayerService player = ctx.Game.Player;
+        long last = 0;
+        void OnAction(PlayerActionEvent e)
+        {
+            if (last != 0 && e.Order > last + 1)
+                history.Break(e.TimestampUtc, OverlayClientLang.IsZh() ? $"遗漏了 {e.Order - last - 1} 个事件" : $"{e.Order - last - 1} event(s) missed");
+            last = e.Order;
+            history.Add(new(e.TimestampUtc, e.Kind switch
+            {
+                PlayerActionEventKind.Started => ActionRowKind.Started,
+                PlayerActionEventKind.Ended => ActionRowKind.Ended,
+                _ => ActionRowKind.Rejected,
+            }, ActionSource.ClientEvent)
+            {
+                Frame = ctx.Game.Lifecycle.FrameCount,
+                Movement = e.Slot == PlayerActionSlot.Movement,
+                End = e.Outcome switch
+                {
+                    PlayerActionOutcome.Finished => ActionEnd.Finished,
+                    PlayerActionOutcome.Replaced => ActionEnd.Replaced,
+                    PlayerActionOutcome.Stopped => ActionEnd.Stopped,
+                    PlayerActionOutcome.HandedOver => ActionEnd.HandedOver,
+                    PlayerActionOutcome.Ended => ActionEnd.MoveEnded,
+                    PlayerActionOutcome.NotAdmitted => ActionEnd.NotAdmitted,
+                    PlayerActionOutcome.Discarded => ActionEnd.Discarded,
+                    PlayerActionOutcome.NotExecuted => ActionEnd.NotExecuted,
+                    _ => ActionEnd.None,
+                },
+                Instance = e.Instance,
+                EntityId = e.EntityId,
+                SkillId = e.SkillId,
+                TypeId = e.ActionTypeId,
+                Sequence = e.Sequence,
+                Flags = e.Flags,
+                Stage = e.Stage,
+                NextSkillId = e.NextSkillId,
+                TargetEntityId = e.TargetEntityId,
+                TargetX = e.TargetGridX,
+                TargetY = e.TargetGridY,
+                Name = names.Of(e.SkillId, e.ActionTypeId),
+            });
+        }
+        player.ActionChanged += OnAction;
+        return new Unsubscriber(() => player.ActionChanged -= OnAction);
+    }
+
+    sealed class Unsubscriber(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+}
+#endif

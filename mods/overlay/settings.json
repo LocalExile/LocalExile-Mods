@@ -36,6 +36,13 @@
       "description": "Counts outgoing server-to-client opcodes while at least one overlay client is connected.",
       "applies": "now"
     },
+    "allowActionTiming": {
+      "type": "bool",
+      "default": true,
+      "label": "Send action times",
+      "description": "Lets the overlay's Actions page show when the server received and started your own character's actions. Recorded only while the page asks for it.",
+      "applies": "now"
+    },
     "syncIntervalMs": {
       "type": "integer",
       "default": 200,
@@ -44,7 +51,7 @@
       "step": 50,
       "unit": "ms",
       "label": "Sync tick interval",
-      "description": "How often the server sends authoritative position and character sync ticks to connected overlay clients.",
+      "description": "How often a visible overlay asks the server for its position and character state.",
       "applies": "now"
     },
     "allowedAccounts": {

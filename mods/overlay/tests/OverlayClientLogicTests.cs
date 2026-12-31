@@ -1,0 +1,358 @@
+using System.Text.Json;
+using LocalExile.Mods.Overlay;
+using LocalExile.Mods.Overlay.Client;
+using Xunit;
+
+namespace Overlay.Tests;
+
+/// <summary>The overlay's rules that need neither a game nor drawing: history, server matching, permissions, pages.</summary>
+public sealed class OverlayClientLogicTests
+{
+    static readonly DateTime Start = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    static ActionRow Row(ActionRowKind kind, uint instance, int ms = 0, bool movement = false, string name = "Fireball") =>
+        new(Start.AddMilliseconds(ms), kind, ActionSource.ClientEvent) { Instance = instance, Movement = movement, Name = name, End = kind == ActionRowKind.Ended ? ActionEnd.Finished : ActionEnd.None };
+
+    static long[] Ids(ActionHistory h) => [.. h.Shown("", moves: true, rejected: true).Select(r => r.Id)];
+
+    [Fact]
+    public void History_is_newest_first_and_keeps_only_its_capacity()
+    {
+        var h = new ActionHistory(3);
+        for (uint i = 1; i <= 5; i++) h.Add(Row(ActionRowKind.Started, i));
+        Assert.Equal([5, 4, 3], Ids(h));
+        Assert.Equal(3, h.Count);
+    }
+
+    [Fact]
+    public void End_gets_the_time_since_its_own_start_and_only_once()
+    {
+        var h = new ActionHistory(10);
+        h.Add(Row(ActionRowKind.Started, 1, ms: 0));
+        h.Add(Row(ActionRowKind.Started, 2, ms: 10));
+        Assert.Equal(90, h.Add(Row(ActionRowKind.Ended, 1, ms: 90)).Duration!.Value.TotalMilliseconds);
+        Assert.Null(h.Add(Row(ActionRowKind.Ended, 1, ms: 95)).Duration);
+        h.Break(Start, "Entered another area");
+        // An end after a break cannot belong to a start before it.
+        Assert.Null(h.Add(Row(ActionRowKind.Ended, 2, ms: 100)).Duration);
+    }
+
+    [Fact]
+    public void Freeze_holds_the_view_while_rows_arrive_and_resume_shows_them()
+    {
+        var h = new ActionHistory(3);
+        h.Add(Row(ActionRowKind.Started, 1));
+        h.Freeze();
+        for (uint i = 2; i <= 6; i++) h.Add(Row(ActionRowKind.Started, i));
+        Assert.Equal([1], Ids(h));
+        Assert.Equal(5, h.NewWhileFrozen);
+        h.Resume();
+        Assert.Equal([6, 5, 4], Ids(h));
+    }
+
+    [Fact]
+    public void Clear_empties_a_frozen_view_too_and_recording_goes_on()
+    {
+        var h = new ActionHistory(3);
+        h.Add(Row(ActionRowKind.Started, 1));
+        h.Freeze();
+        h.Add(Row(ActionRowKind.Started, 2));
+        h.Clear();
+        Assert.Empty(Ids(h));
+        Assert.Equal((0, 0L), (h.Count, h.NewWhileFrozen));
+        h.Add(Row(ActionRowKind.Started, 3));
+        Assert.Empty(Ids(h));
+        Assert.Equal(1, h.NewWhileFrozen);
+        h.Resume();
+        Assert.Equal([3], Ids(h));
+    }
+
+    [Fact]
+    public void Filter_matches_name_and_ids_and_keeps_notes()
+    {
+        var h = new ActionHistory(10);
+        h.Add(Row(ActionRowKind.Started, 1, name: "Fireball") with { SkillId = 0x4000 });
+        h.Add(Row(ActionRowKind.Started, 2, movement: true, name: "Move"));
+        h.Add(Row(ActionRowKind.Rejected, 3, name: "Leap Slam"));
+        h.Break(Start, "You died");
+        Assert.Equal(["You died", "Fireball"], h.Shown("fire", true, true).Select(r => r.Name));
+        Assert.Equal(["You died", "Fireball"], h.Shown("4000", true, true).Select(r => r.Name));
+        Assert.Equal(["You died", "Fireball"], h.Shown("", moves: false, rejected: false).Select(r => r.Name));
+    }
+
+    static OverlayActionResp Reply(long session, params OverlayServerAction[] events) => new(session, 0, 0, false, events);
+    const uint Me = 77;
+
+    [Fact]
+    public void Predictive_action_is_matched_by_the_shared_number()
+    {
+        var s = new ServerActions(10);
+        s.Read(Reply(1, new(1, 1000, 1, Me, 0x4000, 5), new(2, 1003, 2, Me, 0x4000, 5)));
+        ServerAction a = s.Find(0, Me, 5, 0x4000)!;
+        Assert.Equal((3L, false), (a.ReplyMs!.Value, a.RequestInferred));
+        Assert.Null(s.Find(0, Me, 5, 0x1234));
+        Assert.Null(s.Find(0, Me, 6, 0x4000));
+        Assert.Null(s.Find(0, Me + 1, 5, 0x4000));
+    }
+
+    [Fact]
+    public void Lockstep_request_has_no_number_and_is_marked_as_inferred()
+    {
+        var s = new ServerActions(10);
+        s.Read(Reply(1, new(1, 1000, 1, Me, 0x4000, 0), new(2, 1020, 2, Me, 0x4000, 0x8001), new(3, 1300, 2, Me, 0x4000, 0x8002)));
+        Assert.True(s.Find(0, Me, 0x8001, 0x4000)!.RequestInferred);
+        // One request explains one start only.
+        Assert.Equal(0, s.Find(0, Me, 0x8002, 0x4000)!.ReceivedMs);
+    }
+
+    [Fact]
+    public void An_approach_that_ends_at_once_is_left_out_and_a_real_one_is_not()
+    {
+        var h = new ActionHistory(10);
+        h.Add(Row(ActionRowKind.Started, 1, ms: 0, movement: true));
+        h.Add(Row(ActionRowKind.Ended, 1, ms: 0, movement: true) with { End = ActionEnd.HandedOver });
+        h.Add(Row(ActionRowKind.Started, 1, ms: 0));
+        Assert.Equal([3], Ids(h));
+        h.Add(Row(ActionRowKind.Started, 2, ms: 10, movement: true));
+        h.Add(Row(ActionRowKind.Ended, 2, ms: 300, movement: true) with { End = ActionEnd.HandedOver });
+        Assert.Equal([5, 4, 3], Ids(h));
+        Assert.Equal(5, h.Count);
+    }
+
+    [Fact]
+    public void Only_an_action_that_starts_at_once_took_over()
+    {
+        var h = new ActionHistory(10);
+        ActionRow cut = h.Add(Row(ActionRowKind.Ended, 1, ms: 100) with { End = ActionEnd.Replaced });
+        Assert.Equal(ActionEnd.Interrupted, cut.End);
+        h.Add(Row(ActionRowKind.Started, 2, ms: 530));
+        Assert.Equal(ActionEnd.Interrupted, cut.End);
+        cut = h.Add(Row(ActionRowKind.Ended, 2, ms: 600) with { End = ActionEnd.Replaced });
+        h.Add(Row(ActionRowKind.Started, 3, ms: 600));
+        Assert.Equal(ActionEnd.Replaced, cut.End);
+    }
+
+    [Fact]
+    public void A_walk_without_a_pause_is_one_start_and_one_end()
+    {
+        static ActionRow Walk(ActionRowKind kind, uint instance, int ms, ActionEnd end = ActionEnd.None) => Row(kind, instance, ms, movement: true, "Move") with { End = end };
+        var h = new ActionHistory(20);
+        h.Add(Walk(ActionRowKind.Started, 1, 0));
+        h.Add(Walk(ActionRowKind.Ended, 1, 50, ActionEnd.Replaced));
+        h.Add(Walk(ActionRowKind.Started, 2, 50));
+        Assert.Equal([1], Ids(h));
+        // Against a wall each one ends by itself and the next follows a few frames later.
+        h.Add(Walk(ActionRowKind.Ended, 2, 70, ActionEnd.MoveEnded));
+        h.Add(Walk(ActionRowKind.Started, 3, 100));
+        h.Add(Row(ActionRowKind.Started, 9, 150));
+        ActionRow end = h.Add(Walk(ActionRowKind.Ended, 3, 400, ActionEnd.MoveEnded));
+        Assert.Equal([7, 6, 1], Ids(h));
+        Assert.Equal((400.0, 3, 1u), (end.Duration!.Value.TotalMilliseconds, end.Step, end.Walk));
+        Assert.Equal(7, h.Shown("", true, true, steps: true).Count);
+        // A walk that starts later is another walk, and so is the approach of another skill.
+        h.Add(Walk(ActionRowKind.Started, 4, 500));
+        h.Add(Walk(ActionRowKind.Ended, 4, 600, ActionEnd.Replaced));
+        h.Add(Walk(ActionRowKind.Started, 5, 600) with { SkillId = 7 });
+        Assert.Equal([10, 9, 8, 7, 6, 1], Ids(h));
+    }
+
+    [Fact]
+    public void Late_server_rows_take_their_place_by_time()
+    {
+        var h = new ActionHistory(3);
+        for (uint i = 1; i <= 4; i++) h.Add(Row(ActionRowKind.Started, i, ms: (int)i * 100));
+        h.Add(new(Start.AddMilliseconds(350), ActionRowKind.Started, ActionSource.Server));
+        Assert.Equal([4, 5, 3], Ids(h));
+        h.Clear();
+        h.Add(new(Start, ActionRowKind.Started, ActionSource.Server));
+        Assert.Equal([6], Ids(h));
+    }
+
+    [Fact]
+    public void Instant_skill_shows_whether_the_server_used_it()
+    {
+        var a = new ServerActions(10);
+        a.Read(Reply(7, new(1, 1000, 4, 77, 0x105, 0), new(2, 1025, 5, 77, 0x105, 0), new(3, 1600, 4, 77, 0x105, 0)));
+        Assert.Equal(["used in ~25 ms", "got it, not used"], a.NewInstants.Select(i => i.Action.Label(zh: false)));
+        // The use can come with the next reply, and is not a new row then.
+        a.Read(Reply(7, new OverlayServerAction(4, 1620, 5, 77, 0x105, 0)));
+        Assert.Empty(a.NewInstants);
+        // The client repeats the request while the key is down. That is one use, timed from the first.
+        a.Read(Reply(7, new(5, 5000, 4, 77, 0x105, 0), new(6, 5038, 4, 77, 0x105, 0), new(7, 5041, 5, 77, 0x105, 0)));
+        ServerAction once = Assert.Single(a.NewInstants).Action;
+        Assert.Equal((2, "used in ~41 ms"), (once.Requests, once.Label(zh: false)));
+    }
+
+    [Fact]
+    public void Repeated_and_restarted_replies_are_told_apart()
+    {
+        var s = new ServerActions(10);
+        Assert.Equal(0, s.Read(Reply(1, new OverlayServerAction(1, 1000, 1, Me, 1, 5))));
+        Assert.Equal(0, s.Read(Reply(1, new OverlayServerAction(1, 9999, 1, Me, 1, 5))));
+        Assert.Equal(1000, s.Find(0, Me, 5, 1)!.ReceivedMs);
+        Assert.Null(s.Read(Reply(2, new OverlayServerAction(1, 2000, 1, Me, 1, 6))));
+        Assert.NotNull(s.Find(0, Me, 6, 1));
+    }
+
+    [Fact]
+    public void Numbers_start_over_in_the_next_area()
+    {
+        var s = new ServerActions(10);
+        s.Read(Reply(1, new OverlayServerAction(1, 1000, 2, Me, 1, 5)));
+        s.NewArea(1);
+        Assert.Null(s.Find(1, Me, 5, 1));
+        Assert.NotNull(s.Find(0, Me, 5, 1));
+    }
+
+    [Fact]
+    public void Server_actions_stay_bounded()
+    {
+        var s = new ServerActions(10);
+        for (int i = 1; i <= 50; i++) s.Read(Reply(1, new OverlayServerAction(i, i, 2, Me, 1, (ushort)i)));
+        Assert.Null(s.Find(0, Me, 40, 1));
+        Assert.NotNull(s.Find(0, Me, 41, 1));
+    }
+
+    static OverlayHelloAck Hello(bool gm = true, bool account = true, string? overlay = "1.2.0", bool timing = true) =>
+        new("server", gm, true, true, true, true, 200, account, "tester", 1, null, overlay, timing);
+
+    static LinkState After(BridgeLink link, long from, long until)
+    {
+        for (long t = from; t <= until; t += 100) link.WantsHello(t, inGame: true);
+        return link.State;
+    }
+
+    [Fact]
+    public void A_server_that_never_answers_counts_as_having_no_overlay_and_only_then_allows_chat()
+    {
+        var link = new BridgeLink();
+        Assert.Equal(LinkState.NotInGame, link.State);
+        Assert.Equal(LinkState.Waiting, After(link, 0, 5000));
+        Assert.False(Access.For(Need.Commands, link.State, link.Hello).Ok);
+        Assert.Equal(LinkState.NoServerHalf, After(link, 5100, 9000));
+        Assert.True(Access.For(Need.Commands, link.State, link.Hello).Ok);
+        Assert.False(Access.For(Need.Gm, link.State, link.Hello).Ok);
+        Assert.False(Access.For(Need.Travel, link.State, link.Hello).Ok);
+    }
+
+    [Fact]
+    public void Silence_after_an_answer_never_opens_the_chat_route()
+    {
+        var link = new BridgeLink();
+        link.WantsHello(0, true);
+        link.Answered(Hello(gm: false), 50);
+        link.AreaEntered();
+        Assert.False(Access.For(Need.Commands, link.State, link.Hello).Ok);
+        for (int i = 0; i < BridgeLink.PollsBeforeSilent; i++) link.Polled();
+        Assert.Equal(LinkState.NotResponding, link.State);
+        link.Retry();
+        Assert.Equal(LinkState.NotResponding, After(link, 1000, 60_000));
+        Assert.False(Access.For(Need.Commands, link.State, link.Hello).Ok);
+        link.Heard();
+        link.AreaLeft();
+        Assert.Null(link.Hello);
+        Assert.Equal(LinkState.NotResponding, After(link, 61_000, 120_000));
+        // Another server may really have no overlay.
+        link.Disconnected();
+        Assert.Equal(LinkState.NoServerHalf, After(link, 121_000, 140_000));
+    }
+
+    [Fact]
+    public void Permissions_end_with_the_area_unless_the_next_one_already_answered()
+    {
+        var link = new BridgeLink();
+        link.WantsHello(0, true);
+        link.Answered(Hello(), 10);
+        link.AreaEntered();
+        link.AreaLeft();
+        Assert.Null(link.Hello);
+
+        link.WantsHello(100_000, true);
+        link.Answered(Hello(), 100_010);
+        link.AreaEntered();
+        // Nobody asked for this one, so it is the next area greeting early.
+        link.Answered(Hello(gm: false), 200_000);
+        link.AreaLeft();
+        Assert.False(link.Hello!.AllowGmActions);
+    }
+
+    [Fact]
+    public void Denied_accounts_and_settings_close_every_need_with_a_reason()
+    {
+        foreach (Need need in Enum.GetValues<Need>())
+        {
+            Access denied = Access.For(need, LinkState.Connected, Hello(account: false));
+            Assert.Equal(need is Need.None or Need.Server, denied.Ok);
+            Assert.Equal(denied.Ok, denied.Reason.Length == 0);
+        }
+        Assert.Contains("allowGmActions", Access.For(Need.Commands, LinkState.Connected, Hello(gm: false)).Reason);
+        Assert.True(Access.For(Need.Travel, LinkState.Connected, Hello(gm: false)).Ok);
+    }
+
+    [Fact]
+    public void Older_server_overlays_still_connect_but_offer_no_action_times()
+    {
+        // What overlay 1.1.4 sends: none of the fields added since.
+        OverlayHelloAck old = JsonSerializer.Deserialize<OverlayHelloAck>("""
+            {"serverVersion":"0.10.0-beta","allowGmActions":true,"allowWorldTravel":true,"allowCharacterEdits":true,"allowMinimapTeleport":true,
+             "allowPacketCounters":true,"syncIntervalMs":200,"accountAllowed":true,"accountName":"","totalAreas":1}
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Null(old.OverlayVersion);
+        Assert.True(Access.For(Need.Commands, LinkState.Connected, old).Ok);
+        Access timing = Access.For(Need.ActionTiming, LinkState.Connected, old);
+        Assert.False(timing.Ok);
+        Assert.Contains("1.2.0", timing.Reason);
+    }
+
+    static readonly PageDef[] Pages =
+    [
+        new("status", "Status", "PLAY"), new("player", "Player", "PLAY"),
+        new("player.overview", "Overview", "PLAY", Parent: "player"), new("player.actions", "Actions", "PLAY", Parent: "player"),
+        new("debug", "Debug", "DEBUG"), new("help", "Help", "DEBUG", Parent: "debug"), new("console", "Console", "DEBUG", Parent: "debug"),
+        new("log", "Log", "FOOTER"),
+    ];
+
+    [Theory]
+    [InlineData("player", "player.overview")]
+    [InlineData(" CONSOLE ", "console")]
+    [InlineData("status", "status")]
+    [InlineData("MOD:Loot", "mod:Loot")]
+    [InlineData("mod:", null)]
+    [InlineData("nope", null)]
+    public void Page_ids_from_automation_resolve(string asked, string? page) => Assert.Equal(page, PageNav.Resolve(Pages, asked, new Dictionary<string, string>()));
+
+    [Fact]
+    public void An_entry_reopens_its_last_subtab_and_ignores_an_unknown_one()
+    {
+        Assert.Equal("player.actions", PageNav.Resolve(Pages, "player", new Dictionary<string, string> { ["player"] = "player.actions" }));
+        Assert.Equal("player.overview", PageNav.Resolve(Pages, "player", new Dictionary<string, string> { ["player"] = "gone" }));
+    }
+
+    [Fact]
+    public void Cycling_goes_round_the_subtabs_or_down_the_sidebar()
+    {
+        var last = new Dictionary<string, string>();
+        Assert.Equal("console", PageNav.Cycle(Pages, [], "help", 1, last));
+        Assert.Equal("help", PageNav.Cycle(Pages, [], "console", 1, last));
+        Assert.Equal("log", PageNav.Cycle(Pages, [], "status", -1, last));
+        Assert.Equal("player.overview", PageNav.Cycle(Pages, ["mod:x"], "status", 1, last));
+        Assert.Equal("help", PageNav.Cycle(Pages, ["mod:x"], "mod:x", 1, last));
+    }
+
+    [Fact]
+    public void A_difference_counts_only_after_both_values_stood_still()
+    {
+        var v = new ComparedValue();
+        v.Update("10, 10", "9, 9", same: false, fresh: true, nowMs: 0);
+        Assert.Equal(Agreement.Settling, v.Result);
+        v.Update("11, 10", "9, 9", same: false, fresh: true, nowMs: 900);
+        v.Update("11, 10", "9, 9", same: false, fresh: true, nowMs: 1500);
+        Assert.Equal(Agreement.Settling, v.Result);
+        v.Update("11, 10", "9, 9", same: false, fresh: true, nowMs: 1900);
+        Assert.Equal(Agreement.Differs, v.Result);
+        v.Update("11, 10", "9, 9", same: false, fresh: false, nowMs: 2000);
+        Assert.Equal(Agreement.Stale, v.Result);
+        v.Update("11, 10", null, same: false, fresh: true, nowMs: 2100);
+        Assert.Equal(("-", Agreement.Unknown), (v.Server, v.Result));
+    }
+}

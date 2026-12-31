@@ -113,7 +113,7 @@ public sealed partial class OverlayClientMod
 
     void RequestMinimap()
     {
-        if (_ctx is not { } ctx || _hello is null) return;
+        if (_ctx is not { } ctx || !Check(Need.Server).Ok) return;
         _minimapRequestedHash = _lastSync?.AreaHash ?? ctx.Game.Lifecycle.CurrentArea?.Hash16 ?? 0;
         _minimapRequestedSeed = _lastSync?.AreaSeed ?? ctx.Game.Lifecycle.CurrentArea?.AreaSeed ?? 0;
         _minimapChunks.Clear();
@@ -279,7 +279,7 @@ public sealed partial class OverlayClientMod
             _mapFollowPlayer = true;
         }
 
-        bool canTp = _hello is { AllowMinimapTeleport: true };
+        bool canTp = Check(Need.Teleport).Ok;
         string meta = _minimapGridW > 0
             ? (zh
                 ? $"{_minimapAreaId}（{_minimapGridW}x{_minimapGridH}，{(_minimapServerGenerated ? "服务器生成" : "布局")}）— 拖动平移，滚轮缩放{(canTp ? "，右键传送" : "")}"
@@ -462,10 +462,10 @@ public sealed partial class OverlayClientMod
     void DrawTimingPage(IOverlayDraw ui, OverlayState st)
     {
         bool zh = OverlayClientLang.IsZh();
-        ui.SeparatorText(OverlayClientLang.T("Frame Time & Server Tick", "帧耗时与服务器 Tick"));
+        ui.SeparatorText(OverlayClientLang.T("Frame Time & Server Frames", "帧耗时与服务器帧"));
         ui.Text(zh
-            ? $"客户端：{st.Fps:0.0} FPS（{st.FrameMs:0.00} ms）   |   服务器 tick 间隔：{_lastSync?.TickMs ?? 0f:0.00} ms   |   S->C 速率：{_lastSync?.OutgoingPacketsPerSec ?? 0f:0.0} 包/秒"
-            : $"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   Server tick interval: {_lastSync?.TickMs ?? 0f:0.00} ms   |   S->C rate: {_lastSync?.OutgoingPacketsPerSec ?? 0f:0.0} pkt/s");
+            ? $"客户端：{st.Fps:0.0} FPS（{st.FrameMs:0.00} ms）   |   " + (_lastSync is { } a ? $"服务器帧间隔：{a.TickMs:0.00} ms" + (Check(Need.Packets).Ok ? $"   |   S->C 速率：{a.OutgoingPacketsPerSec:0.0} 包/秒" : "") : "暂无服务器数据")
+            : $"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   " + (_lastSync is { } b ? $"Server frame every {b.TickMs:0.00} ms" + (Check(Need.Packets).Ok ? $"   |   S->C rate: {b.OutgoingPacketsPerSec:0.0} pkt/s" : "") : "no server data yet"));
 
         int nf = CopyRing(_frameMsRing, _frameMsHead, _frameMsCount, _plotScratch);
         ui.BeginPlot(OverlayClientLang.T("Client Frame Time (ms)##frame_plot", "客户端帧耗时（ms）##frame_plot"), -1f, 175f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "ms", autoFit: true);
@@ -475,9 +475,9 @@ public sealed partial class OverlayClientMod
         ui.EndPlot();
 
         int nt = CopyRing(_tickMsRing, _tickMsHead, _tickMsCount, _plotScratch);
-        ui.BeginPlot(OverlayClientLang.T("Server AreaTick Interval (ms)##tick_plot", "服务器 AreaTick 间隔（ms）##tick_plot"), -1f, 150f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "ms", autoFit: true);
+        ui.BeginPlot(OverlayClientLang.T("Server Frame Interval (ms)##tick_plot", "服务器帧间隔（ms）##tick_plot"), -1f, 150f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "ms", autoFit: true);
         if (nt > 0)
-        ui.PlotLine(OverlayClientLang.T("Tick ms##plot_tick_ms", "Tick 耗时 ms##plot_tick_ms"), _plotScratch.AsSpan(0, nt), OverlayColors.Accent);
+        ui.PlotLine(OverlayClientLang.T("Interval ms##plot_tick_ms", "间隔 ms##plot_tick_ms"), _plotScratch.AsSpan(0, nt), OverlayColors.Accent);
         ui.EndPlot();
 
         int np = CopyRing(_pktRateRing, _pktRateHead, _pktRateCount, _plotScratch);
@@ -506,7 +506,7 @@ public sealed partial class OverlayClientMod
 
     void RequestPackets(bool reset)
     {
-        if (_ctx is not { } ctx || _hello is null) return;
+        if (_ctx is not { } ctx || !Check(reset ? Need.Gm : Need.Packets).Ok || !Check(Need.Packets).Ok) return;
         _lastPacketReqMs = Environment.TickCount64;
         ctx.Net.Send(new OverlayPacketReq(reset, 128), OverlayProtocol.PacketReqType);
     }
@@ -807,7 +807,7 @@ public sealed partial class OverlayClientMod
         // Built-in and file-backed checklists keep stable ids across language flips; display names are localized.
         _checklists.Add(new ChecklistDoc("builtin.smoke", OverlayClientLang.T("Built-in Smoke Checklist", "内置冒烟检查清单"),
         [
-            new("login", OverlayClientLang.T("Verify login & town spawn", "验证登录与城镇出生"), OverlayClientLang.T("Check Status chips: DX12/VULKAN, BRIDGE OK, SYNC OK.", "检查状态徽章：DX12/VULKAN、桥接正常、同步正常。")),
+            new("login", OverlayClientLang.T("Verify login & town spawn", "验证登录与城镇出生"), OverlayClientLang.T("Check Status chips: DX12/VULKAN, SERVER OK, SYNC OK.", "检查状态徽章：DX12/VULKAN、服务器正常、同步正常。")),
             new("walk", OverlayClientLang.T("Walk around & check drift", "走动并检查漂移"), OverlayClientLang.T("Stop moving, then check stationary drift on Sync stays under 1.50 cells.", "停下后检查“同步”页的静止漂移保持在 1.50 格以内。")),
             new("minimap", OverlayClientLang.T("Inspect walkable minimap", "查看可行走小地图"), OverlayClientLang.T("Pan, zoom, and right-click teleport to a walkable cell.", "平移、缩放，并右键传送到可行走的格子。")),
             new("console", OverlayClientLang.T("Run slash command", "执行斜杠命令"), OverlayClientLang.T("Test /overlay or /commands in Console with Tab completion.", "在控制台测试 /overlay 或 /commands，以及 Tab 补全。")),
