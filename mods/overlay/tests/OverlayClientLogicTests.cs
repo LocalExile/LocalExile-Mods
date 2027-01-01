@@ -5,13 +5,17 @@ using Xunit;
 
 namespace Overlay.Tests;
 
-/// <summary>The overlay's rules that need neither a game nor drawing: history, server matching, permissions, pages.</summary>
+/// <summary>
+/// The overlay's rules that need neither a game nor drawing: history, server matching, permissions, pages.
+/// </summary>
 public sealed class OverlayClientLogicTests
 {
     static readonly DateTime Start = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
-    static ActionRow Row(ActionRowKind kind, uint instance, int ms = 0, bool movement = false, string name = "Fireball") =>
-        new(Start.AddMilliseconds(ms), kind, ActionSource.ClientEvent) { Instance = instance, Movement = movement, Name = name, End = kind == ActionRowKind.Ended ? ActionEnd.Finished : ActionEnd.None };
+    static ActionRow Row(ActionRowKind kind, uint instance, int ms = 0, bool movement = false,
+        string name = "Fireball") =>
+        new(Start.AddMilliseconds(ms), kind, ActionSource.ClientEvent) { Instance = instance, Movement = movement,
+            Name = name, End = kind == ActionRowKind.Ended ? ActionEnd.Finished : ActionEnd.None };
 
     static long[] Ids(ActionHistory h) => [.. h.Shown("", moves: true, rejected: true).Select(r => r.Id)];
 
@@ -91,7 +95,8 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(["You died", "Fireball"], h.Shown("", moves: false, rejected: false).Select(r => r.Name));
     }
 
-    static OverlayActionResp Reply(long session, params OverlayServerAction[] events) => new(session, 0, 0, false, events);
+    static OverlayActionResp Reply(long session, params OverlayServerAction[] events) =>
+        new(session, 0, 0, false, events);
     const uint Me = 77;
 
     [Fact]
@@ -110,7 +115,8 @@ public sealed class OverlayClientLogicTests
     public void Lockstep_request_has_no_number_and_is_marked_as_inferred()
     {
         var s = new ServerActions(10);
-        s.Read(Reply(1, new(1, 1000, 1, Me, 0x4000, 0), new(2, 1020, 2, Me, 0x4000, 0x8001), new(3, 1300, 2, Me, 0x4000, 0x8002)));
+        s.Read(Reply(1, new(1, 1000, 1, Me, 0x4000, 0), new(2, 1020, 2, Me, 0x4000, 0x8001),
+            new(3, 1300, 2, Me, 0x4000, 0x8002)));
         Assert.True(s.Find(0, Me, 0x8001, 0x4000)!.RequestInferred);
         // One request explains one start only.
         Assert.Equal(0, s.Find(0, Me, 0x8002, 0x4000)!.ReceivedMs);
@@ -163,7 +169,8 @@ public sealed class OverlayClientLogicTests
     [Fact]
     public void A_walk_without_a_pause_is_one_start_and_one_end()
     {
-        static ActionRow Walk(ActionRowKind kind, uint instance, int ms, ActionEnd end = ActionEnd.None) => Row(kind, instance, ms, movement: true, "Move") with { End = end };
+        static ActionRow Walk(ActionRowKind kind, uint instance, int ms, ActionEnd end = ActionEnd.None) =>
+            Row(kind, instance, ms, movement: true, "Move") with { End = end };
         var h = new ActionHistory(20);
         h.Add(Walk(ActionRowKind.Started, 1, 0));
         h.Add(Walk(ActionRowKind.Ended, 1, 50, ActionEnd.Replaced));
@@ -238,7 +245,8 @@ public sealed class OverlayClientLogicTests
         var s = new ServerActions(10);
         s.Read(Reply(1, new OverlayServerAction(1, 1000, 1, Me, 1, 0, Stay: 4)) with { Stay = 4 });
         s.NewArea(1);
-        s.Read(Reply(1, new(2, 1030, 2, Me, 1, 0x8005, Stay: 4), new(3, 9000, 2, Me, 1, 0x8001, Stay: 5)) with { Stay = 5 });
+        s.Read(Reply(1, new(2, 1030, 2, Me, 1, 0x8005, Stay: 4),
+            new(3, 9000, 2, Me, 1, 0x8001, Stay: 5)) with { Stay = 5 });
         Assert.Equal(30, s.Find(0, Me, 0x8005, 1)!.ReplyMs);
         Assert.Null(s.Find(1, Me, 0x8005, 1));
         Assert.NotNull(s.Find(1, Me, 0x8001, 1));
@@ -371,8 +379,9 @@ public sealed class OverlayClientLogicTests
     {
         // What overlay 1.1.4 sends: none of the fields added since.
         OverlayHelloAck old = JsonSerializer.Deserialize<OverlayHelloAck>("""
-            {"serverVersion":"0.10.0-beta","allowGmActions":true,"allowWorldTravel":true,"allowCharacterEdits":true,"allowMinimapTeleport":true,
-             "allowPacketCounters":true,"syncIntervalMs":200,"accountAllowed":true,"accountName":"","totalAreas":1}
+            {"serverVersion":"0.10.0-beta","allowGmActions":true,"allowWorldTravel":true,"allowCharacterEdits":true,
+             "allowMinimapTeleport":true,"allowPacketCounters":true,"syncIntervalMs":200,"accountAllowed":true,
+             "accountName":"","totalAreas":1}
             """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         Assert.Null(old.OverlayVersion);
         Assert.True(Access.For(Need.Commands, LinkState.Connected, old).Ok);
@@ -384,8 +393,10 @@ public sealed class OverlayClientLogicTests
     static readonly PageDef[] Pages =
     [
         new("status", "Status", "PLAY"), new("player", "Player", "PLAY"),
-        new("player.overview", "Overview", "PLAY", Parent: "player"), new("player.actions", "Actions", "PLAY", Parent: "player"),
-        new("debug", "Debug", "DEBUG"), new("help", "Help", "DEBUG", Parent: "debug"), new("console", "Console", "DEBUG", Parent: "debug"),
+        new("player.overview", "Overview", "PLAY", Parent: "player"),
+        new("player.actions", "Actions", "PLAY", Parent: "player"),
+        new("debug", "Debug", "DEBUG"), new("help", "Help", "DEBUG", Parent: "debug"),
+        new("console", "Console", "DEBUG", Parent: "debug"),
         new("log", "Log", "FOOTER"),
     ];
 
@@ -396,13 +407,16 @@ public sealed class OverlayClientLogicTests
     [InlineData("MOD:Loot", "mod:Loot")]
     [InlineData("mod:", null)]
     [InlineData("nope", null)]
-    public void Page_ids_from_automation_resolve(string asked, string? page) => Assert.Equal(page, PageNav.Resolve(Pages, asked, new Dictionary<string, string>()));
+    public void Page_ids_from_automation_resolve(string asked, string? page) =>
+        Assert.Equal(page, PageNav.Resolve(Pages, asked, new Dictionary<string, string>()));
 
     [Fact]
     public void An_entry_reopens_its_last_subtab_and_ignores_an_unknown_one()
     {
-        Assert.Equal("player.actions", PageNav.Resolve(Pages, "player", new Dictionary<string, string> { ["player"] = "player.actions" }));
-        Assert.Equal("player.overview", PageNav.Resolve(Pages, "player", new Dictionary<string, string> { ["player"] = "gone" }));
+        Assert.Equal("player.actions",
+            PageNav.Resolve(Pages, "player", new Dictionary<string, string> { ["player"] = "player.actions" }));
+        Assert.Equal("player.overview",
+            PageNav.Resolve(Pages, "player", new Dictionary<string, string> { ["player"] = "gone" }));
     }
 
     [Fact]

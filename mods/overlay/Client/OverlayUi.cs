@@ -2,7 +2,9 @@ using LocalExile.Client.Sdk.Engine;
 
 namespace LocalExile.Mods.Overlay.Client;
 
-/// <summary>Colours, spacing and small widgets shared by the overlay's pages. Meaning comes from <see cref="OverlayColors"/>.</summary>
+/// <summary>
+/// Colours, spacing and small widgets shared by the overlay's pages. Meaning comes from <see cref="OverlayColors"/>.
+/// </summary>
 internal static class OverlayUi
 {
     /// <summary>Readable, but clearly not usable now.</summary>
@@ -54,7 +56,8 @@ internal static class OverlayUi
     const float CellPadY = 3f;
 
     /// <summary>Height of a one-line table row, which the row clipper needs to know exactly.</summary>
-    public static float RowHeight(IOverlayDraw ui) => MathF.Ceiling((13f + 2f * CellPadY) * Math.Max(0.5f, ui.Scale)) + 1f;
+    public static float RowHeight(IOverlayDraw ui) =>
+        MathF.Ceiling((13f + 2f * CellPadY) * Math.Max(0.5f, ui.Scale)) + 1f;
 
     public static bool TabButton(IOverlayDraw ui, string label, bool selected, bool muted)
     {
@@ -78,7 +81,8 @@ internal static class OverlayUi
     /// <summary>A button that says why it cannot be used instead of only greying out.</summary>
     public static bool Button(IOverlayDraw ui, string label, Access access, string tip = "", bool small = false)
     {
-        // Greyed out by colour rather than BeginDisabled, which would also hide the reason: disabled items report no hover.
+        // Greyed out by colour rather than BeginDisabled, which would also hide the reason: disabled items report no
+        // hover.
         if (!access.Ok)
         {
             ui.PushStyleColor(OverlayStyleColor.Text, Faint);
@@ -105,7 +109,8 @@ internal struct FlowRow(IOverlayDraw ui)
     /// <summary>Call before drawing the item.</summary>
     public void Next(string label, float besides)
     {
-        // The overlay's font has one width for Latin letters and one for Chinese. Close enough to decide on a line break.
+        // The overlay's font has one width for Latin letters and one for Chinese. Close enough to decide on a line
+        // break.
         int id = label.IndexOf("##", StringComparison.Ordinal);
         float width = besides;
         foreach (char ch in id < 0 ? label : label.AsSpan(0, id)) width += ch < 0x2e80 ? 7.1f : 13f;
@@ -119,21 +124,25 @@ internal struct FlowRow(IOverlayDraw ui)
     }
 }
 
-/// <summary>Key and value lines, prepared a few times a second and drawn every frame without formatting anything.</summary>
+/// <summary>
+/// Key and value lines, prepared a few times a second and drawn every frame without formatting anything.
+/// </summary>
 internal sealed class InfoRows
 {
     readonly record struct Row(string Key, string Value, uint? Color, string? Tip);
     readonly List<Row> _rows = [];
 
     public void Clear() => _rows.Clear();
-    public void Add(string key, string value, uint? color = null, string? tip = null) => _rows.Add(new(key, value, color, tip));
+    public void Add(string key, string value, uint? color = null, string? tip = null) =>
+        _rows.Add(new(key, value, color, tip));
 
     /// <summary>Two lines side by side when the page is wide enough.</summary>
     public void Draw(IOverlayDraw ui, string id, float width, float keyWidth = 130f)
     {
         float s = Math.Max(0.5f, ui.Scale);
         int pairs = width >= 700f * s ? 2 : 1;
-        ui.BeginTable(id + pairs, pairs * 2, OverlayTableFlags.BordersInnerH | OverlayTableFlags.SizingStretchProp | OverlayTableFlags.NoSavedSettings);
+        ui.BeginTable(id + pairs, pairs * 2,
+            OverlayTableFlags.BordersInnerH | OverlayTableFlags.SizingStretchProp | OverlayTableFlags.NoSavedSettings);
         for (int i = 0; i < pairs; i++)
         {
             ui.TableSetupColumn(i == 0 ? "##k0" : "##k1", OverlayTableColumnFlags.WidthFixed, keyWidth * s);

@@ -6,9 +6,9 @@ using GameServer.Core.Protocol.Instance;
 namespace LocalExile.Mods.Overlay;
 
 /// <summary>
-/// The server's view of a character's own actions: requests received and starts sent, with the server's clock. Records only
-/// for characters whose overlay keeps asking, and stops <see cref="IdleMs"/> after the last question. Kept per character
-/// rather than per <see cref="Player"/>, which is a new object after every area change.
+/// The server's view of a character's own actions: requests received and starts sent, with the server's clock. Records
+/// only for characters whose overlay keeps asking, and stops <see cref="IdleMs"/> after the last question. Kept per
+/// character rather than per <see cref="Player"/>, which is a new object after every area change.
 /// </summary>
 internal sealed class ActionWatch
 {
@@ -33,7 +33,9 @@ internal sealed class ActionWatch
             }
         }
 
-        /// <summary>Everything after <paramref name="after"/>, oldest first, at most <see cref="MaxPerReply"/>.</summary>
+        /// <summary>
+        /// Everything after <paramref name="after"/>, oldest first, at most <see cref="MaxPerReply"/>.
+        /// </summary>
         public (long Lost, bool More, List<OverlayServerAction> Events) Read(long after)
         {
             var events = new List<OverlayServerAction>();
@@ -122,7 +124,9 @@ internal sealed class ActionWatch
         }
     }
 
-    /// <summary>A message on its way to <paramref name="player"/>. Runs inside the send path: read, never send.</summary>
+    /// <summary>
+    /// A message on its way to <paramref name="player"/>. Runs inside the send path: read, never send.
+    /// </summary>
     public void OnOutgoing(Player player, byte[] bytes)
     {
         if (_logs.IsEmpty || bytes.Length < 6 || bytes[0] != 0x01 || bytes[1] is not (0xab or 0xae or 0xce)) return;
@@ -134,7 +138,8 @@ internal sealed class ActionWatch
         }
         else if (bytes[1] == 0xce)
         {
-            // S→C 0x1ce: object, order, checkpoint, skill, sequence, flags. Flag 0x80 marks one the server triggered by itself.
+            // S→C 0x1ce: object, order, checkpoint, skill, sequence, flags. Flag 0x80 marks one the server triggered by
+            // itself.
             if (bytes.Length >= 18 && (bytes[17] & 0x80) == 0)
                 Add(log, player, InstantUsed, BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(12)), 0, 0, 0, 0);
         }
@@ -143,10 +148,12 @@ internal sealed class ActionWatch
     }
 
     /// <summary>
-    /// S→C 0x1ab as <see cref="InstanceProtocol.ActionStarted"/> writes it. Other messages can follow in the same array, so it is
-    /// read from the front: id, object, order, header and flags, a target id with flag 0x80, position, aim, skill, sequence.
+    /// S→C 0x1ab as <see cref="InstanceProtocol.ActionStarted"/> writes it. Other messages can follow in the same
+    /// array, so it is read from the front: id, object, order, header and flags, a target id with flag 0x80, position,
+    /// aim, skill, sequence.
     /// </summary>
-    internal static bool TryReadStart(ReadOnlySpan<byte> m, out (ushort Skill, ushort Sequence, uint Target, int X, int Y) start)
+    internal static bool TryReadStart(ReadOnlySpan<byte> m,
+        out (ushort Skill, ushort Sequence, uint Target, int X, int Y) start)
     {
         start = default;
         if (m.Length < 14 || BinaryPrimitives.ReadUInt16BigEndian(m) != 0x01ab) return false;
@@ -163,11 +170,14 @@ internal sealed class ActionWatch
         foreach (ref int cell in cells)
             if (!TryReadCompact(m, ref at, out cell)) return false;
         if (at + 4 > m.Length) return false;
-        start = (BinaryPrimitives.ReadUInt16BigEndian(m[at..]), BinaryPrimitives.ReadUInt16BigEndian(m[(at + 2)..]), target, cells[2], cells[3]);
+        start = (BinaryPrimitives.ReadUInt16BigEndian(m[at..]), BinaryPrimitives.ReadUInt16BigEndian(m[(at + 2)..]),
+            target, cells[2], cells[3]);
         return true;
     }
 
-    /// <summary>The signed number <see cref="InstanceProtocol.CompactInt"/> writes; the server has no public reader for it.</summary>
+    /// <summary>
+    /// The signed number <see cref="InstanceProtocol.CompactInt"/> writes; the server has no public reader for it.
+    /// </summary>
     static bool TryReadCompact(ReadOnlySpan<byte> m, ref int at, out int value)
     {
         value = 0;

@@ -29,8 +29,8 @@ internal readonly record struct Access(bool Ok, string Reason)
     static Access No(string en, string zh) => new(false, OverlayClientLang.T(en, zh));
 
     /// <summary>
-    /// The one rule behind every route: sidebar, subtabs, palette, shortcuts, buttons and the control port. It mirrors what
-    /// the server decided and only keeps the client from asking in vain. The server checks every request again.
+    /// The one rule behind every route: sidebar, subtabs, palette, shortcuts, buttons and the control port. It mirrors
+    /// what the server decided and only keeps the client from asking in vain. The server checks every request again.
     /// </summary>
     public static Access For(Need need, LinkState link, OverlayHelloAck? hello)
     {
@@ -40,13 +40,16 @@ internal readonly record struct Access(bool Ok, string Reason)
         if (link == LinkState.NotInGame) return No("Enter an area first.", "请先进入一个区域。");
         if (link == LinkState.NoServerHalf) return No("This server does not have the overlay mod.", "此服务器没有覆盖层模组。");
         if (link == LinkState.NotResponding) return No("The server overlay stopped answering.", "服务器覆盖层已停止响应。");
-        if (link == LinkState.Waiting || hello is null) return No("Waiting for the server overlay to answer.", "正在等待服务器覆盖层响应。");
+        if (link == LinkState.Waiting || hello is null)
+            return No("Waiting for the server overlay to answer.", "正在等待服务器覆盖层响应。");
         if (need == Need.Server) return Yes;
         if (!hello.AccountAllowed)
-            return No("Your account is not in the server's overlay allowlist (allowedAccounts).", "您的账号不在服务器覆盖层的允许列表中（allowedAccounts）。");
+            return No("Your account is not in the server's overlay allowlist (allowedAccounts).",
+                "您的账号不在服务器覆盖层的允许列表中（allowedAccounts）。");
         // An overlay before 1.2.0 cannot send action times, whatever its settings say.
         if (need == Need.ActionTiming && hello.OverlayVersion is null)
-            return No("The server's overlay mod is older than 1.2.0 and sends no action times.", "服务器的覆盖层模组早于 1.2.0，不发送动作时间。");
+            return No("The server's overlay mod is older than 1.2.0 and sends no action times.",
+                "服务器的覆盖层模组早于 1.2.0，不发送动作时间。");
         return need switch
         {
             Need.Commands or Need.Gm => Setting(hello.AllowGmActions, "allowGmActions"),
@@ -59,7 +62,8 @@ internal readonly record struct Access(bool Ok, string Reason)
         };
 
         static Access Setting(bool on, string name) => on ? Yes
-            : new(false, OverlayClientLang.IsZh() ? $"服务器覆盖层设置已关闭此功能（{name}）。" : $"Turned off in the server's overlay settings ({name}).");
+            : new(false, OverlayClientLang.IsZh() ? $"服务器覆盖层设置已关闭此功能（{name}）。"
+                : $"Turned off in the server's overlay settings ({name}).");
     }
 }
 
@@ -69,9 +73,13 @@ internal readonly record struct Access(bool Ok, string Reason)
 /// </summary>
 internal sealed class BridgeLink
 {
-    /// <summary>The mod counts as missing when the hello of this number is due and none was answered (about 6 s).</summary>
+    /// <summary>
+    /// The mod counts as missing when the hello of this number is due and none was answered (about 6 s).
+    /// </summary>
     public const int HellosBeforeGivingUp = 4;
-    /// <summary>Silence is this many questions without an answer over this long, so one slow command does not count.</summary>
+    /// <summary>
+    /// Silence is this many questions without an answer over this long, so one slow command does not count.
+    /// </summary>
     public const int PollsBeforeSilent = 5;
     public const long SilentAfterMs = 3000;
     /// <summary>An answer this soon after a question is taken as its answer.</summary>
@@ -87,7 +95,8 @@ internal sealed class BridgeLink
 
     public LinkState State =>
         !_inGame ? LinkState.NotInGame
-        : Hello is not null ? _polls >= PollsBeforeSilent && _nowMs - _unansweredSinceMs >= SilentAfterMs ? LinkState.NotResponding : LinkState.Connected
+        : Hello is not null ? _polls >= PollsBeforeSilent && _nowMs - _unansweredSinceMs >= SilentAfterMs
+            ? LinkState.NotResponding : LinkState.Connected
         : _none ? LinkState.NoServerHalf
         : _hellos < HellosBeforeGivingUp ? LinkState.Waiting
         : _seen ? LinkState.NotResponding : LinkState.NoServerHalf;
@@ -139,12 +148,16 @@ internal sealed class BridgeLink
         _none = false;
     }
 
-    /// <summary>The server overlay was reloaded, so its permissions may differ. The answer belongs to this area.</summary>
+    /// <summary>
+    /// The server overlay was reloaded, so its permissions may differ. The answer belongs to this area.
+    /// </summary>
     public void Refreshing(long nowMs) => _askedMs = nowMs;
 
     public void AreaEntered() => _inArea = true;
 
-    /// <summary>Permissions belong to one area's connection. They end with it unless the next one was already greeted.</summary>
+    /// <summary>
+    /// Permissions belong to one area's connection. They end with it unless the next one was already greeted.
+    /// </summary>
     public void AreaLeft()
     {
         // The other areas of a server without the mod do not have it either, so they need no new wait.
@@ -216,9 +229,12 @@ public sealed partial class OverlayClientMod
         _reportedLink = state;
         switch (state)
         {
-            case LinkState.NotResponding: AddLinkEvent("Server overlay stopped answering", "服务器覆盖层停止响应", OverlayColors.Warn); break;
-            case LinkState.NoServerHalf: AddLinkEvent("Server has no overlay mod; commands go through chat", "服务器没有覆盖层模组，命令改走聊天", OverlayColors.Muted); break;
-            case LinkState.Connected when before == LinkState.NotResponding: AddLinkEvent("Server overlay answers again", "服务器覆盖层恢复响应", OverlayColors.Ok); break;
+            case LinkState.NotResponding: AddLinkEvent("Server overlay stopped answering", "服务器覆盖层停止响应",
+                OverlayColors.Warn); break;
+            case LinkState.NoServerHalf: AddLinkEvent("Server has no overlay mod; commands go through chat",
+                "服务器没有覆盖层模组，命令改走聊天", OverlayColors.Muted); break;
+            case LinkState.Connected when before == LinkState.NotResponding:
+                AddLinkEvent("Server overlay answers again", "服务器覆盖层恢复响应", OverlayColors.Ok); break;
         }
     }
 }

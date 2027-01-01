@@ -4,7 +4,8 @@ using LocalExile.Client.Sdk.Engine;
 namespace LocalExile.Mods.Overlay.Client;
 
 /// <summary>A page, or an entry that only holds the subtabs naming it as their parent.</summary>
-internal sealed record PageDef(string Id, string Label, string Group, Need Need = Need.None, string Summary = "", string Parent = "");
+internal sealed record PageDef(string Id, string Label, string Group, Need Need = Need.None, string Summary = "",
+    string Parent = "");
 
 /// <summary>Which page an id means and which one comes next. Free of drawing and of the client.</summary>
 internal static class PageNav
@@ -18,10 +19,11 @@ internal static class PageNav
     }
 
     /// <summary>
-    /// The page to show for an id from a click, saved settings or the control port. An entry with subtabs ("player") gives the
-    /// one used last. Null when there is no such page.
+    /// The page to show for an id from a click, saved settings or the control port. An entry with subtabs ("player")
+    /// gives the one used last. Null when there is no such page.
     /// </summary>
-    public static string? Resolve(IReadOnlyList<PageDef> pages, string requested, IReadOnlyDictionary<string, string> lastChild)
+    public static string? Resolve(IReadOnlyList<PageDef> pages, string requested,
+        IReadOnlyDictionary<string, string> lastChild)
     {
         string id = requested.Trim();
         if (id.StartsWith(ModPrefix, StringComparison.OrdinalIgnoreCase))
@@ -42,7 +44,10 @@ internal static class PageNav
     public static string SidebarId(IReadOnlyList<PageDef> pages, string page) =>
         Find(pages, page) is { Parent.Length: > 0 } p ? p.Parent : page;
 
-    /// <summary>Next page for Ctrl+PageUp/PageDown: around the subtabs if the page has any beside it, otherwise down the sidebar.</summary>
+    /// <summary>
+    /// Next page for Ctrl+PageUp/PageDown: around the subtabs if the page has any beside it, otherwise down the
+    /// sidebar.
+    /// </summary>
     public static string Cycle(IReadOnlyList<PageDef> pages, IReadOnlyList<string> modTabs, string active, int delta,
         IReadOnlyDictionary<string, string> lastChild)
     {
@@ -71,25 +76,44 @@ public sealed partial class OverlayClientMod
         string T(string en, string zhText) => OverlayClientLang.T(zh, en, zhText);
         return
         [
-            new("status", T("Status", "状态"), "PLAY", Summary: T("Connection, area, performance and what works right now", "连接、区域、性能，以及当前可用的功能")),
-            new("player", T("Player", "玩家"), "PLAY", Summary: T("Your character: overview, stats, actions, quest flags", "您的角色：概览、属性、动作、任务旗标")),
-            new("player.overview", T("Overview", "概览"), "PLAY", Summary: T("Character, position, action and input, client beside server", "角色、位置、动作与输入，客户端与服务器对照"), Parent: "player"),
-            new("player.stats", T("Stats", "属性"), "PLAY", Summary: T("Live client stats, changes highlighted for 3 s", "客户端实时属性，变化高亮 3 秒"), Parent: "player"),
-            new("player.actions", T("Actions", "动作"), "PLAY", Summary: T("History of your actions with the server's times", "您的动作历史，附服务器时间"), Parent: "player"),
-            new("player.quests", T("Quest Flags", "任务旗标"), "PLAY", Summary: T("Quest flags the client knows", "客户端已知的任务旗标"), Parent: "player"),
-            new("entities", T("Entities", "实体"), "PLAY", Summary: T("Filterable live area entity table", "可筛选的区域实时实体表")),
-            new("debug", T("Debug", "调试"), "DEBUG", Summary: T("Help, console, world and character tools", "帮助、控制台、世界与角色工具")),
-            new("help", T("Help", "帮助"), "DEBUG", Need.Gm, T("Searchable command catalog with auto-generated forms", "可搜索的命令目录，自动生成表单"), "debug"),
-            new("console", T("Console", "控制台"), "DEBUG", Need.Commands, T("Server slash commands with history and Tab completion", "服务器斜杠命令（含历史与 Tab 补全）"), "debug"),
-            new("world", T("World", "世界"), "DEBUG", Need.Server, T("Live instances, quick travel, waypoints, quest flags, Save now", "实时实例、快速传送、传送点、任务旗标、立即保存"), "debug"),
-            new("character", T("Character", "角色"), "DEBUG", Need.CharacterEdits, T("Level, gold, passive refund points, stat refresh", "等级、金币、天赋重置点、属性刷新"), "debug"),
-            new("minimap", T("Minimap", "小地图"), "DEBUG", Need.Server, T("Server walkable grid with pan, zoom, right-click teleport", "服务器可行走网格：平移、缩放、右键传送")),
-            new("sync", T("Sync", "同步"), "DEBUG", Need.Server, T("Client vs server position drift chart", "客户端与服务器位置漂移图表")),
-            new("packets", T("Packets", "数据包"), "RESEARCH", Need.Packets, T("S->C opcode counters and persistent notes", "S->C opcode 计数与持久备注")),
-            new("checklist", T("Capture checklist", "采集检查清单"), "RESEARCH", Summary: T("Step tracker, pass-through hotkeys, click-through HUD strip", "步骤跟踪、穿透热键、点击穿透 HUD 条")),
-            new("timing", T("Timing", "时序"), "RESEARCH", Summary: T("Frame ms, server frame ms, and packet rate chart", "帧耗时、服务器帧间隔与数据包速率图表")),
-            new("log", T("Log", "日志"), "FOOTER", Summary: T("Unified native and managed host log ring", "统一的原生与托管宿主日志环")),
-            new("settings", T("Settings", "设置"), "FOOTER", Summary: T("UI scale, opaque background, hotkeys, and paths", "界面缩放、不透明背景、热键与路径")),
+            new("status", T("Status", "状态"), "PLAY",
+                Summary: T("Connection, area, performance and what works right now", "连接、区域、性能，以及当前可用的功能")),
+            new("player", T("Player", "玩家"), "PLAY",
+                Summary: T("Your character: overview, stats, actions, quest flags", "您的角色：概览、属性、动作、任务旗标")),
+            new("player.overview", T("Overview", "概览"), "PLAY", Summary: T("Character, position, action and input, "
+                + "client beside server", "角色、位置、动作与输入，客户端与服务器对照"), Parent: "player"),
+            new("player.stats", T("Stats", "属性"), "PLAY",
+                Summary: T("Live client stats, changes highlighted for 3 s", "客户端实时属性，变化高亮 3 秒"), Parent: "player"),
+            new("player.actions", T("Actions", "动作"), "PLAY",
+                Summary: T("History of your actions with the server's times", "您的动作历史，附服务器时间"), Parent: "player"),
+            new("player.quests", T("Quest Flags", "任务旗标"), "PLAY",
+                Summary: T("Quest flags the client knows", "客户端已知的任务旗标"), Parent: "player"),
+            new("entities", T("Entities", "实体"), "PLAY",
+                Summary: T("Filterable live area entity table", "可筛选的区域实时实体表")),
+            new("debug", T("Debug", "调试"), "DEBUG",
+                Summary: T("Help, console, world and character tools", "帮助、控制台、世界与角色工具")),
+            new("help", T("Help", "帮助"), "DEBUG", Need.Gm,
+                T("Searchable command catalog with auto-generated forms", "可搜索的命令目录，自动生成表单"), "debug"),
+            new("console", T("Console", "控制台"), "DEBUG", Need.Commands,
+                T("Server slash commands with history and Tab completion", "服务器斜杠命令（含历史与 Tab 补全）"), "debug"),
+            new("world", T("World", "世界"), "DEBUG", Need.Server, T("Live instances, quick travel, waypoints, quest "
+                + "flags, Save now", "实时实例、快速传送、传送点、任务旗标、立即保存"), "debug"),
+            new("character", T("Character", "角色"), "DEBUG", Need.CharacterEdits,
+                T("Level, gold, passive refund points, stat refresh", "等级、金币、天赋重置点、属性刷新"), "debug"),
+            new("minimap", T("Minimap", "小地图"), "DEBUG", Need.Server,
+                T("Server walkable grid with pan, zoom, right-click teleport", "服务器可行走网格：平移、缩放、右键传送")),
+            new("sync", T("Sync", "同步"), "DEBUG", Need.Server,
+                T("Client vs server position drift chart", "客户端与服务器位置漂移图表")),
+            new("packets", T("Packets", "数据包"), "RESEARCH", Need.Packets,
+                T("S->C opcode counters and persistent notes", "S->C opcode 计数与持久备注")),
+            new("checklist", T("Capture checklist", "采集检查清单"), "RESEARCH",
+                Summary: T("Step tracker, pass-through hotkeys, click-through HUD strip", "步骤跟踪、穿透热键、点击穿透 HUD 条")),
+            new("timing", T("Timing", "时序"), "RESEARCH",
+                Summary: T("Frame ms, server frame ms, and packet rate chart", "帧耗时、服务器帧间隔与数据包速率图表")),
+            new("log", T("Log", "日志"), "FOOTER",
+                Summary: T("Unified native and managed host log ring", "统一的原生与托管宿主日志环")),
+            new("settings", T("Settings", "设置"), "FOOTER",
+                Summary: T("UI scale, opaque background, hotkeys, and paths", "界面缩放、不透明背景、热键与路径")),
         ];
     }
 
@@ -114,7 +138,9 @@ public sealed partial class OverlayClientMod
         _ => group,
     };
 
-    /// <summary>Every way to a page ends here. Pages that need something missing still open, and say what it is.</summary>
+    /// <summary>
+    /// Every way to a page ends here. Pages that need something missing still open, and say what it is.
+    /// </summary>
     bool OpenPage(string requested)
     {
         if (PageNav.Resolve(BuiltinPages, requested, _lastChild) is not { } id) return false;
@@ -132,7 +158,8 @@ public sealed partial class OverlayClientMod
     Access CheckPage(string id)
     {
         if (!id.StartsWith(PageNav.ModPrefix, StringComparison.Ordinal))
-            return PageNav.Find(BuiltinPages, id) is { } page ? Check(page.Need) : new(false, OverlayClientLang.T("There is no such page.", "没有此页面。"));
+            return PageNav.Find(BuiltinPages, id) is { } page ? Check(page.Need)
+                : new(false, OverlayClientLang.T("There is no such page.", "没有此页面。"));
         return FindModTab(id) is not null ? Access.Yes
             : new(false, OverlayClientLang.T("The mod that owns this tab is not loaded.", "拥有此标签页的模组未加载。"));
     }
@@ -150,7 +177,8 @@ public sealed partial class OverlayClientMod
     {
         var tabs = new List<string>();
         if (_ctx is { } ctx)
-            foreach (OverlayRegisteredTab t in ctx.Game.Overlay.RegisteredTabs) tabs.Add(PageNav.ModPrefix + t.Descriptor.Id);
+            foreach (OverlayRegisteredTab t in ctx.Game.Overlay.RegisteredTabs)
+                tabs.Add(PageNav.ModPrefix + t.Descriptor.Id);
         OpenPage(PageNav.Cycle(BuiltinPages, tabs, _activePage, delta, _lastChild));
     }
 
@@ -159,7 +187,8 @@ public sealed partial class OverlayClientMod
         // A page with a filter of its own takes the focus back when it is drawn after this.
         if (_focusPageFilterNext) ui.SetKeyboardFocusHere();
         ui.SetNextItemWidth(-1f);
-        ui.InputText("##nav_filter", ref _navFilter, hint: OverlayClientLang.T("Filter pages...", "筛选页面…"), maxLength: 64);
+        ui.InputText("##nav_filter", ref _navFilter, hint: OverlayClientLang.T("Filter pages...", "筛选页面…"),
+            maxLength: 64);
         string filter = _navFilter.Trim();
         bool filtering = filter.Length > 0;
         ui.Spacing();
@@ -188,8 +217,10 @@ public sealed partial class OverlayClientMod
         {
             if (p.Group != group.Id) continue;
             // While filtering, subtabs are listed on their own, or "actions" would find only "Player".
-            if (filtering ? !Matches(p, filter) || HasChildren(p.Id) && AnyChildMatches(p.Id, filter) : p.Parent.Length > 0) continue;
-            NavEntry(ui, p.Id, p.Parent.Length > 0 ? $"{PageNav.Find(BuiltinPages, p.Parent)!.Label} / {p.Label}" : p.Label, p.Summary,
+            if (filtering ? !Matches(p, filter) || HasChildren(p.Id) && AnyChildMatches(p.Id, filter)
+                : p.Parent.Length > 0) continue;
+            NavEntry(ui, p.Id,
+                p.Parent.Length > 0 ? $"{PageNav.Find(BuiltinPages, p.Parent)!.Label} / {p.Label}" : p.Label, p.Summary,
                 filtering ? _activePage : current);
         }
         ui.Unindent(NavIndent * ui.Scale);
@@ -198,13 +229,15 @@ public sealed partial class OverlayClientMod
     void DrawModGroup(IOverlayDraw ui, IClientContext ctx, NavGroup group, string filter, bool filtering)
     {
         IReadOnlyList<OverlayRegisteredTab> tabs = ctx.Game.Overlay.RegisteredTabs;
-        bool Shown(OverlayRegisteredTab t) => !filtering || t.Descriptor.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        bool Shown(OverlayRegisteredTab t) =>
+            !filtering || t.Descriptor.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || (t.Descriptor.OwnerModId?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false);
         if (!tabs.Any(Shown)) return;
         if (!GroupHeader(ui, group, $"{GroupLabel("MODS")} ({tabs.Count})", filtering)) return;
         ui.Indent(NavIndent * ui.Scale);
         foreach (OverlayRegisteredTab t in tabs)
-            if (Shown(t)) NavEntry(ui, PageNav.ModPrefix + t.Descriptor.Id, t.Descriptor.Label, t.Descriptor.Summary ?? t.Descriptor.OwnerModId ?? "", _activePage);
+            if (Shown(t)) NavEntry(ui, PageNav.ModPrefix + t.Descriptor.Id, t.Descriptor.Label,
+                t.Descriptor.Summary ?? t.Descriptor.OwnerModId ?? "", _activePage);
         ui.Unindent(NavIndent * ui.Scale);
     }
 
@@ -253,7 +286,8 @@ public sealed partial class OverlayClientMod
     }
 
     static bool Matches(PageDef p, string filter) =>
-        p.Id.Contains(filter, StringComparison.OrdinalIgnoreCase) || p.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        p.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || p.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)
         || p.Summary.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
     static bool AnyMatch(string group, string filter)
@@ -286,7 +320,8 @@ public sealed partial class OverlayClientMod
             if (!first) ui.SameLine();
             first = false;
             Access access = Check(p.Need);
-            if (OverlayUi.TabButton(ui, $"{p.Label}###sub_{p.Id}", p.Id == _activePage, muted: !access.Ok)) OpenPage(p.Id);
+            if (OverlayUi.TabButton(ui, $"{p.Label}###sub_{p.Id}", p.Id == _activePage, muted: !access.Ok))
+                OpenPage(p.Id);
             if (ui.IsItemHovered()) OverlayUi.Tip(ui, p.Summary, access.Reason);
         }
         ui.Separator();
@@ -333,14 +368,16 @@ public sealed partial class OverlayClientMod
     {
         string label = PageNav.Find(BuiltinPages, _activePage)?.Label ?? _activePage[PageNav.ModPrefix.Length..];
         ui.SeparatorText(label);
-        ui.TextColored(OverlayColors.Warn, OverlayClientLang.IsZh() ? $"{label}暂不可用" : $"{label} is not available right now");
+        ui.TextColored(OverlayColors.Warn,
+            OverlayClientLang.IsZh() ? $"{label}暂不可用" : $"{label} is not available right now");
         ui.TextWrapped(access.Reason);
         ui.Spacing();
         if (_link.State is LinkState.Waiting or LinkState.NotResponding or LinkState.NoServerHalf
             && ui.Button(OverlayClientLang.T("Reconnect###unavail_reconnect", "重新连接###unavail_reconnect")))
             ReconnectBridge();
         if (_link.State is LinkState.Waiting or LinkState.NotResponding or LinkState.NoServerHalf) ui.SameLine();
-        if (ui.Button(OverlayClientLang.T("Open Status###unavail_status", "打开状态页###unavail_status"))) OpenPage("status");
+        if (ui.Button(OverlayClientLang.T("Open Status###unavail_status", "打开状态页###unavail_status")))
+            OpenPage("status");
     }
 
     void DrawModTab(IOverlayDraw ui, OverlayRegisteredTab tab, bool cjkPushed)
@@ -378,12 +415,15 @@ public sealed partial class OverlayClientMod
 
         ui.SetNextWindowBgAlpha(1.0f);
         ui.SetNextWindowSize(560f * ui.Scale, 420f * ui.Scale, OverlayCond.Always);
-        bool closed = ui.BeginPopupModal(OverlayClientLang.T("Quick Palette (Ctrl+P)###lece_palette", "命令面板（Ctrl+P）###lece_palette"), openNow, OverlayWindowFlags.NoResize);
+        bool closed = ui.BeginPopupModal(OverlayClientLang.T("Quick Palette (Ctrl+P)###lece_palette",
+            "命令面板（Ctrl+P）###lece_palette"), openNow, OverlayWindowFlags.NoResize);
         if (closed) _showPalette = false;
 
         if (openNow) ui.SetKeyboardFocusHere();
         ui.SetNextItemWidth(-1f);
-        var res = ui.InputText("##pal_in", ref _paletteFilter, hint: OverlayClientLang.T("Jump to page or run /command...", "跳转到页面或运行 /命令…"), maxLength: 128, flags: OverlayInputTextFlags.EnterReturnsTrue, forceSetBuffer: openNow);
+        var res = ui.InputText("##pal_in", ref _paletteFilter,
+            hint: OverlayClientLang.T("Jump to page or run /command...", "跳转到页面或运行 /命令…"), maxLength: 128,
+            flags: OverlayInputTextFlags.EnterReturnsTrue, forceSetBuffer: openNow);
         string q = _paletteFilter.Trim();
         void Close()
         {
@@ -435,7 +475,8 @@ public sealed partial class OverlayClientMod
                 shown++;
                 if (!commands.Ok)
                 {
-                    ui.TextDisabled(zh ? $"命令 /{c.Name}  -  {commands.Reason}" : $"Command /{c.Name}  -  {commands.Reason}");
+                    ui.TextDisabled(zh ? $"命令 /{c.Name}  -  {commands.Reason}"
+                        : $"Command /{c.Name}  -  {commands.Reason}");
                     continue;
                 }
                 if (ui.Selectable(zh ? $"命令 /{c.Name}##pal_c_{i}" : $"Command /{c.Name}##pal_c_{i}"))

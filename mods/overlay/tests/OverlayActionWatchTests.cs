@@ -3,7 +3,9 @@ using LocalExile.Mods.Overlay;
 
 namespace GameServer.Gateway.Tests;
 
-/// <summary>The server half's action records. Compile with Server/ActionWatch.cs and OverlayContract.cs beside GameServer.Core.</summary>
+/// <summary>
+/// The server half's action records. Compile with Server/ActionWatch.cs and OverlayContract.cs beside GameServer.Core.
+/// </summary>
 public sealed class OverlayActionWatchTests
 {
     [Theory]
@@ -47,5 +49,6 @@ public sealed class OverlayActionWatchTests
         Assert.Equal(0, log.Read(last).Lost);
     }
 
-    static (long, bool, int) Shape((long Lost, bool More, List<OverlayServerAction> Events) read) => (read.Lost, read.More, read.Events.Count);
+    static (long, bool, int) Shape((long Lost, bool More, List<OverlayServerAction> Events) read) =>
+        (read.Lost, read.More, read.Events.Count);
 }

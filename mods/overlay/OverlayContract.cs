@@ -91,7 +91,9 @@ public sealed record OverlaySyncTick(
     string? ObservedMode = null,
     OverlaySyncDetails? Details = null);
 
-/// <summary>Sent since 1.2.0. <paramref name="FacingKnown"/> is false when the server only has its default direction.</summary>
+/// <summary>
+/// Sent since 1.2.0. <paramref name="FacingKnown"/> is false when the server only has its default direction.
+/// </summary>
 public sealed record OverlaySyncDetails(
     uint ObjectId,
     long Instance,
@@ -166,14 +168,16 @@ public sealed record OverlayPacketCount(ushort Opcode, long Count);
 public sealed record OverlayPacketResp(long TotalOutgoing, float PacketsPerSec, IReadOnlyList<OverlayPacketCount> Outgoing);
 
 /// <summary>
-/// Asks for the server's own times of this character's actions after <paramref name="After"/>. The server records them only
-/// while these requests keep coming.
+/// Asks for the server's own times of this character's actions after <paramref name="After"/>. The server records them
+/// only while these requests keep coming.
 /// </summary>
 public sealed record OverlayActionReq(long Session = 0, long After = 0);
 
 /// <summary>One thing the server did with an action. Times are the server's clock.</summary>
-/// <param name="Kind">1 request received, 2 start sent, 3 channel end sent, 4 instant skill request received, 5 instant skill use sent.</param>
-/// <param name="Sequence">Number shared with the client. 0 for Lockstep requests and instant skills, which have none.</param>
+/// <param name="Kind">1 request received, 2 start sent, 3 channel end sent, 4 instant skill request received, 5 instant
+/// skill use sent.</param>
+/// <param name="Sequence">Number shared with the client. 0 for Lockstep requests and instant skills, which have
+/// none.</param>
 /// <param name="Stay">Which stay in an area it belongs to. Object ids and numbers can repeat in the next one.</param>
 public sealed record OverlayServerAction(
     long Order,
@@ -190,7 +194,8 @@ public sealed record OverlayServerAction(
 /// <param name="Session">Changes when the server started recording again, so earlier actions are missing.</param>
 /// <param name="Lost">Actions dropped before the client asked for them.</param>
 /// <param name="More">Whether another request returns more at once.</param>
-/// <param name="Stay">The stay of the connection that answered. Events from before an area change carry an earlier one.</param>
+/// <param name="Stay">The stay of the connection that answered. Events from before an area change carry an earlier
+/// one.</param>
 public sealed record OverlayActionResp(
     long Session,
     long ServerTimeMs,

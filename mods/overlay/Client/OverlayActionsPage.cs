@@ -7,7 +7,9 @@ namespace LocalExile.Mods.Overlay.Client;
 public sealed partial class OverlayClientMod
 {
     const int HistoryRows = 5000;
-    /// <summary>The server stops recording 5 s after the last question, so what follows a longer pause is not covered.</summary>
+    /// <summary>
+    /// The server stops recording 5 s after the last question, so what follows a longer pause is not covered.
+    /// </summary>
     const long ActionPollGapMs = 4500;
 
     ActionCapture? _capture;
@@ -38,7 +40,8 @@ public sealed partial class OverlayClientMod
         StartOrStopCapture();
         capture.Frame();
 
-        if (!capture.Running || !ctx.Game.Screens.IsInGame || !Check(Need.ActionTiming).Ok || now - _actionsAskedMs > ActionPollGapMs) _serverRecords = false;
+        if (!capture.Running || !ctx.Game.Screens.IsInGame || !Check(Need.ActionTiming).Ok
+            || now - _actionsAskedMs > ActionPollGapMs) _serverRecords = false;
         _history.Watched = _serverRecords;
         if (!capture.Running || !ctx.Game.Screens.IsInGame || !Check(Need.ActionTiming).Ok) return;
         if (now - _actionsAskedMs < (_moreActions ? 50 : open ? 250 : 1500)) return;
@@ -57,10 +60,12 @@ public sealed partial class OverlayClientMod
     {
         long? lost = _serverActions.Read(reply);
         if (lost > 0)
-            _history.Note(DateTime.UtcNow, OverlayClientLang.IsZh() ? $"服务器有 {lost} 条记录未能送达" : $"{lost} server record(s) did not fit and are missing");
+            _history.Note(DateTime.UtcNow, OverlayClientLang.IsZh() ? $"服务器有 {lost} 条记录未能送达"
+                : $"{lost} server record(s) did not fit and are missing");
         // After a pause of its own the client already marks its rows as not watched.
         else if (lost is null && _serverRecords)
-            _history.Note(DateTime.UtcNow, T("The server started a new record. Some of its earlier answers are missing", "服务器开始了新的记录，之前的部分回答缺失"));
+            _history.Note(DateTime.UtcNow,
+                T("The server started a new record. Some of its earlier answers are missing", "服务器开始了新的记录，之前的部分回答缺失"));
         _serverRecords = _history.Watched = true;
         _serverRepliedUtc = DateTime.UtcNow;
         foreach ((OverlayServerAction asked, ServerAction action) in _serverActions.NewInstants)
@@ -70,7 +75,8 @@ public sealed partial class OverlayClientMod
             if (utc < _capture?.SinceUtc) continue;
             _history.Add(new(utc, ActionRowKind.Started, ActionSource.Server)
             {
-                Server = action, EntityId = asked.ObjectId, SkillId = asked.SkillId, TargetEntityId = asked.TargetId, TargetX = asked.X, TargetY = asked.Y,
+                Server = action, EntityId = asked.ObjectId, SkillId = asked.SkillId, TargetEntityId = asked.TargetId,
+                TargetX = asked.X, TargetY = asked.Y,
                 Name = _capture?.Names.Of(asked.SkillId, 0) ?? "",
             });
         }
@@ -94,22 +100,33 @@ public sealed partial class OverlayClientMod
 
     static string EndMeaning(ActionRow row) => row.End switch
     {
-        ActionEnd.Finished => T("The client ran the action to its own end. This does not say that it hit or that the server accepted it.", "客户端将动作执行到自身结尾。这并不表示命中或服务器已接受。"),
-        ActionEnd.Replaced => T("Another action was waiting and took over. A hit before that moment still counts.", "另一个等待中的动作接替了它。在此之前的命中仍然有效。"),
-        ActionEnd.Interrupted => T("Ended early while another action was waiting, but that one did not start at once. A stun does this. A hit before that moment still counts.", "在另一个动作等待时提前结束，但该动作没有立即开始。眩晕会造成这种情况。在此之前的命中仍然有效。"),
-        ActionEnd.Stopped => T("Ended before its own end with nothing waiting, for example by a stun, a released key or death. A hit before that moment still counts.", "在没有等待动作的情况下提前结束，例如眩晕、松开按键或死亡。在此之前的命中仍然有效。"),
-        ActionEnd.HandedOver => T("The walk up to the target is over; the same action goes on in the main slot.", "走向目标已完成；同一动作在主槽继续。"),
+        ActionEnd.Finished => T("The client ran the action to its own end. This does not say that it hit or that the "
+            + "server accepted it.", "客户端将动作执行到自身结尾。这并不表示命中或服务器已接受。"),
+        ActionEnd.Replaced => T("Another action was waiting and took over. A hit before that moment still counts.",
+            "另一个等待中的动作接替了它。在此之前的命中仍然有效。"),
+        ActionEnd.Interrupted => T("Ended early while another action was waiting, but that one did not start at once. "
+            + "A stun does this. A hit before that moment still counts.",
+                "在另一个动作等待时提前结束，但该动作没有立即开始。眩晕会造成这种情况。在此之前的命中仍然有效。"),
+        ActionEnd.Stopped => T("Ended before its own end with nothing waiting, for example by a stun, a released key "
+            + "or death. A hit before that moment still counts.", "在没有等待动作的情况下提前结束，例如眩晕、松开按键或死亡。在此之前的命中仍然有效。"),
+        ActionEnd.HandedOver =>
+            T("The walk up to the target is over; the same action goes on in the main slot.", "走向目标已完成；同一动作在主槽继续。"),
         ActionEnd.MoveEnded => T("The client gives no reason when walking ends.", "移动结束时客户端不提供原因。"),
-        ActionEnd.NotAdmitted => T("The client refused the request at once, usually because the running action cannot be interrupted.", "客户端立即拒绝了请求，通常因为当前动作无法打断。"),
-        ActionEnd.Discarded => T("It waited in the queue and never ran: another request took its place or it was dropped.", "它在队列中等待但从未执行：被其他请求取代或被丢弃。"),
-        ActionEnd.NotExecuted => T("The client's checks before starting failed, such as cost or cooldown.", "客户端启动前的检查未通过，例如消耗或冷却。"),
-        ActionEnd.Gone => T("It was gone when the character was looked at again. Why is not known.", "再次检查角色时它已不存在。原因未知。"),
+        ActionEnd.NotAdmitted => T("The client refused the request at once, usually because the running action cannot "
+            + "be interrupted.", "客户端立即拒绝了请求，通常因为当前动作无法打断。"),
+        ActionEnd.Discarded => T("It waited in the queue and never ran: another request took its place or it was "
+            + "dropped.", "它在队列中等待但从未执行：被其他请求取代或被丢弃。"),
+        ActionEnd.NotExecuted =>
+            T("The client's checks before starting failed, such as cost or cooldown.", "客户端启动前的检查未通过，例如消耗或冷却。"),
+        ActionEnd.Gone =>
+            T("It was gone when the character was looked at again. Why is not known.", "再次检查角色时它已不存在。原因未知。"),
         _ => "",
     };
 
     static (string Text, uint Color) EventText(ActionRow row) => row.Kind switch
     {
-        ActionRowKind.Started when row.Source == ActionSource.Server => (T("Instant", "瞬发"), row.Server is { StartedMs: not 0 } ? OverlayColors.Ok : OverlayColors.Warn),
+        ActionRowKind.Started when row.Source == ActionSource.Server =>
+            (T("Instant", "瞬发"), row.Server is { StartedMs: not 0 } ? OverlayColors.Ok : OverlayColors.Warn),
         ActionRowKind.Started => (T("Start", "开始"), OverlayColors.Ok),
         ActionRowKind.Ended => (EndText(row), OverlayColors.Muted),
         ActionRowKind.Rejected => (EndText(row), OverlayColors.Bad),
@@ -127,13 +144,17 @@ public sealed partial class OverlayClientMod
     ServerAction? ServerSide(ActionRow row) => row.Server ?? (row.Kind == ActionRowKind.Note || row.Sequence == 0 ? null
         : _serverActions.Find(row.Area, row.EntityId, row.Sequence, row.SkillId));
 
-    /// <summary>What the server is known to have done with a row's action. Silence is reported as silence, never as a refusal.</summary>
+    /// <summary>
+    /// What the server is known to have done with a row's action. Silence is reported as silence, never as a refusal.
+    /// </summary>
     (string Text, uint Color) ServerText(ActionRow row, ServerAction? server, bool zh)
     {
         if (row.Kind == ActionRowKind.Note) return ("", OverlayColors.Muted);
         if (row.Kind == ActionRowKind.Ended)
-            return server is { ChannelEndedMs: not 0 } ? (zh ? "引导结束" : "channel ended", OverlayColors.Text) : ("", OverlayColors.Muted);
-        if (server is not null) return (server.Label(zh), server.StartedMs != 0 ? OverlayColors.Ok : OverlayColors.Text);
+            return server is { ChannelEndedMs: not 0 } ? (zh ? "引导结束" : "channel ended", OverlayColors.Text)
+                : ("", OverlayColors.Muted);
+        if (server is not null)
+            return (server.Label(zh), server.StartedMs != 0 ? OverlayColors.Ok : OverlayColors.Text);
         if (!row.Watched) return (zh ? "未观察" : "not watched", OverlayUi.Faint);
         if (row.Sequence == 0) return (zh ? "无编号" : "no number", OverlayUi.Faint);
         if (_serverRepliedUtc < row.Utc.AddMilliseconds(500)) return ("...", OverlayColors.Muted);
@@ -149,23 +170,29 @@ public sealed partial class OverlayClientMod
         row.Next("", 210f);
         if (_focusPageFilterNext) ui.SetKeyboardFocusHere();
         ui.SetNextItemWidth(210f * s);
-        ui.InputText("##act_filter", ref _actionFilter, hint: T("Filter name, id or number...", "筛选名称、ID 或编号…"), maxLength: 64);
+        ui.InputText("##act_filter", ref _actionFilter, hint: T("Filter name, id or number...", "筛选名称、ID 或编号…"),
+            maxLength: 64);
         row.Next(label = T("Walking##act_moves", "移动##act_moves"), FlowRow.Checkbox);
         ui.Checkbox(label, ref _showMoves);
         row.Next(label = T("Never ran##act_rejected", "未执行##act_rejected"), FlowRow.Checkbox);
         ui.Checkbox(label, ref _showRejected);
-        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Actions the client created and then dropped. When it refuses the key press itself, for example without mana, it creates none, so nothing is listed.", "客户端已创建但随后放弃的动作。若它直接拒绝按键（例如魔力不足），则不会创建动作，因此没有记录。"));
+        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Actions the client created and then dropped. When it refuses the "
+            + "key press itself, for example without mana, it creates none, so nothing is listed.",
+                "客户端已创建但随后放弃的动作。若它直接拒绝按键（例如魔力不足），则不会创建动作，因此没有记录。"));
         row.Next(label = T("Every step##act_steps", "每一步##act_steps"), FlowRow.Checkbox);
         ui.Checkbox(label, ref _showSteps);
-        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Holding the button starts a new walk 20 to 30 times a second. They are shown as one walk unless this is on.", "按住按键时每秒会开始 20 到 30 次新的移动。未勾选时合并显示为一次移动。"));
+        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Holding the button starts a new walk 20 to 30 times a second. "
+            + "They are shown as one walk unless this is on.", "按住按键时每秒会开始 20 到 30 次新的移动。未勾选时合并显示为一次移动。"));
         row.Next(label = !_history.Frozen ? T("Freeze###act_freeze", "冻结###act_freeze")
-            : (zh ? $"继续（{_history.NewWhileFrozen} 条新记录）" : $"Resume ({_history.NewWhileFrozen} new)") + "###act_freeze", FlowRow.Button);
+            : (zh ? $"继续（{_history.NewWhileFrozen} 条新记录）" : $"Resume ({_history.NewWhileFrozen} new)")
+                + "###act_freeze", FlowRow.Button);
         if (ui.Button(label))
         {
             if (_history.Frozen) _history.Resume();
             else _history.Freeze();
         }
-        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Holds the list still. Recording goes on, and Resume shows what was missed.", "保持列表不动。记录继续进行，点击“继续”会显示期间的内容。"));
+        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Holds the list still. Recording goes on, and Resume shows what "
+            + "was missed.", "保持列表不动。记录继续进行，点击“继续”会显示期间的内容。"));
         row.Next(label = T("Clear###act_clear", "清除###act_clear"), FlowRow.Button);
         if (ui.Button(label))
         {
@@ -174,19 +201,26 @@ public sealed partial class OverlayClientMod
         }
         row.Next(label = T("Keep recording when closed##act_bg", "关闭后继续记录##act_bg"), FlowRow.Checkbox);
         if (ui.Checkbox(label, ref _recordInBackground)) SaveClientSettings();
-        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Records while another page is open or the overlay is hidden, until the game closes.", "在打开其他页面或隐藏覆盖层时继续记录，直到游戏关闭。"));
+        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Records while another page is open or the overlay is hidden, "
+            + "until the game closes.", "在打开其他页面或隐藏覆盖层时继续记录，直到游戏关闭。"));
 
         IReadOnlyList<ActionRow> rows = _history.Shown(_actionFilter.Trim(), _showMoves, _showRejected, _showSteps);
         bool exact = _capture is { Exact: true };
-        ui.TextDisabled(zh ? $"显示 {rows.Count} / {_history.Count}（最多 {_history.Capacity}）" : $"{rows.Count} of {_history.Count} shown (keeps {_history.Capacity})");
-        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("The total also counts the steps of a walk, and the walk of no time at all before a skill that is already in range. Turn on Every step to see them.", "总数也包括移动的每一步，以及已在范围内的技能前的零时长移动。勾选“每一步”即可查看。"));
+        ui.TextDisabled(zh ? $"显示 {rows.Count} / {_history.Count}（最多 {_history.Capacity}）"
+            : $"{rows.Count} of {_history.Count} shown (keeps {_history.Capacity})");
+        if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("The total also counts the steps of a walk, and the walk of no "
+            + "time at all before a skill that is already in range. Turn on Every step to see them.",
+                "总数也包括移动的每一步，以及已在范围内的技能前的零时长移动。勾选“每一步”即可查看。"));
         ui.SameLine();
-        ui.TextColored(exact ? OverlayColors.Ok : OverlayColors.Warn, exact ? T("|  Client: every event", "|  客户端：全部事件") : T("|  Client: looked at once per frame", "|  客户端：每帧检查一次"));
+        ui.TextColored(exact ? OverlayColors.Ok : OverlayColors.Warn, exact
+            ? T("|  Client: every event", "|  客户端：全部事件") : T("|  Client: looked at once per frame", "|  客户端：每帧检查一次"));
         if (!exact && ui.IsItemHovered())
-            OverlayUi.Tip(ui, T("This LECE or game build has no action events. Very short actions can be missed, and why one ended is not known.", "此 LECE 或游戏版本没有动作事件。可能遗漏极短的动作，且结束原因未知。"));
+            OverlayUi.Tip(ui, T("This LECE or game build has no action events. Very short actions can be missed, and "
+                + "why one ended is not known.", "此 LECE 或游戏版本没有动作事件。可能遗漏极短的动作，且结束原因未知。"));
         ui.SameLine();
         Access timing = Check(Need.ActionTiming);
-        ui.TextColored(!timing.Ok ? OverlayColors.Warn : OverlayColors.Ok, !timing.Ok ? T("|  Server: no action times", "|  服务器：无动作时间") : T("|  Server: action times on", "|  服务器：动作时间已开启"));
+        ui.TextColored(!timing.Ok ? OverlayColors.Warn : OverlayColors.Ok, !timing.Ok
+            ? T("|  Server: no action times", "|  服务器：无动作时间") : T("|  Server: action times on", "|  服务器：动作时间已开启"));
         if (!timing.Ok && ui.IsItemHovered()) OverlayUi.Tip(ui, "", timing.Reason);
 
         ActionRow? selected = null;
@@ -199,9 +233,12 @@ public sealed partial class OverlayClientMod
     void DrawActionTable(IOverlayDraw ui, IReadOnlyList<ActionRow> rows, ActionRow? selected, bool zh)
     {
         float s = ui.Scale, rowHeight = OverlayUi.RowHeight(ui);
-        ui.BeginTable("act_tbl", 9, (OverlayTableFlags.DataTable | OverlayTableFlags.Hideable) & ~OverlayTableFlags.RowBg, 0f, selected is null ? -44f * s : -178f * s);
+        ui.BeginTable("act_tbl", 9,
+            (OverlayTableFlags.DataTable | OverlayTableFlags.Hideable) & ~OverlayTableFlags.RowBg, 0f,
+            selected is null ? -44f * s : -178f * s);
         ui.TableSetupScrollFreeze(0, 1);
-        void Column(string en, string zhText, float width, OverlayTableColumnFlags flags = OverlayTableColumnFlags.WidthFixed) =>
+        void Column(string en, string zhText, float width,
+            OverlayTableColumnFlags flags = OverlayTableColumnFlags.WidthFixed) =>
             ui.TableSetupColumn($"{(zh ? zhText : en)}###act_{en}", flags, width);
         Column("Time", "时间", 92f * s);
         Column("Slot", "槽位", 38f * s);
@@ -221,7 +258,8 @@ public sealed partial class OverlayClientMod
             ui.TableNextRow();
             bool note = row.Kind == ActionRowKind.Note;
             // The start and end of the selected action are marked together.
-            if (selected is not null && !note && row.Walk != 0 && row.Walk == selected.Walk && row.Area == selected.Area && row.Source == selected.Source)
+            if (selected is not null && !note && row.Walk != 0 && row.Walk == selected.Walk && row.Area == selected.Area
+                && row.Source == selected.Source)
                 ui.TableSetBgColor(OverlayTableBgTarget.RowBg0, OverlayColors.Rgba(54, 88, 128, 90));
             else if ((row.Id & 1) != 0) ui.TableSetBgColor(OverlayTableBgTarget.RowBg0, OverlayUi.StripeBg);
             ui.PushId((int)row.Id);
@@ -229,10 +267,12 @@ public sealed partial class OverlayClientMod
             if (ui.Selectable(row.TimeText, row.Id == _selectedAction, OverlaySelectableFlags.SpanAllColumns) && !note)
                 _selectedAction = row.Id == _selectedAction ? 0 : row.Id;
             ui.TableNextColumn();
-            if (!note) ui.TextDisabled(row.Source == ActionSource.Server ? "-" : row.Movement ? (zh ? "移动" : "walk") : (zh ? "主" : "main"));
+            if (!note) ui.TextDisabled(row.Source == ActionSource.Server ? "-" : row.Movement
+                ? (zh ? "移动" : "walk") : (zh ? "主" : "main"));
             (string text, uint color) = EventText(row);
             ui.TableNextColumn(); ui.TextColored(color, text);
-            ui.TableNextColumn(); ui.TextColored(note ? OverlayColors.Accent : row.Kind == ActionRowKind.Started ? OverlayColors.Text : OverlayColors.Muted, row.Name);
+            ui.TableNextColumn(); ui.TextColored(note ? OverlayColors.Accent : row.Kind == ActionRowKind.Started
+                ? OverlayColors.Text : OverlayColors.Muted, row.Name);
             ui.TableNextColumn(); ui.TextDisabled(row.LastedText);
             ui.TableNextColumn(); ui.TextDisabled(row.IdsText);
             ui.TableNextColumn(); ui.TextDisabled(row.SequenceText);
@@ -251,7 +291,9 @@ public sealed partial class OverlayClientMod
         {
             ui.TextWrapped(_history.Count == 0
                 ? T("Use a skill or walk, and it appears here.", "使用技能或移动，记录会显示在这里。")
-                : T("Click a row for details. \"Finished\" is the client's view, not a hit. \"Not seen\" means no matching server record, not a refusal.", "点击一行查看详情。“完成”是客户端的判断，不代表命中。“未看到”表示没有匹配的服务器记录，不代表被拒绝。"), OverlayColors.Muted);
+                : T("Click a row for details. \"Finished\" is the client's view, not a hit. \"Not seen\" means no "
+                    + "matching server record, not a refusal.", "点击一行查看详情。“完成”是客户端的判断，不代表命中。“未看到”表示没有匹配的服务器记录，不代表被拒绝。"),
+                    OverlayColors.Muted);
             return;
         }
         ServerAction? server = ServerSide(row);
@@ -271,38 +313,58 @@ public sealed partial class OverlayClientMod
         InfoRows d = _detailRows;
         d.Clear();
         d.Add(T("Action", "动作"), row.Name);
-        d.Add(T("Event", "事件"), EventText(row).Text, EventText(row).Color, EndMeaning(row) is { Length: > 0 } why ? why : null);
-        if (row.Source == ActionSource.Server) d.Add(T("Time", "时间"), row.TimeText, null, T("Worked out from the server's clock and when its answer arrived.", "根据服务器时钟与回答到达时间推算。"));
-        else d.Add(T("Client time", "客户端时间"), zh ? $"{row.TimeText}，第 {row.Frame} 帧" : $"{row.TimeText}, frame {row.Frame}");
+        d.Add(T("Event", "事件"), EventText(row).Text, EventText(row).Color,
+            EndMeaning(row) is { Length: > 0 } why ? why : null);
+        if (row.Source == ActionSource.Server) d.Add(T("Time", "时间"), row.TimeText, null,
+            T("Worked out from the server's clock and when its answer arrived.", "根据服务器时钟与回答到达时间推算。"));
+        else d.Add(T("Client time", "客户端时间"),
+            zh ? $"{row.TimeText}，第 {row.Frame} 帧" : $"{row.TimeText}, frame {row.Frame}");
         d.Add(T("Seen by", "来源"), SourceText(row.Source), null, row.Source == ActionSource.Server
-            ? T("Instant skills take none of the client's action slots, so the client reports no start or end. This is the server's own record.", "瞬发技能不占用客户端的动作槽，因此客户端不会报告开始或结束。这是服务器自己的记录。")
-            : row.Source == ActionSource.ClientEvent ? T("LECE reported it from the client's own action functions.", "由 LECE 从客户端自身的动作函数报告。")
+            ? T("Instant skills take none of the client's action slots, so the client reports no start or end. This is "
+                + "the server's own record.", "瞬发技能不占用客户端的动作槽，因此客户端不会报告开始或结束。这是服务器自己的记录。")
+            : row.Source == ActionSource.ClientEvent
+                ? T("LECE reported it from the client's own action functions.", "由 LECE 从客户端自身的动作函数报告。")
             : T("Found by looking at the character once per frame.", "每帧检查角色一次时发现。"));
-        d.Add(T("Skill / type", "技能 / 类型"), $"{(row.SkillId == 0 ? T("not certain", "不确定") : $"0x{row.SkillId:x4}")} / 0x{row.TypeId:x4}");
-        d.Add(T("Action number", "动作编号"), row.Sequence == 0 ? T("none", "无") : row.Sequence + (row.Sequence >= 0x8000 ? T(" (given by the server)", "（由服务器分配）") : T(" (given by the client)", "（由客户端分配）")));
-        d.Add(T("Target", "目标"), (row.TargetEntityId != 0 ? (zh ? $"对象 {row.TargetEntityId}，" : $"object {row.TargetEntityId}, ") : "") + $"{row.TargetX}, {row.TargetY}");
-        d.Add(T("Flags / stage", "标志 / 阶段"), $"0x{row.Flags:x4} / {row.Stage}, {(zh ? "动作实例" : "action instance")} {row.Instance}");
+        d.Add(T("Skill / type", "技能 / 类型"),
+            $"{(row.SkillId == 0 ? T("not certain", "不确定") : $"0x{row.SkillId:x4}")} / 0x{row.TypeId:x4}");
+        d.Add(T("Action number", "动作编号"), row.Sequence == 0 ? T("none", "无") : row.Sequence + (row.Sequence >= 0x8000
+            ? T(" (given by the server)", "（由服务器分配）") : T(" (given by the client)", "（由客户端分配）")));
+        d.Add(T("Target", "目标"), (row.TargetEntityId != 0 ? (zh ? $"对象 {row.TargetEntityId}，"
+            : $"object {row.TargetEntityId}, ") : "") + $"{row.TargetX}, {row.TargetY}");
+        d.Add(T("Flags / stage", "标志 / 阶段"),
+            $"0x{row.Flags:x4} / {row.Stage}, {(zh ? "动作实例" : "action instance")} {row.Instance}");
         if (row.Step > 1) d.Add(T("Walk", "移动"), zh ? $"共 {row.Step} 步，中间没有停顿" : $"{row.Step} steps without a pause");
-        if (row.NextSkillId != 0) d.Add(T("Waiting next", "等待中的下一个"), $"{_capture?.Names.Of(row.NextSkillId, 0) ?? ""} (0x{row.NextSkillId:x4})");
+        if (row.NextSkillId != 0) d.Add(T("Waiting next", "等待中的下一个"),
+            $"{_capture?.Names.Of(row.NextSkillId, 0) ?? ""} (0x{row.NextSkillId:x4})");
         if (EndMeaning(row) is { Length: > 0 } meaning) d.Add(T("Meaning", "含义"), meaning);
-        static string Clock(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm:ss.fff", Inv);
+        static string Clock(long ms) =>
+            DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm:ss.fff", Inv);
         if (server is null)
             d.Add(T("Server", "服务器"), serverText.Length > 0 ? serverText : T("reports starts only", "仅报告开始"), null,
-                T("The server is matched by object id, action number and skill. Some skills never announce a start.", "通过对象 ID、动作编号与技能匹配服务器记录。部分技能从不通告开始。"));
+                T("The server is matched by object id, action number and skill. Some skills never announce a start.",
+                    "通过对象 ID、动作编号与技能匹配服务器记录。部分技能从不通告开始。"));
         else
         {
-            d.Add(T("Server got it", "服务器收到"), server.ReceivedMs == 0 ? T("not seen", "未看到") : Clock(server.ReceivedMs) + (server.RequestInferred ? T(" (inferred: Lockstep requests carry no number)", "（推断：Lockstep 请求不带编号）") : "")
-                    + (server.Requests > 1 ? zh ? $"，共请求 {server.Requests} 次" : $", asked {server.Requests} times" : ""), null,
-                T("Server clock. Compare it with other server times, not with the client time.", "服务器时钟。请与其他服务器时间比较，不要与客户端时间比较。"));
+            d.Add(T("Server got it", "服务器收到"),
+                server.ReceivedMs == 0 ? T("not seen", "未看到") : Clock(server.ReceivedMs)
+                    + (server.RequestInferred
+                        ? T(" (inferred: Lockstep requests carry no number)", "（推断：Lockstep 请求不带编号）") : "")
+                    + (server.Requests > 1
+                        ? zh ? $"，共请求 {server.Requests} 次" : $", asked {server.Requests} times" : ""), null,
+                T("Server clock. Compare it with other server times, not with the client time.",
+                    "服务器时钟。请与其他服务器时间比较，不要与客户端时间比较。"));
             string about = server.Inferred ? zh ? "约 " : "~" : "";
             d.Add(server.Instant ? T("Server used it", "服务器使用") : T("Server started it", "服务器开始"),
-                server.StartedMs == 0 ? T("not seen", "未看到") : Clock(server.StartedMs) + (server.ReplyMs is { } ms ? zh ? $"，{about}{ms} 毫秒后" : $", {about}{ms} ms later" : "")
+                server.StartedMs == 0 ? T("not seen", "未看到") : Clock(server.StartedMs)
+                    + (server.ReplyMs is { } ms ? zh ? $"，{about}{ms} 毫秒后" : $", {about}{ms} ms later" : "")
                     + (server.Instant ? T(" (matched by skill alone)", "（仅按技能匹配）") : ""));
             if (server.ChannelEndedMs != 0) d.Add(T("Server ended channel", "服务器结束引导"), Clock(server.ChannelEndedMs));
         }
     }
 
-    /// <summary>Control port: {"limit":50,"record":true,"clear":true}, all optional. Answers with the newest rows.</summary>
+    /// <summary>
+    /// Control port: {"limit":50,"record":true,"clear":true}, all optional. Answers with the newest rows.
+    /// </summary>
     string HandleActionsAction(string? body)
     {
         int limit = 50;
@@ -312,13 +374,15 @@ public sealed partial class OverlayClientMod
             JsonElement r = doc.RootElement;
             if (r.ValueKind == JsonValueKind.Object)
             {
-                if (r.TryGetProperty("limit", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out int n)) limit = Math.Clamp(n, 0, HistoryRows);
+                if (r.TryGetProperty("limit", out var l) && l.ValueKind == JsonValueKind.Number
+                    && l.TryGetInt32(out int n)) limit = Math.Clamp(n, 0, HistoryRows);
                 if (r.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True)
                 {
                     _history.Clear();
                     _selectedAction = 0;
                 }
-                if (r.TryGetProperty("record", out var rec) && rec.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                if (r.TryGetProperty("record", out var rec)
+                    && rec.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
                     _recordAsked = rec.GetBoolean();
                     StartOrStopCapture();

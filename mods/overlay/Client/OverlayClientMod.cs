@@ -410,7 +410,8 @@ public sealed partial class OverlayClientMod : IClientMod
         _worldSnapshot = null;
         AddLinkEvent(wasConnected ? $"Handshake renewed with {m.ServerVersion}" : $"Handshake with {m.ServerVersion}",
             wasConnected ? $"已与 {m.ServerVersion} 重新握手" : $"已与 {m.ServerVersion} 握手", OverlayColors.Ok);
-        AddToast(OverlayClientLang.IsZh() ? $"覆盖层已连接到 {m.ServerVersion}" : $"Overlay connected to {m.ServerVersion}", OverlayColors.Ok, replaceDuplicate: true);
+        AddToast(OverlayClientLang.IsZh() ? $"覆盖层已连接到 {m.ServerVersion}" : $"Overlay connected to {m.ServerVersion}",
+            OverlayColors.Ok, replaceDuplicate: true);
         RequestWorldSnapshot();
         RequestMinimap();
         RequestPackets(reset: false);
@@ -426,7 +427,8 @@ public sealed partial class OverlayClientMod : IClientMod
         }
         _link.Retry();
         AddLinkEvent("Reconnect requested", "已请求重新连接", OverlayColors.Accent);
-        AddToast(OverlayClientLang.T("Requested server overlay handshake", "已请求服务器覆盖层握手"), OverlayColors.Accent, replaceDuplicate: true);
+        AddToast(OverlayClientLang.T("Requested server overlay handshake", "已请求服务器覆盖层握手"), OverlayColors.Accent,
+            replaceDuplicate: true);
     }
 
     void OnAreaEntered(AreaEventArgs args)
@@ -555,7 +557,8 @@ public sealed partial class OverlayClientMod : IClientMod
             if (_lastSync is { } sync && now - _lastSyncAtMs < SyncStaleMs)
             {
                 if (sync.TickMs > 0f) PushSample(_tickMsRing, ref _tickMsHead, ref _tickMsCount, sync.TickMs);
-                if (Check(Need.Packets).Ok) PushSample(_pktRateRing, ref _pktRateHead, ref _pktRateCount, sync.OutgoingPacketsPerSec);
+                if (Check(Need.Packets).Ok)
+                    PushSample(_pktRateRing, ref _pktRateHead, ref _pktRateCount, sync.OutgoingPacketsPerSec);
             }
         }
     }
@@ -563,8 +566,8 @@ public sealed partial class OverlayClientMod : IClientMod
     const long SyncStaleMs = 2500;
 
     /// <summary>
-    /// Asks for server data unless an older server overlay is sending it by itself. While hidden it asks now and then, so that
-    /// the control port still notices a server that went silent.
+    /// Asks for server data unless an older server overlay is sending it by itself. While hidden it asks now and then,
+    /// so that the control port still notices a server that went silent.
     /// </summary>
     void RequestSyncIfIdle(long now, bool shown)
     {
@@ -573,19 +576,25 @@ public sealed partial class OverlayClientMod : IClientMod
         // Only pages that show live server values need them at the server's full rate.
         long every = !shown ? Math.Max(hello.SyncIntervalMs, 2000)
             : !asksOnly ? Math.Max(hello.SyncIntervalMs, 400)
-            : _activePage is "status" or "player.overview" or "sync" or "timing" or "minimap" ? Math.Max(hello.SyncIntervalMs, 100)
+            : _activePage is "status" or "player.overview" or "sync" or "timing" or "minimap"
+                ? Math.Max(hello.SyncIntervalMs, 100)
             : Math.Max(hello.SyncIntervalMs, 1000);
-        if (now - _lastSyncReqMs < every || !asksOnly && now - _lastSyncAtMs < Math.Max(hello.SyncIntervalMs * 2, 500)) return;
+        if (now - _lastSyncReqMs < every || !asksOnly && now - _lastSyncAtMs < Math.Max(hello.SyncIntervalMs * 2, 500))
+            return;
 
         _lastSyncReqMs = now;
-        if (!TrySend(new OverlaySyncReq(ctx.Game.Lifecycle.CurrentArea?.Hash16 ?? 0), OverlayProtocol.SyncReqType)) return;
+        if (!TrySend(new OverlaySyncReq(ctx.Game.Lifecycle.CurrentArea?.Hash16 ?? 0), OverlayProtocol.SyncReqType))
+            return;
         _link.Polled();
         if (_syncAskedAt == 0) _syncAskedAt = Stopwatch.GetTimestamp();
     }
 
-    bool TrySendHello() => _ctx is { } ctx && TrySend(new OverlayHelloReq(ctx.Manifest.Version, ctx.SdkVersion), OverlayProtocol.HelloReqType);
+    bool TrySendHello() => _ctx is { } ctx
+        && TrySend(new OverlayHelloReq(ctx.Manifest.Version, ctx.SdkVersion), OverlayProtocol.HelloReqType);
 
-    /// <summary>LECE throws while there is no connection, and switches a mod off after a few errors it did not catch.</summary>
+    /// <summary>
+    /// LECE throws while there is no connection, and switches a mod off after a few errors it did not catch.
+    /// </summary>
     bool TrySend<T>(T message, string type) where T : class
     {
         try
@@ -596,7 +605,8 @@ public sealed partial class OverlayClientMod : IClientMod
         catch (Exception) { return false; }
     }
 
-    void TellNotSent() => AddToast(T("Not sent. LECE could not reach the server.", "未发送。LECE 无法连接到服务器。"), OverlayColors.Bad, replaceDuplicate: true);
+    void TellNotSent() => AddToast(T("Not sent. LECE could not reach the server.", "未发送。LECE 无法连接到服务器。"),
+        OverlayColors.Bad, replaceDuplicate: true);
 
     void OnCommandListChunk(OverlayCmdList msg)
     {
@@ -776,7 +786,9 @@ public sealed partial class OverlayClientMod : IClientMod
         }
         lock (_dataGate)
         {
-            _results.Insert(0, new ResultEntry(DateTime.UtcNow, id, line, null, 0, [OverlayClientLang.T("Sent as chat because this server has no overlay mod. The answer appears in chat.", "此服务器没有覆盖层模组，已作为聊天发送。结果会显示在聊天中。")]));
+            _results.Insert(0, new ResultEntry(DateTime.UtcNow, id, line, null, 0,
+                [OverlayClientLang.T("Sent as chat because this server has no overlay mod. The answer appears in chat.",
+                    "此服务器没有覆盖层模组，已作为聊天发送。结果会显示在聊天中。")]));
             if (_results.Count > MaxResults) _results.RemoveRange(MaxResults, _results.Count - MaxResults);
             _resultsDirty = true;
         }
@@ -794,7 +806,8 @@ public sealed partial class OverlayClientMod : IClientMod
     {
         if (!Allowed(NeedOf(action))) return;
         int id = Interlocked.Increment(ref _nextReqId);
-        if (!TrySend(new OverlayWorldAction(id, action, x, y, target, flagValue), OverlayProtocol.WorldActionType)) TellNotSent();
+        if (!TrySend(new OverlayWorldAction(id, action, x, y, target, flagValue), OverlayProtocol.WorldActionType))
+            TellNotSent();
     }
 
     void SendCharAction(string action, long value = 0)
@@ -1080,7 +1093,8 @@ public sealed partial class OverlayClientMod : IClientMod
         {
             // LECE answers with what it drew a frame or two ago, so ask until that is the new size.
             OverlayVec2 pos = ui.GetWindowPos(), size = ui.GetWindowSize();
-            float x = Math.Clamp(pos.X, 0f, Math.Max(0f, dispW - size.X)), y = Math.Clamp(pos.Y, 0f, Math.Max(0f, dispH - size.Y));
+            float x = Math.Clamp(pos.X, 0f, Math.Max(0f, dispW - size.X)),
+                y = Math.Clamp(pos.Y, 0f, Math.Max(0f, dispH - size.Y));
             if (--_fitWindowInFrames == 0 && size.X > 0f && (x, y) != (pos.X, pos.Y)) _moveWindowTo = (x, y);
         }
 
@@ -1136,10 +1150,14 @@ public sealed partial class OverlayClientMod : IClientMod
 
         (string link, uint linkBg, uint linkColor) = _link.State switch
         {
-            LinkState.Connected => (OverlayClientLang.T("SERVER OK", "服务器正常"), OverlayColors.ChipOkBg, OverlayColors.Ok),
-            LinkState.Waiting => (OverlayClientLang.T("CONNECTING", "连接中"), OverlayColors.ChipWarnBg, OverlayColors.Warn),
-            LinkState.NotResponding => (OverlayClientLang.T("SERVER SILENT", "服务器无响应"), OverlayColors.ChipBadBg, OverlayColors.Bad),
-            LinkState.NoServerHalf => (OverlayClientLang.T("CLIENT ONLY", "仅客户端"), OverlayColors.ChipWarnBg, OverlayColors.Warn),
+            LinkState.Connected =>
+                (OverlayClientLang.T("SERVER OK", "服务器正常"), OverlayColors.ChipOkBg, OverlayColors.Ok),
+            LinkState.Waiting =>
+                (OverlayClientLang.T("CONNECTING", "连接中"), OverlayColors.ChipWarnBg, OverlayColors.Warn),
+            LinkState.NotResponding =>
+                (OverlayClientLang.T("SERVER SILENT", "服务器无响应"), OverlayColors.ChipBadBg, OverlayColors.Bad),
+            LinkState.NoServerHalf =>
+                (OverlayClientLang.T("CLIENT ONLY", "仅客户端"), OverlayColors.ChipWarnBg, OverlayColors.Warn),
             _ => (OverlayClientLang.T("NOT IN GAME", "未进入游戏"), OverlayColors.ChipBg, OverlayColors.Muted),
         };
         ui.BadgeChip(link, linkBg, linkColor);
@@ -1153,7 +1171,8 @@ public sealed partial class OverlayClientMod : IClientMod
             else if (syncAge < SyncStaleMs)
                 ui.BadgeChip(OverlayClientLang.T("SYNC OK", "同步正常"), OverlayColors.ChipOkBg, OverlayColors.Ok);
             else
-                ui.BadgeChip(zh ? $"同步过期（{syncAge / 1000} 秒）" : $"SYNC STALE ({syncAge / 1000} s)", OverlayColors.ChipWarnBg, OverlayColors.Warn);
+                ui.BadgeChip(zh ? $"同步过期（{syncAge / 1000} 秒）" : $"SYNC STALE ({syncAge / 1000} s)",
+                    OverlayColors.ChipWarnBg, OverlayColors.Warn);
             ui.SameLine();
         }
 
@@ -1186,7 +1205,8 @@ public sealed partial class OverlayClientMod : IClientMod
         }
         ui.SameLine();
         // Last, so that a narrow window cuts this off and not the buttons.
-        string areaText = _lastSync?.AreaId ?? ctx.Game.Lifecycle.CurrentAreaId ?? OverlayClientLang.T("pre-game", "游戏前");
+        string areaText = _lastSync?.AreaId ?? ctx.Game.Lifecycle.CurrentAreaId
+            ?? OverlayClientLang.T("pre-game", "游戏前");
         ui.TextDisabled(zh
             ? $"{areaText}  |  {st.Fps:0.0} FPS（{st.FrameMs:0.0} ms）  |  缩放 {st.EffectiveScale:0.00}x"
             : $"{areaText}  |  {st.Fps:0.0} FPS ({st.FrameMs:0.0} ms)  |  scale {st.EffectiveScale:0.00}x");
@@ -1296,7 +1316,8 @@ public sealed partial class OverlayClientMod : IClientMod
         bool zh = OverlayClientLang.IsZh();
         ui.SeparatorText(OverlayClientLang.T("Server Slash Command Console", "服务器斜杠命令控制台"));
         if (_link.State == LinkState.NoServerHalf)
-            ui.TextColored(OverlayColors.Warn, OverlayClientLang.T("This server has no overlay mod. Commands are sent as chat and answered in chat.", "此服务器没有覆盖层模组。命令会作为聊天发送，结果显示在聊天中。"));
+            ui.TextColored(OverlayColors.Warn, OverlayClientLang.T("This server has no overlay mod. Commands are sent "
+                + "as chat and answered in chat.", "此服务器没有覆盖层模组。命令会作为聊天发送，结果显示在聊天中。"));
 
         if (_consoleRefocus.Take(ui.State.RenderedFrames) || _focusPageFilterNext)
             ui.SetKeyboardFocusHere();
@@ -1357,7 +1378,8 @@ public sealed partial class OverlayClientMod : IClientMod
         for (int i = 0; i < QuickCommands.Length; i++)
         {
             if (i > 0) ui.SameLine();
-            if (OverlayUi.Button(ui, QuickCommands[i], CheckCommand(QuickCommands[i][1..]), small: true)) SendCommand(QuickCommands[i]);
+            if (OverlayUi.Button(ui, QuickCommands[i], CheckCommand(QuickCommands[i][1..]), small: true))
+                SendCommand(QuickCommands[i]);
         }
 
         ui.Spacing();
@@ -1536,7 +1558,8 @@ public sealed partial class OverlayClientMod : IClientMod
         ui.EndDisabled();
 
         ui.SameLine();
-        if (OverlayUi.Button(ui, OverlayClientLang.T("Use Spawn", "使用出生点"), _minimapGridW > 0 ? Access.Yes : new(false, T("The area map has not arrived yet.", "区域地图尚未到达。"))))
+        if (OverlayUi.Button(ui, OverlayClientLang.T("Use Spawn", "使用出生点"),
+            _minimapGridW > 0 ? Access.Yes : new(false, T("The area map has not arrived yet.", "区域地图尚未到达。"))))
         {
             _tpX = _minimapSpawnX;
             _tpY = _minimapSpawnY;
@@ -1660,7 +1683,8 @@ public sealed partial class OverlayClientMod : IClientMod
         ui.Spacing();
         if (ui.Button(OverlayClientLang.T("Refresh Stats", "刷新属性"))) SendCharAction("refresh_stats");
         ui.SameLine();
-        if (OverlayUi.Button(ui, OverlayClientLang.T("Save Character Now", "立即保存角色"), Check(Need.Gm))) SendWorldAction("save_now");
+        if (OverlayUi.Button(ui, OverlayClientLang.T("Save Character Now", "立即保存角色"), Check(Need.Gm)))
+            SendWorldAction("save_now");
     }
 
     void DrawResultsDrawer(IOverlayDraw ui)
@@ -1708,7 +1732,8 @@ public sealed partial class OverlayClientMod : IClientMod
             foreach (ResultEntry r in snap)
             {
                 uint c = r.Ok switch { true => OverlayColors.Ok, false => OverlayColors.Bad, null => OverlayColors.Muted };
-                ui.TextColored(c, $"[{r.Utc.ToLocalTime():HH:mm:ss}] {r.Command}" + (r.Ok is null ? "" : $" ({r.ElapsedMs:0.0} ms)"));
+                ui.TextColored(c,
+                    $"[{r.Utc.ToLocalTime():HH:mm:ss}] {r.Command}" + (r.Ok is null ? "" : $" ({r.ElapsedMs:0.0} ms)"));
                 foreach (string line in r.Lines)
                     ui.TextWrapped("  " + line);
             }
@@ -1806,8 +1831,10 @@ public sealed partial class OverlayClientMod : IClientMod
         ui.BulletText(OverlayClientLang.T("Insert - Toggle main overlay window", "Insert - 切换主覆盖层窗口"));
         ui.BulletText(OverlayClientLang.T("Home - Save PNG + state.txt + log.txt snapshot bundle", "Home - 保存 PNG + state.txt + log.txt 快照包"));
         ui.BulletText(OverlayClientLang.T("Ctrl+P - Quick page & command palette", "Ctrl+P - 快速页面与命令面板"));
-        ui.BulletText(OverlayClientLang.T("Ctrl+F - Focus the page's filter, or the page list where it has none", "Ctrl+F - 聚焦当前页面的筛选框；没有时聚焦页面列表"));
-        ui.BulletText(OverlayClientLang.T("Ctrl+PageUp / Ctrl+PageDown - Previous / next subtab, or sidebar page when there are no subtabs", "Ctrl+PageUp / Ctrl+PageDown - 上一个 / 下一个子标签页；没有子标签页时切换侧栏页面"));
+        ui.BulletText(OverlayClientLang.T("Ctrl+F - Focus the page's filter, or the page list where it has none",
+            "Ctrl+F - 聚焦当前页面的筛选框；没有时聚焦页面列表"));
+        ui.BulletText(OverlayClientLang.T("Ctrl+PageUp / Ctrl+PageDown - Previous / next subtab, or sidebar page when "
+            + "there are no subtabs", "Ctrl+PageUp / Ctrl+PageDown - 上一个 / 下一个子标签页；没有子标签页时切换侧栏页面"));
 
         ui.Spacing();
         ui.SeparatorText(OverlayClientLang.T("Server Permissions (from settings.json)", "服务器权限（来自 settings.json）"));
@@ -1819,7 +1846,8 @@ public sealed partial class OverlayClientMod : IClientMod
             ui.BulletText($"allowMinimapTeleport: {h.AllowMinimapTeleport}");
             ui.BulletText($"allowPacketCounters: {h.AllowPacketCounters}");
             ui.BulletText(h.OverlayVersion is null
-                ? OverlayClientLang.T("allowActionTiming: not reported (server overlay older than 1.2.0)", "allowActionTiming：未报告（服务器覆盖层早于 1.2.0）")
+                ? OverlayClientLang.T("allowActionTiming: not reported (server overlay older than 1.2.0)",
+                    "allowActionTiming：未报告（服务器覆盖层早于 1.2.0）")
                 : $"allowActionTiming: {h.AllowActionTiming}");
             ui.BulletText($"syncIntervalMs: {h.SyncIntervalMs} ms");
             ui.BulletText(zh
@@ -1940,10 +1968,13 @@ public sealed partial class OverlayClientMod : IClientMod
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(_settingsPath));
             JsonElement r = doc.RootElement;
-            bool Flag(string name, bool now) => r.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : now;
-            ushort Key(string name, ushort now) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetUInt16(out ushort key) ? key : now;
+            bool Flag(string name, bool now) => r.TryGetProperty(name, out var v)
+                && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : now;
+            ushort Key(string name, ushort now) => r.TryGetProperty(name, out var v)
+                && v.ValueKind == JsonValueKind.Number && v.TryGetUInt16(out ushort key) ? key : now;
             _autoScale = Flag("autoScale", _autoScale);
-            if (r.TryGetProperty("manualScale", out var ms) && ms.ValueKind == JsonValueKind.Number && ms.TryGetSingle(out float f)) _manualScale = Math.Clamp(f, 0.5f, 4.0f);
+            if (r.TryGetProperty("manualScale", out var ms) && ms.ValueKind == JsonValueKind.Number
+                && ms.TryGetSingle(out float f)) _manualScale = Math.Clamp(f, 0.5f, 4.0f);
             _opaqueBackground = Flag("opaqueBackground", _opaqueBackground);
             _showHudStripWhenHidden = Flag("showHudStripWhenHidden", _showHudStripWhenHidden);
             _hkPrevStep = Key("hkPrevStep", _hkPrevStep);
@@ -1959,7 +1990,8 @@ public sealed partial class OverlayClientMod : IClientMod
                     if (p.Value.ValueKind == JsonValueKind.String) _lastChild[p.Name] = p.Value.GetString()!;
             if (r.TryGetProperty("openGroups", out var groups) && groups.ValueKind == JsonValueKind.Array)
             {
-                var open = groups.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.String).Select(g => g.GetString()).ToHashSet();
+                var open = groups.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.String)
+                    .Select(g => g.GetString()).ToHashSet();
                 foreach (NavGroup g in _navGroups) g.Open = open.Contains(g.Id);
             }
             if (r.TryGetProperty("page", out var page) && page.ValueKind == JsonValueKind.String)
@@ -2007,7 +2039,8 @@ public sealed partial class OverlayClientMod : IClientMod
                 w.WriteEndObject();
             });
             // Opening another page saves the settings too, so keep a copy of the file that could not be read.
-            if (_settingsUnread && File.Exists(_settingsPath)) File.Copy(_settingsPath, _settingsPath + ".bad", overwrite: true);
+            if (_settingsUnread && File.Exists(_settingsPath))
+                File.Copy(_settingsPath, _settingsPath + ".bad", overwrite: true);
             _settingsUnread = false;
             string tmp = _settingsPath + ".tmp";
             File.WriteAllText(tmp, json, new UTF8Encoding(false));
@@ -2026,7 +2059,8 @@ public sealed partial class OverlayClientMod : IClientMod
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("page", out var p) && p.ValueKind == JsonValueKind.String)
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("page", out var p)
+                && p.ValueKind == JsonValueKind.String)
             {
                 string page = (p.GetString() ?? "").Trim();
                 if (page.Length > 0)

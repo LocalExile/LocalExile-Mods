@@ -105,7 +105,8 @@ public sealed class OverlayMod : IMod, IDisposable
         if (_settings.AllowActionTiming)
         {
             // Watch only: false leaves the message to the server's own handler.
-            foreach (ushort opcode in (ushort[])[InstanceProtocol.UseSkillAtLocationId, InstanceTransfer.UseSkillOnObjectId,
+            foreach (ushort opcode in (ushort[])[InstanceProtocol.UseSkillAtLocationId,
+                InstanceTransfer.UseSkillOnObjectId,
                 InstanceProtocol.LockstepMoveStartId, InstanceProtocol.LockstepUseOnObjectId,
                 InstanceProtocol.UseInstantSkillAtLocationId, InstanceProtocol.UseInstantSkillId])
             {
@@ -212,8 +213,8 @@ public sealed class OverlayMod : IMod, IDisposable
         return Volatile.Read(ref _outgoingRate);
     }
 
-    /// <summary>How often this area's frames ran over the last second, and how long their work took. There is no global server
-    /// tick: each area has its own frames, and they stop while it is paused.</summary>
+    /// <summary>How often this area's frames ran over the last second, and how long their work took. There is no global
+    /// server tick: each area has its own frames, and they stop while it is paused.</summary>
     static (float Interval, float Work, float MaxWork) FrameTiming(Player player, PlayerState state)
     {
         long now = Environment.TickCount64;
@@ -230,7 +231,8 @@ public sealed class OverlayMod : IMod, IDisposable
             most = Math.Max(most, frame.TotalMs);
         }
         double interval = (frames[^1].Time - frames[0].Time) * 1000.0 / (frames.Length - 1);
-        return state.Timing = (double.IsFinite(interval) ? (float)interval : 0f, (float)(work / frames.Length), (float)most);
+        return state.Timing = (double.IsFinite(interval) ? (float)interval : 0f, (float)(work / frames.Length),
+            (float)most);
     }
 
     static HashSet<string>? ParseAllowedAccounts(string csv)
@@ -993,7 +995,8 @@ public sealed class OverlayMod : IMod, IDisposable
                     cd.LastSaveMs = nowMs;
                     Program.SaveUnsavedProgressNow("overlay Save now");
                     // It reports a failed save only in the server log.
-                    await SendAckAsync(player, reqId, action, true, "Server ran a save. Its log reports any failure.").ConfigureAwait(false);
+                    await SendAckAsync(player, reqId, action, true,
+                        "Server ran a save. Its log reports any failure.").ConfigureAwait(false);
                     return;
                 }
 
@@ -1114,7 +1117,8 @@ public sealed class OverlayMod : IMod, IDisposable
     Task HandleActionReqAsync(Player player, JsonElement root)
     {
         if (!_settings.AllowActionTiming || !IsAccountAllowed(player)
-            || _actions.Answer(player, NativeBridgeProtocol.GetLong(root, "session"), NativeBridgeProtocol.GetLong(root, "after")) is not { } answer)
+            || _actions.Answer(player, NativeBridgeProtocol.GetLong(root, "session"),
+                NativeBridgeProtocol.GetLong(root, "after")) is not { } answer)
             return Task.CompletedTask;
         return _bridge.SendJsonAsync(player, OverlayProtocol.ActionRespType, w =>
         {

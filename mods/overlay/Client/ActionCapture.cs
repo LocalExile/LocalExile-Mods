@@ -5,9 +5,9 @@ using LocalExile.Client.Sdk.Engine;
 namespace LocalExile.Mods.Overlay.Client;
 
 /// <summary>
-/// Watches the local player's actions and adds them to a history. LECE's own action events are used where this LECE and game
-/// build have them. Otherwise the character is looked at once per frame, which can miss short actions and never knows why
-/// one ended.
+/// Watches the local player's actions and adds them to a history. LECE's own action events are used where this LECE and
+/// game build have them. Otherwise the character is looked at once per frame, which can miss short actions and never
+/// knows why one ended.
 /// </summary>
 internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
 {
@@ -91,7 +91,8 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
         _last = now;
         // LECE's "current skill id" is the action's type; the skill is looked up from it.
         bool ran = last is { IsExecutingAction: true }, runs = now.IsExecutingAction;
-        bool same = ran && runs && last!.CurrentActionSeq == now.CurrentActionSeq && last.CurrentSkillId == now.CurrentSkillId;
+        bool same = ran && runs && last!.CurrentActionSeq == now.CurrentActionSeq
+            && last.CurrentSkillId == now.CurrentSkillId;
         if (ran && !same) Add(last!, ActionRowKind.Ended, movement: false, _open.Main);
         if (runs && !same) Add(now, ActionRowKind.Started, movement: false, _open.Main = ++_sampled);
 
@@ -132,7 +133,9 @@ internal sealed class ActionNames(IClientContext ctx)
     Dictionary<ushort, string>? _types;
     long _readAtMs, _typesAskedAtMs;
 
-    /// <summary>Skill ids belong to the character's current gems, so they are read again after an area change.</summary>
+    /// <summary>
+    /// Skill ids belong to the character's current gems, so they are read again after an area change.
+    /// </summary>
     public void Forget()
     {
         _skills.Clear();
@@ -193,14 +196,17 @@ internal sealed class ActionNames(IClientContext ctx)
         _readAtMs = now;
         foreach (ActorSkillInfo s in ctx.Game.Player.GetSkills())
         {
-            string name = ctx.Game.DatTables.FindRowById("ActiveSkills", s.InternalId)?.GetString("DisplayedName") ?? "";
+            string name = ctx.Game.DatTables.FindRowById("ActiveSkills", s.InternalId)?.GetString("DisplayedName")
+                ?? "";
             _skills[s.SkillId] = (name.Length > 0 ? name : s.InternalId, s.ActionTypeId);
         }
     }
 }
 
 #if LECE_ACTION_EVENTS
-/// <summary>The only code that names LECE's action events. On a LECE without them it does not load, and sampling takes over.</summary>
+/// <summary>
+/// The only code that names LECE's action events. On a LECE without them it does not load, and sampling takes over.
+/// </summary>
 static class LeceActionEvents
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -214,7 +220,8 @@ static class LeceActionEvents
         void OnAction(PlayerActionEvent e)
         {
             if (last != 0 && e.Order > last + 1)
-                history.Break(e.TimestampUtc, OverlayClientLang.IsZh() ? $"遗漏了 {e.Order - last - 1} 个事件" : $"{e.Order - last - 1} event(s) missed");
+                history.Break(e.TimestampUtc, OverlayClientLang.IsZh() ? $"遗漏了 {e.Order - last - 1} 个事件"
+                    : $"{e.Order - last - 1} event(s) missed");
             last = e.Order;
             history.Add(new(e.TimestampUtc, e.Kind switch
             {
