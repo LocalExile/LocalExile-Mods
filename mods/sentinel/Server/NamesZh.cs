@@ -2122,7 +2122,21 @@ Zealot Helmet	热战之盔
 Zodiac Leather	星辰皮甲
 ";
 
-    static Dictionary<string, string>? map;
+    // Lazy: the first reader builds the map once and every later reader sees the finished dictionary, so a
+    // concurrent caller can never observe the field set before its entries are in (SentinelModText's caches
+    // are cleared the same way, through a field written once).
+    static readonly Lazy<Dictionary<string, string>> map = new(() =>
+    {
+        var m = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string raw in Raw.Split('\n'))
+        {
+            string line = raw.TrimEnd('\r');
+            int tab = line.IndexOf('\t');
+            if (tab <= 0) continue;
+            m[line[..tab]] = line[(tab + 1)..];
+        }
+        return m;
+    });
 
     /// <summary>The name to print: the official Chinese one in Chinese mode, the original otherwise</summary>
     internal static string Name(string name) => Name(null, name, SentinelLang.Zh);
@@ -2133,18 +2147,8 @@ Zodiac Leather	星辰皮甲
     internal static string Name(string? id, string name, bool zh)
     {
         if (!zh) return name;
-        if (map is null)
-        {
-            var m = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in Raw.Split('\n'))
-            {
-                int tab = line.IndexOf('\t');
-                if (tab <= 0) continue;
-                m[line[..tab]] = line[(tab + 1)..];
-            }
-            map = m;
-        }
-        if (id is not null && map.TryGetValue(id, out string? zhId)) return zhId;
-        return map.TryGetValue(name, out string? zhName) ? zhName : name;
+        var entries = map.Value;
+        if (id is not null && entries.TryGetValue(id, out string? zhId)) return zhId;
+        return entries.TryGetValue(name, out string? zhName) ? zhName : name;
     }
 }
