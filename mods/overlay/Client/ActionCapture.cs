@@ -207,16 +207,29 @@ internal sealed class ActionNames(IClientContext ctx)
         // Reading every skill is not free, and an id nobody knows would ask again on each action.
         if (!force && _named && _skills.Count > 0 || now - _readAtMs < 1000) return;
         _readAtMs = now;
-        IDatTable? names = null;
-        try { names = ctx.Game.DatTables.GetTable("ActiveSkills"); }
-        catch (Exception) { } // As in ReadTypes. Until it works, the internal names still tell the skills apart.
         IReadOnlyList<ActorSkillInfo> skills = ctx.Game.Player.GetSkills();
-        _named = names is { RowCount: > 0 } && skills.Count > 0;
-        foreach (ActorSkillInfo s in skills)
+        string[]? names = ReadNames(ctx.Game.DatTables, skills);
+        for (int i = 0; i < skills.Count; i++)
         {
-            string name = names?.FindById(s.InternalId)?.GetString("DisplayedName") ?? "";
-            _skills[s.SkillId] = (name.Length > 0 ? name : s.InternalId, s.ActionTypeId);
+            ActorSkillInfo s = skills[i];
+            // Until the table can be read, the internal names still tell the skills apart.
+            _skills[s.SkillId] = (names?[i] is { Length: > 0 } name ? name : s.InternalId, s.ActionTypeId);
         }
+        _named = names is not null && skills.Count > 0;
+    }
+
+    /// <summary>
+    /// The name the game shows for each skill, empty where it has none, or null under the same conditions as
+    /// <see cref="ReadTypes"/>.
+    /// </summary>
+    static string[]? ReadNames(IDatTableService tables, IReadOnlyList<ActorSkillInfo> skills)
+    {
+        try
+        {
+            if (tables.GetTable("ActiveSkills") is not { RowCount: > 0 } table) return null;
+            return [.. skills.Select(s => table.FindById(s.InternalId)?.GetString("DisplayedName") ?? "")];
+        }
+        catch (Exception) { return null; }
     }
 }
 

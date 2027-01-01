@@ -481,21 +481,36 @@ public sealed class OverlayClientLogicTests
     }
 
     [Fact]
-    public async Task Skills_show_their_internal_name_only_until_the_table_can_be_read()
+    public async Task Skills_show_their_internal_name_only_until_every_name_can_be_read()
     {
         bool readable = false;
-        IDatRow row = Fake.Of<IDatRow>(_ => "Heavy Strike");
-        IDatTable table = Fake.Of<IDatTable>(call => call == $"get_{nameof(IDatTable.RowCount)}" ? 1 : row);
-        IDatTableService tables = Fake.Of<IDatTableService>(_ => readable ? table : throw new IOException());
-        ActorSkillInfo[] skills = [new(0x4000, 0xB188, "Melee", 0, 0, 0, 0, 0, 0, 0, 0, false, false)];
-        IPlayerService player = Fake.Of<IPlayerService>(_ => skills);
-        IGameServices game = Fake.Of<IGameServices>(call =>
-            call == $"get_{nameof(IGameServices.DatTables)}" ? tables : player);
-        var names = new ActionNames(Fake.Of<IClientContext>(_ => game));
+        ActorSkillInfo[] skills = [Skill(0x4000, "Melee"), Skill(0x4001, "Fireball")];
+        static ActorSkillInfo Skill(ushort id, string name) => new(id, 0, name, 0, 0, 0, 0, 0, 0, 0, 0, false, false);
 
-        Assert.Equal("Melee", names.Of(0x4000, 0xB188));
+        // The given call works that many times before it fails, so that a read can also stop after the first skill.
+        ActionNames NamesFailingAt(string failing, int works)
+        {
+            object? Answer(string call, object? answer) =>
+                readable || call != failing || works-- > 0 ? answer : throw new IOException();
+            IDatRow row = Fake.Of<IDatRow>(call => Answer(call, "Shown"));
+            IDatTable table = Fake.Of<IDatTable>(call =>
+                call == $"get_{nameof(IDatTable.RowCount)}" ? 1 : Answer(call, row));
+            IDatTableService tables = Fake.Of<IDatTableService>(call => Answer(call, table));
+            IPlayerService player = Fake.Of<IPlayerService>(_ => skills);
+            IGameServices game = Fake.Of<IGameServices>(call =>
+                call == $"get_{nameof(IGameServices.DatTables)}" ? tables : player);
+            return new(Fake.Of<IClientContext>(_ => game));
+        }
+
+        ActionNames[] all =
+        [
+            NamesFailingAt(nameof(IDatTableService.GetTable), 0),
+            NamesFailingAt(nameof(IDatTable.FindById), 1),
+            NamesFailingAt(nameof(IDatRow.GetString), 1),
+        ];
+        Assert.All(all, names => Assert.Equal(("Melee", "Fireball"), (names.Of(0x4000, 0), names.Of(0x4001, 0))));
         readable = true;
         await Task.Delay(1100); // The table is asked for once a second at most.
-        Assert.Equal("Heavy Strike", names.Of(0x4000, 0xB188));
+        Assert.All(all, names => Assert.Equal(("Shown", "Shown"), (names.Of(0x4000, 0), names.Of(0x4001, 0))));
     }
 }
