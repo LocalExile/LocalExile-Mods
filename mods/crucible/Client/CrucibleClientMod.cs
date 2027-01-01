@@ -26,7 +26,6 @@ public sealed class CrucibleClientMod : IClientMod
     private bool _leftDown;
     private ushort? _channelSequence;
 
-    // LECE still runs a handler it queued for the game thread before the mod unloaded.
     private bool CanSend => _serverEnabled && !_unloading;
 
     /// <inheritdoc/>
@@ -42,15 +41,15 @@ public sealed class CrucibleClientMod : IClientMod
 
         _context = context; // the host ends every subscription below when the mod unloads
         forge.Subscribe(OnItemPicked, OnNodePicked);
-        context.Net.OnGameThread<CruciblePopupState>(OnPopupState);
-        context.Net.OnGameThread<CruciblePopupItemSync>(sync =>
+        On<CruciblePopupState>(OnPopupState);
+        On<CruciblePopupItemSync>(sync =>
         {
             _serverEnabled = true; // the server repeats its state only per area, which a reload of this half misses
             forge.ShowItem(sync.InventoryId, sync.ItemId);
         });
-        context.Net.On<CruciblePopupXpPreview>(preview => forge.ShowExperience(preview.Experience));
-        context.Net.On<CruciblePopupCompleted>(item => forge.ShowCompleted(item.InventoryId, item.ItemId));
-        context.Net.OnGameThread<CruciblePopupChannel>(OnChannel);
+        On<CruciblePopupXpPreview>(preview => forge.ShowExperience(preview.Experience));
+        On<CruciblePopupCompleted>(item => forge.ShowCompleted(item.InventoryId, item.ItemId));
+        On<CruciblePopupChannel>(OnChannel);
         context.Game.Input.OnMouse(OnMouse, allowWhenTextInputFocused: true);
         context.Game.Lifecycle.AreaLeft += _ => ForgetChannel();
         context.Game.Lifecycle.Disconnected += _ =>
@@ -58,6 +57,13 @@ public sealed class CrucibleClientMod : IClientMod
             _serverEnabled = false;
             ForgetChannel();
         };
+
+        // LECE still runs a handler it queued for the game thread before the mod unloaded.
+        void On<T>(Action<T> handler) =>
+            context.Net.OnGameThread<T>(message =>
+            {
+                if (!_unloading) handler(message);
+            });
     }
 
     /// <inheritdoc/>
