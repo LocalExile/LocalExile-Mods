@@ -1,10 +1,12 @@
 using GameServer.Core.Protocol.Instance;
 using LocalExile.Mods.Overlay;
+using Xunit;
 
 namespace GameServer.Gateway.Tests;
 
 /// <summary>
-/// The server half's action records. Compile with Server/ActionWatch.cs and OverlayContract.cs beside GameServer.Core.
+/// The server half's action records. Compile with Server/ActionWatch.cs and OverlayContract.cs beside
+/// GameServer.Gateway.
 /// </summary>
 public sealed class OverlayActionWatchTests
 {
@@ -38,8 +40,10 @@ public sealed class OverlayActionWatchTests
         Assert.Equal([1L, 2L, 3L], log.Read(0).Events.Select(e => e.Order));
         Assert.Equal([3L], log.Read(2).Events.Select(e => e.Order));
         Assert.Empty(log.Read(3).Events);
-        // An answer from another server run cannot be ahead of this one.
-        Assert.Empty(log.Read(999).Events);
+        // The client sends the order, so it can be anything.
+        Assert.Equal((0L, false, 0), Shape(log.Read(999)));
+        Assert.Equal((0L, false, 0), Shape(log.Read(long.MaxValue)));
+        Assert.Equal((0L, false, 3), Shape(log.Read(long.MinValue)));
 
         Add(ActionWatch.Capacity);
         var read = log.Read(1);
