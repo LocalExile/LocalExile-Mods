@@ -3,7 +3,7 @@
   "name": "Crucible",
   "description": "Restore the Crucible league with weapon and shield passive trees, league drops, Geodes, Remnants, the Forge of the Titans combining bench and furnaces, and an optional LECE plugin for the native Forge interface.",
   "author": "evrydayjunglist",
-  "version": "1.4.4",
+  "version": "1.5.0",
   "compatibleClientVersions": [
     "0.7.3-beta",
     "0.8.0-beta",
@@ -19,14 +19,13 @@
   "nativeClient": {
     "required": false,
     "depends": [],
-    "sdkVersionRange": ">=1.2.3 <2.0.0",
+    "sdkVersionRange": ">=1.10.0 <2.0.0",
     "supportedBuilds": [
       "3.29.3d",
       "3.29.3c"
     ],
     "assembly": "crucible.Client.dll",
-    "rawAccess": true,
-    "rawAccessJustification": "Hooks CrucibleRules::HandlePacket (0x1682b90), CrucibleRules::~CrucibleRules (0x16829c0), CrucibleWeaponSelect::OnWeaponClick (0x3e6630), CrucibleTreePage::OnBackClick (0x3e8540), and CrucibleTree::OnNodeMouseDown (0x3f7bf0) to restore the 3.21 Crucible Forge popup (weapon/inventory slot selector, passive-tree branch picker, Back button, live XP preview bar, popup click-and-hold channelling, completion item highlight, and KB/M Orb of Scouring unallocation) when the crucible server mod is active.",
+    "rawAccess": false,
     "serverHalf": {
       "id": "crucible",
       "minVersion": "1.1.0",
