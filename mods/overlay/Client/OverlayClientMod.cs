@@ -1246,9 +1246,10 @@ public sealed partial class OverlayClientMod : IClientMod
         IReadOnlyList<WorldEntitySnapshot> entities = _cachedEntities;
         string f = _entityFilter.Trim();
 
-        ui.TextDisabled(zh
-            ? $"快照：{entities.Count} 个实体（最多 300）。服务器允许时可点击“传送”直接传送。"
-            : $"Snapshot: {entities.Count} entities (max 300). Click TP to teleport when bridge allows.");
+        Access teleport = Check(Need.Teleport);
+        ui.TextWrapped((zh ? $"快照：{entities.Count} 个实体（最多 300）。" : $"Snapshot: {entities.Count} entities (max 300). ")
+            + (teleport.Ok ? T("Click TP to teleport.", "点击“传送”直接传送。")
+                : T("No teleport: ", "无法传送：") + teleport.Reason), OverlayColors.Muted);
         ui.BeginTable("ent_tbl", 6, OverlayTableFlags.DataTable, 0f, 0f);
         ui.TableSetupScrollFreeze(0, 1);
         ui.TableSetupColumn("ID", OverlayTableColumnFlags.WidthFixed, 76f * ui.Scale);
@@ -1259,7 +1260,6 @@ public sealed partial class OverlayClientMod : IClientMod
         ui.TableSetupColumn("##act", OverlayTableColumnFlags.WidthFixed, 44f * ui.Scale);
         ui.TableHeadersRow();
 
-        bool canTp = Check(Need.Teleport).Ok;
         for (int i = 0; i < entities.Count; i++)
         {
             WorldEntitySnapshot e = entities[i];
@@ -1283,7 +1283,7 @@ public sealed partial class OverlayClientMod : IClientMod
             ui.TableNextColumn(); ui.Text(e.MaxHp > 0 ? $"{e.Hp}/{e.MaxHp}" : "-");
             ui.TableNextColumn(); ui.Text(ShortMeta(e.MetadataPath));
             ui.TableNextColumn();
-            if (canTp && ui.SmallButton(zh ? "传送" : "TP"))
+            if (teleport.Ok && ui.SmallButton(zh ? "传送" : "TP"))
                 SendWorldAction("tp", e.GridX, e.GridY);
             ui.PopId();
         }
@@ -1906,6 +1906,7 @@ public sealed partial class OverlayClientMod : IClientMod
         OverlayState st = ctx.Game.Overlay.GetState();
         IReadOnlyList<OverlayLogEntry> logs = ctx.Game.Overlay.GetRecentLogs(300);
         OverlaySyncTick? sync = _lastSync;
+        long syncAgeMs = Environment.TickCount64 - _lastSyncAtMs;
         WorldEntitySnapshot? player = ctx.Game.World.GetLocalPlayer();
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", Inv);
         string outDir = Path.Combine(_snapshotsDir, stamp);
@@ -1923,7 +1924,8 @@ public sealed partial class OverlayClientMod : IClientMod
                 sb.AppendLine($"timestamp={DateTimeOffset.Now:O}");
                 sb.AppendLine($"backend={st.Backend} display={st.DisplayWidth}x{st.DisplayHeight} scale={st.EffectiveScale:0.00} fps={st.Fps:0.0} frameMs={st.FrameMs:0.00}");
                 if (sync is not null)
-                    sb.AppendLine($"serverArea={sync.AreaId} hash=0x{sync.AreaHash:x4} seed={sync.AreaSeed} pos=({sync.GridX},{sync.GridY}) lvl={sync.Level} gold={sync.Gold}");
+                    sb.AppendLine($"serverArea={sync.AreaId} hash=0x{sync.AreaHash:x4} seed={sync.AreaSeed} "
+                        + $"pos=({sync.GridX},{sync.GridY}) ageMs={syncAgeMs} lvl={sync.Level} gold={sync.Gold}");
                 if (player is not null)
                     sb.AppendLine($"clientPos=({player.GridX},{player.GridY}) world=({player.Position.X:0.0},{player.Position.Y:0.0},{player.Position.Z:0.0}) drift={_lastDriftCells:0.00}");
                 await File.WriteAllTextAsync(Path.Combine(outDir, "state.txt"), sb.ToString()).ConfigureAwait(false);

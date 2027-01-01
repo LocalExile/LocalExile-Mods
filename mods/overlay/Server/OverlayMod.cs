@@ -642,7 +642,6 @@ public sealed class OverlayMod : IMod, IDisposable
             w.WriteNumber("objectId", player.Id);
             w.WriteNumber("instance", player.InstanceNumber);
             w.WriteNumber("classRow", player.Character.ClassRow);
-            w.WriteString("ascendancy", player.Character.MainAscendancy.Selection?.Id);
             w.WriteNumber("energyShield", player.EnergyShield.Current);
             w.WriteNumber("maxEnergyShield", player.EnergyShield.Maximum);
             w.WriteNumber("reservedLife", player.PlayerReservedLife);

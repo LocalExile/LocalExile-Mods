@@ -279,13 +279,17 @@ public sealed partial class OverlayClientMod
             _mapFollowPlayer = true;
         }
 
-        bool canTp = Check(Need.Teleport).Ok;
+        Access teleport = Check(Need.Teleport);
+        string rightClick = teleport.Ok ? T("right-click to teleport", "右键传送")
+            : T("no teleport: ", "无法传送：") + teleport.Reason;
+        string source = _minimapServerGenerated ? T("server-gen", "服务器生成") : T("layout", "布局");
         string meta = _minimapGridW > 0
             ? (zh
-                ? $"{_minimapAreaId}（{_minimapGridW}x{_minimapGridH}，{(_minimapServerGenerated ? "服务器生成" : "布局")}）— 拖动平移，滚轮缩放{(canTp ? "，右键传送" : "")}"
-                : $"{_minimapAreaId} ({_minimapGridW}x{_minimapGridH}, {(_minimapServerGenerated ? "server-gen" : "layout")}) - drag to pan, wheel to zoom{(canTp ? ", right-click to teleport" : "")}")
+                ? $"{_minimapAreaId}（{_minimapGridW}x{_minimapGridH}，{source}）— 拖动平移，滚轮缩放，{rightClick}"
+                : $"{_minimapAreaId} ({_minimapGridW}x{_minimapGridH}, {source}) - drag to pan, wheel to zoom, "
+                    + rightClick)
             : OverlayClientLang.T("No walkable grid loaded for current area.", "当前区域未加载可行走网格。");
-        ui.TextDisabled(meta);
+        ui.TextWrapped(meta, OverlayColors.Muted);
 
         OverlayCanvasInput canvas = ui.BeginCanvas("lece_minimap_canvas", -1f, -1f, OverlayColors.CanvasBg);
         if (canvas.Width > 0f) _lastCanvasW = canvas.Width;
@@ -381,7 +385,7 @@ public sealed partial class OverlayClientMod
                 if (hoverGx >= 0 && hoverGx < _minimapGridW && hoverGy >= 0 && hoverGy < _minimapGridH)
                 {
                     ui.CanvasText(8f, 8f, OverlayColors.Text, zh ? $"光标：（{hoverGx}, {hoverGy}）" : $"Cursor: ({hoverGx}, {hoverGy})");
-                    if (canvas.RightClicked && canTp)
+                    if (canvas.RightClicked && teleport.Ok)
                     {
                         _tpX = hoverGx;
                         _tpY = hoverGy;
@@ -464,9 +468,10 @@ public sealed partial class OverlayClientMod
         bool zh = OverlayClientLang.IsZh();
         ui.SeparatorText(OverlayClientLang.T("Frame Time & Server Frames", "帧耗时与服务器帧"));
         ui.Text(zh
-            ? $"客户端：{st.Fps:0.0} FPS（{st.FrameMs:0.00} ms）   |   " + (_lastSync is { } a ? $"服务器帧间隔：{a.TickMs:0.00} ms"
+            ? $"客户端：{st.Fps:0.0} FPS（{st.FrameMs:0.00} ms）   |   "
+                + (_lastSync is { TickMs: > 0f } a ? $"服务器帧间隔：{a.TickMs:0.00} ms"
                 + (Check(Need.Packets).Ok ? $"   |   S->C 速率：{a.OutgoingPacketsPerSec:0.0} 包/秒" : "") : "暂无服务器数据")
-            : $"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   " + (_lastSync is { } b
+            : $"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   " + (_lastSync is { TickMs: > 0f } b
                 ? $"Server frame every {b.TickMs:0.00} ms" + (Check(Need.Packets).Ok
                     ? $"   |   S->C rate: {b.OutgoingPacketsPerSec:0.0} pkt/s" : "") : "no server data yet"));
 
@@ -948,6 +953,7 @@ public sealed partial class OverlayClientMod
                 w.WriteString("areaId", _lastSync?.AreaId ?? _ctx?.Game.Lifecycle.CurrentAreaId ?? "");
                 w.WriteNumber("gridX", _lastSync?.GridX ?? 0);
                 w.WriteNumber("gridY", _lastSync?.GridY ?? 0);
+                if (_lastSync is not null) w.WriteNumber("serverAgeMs", Environment.TickCount64 - _lastSyncAtMs);
                 w.WriteEndObject();
             });
             File.AppendAllText(_markersPath, line + Environment.NewLine, new UTF8Encoding(false));
@@ -1146,23 +1152,27 @@ public sealed partial class OverlayClientMod
 
     string BuildDriftJson() => WriteJson(w =>
     {
+        WorldEntitySnapshot? local = _ctx?.Game.World.GetLocalPlayer();
         w.WriteStartObject();
         w.WriteBoolean("available", _lastSync is not null);
         w.WriteNumber("lastDriftCells", MathF.Round(_lastDriftCells, 3));
         w.WriteNumber("maxDriftCells", MathF.Round(_maxDriftCells, 3));
         w.WriteNumber("samples", _driftCount);
-        w.WriteBoolean("stationary", _stationary);
+        // The character can have moved since the server's last answer.
+        w.WriteBoolean("stationary", _stationary && local is not null && _lastPositions is { } settled
+            && (local.GridX, local.GridY) == (settled.ClientX, settled.ClientY));
         if (_lastSync is { } s)
         {
             w.WriteNumber("serverGridX", s.GridX);
             w.WriteNumber("serverGridY", s.GridY);
             w.WriteString("areaId", s.AreaId);
             w.WriteNumber("tickMs", s.TickMs);
+            w.WriteNumber("serverAgeMs", Environment.TickCount64 - _lastSyncAtMs);
         }
-        if (_ctx?.Game.World.GetLocalPlayer() is { } p)
+        if (local is not null)
         {
-            w.WriteNumber("clientGridX", p.GridX);
-            w.WriteNumber("clientGridY", p.GridY);
+            w.WriteNumber("clientGridX", local.GridX);
+            w.WriteNumber("clientGridY", local.GridY);
         }
         w.WriteEndObject();
     });

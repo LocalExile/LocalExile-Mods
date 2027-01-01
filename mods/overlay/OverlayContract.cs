@@ -98,7 +98,6 @@ public sealed record OverlaySyncDetails(
     uint ObjectId,
     long Instance,
     int ClassRow,
-    string? Ascendancy,
     uint EnergyShield,
     uint MaxEnergyShield,
     uint ReservedLife,

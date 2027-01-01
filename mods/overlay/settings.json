@@ -40,7 +40,7 @@
       "type": "bool",
       "default": true,
       "label": "Send action times",
-      "description": "Lets the overlay's Actions page show when the server received and started your own character's actions. Recorded only while the page asks for it.",
+      "description": "Lets the overlay's Actions page show when the server received and started your own character's actions. Recorded only while a player's overlay asks for it. By default it keeps asking once the page has been opened.",
       "applies": "now"
     },
     "syncIntervalMs": {

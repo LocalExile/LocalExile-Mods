@@ -29,11 +29,11 @@ Older server overlays never report it.
 
 Sidebar groups fold. The overlay remembers the open page, the tab of each page, folded groups and panel sizes in `overlay-settings.json` and `imgui.ini`.
 
-A page or button that cannot work right now stays visible and says why: no server overlay, connection still being set up, server stopped answering, server overlay too old, turned off in the server settings, or account not on the list. The server checks every request itself. The overlay never sends a refused command through chat instead.
+A page or button that cannot work right now stays visible and says why: no server overlay, connection still being set up, server stopped answering, server overlay too old, turned off in the server settings, or account not on the list. `Entities` and `Minimap` say above the list or map why teleporting is off. The server checks every request itself. The overlay never sends a refused command through chat instead.
 
 ### Player → Overview
 
-Compares what the client shows with what the server last reported, with the age of the server's values. A difference is only marked after it has lasted a second, because the server's values are always a little old and Predictive mode moves the character before the server answers. The input rows cover mouse buttons and skill or movement keys, and stay empty while you type.
+Compares what the client shows with what the server last reported, with the age of the server's values. A difference is only marked after it has lasted a second, because the server's values are always a little old and Predictive mode moves the character before the server answers. The input rows cover mouse buttons and the default skill and movement keys. Keys are hidden while you type.
 
 ### Player → Actions
 
@@ -42,12 +42,13 @@ A list of your character's own actions, newest first, bounded to the last 5,000 
 | Shown | Where it comes from |
 |---|---|
 | Exact start, end and "never started" rows | The client itself, on LECE builds with player action events and PoE 3.29.3d |
-| The same rows with "Client: looked at once per frame" above the list | Frame-by-frame sampling on other builds. Very short actions can be missed, and how one ended is unknown |
+| Start and end rows with "Client: looked at once per frame" above the list | Frame-by-frame sampling on other builds. Very short actions can be missed, how one ended is unknown, and refused or never started actions are not seen |
 | Server column | The server half's own record of requests received and starts sent, matched by the action number both sides share |
 
 - `Finished` means that the animation reached its end by itself. It does not mean that the skill hit. `Replaced`, `Interrupted` and `Stopped` actions may still have hit.
 - Holding the button starts a new walk 20 to 30 times a second, even against a wall. The list shows one start and one end for the whole walk. `Every step` shows them all.
 - `Instant` rows come from the server half alone: instant skills such as Frostblink take none of the client's action slots. The row says whether the server used the skill or only received the request, for example during its cooldown.
+- `got it, no start` is not always a refusal. In Predictive, the server never tells your own client about the start of Leap Slam, Whirling Blades or Shield Charge.
 - When the client refuses the key press itself, for example without mana, it creates no action and nothing is listed.
 - In Lockstep the key press carries no action number, so the request time is matched by skill and time and marked with `~`. If you ask for the same skill twice before it starts, the later request counts.
 - `Freeze` stops the list while recording continues. `Clear` empties it.
@@ -75,7 +76,7 @@ This mod opens **no** sockets. When launching the client with `LECE_CTL_PORT=<po
 - `/action/pages` lists every page with `available` and, if not, the `reason`. POST `/action/navigate` with `{"page":"player.actions"}`. Earlier page names still work. Unknown names return `unknown_page`.
 - `/action/actions` returns the newest action rows. The body can hold `limit`, `record` and `clear`. `record` starts or stops recording at once, whether or not the page is open. That holds until the page is next opened, which starts recording again and brings `Keep recording when closed` back into effect. Changing that box also ends a start asked for here.
 - `/action/packets` requests fresh counters and returns the latest cached snapshot with `receivedUtc` and `ageMs`. Poll again for the asynchronous reply. Before the first snapshot, `available` is false and `ageMs` is null.
-- `/action/drift` samples only after both positions stay still for 200 ms. Check `stationary` before interpreting the last sample. The history and peak reset on area changes or when posting `{"reset":true}`.
+- `/action/drift` samples only after both positions stay still for 200 ms. Check `stationary` before interpreting the last sample. `serverAgeMs` is the age of the server position, up to about two seconds while the overlay is hidden. `markers.jsonl` and `state.txt` record it too. The history and peak reset on area changes or when posting `{"reset":true}`.
 - The hidden checklist HUD defaults to off. Enable it in Settings or on the Checklist page.
 
 ## Language

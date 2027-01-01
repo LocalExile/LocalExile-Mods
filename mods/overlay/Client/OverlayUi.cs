@@ -153,12 +153,13 @@ internal sealed class InfoRows
             Row row = _rows[i];
             if (i % pairs == 0) ui.TableNextRow();
             ui.TableNextColumn();
-            ui.TextDisabled(row.Key);
-            ui.TableNextColumn();
             ui.PushId(i);
-            ui.TextWrapped(row.Value, row.Color ?? OverlayColors.Text);
+            ui.TextDisabled(row.Key);
+            // On the name, as LECE tells texts apart by their content: a tip on a changing value would blink.
             if (row.Tip is { } tip && ui.IsItemHovered()) OverlayUi.Tip(ui, tip);
             ui.PopId();
+            ui.TableNextColumn();
+            ui.TextWrapped(row.Value, row.Color ?? OverlayColors.Text);
         }
         ui.EndTable();
     }

@@ -140,7 +140,7 @@ public sealed partial class OverlayClientMod
             Agreement.Settling => (T("changing", "变化中"), OverlayColors.Muted),
             Agreement.Differs => (T("differs", "不同"), OverlayColors.Warn),
             Agreement.Stale => (T("too old", "已过期"), OverlayColors.Warn),
-            _ => (T("no server value", "无服务器数据"), OverlayUi.Faint),
+            _ => (T("no value", "无数据"), OverlayUi.Faint),
         };
         ui.TextColored(color, text);
     }
@@ -243,8 +243,7 @@ public sealed partial class OverlayClientMod
             pools is not null && d is not null && pools.Life.TotalReserved == d.ReservedLife
                 && pools.Mana.TotalReserved == d.ReservedMana, fresh, now);
         string? serverClass = d is null ? null : ServerClass(d.ClassRow);
-        _cmpClass.Update(me?.ClassName, d is null ? null : d.Ascendancy is { Length: > 0 } asc
-            ? $"{serverClass} ({asc})" : serverClass, me?.ClassName == serverClass, fresh, now);
+        _cmpClass.Update(me?.ClassName, serverClass, me?.ClassName == serverClass, fresh, now);
         _cmpLevel.Update(me?.Level.ToString(Inv), sync?.Level.ToString(Inv), me?.Level == sync?.Level, fresh, now);
         _cmpExperience.Update(me?.Experience.ToString("N0", Inv), sync?.Experience.ToString("N0", Inv),
             me?.Experience == sync?.Experience, fresh, now);
