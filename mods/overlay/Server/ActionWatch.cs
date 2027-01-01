@@ -63,7 +63,7 @@ internal sealed class ActionWatch
 
     Log? Of(Player player)
     {
-        if (_logs.IsEmpty || player.Character.Id is not { } id || !_logs.TryGetValue(id, out Log? log)) return null;
+        if (player.Character.Id is not { } id || !_logs.TryGetValue(id, out Log? log)) return null;
         if (Environment.TickCount64 - Volatile.Read(ref log.AskedAtMs) <= IdleMs) return log;
         _logs.TryRemove(KeyValuePair.Create(id, log));
         return null;
@@ -129,7 +129,7 @@ internal sealed class ActionWatch
     /// </summary>
     public void OnOutgoing(Player player, byte[] bytes)
     {
-        if (_logs.IsEmpty || bytes.Length < 6 || bytes[0] != 0x01 || bytes[1] is not (0xab or 0xae or 0xce)) return;
+        if (bytes.Length < 6 || bytes[0] != 0x01 || bytes[1] is not (0xab or 0xae or 0xce)) return;
         if (BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(2)) != player.Id || Of(player) is not { } log) return;
         if (bytes[1] == 0xae)
         {

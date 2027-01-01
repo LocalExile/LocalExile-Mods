@@ -53,6 +53,35 @@ public sealed class OverlayActionWatchTests
         Assert.Equal(0, log.Read(last).Lost);
     }
 
+    [Fact]
+    public void Only_the_asking_players_own_actions_are_recorded()
+    {
+        var me = new Player(new AreaLayout(1, "1_1_town", 64, 64, 32, 32, (_, _) => true, []), 1, 1);
+        me.Character.Id = Guid.NewGuid();
+        var watch = new ActionWatch();
+        void Send(uint id, ushort sequence)
+        {
+            watch.OnOutgoing(me, InstanceProtocol.ActionStarted(id, 1, 2, 3, 4, 0x4000, sequence, 0));
+            watch.OnOutgoing(me, InstanceProtocol.ChannelFinished(id, sequence));
+            watch.OnOutgoing(me, InstanceProtocol.InstantAction(id, 0x4001, 3, 4));
+        }
+
+        Send(me.Id, 1);
+        OverlayActionResp first = watch.Answer(me, 0, 0)!;
+        Assert.Empty(first.Events);
+        Send(me.Id + 1, 2);
+        Send(me.Id, 3);
+        Assert.Equal(
+            [
+                (ActionWatch.Started, 0x4000, 3), (ActionWatch.ChannelEnded, 0, 3),
+                (ActionWatch.InstantUsed, 0x4001, 0),
+            ],
+            watch.Answer(me, first.Session, 0)!.Events.Select(e => (e.Kind, (int)e.SkillId, (int)e.Sequence)));
+        watch.Forget(me);
+        Send(me.Id, 4);
+        Assert.Empty(watch.Answer(me, first.Session, 0)!.Events);
+    }
+
     static (long, bool, int) Shape((long Lost, bool More, List<OverlayServerAction> Events) read) =>
         (read.Lost, read.More, read.Events.Count);
 }
