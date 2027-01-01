@@ -89,11 +89,15 @@ public sealed partial class OverlayClientMod
         if (ui.Button(label)) ctx.Game.Overlay.IsVisible = false;
     }
 
-    void ReloadClientHalf(IClientContext ctx)
+    static void ReloadClientHalf(IClientContext ctx)
     {
         ctx.Logger.Info("Overlay reload requested from the Status page.");
-        // LECE does it before it returns, so this object is unloaded by now.
-        if (ctx.Mods.ReloadModAsync(OwnId).Exception is { } failed) ctx.Logger.Error($"Overlay reload failed: {failed.InnerException?.Message}");
+        // Unloading destroys the window and font that are being drawn right now, so it waits for the next frame.
+        ctx.Scheduler.NextFrame(async () =>
+        {
+            try { await ctx.Mods.ReloadModAsync(OwnId); }
+            catch (Exception e) { ctx.Logger.Error($"Overlay reload failed: {e.Message}"); }
+        });
     }
 
     void DrawFeatures(IOverlayDraw ui)
