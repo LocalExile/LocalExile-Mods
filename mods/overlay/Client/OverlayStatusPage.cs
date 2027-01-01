@@ -97,10 +97,13 @@ public sealed partial class OverlayClientMod
     static void ReloadClientHalf(IClientContext ctx)
     {
         ctx.Logger.Info("Overlay reload requested from the Status page.");
-        // Unloading destroys the window and font that are being drawn right now, so it waits for the next frame.
+        // Unloading releases the window and font that are being drawn right now, so it waits for the next frame.
         ctx.Scheduler.NextFrame(async () =>
         {
-            try { await ctx.Mods.ReloadModAsync(OwnId); }
+            try
+            {
+                if (!await ctx.Mods.ReloadModAsync(OwnId)) ctx.Logger.Warn("LECE did not reload the overlay.");
+            }
             catch (Exception e) { ctx.Logger.Error($"Overlay reload failed: {e.Message}"); }
         });
     }

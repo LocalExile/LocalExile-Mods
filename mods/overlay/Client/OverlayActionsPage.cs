@@ -34,9 +34,7 @@ public sealed partial class OverlayClientMod
     void TickActions(IClientContext ctx, long now, bool visible)
     {
         if (_capture is not { } capture) return;
-        bool open = visible && _activePage == "player.actions";
-        if (open && !_actionsOpen) (_actionsWanted, _recordAsked) = (true, null);
-        _actionsOpen = open;
+        NoticeActionsPage(visible);
         StartOrStopCapture();
         capture.Frame();
 
@@ -44,10 +42,20 @@ public sealed partial class OverlayClientMod
             || now - _actionsAskedMs > ActionPollGapMs) _serverRecords = false;
         _history.Watched = _serverRecords;
         if (!capture.Running || !ctx.Game.Screens.IsInGame || !Check(Need.ActionTiming).Ok) return;
-        if (now - _actionsAskedMs < (_moreActions ? 50 : open ? 250 : 1500)) return;
+        if (now - _actionsAskedMs < (_moreActions ? 50 : _actionsOpen ? 250 : 1500)) return;
         _actionsAskedMs = now;
         _moreActions = false;
         TrySend(new OverlayActionReq(_serverActions.Session, _serverActions.Last), OverlayProtocol.ActionReqType);
+    }
+
+    /// <summary>
+    /// Opening the page records again. A control request can come before the first frame that shows it.
+    /// </summary>
+    void NoticeActionsPage(bool visible)
+    {
+        bool open = visible && _activePage == "player.actions";
+        if (open && !_actionsOpen) (_actionsWanted, _recordAsked) = (true, null);
+        _actionsOpen = open;
     }
 
     void StartOrStopCapture()
@@ -384,6 +392,7 @@ public sealed partial class OverlayClientMod
                 if (r.TryGetProperty("record", out var rec)
                     && rec.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
+                    NoticeActionsPage(_ctx is { } ctx && ctx.Game.Overlay.IsVisible);
                     _recordAsked = rec.GetBoolean();
                     StartOrStopCapture();
                 }
