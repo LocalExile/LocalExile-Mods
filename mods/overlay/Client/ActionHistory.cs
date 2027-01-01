@@ -119,7 +119,7 @@ internal sealed class ActionHistory(int capacity)
         if (row.End == ActionEnd.Replaced) (_cutShort = row).End = ActionEnd.Interrupted;
         long at = _added;
         // The server's rows arrive late. Put them where they belong among the newest.
-        for (; row.Source == ActionSource.Server && at - 1 > Math.Max(_cleared, _added - 256) && _rows[(at - 1) % capacity].Utc > row.Utc; at--)
+        for (; row.Source == ActionSource.Server && at - 1 > Math.Max(_cleared, _added - Math.Min(256, capacity)) && _rows[(at - 1) % capacity].Utc > row.Utc; at--)
             _rows[at % capacity] = _rows[(at - 1) % capacity];
         _rows[at % capacity] = row;
         return row;

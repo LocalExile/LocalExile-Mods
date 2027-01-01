@@ -2007,7 +2007,7 @@ public sealed partial class OverlayClientMod : IClientMod
                 w.WriteEndObject();
             });
             // Opening another page saves the settings too, so keep a copy of the file that could not be read.
-            if (_settingsUnread) File.Copy(_settingsPath, _settingsPath + ".bad", overwrite: true);
+            if (_settingsUnread && File.Exists(_settingsPath)) File.Copy(_settingsPath, _settingsPath + ".bad", overwrite: true);
             _settingsUnread = false;
             string tmp = _settingsPath + ".tmp";
             File.WriteAllText(tmp, json, new UTF8Encoding(false));

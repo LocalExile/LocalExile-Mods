@@ -62,10 +62,11 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
     /// <summary>Adds a dividing line, for example at an area change.</summary>
     public void Break(string text)
     {
+        // The Overview page uses the names too, recording or not.
+        _names.Forget();
         if (!Running) return;
         _last = null;
         _open = default;
-        _names.Forget();
         history.Break(DateTime.UtcNow, text);
     }
 
@@ -129,10 +130,14 @@ internal sealed class ActionNames(IClientContext ctx)
 {
     readonly Dictionary<ushort, (string Name, ushort Type)> _skills = [];
     Dictionary<ushort, string>? _types;
-    long _readAtMs;
+    long _readAtMs, _typesAskedAtMs;
 
     /// <summary>Skill ids belong to the character's current gems, so they are read again after an area change.</summary>
-    public void Forget() => _skills.Clear();
+    public void Forget()
+    {
+        _skills.Clear();
+        _readAtMs = 0;
+    }
 
     public string Of(ushort skill, ushort type)
     {
@@ -143,14 +148,19 @@ internal sealed class ActionNames(IClientContext ctx)
     public string TypeName(ushort type)
     {
         if (type == 0) return "-";
-        if (_types is null)
+        long now = Environment.TickCount64;
+        // The game may not have loaded the table yet. Looking for a missing one is not free either.
+        if (_types is null && now - _typesAskedAtMs >= 1000)
         {
-            _types = [];
+            _typesAskedAtMs = now;
             if (ctx.Game.DatTables.GetTable("ActionTypes") is { } table)
+            {
+                _types = [];
                 foreach (IDatRow row in table.Rows)
                     _types.TryAdd((ushort)row.GetInt32("HASH16"), row.GetString("Id"));
+            }
         }
-        return _types.TryGetValue(type, out string? id) && id.Length > 0 ? id : $"0x{type:x4}";
+        return _types is not null && _types.TryGetValue(type, out string? id) && id.Length > 0 ? id : $"0x{type:x4}";
     }
 
     /// <summary>The skill that uses this action type, or 0 when none or several do.</summary>

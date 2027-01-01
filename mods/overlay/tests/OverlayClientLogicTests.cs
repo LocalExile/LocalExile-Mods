@@ -24,6 +24,17 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(3, h.Count);
     }
 
+    [Theory]
+    [InlineData(-10, new long[] { 4, 3, 5 })]
+    [InlineData(25, new long[] { 4, 5, 3 })]
+    public void Late_server_row_goes_where_it_belongs_among_the_rows_still_held(int ms, long[] expected)
+    {
+        var h = new ActionHistory(3);
+        for (uint i = 1; i <= 4; i++) h.Add(Row(ActionRowKind.Started, i, ms: (int)i * 10 - 10));
+        h.Add(Row(ActionRowKind.Started, 0, ms) with { Source = ActionSource.Server });
+        Assert.Equal(expected, Ids(h));
+    }
+
     [Fact]
     public void End_gets_the_time_since_its_own_start_and_only_once()
     {

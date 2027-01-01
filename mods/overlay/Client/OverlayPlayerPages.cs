@@ -185,7 +185,8 @@ public sealed partial class OverlayClientMod
             : fresh ? (zh ? $"客户端：现在。服务器：{age} 毫秒前收到。" : $"Client: now. Server: received {age} ms ago.", OverlayColors.Muted)
             : (zh ? $"服务器数值已过期（{age / 1000} 秒前）。" : $"The server values are {age / 1000} s old.", OverlayColors.Warn);
 
-        int dx = local is null || sync is null ? 0 : local.GridX - sync.GridX, dy = local is null || sync is null ? 0 : local.GridY - sync.GridY;
+        double dx = 0, dy = 0;
+        if (local is not null && sync is not null) (dx, dy) = ((double)local.GridX - sync.GridX, (double)local.GridY - sync.GridY);
         double apart = Math.Sqrt(dx * dx + dy * dy);
         // Both sides round to whole cells, so one cell apart is still the same place.
         _cmpPosition.Update(local is null ? null : $"{local.GridX}, {local.GridY}",
@@ -194,7 +195,7 @@ public sealed partial class OverlayClientMod
         _cmpMoving.Update(actor is null ? null : YesNo(actor.IsMoving),
             d is null ? null : d.Moving ? $"{YesNo(true)}, {T("to", "目标")} {d.DestinationX}, {d.DestinationY}" : YesNo(false), actor?.IsMoving == d?.Moving, fresh, now);
         // The model's rotation is a quarter turn ahead of the direction it faces.
-        double? clientFacing = extra is null ? null : Degrees(MathF.Sin(extra.Rotation), -MathF.Cos(extra.Rotation));
+        double? clientFacing = extra is { Rotation: var r } && float.IsFinite(r) ? Degrees(MathF.Sin(r), -MathF.Cos(r)) : null;
         double? serverFacing = d is { FacingKnown: true } ? Degrees(d.FacingX, d.FacingY) : null;
         double turned = clientFacing is { } a && serverFacing is { } b ? Math.Abs(((a - b + 540) % 360) - 180) : 0;
         _cmpFacing.Update(clientFacing is { } cf ? $"{cf:0}°" : null, serverFacing is { } sf ? $"{sf:0}°" : null, turned <= 45, fresh, now, near: turned >= 1);
