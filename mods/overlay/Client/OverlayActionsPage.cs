@@ -29,7 +29,7 @@ public sealed partial class OverlayClientMod
 
     bool _serverRecords, _moreActions;
     long _actionsAskedMs;
-    DateTime _serverRepliedUtc;
+    DateTime _serverRepliedUtc, _clearedUtc;
 
     void TickActions(IClientContext ctx, long now, bool visible)
     {
@@ -64,6 +64,13 @@ public sealed partial class OverlayClientMod
         else _capture?.Stop();
     }
 
+    void ClearActions()
+    {
+        _history.Clear();
+        _selectedAction = 0;
+        _clearedUtc = DateTime.UtcNow;
+    }
+
     void OnActionTimes(OverlayActionResp reply)
     {
         long? lost = _serverActions.Read(reply);
@@ -79,8 +86,8 @@ public sealed partial class OverlayClientMod
         foreach ((OverlayServerAction asked, ServerAction action) in _serverActions.NewInstants)
         {
             DateTime utc = _serverRepliedUtc.AddMilliseconds(asked.TimeMs - reply.ServerTimeMs);
-            // The server may still hold some from before this recording.
-            if (utc < _capture?.SinceUtc) continue;
+            // The server may still hold some from before this recording, or answer after it was stopped or cleared.
+            if (_capture is not { Running: true } capture || utc < capture.SinceUtc || utc < _clearedUtc) continue;
             _history.Add(new(utc, ActionRowKind.Started, ActionSource.Server)
             {
                 Server = action, EntityId = asked.ObjectId, SkillId = asked.SkillId, TargetEntityId = asked.TargetId,
@@ -202,27 +209,30 @@ public sealed partial class OverlayClientMod
         if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Holds the list still. Recording goes on, and Resume shows what "
             + "was missed.", "保持列表不动。记录继续进行，点击“继续”会显示期间的内容。"));
         row.Next(label = T("Clear###act_clear", "清除###act_clear"), FlowRow.Button);
-        if (ui.Button(label))
-        {
-            _history.Clear();
-            _selectedAction = 0;
-        }
+        if (ui.Button(label)) ClearActions();
         row.Next(label = T("Keep recording when closed##act_bg", "关闭后继续记录##act_bg"), FlowRow.Checkbox);
-        if (ui.Checkbox(label, ref _recordInBackground)) SaveClientSettings();
+        if (ui.Checkbox(label, ref _recordInBackground))
+        {
+            // The newer wish: a start asked for by the control port no longer overrides it.
+            if (_recordAsked is true) _recordAsked = null;
+            SaveClientSettings();
+        }
         if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("Records while another page is open or the overlay is hidden, "
             + "until the game closes.", "在打开其他页面或隐藏覆盖层时继续记录，直到游戏关闭。"));
 
         IReadOnlyList<ActionRow> rows = _history.Shown(_actionFilter.Trim(), _showMoves, _showRejected, _showSteps);
-        bool exact = _capture is { Exact: true };
+        bool running = _capture is { Running: true }, exact = _capture is { Exact: true };
         ui.TextDisabled(zh ? $"显示 {rows.Count} / {_history.Count}（最多 {_history.Capacity}）"
             : $"{rows.Count} of {_history.Count} shown (keeps {_history.Capacity})");
         if (ui.IsItemHovered()) OverlayUi.Tip(ui, T("The total also counts the steps of a walk, and the walk of no "
             + "time at all before a skill that is already in range. Turn on Every step to see them.",
                 "总数也包括移动的每一步，以及已在范围内的技能前的零时长移动。勾选“每一步”即可查看。"));
         ui.SameLine();
-        ui.TextColored(exact ? OverlayColors.Ok : OverlayColors.Warn, exact
+        ui.TextColored(running && exact ? OverlayColors.Ok : OverlayColors.Warn, !running
+            ? T("|  Not recording", "|  未在记录") : exact
             ? T("|  Client: every event", "|  客户端：全部事件") : T("|  Client: looked at once per frame", "|  客户端：每帧检查一次"));
-        if (!exact && ui.IsItemHovered())
+        if (!running && ui.IsItemHovered()) OverlayUi.Tip(ui, StoppedText);
+        if (running && !exact && ui.IsItemHovered())
             OverlayUi.Tip(ui, T("This LECE or game build has no action events. Very short actions can be missed, and "
                 + "why one ended is not known.", "此 LECE 或游戏版本没有动作事件。可能遗漏极短的动作，且结束原因未知。"));
         ui.SameLine();
@@ -293,11 +303,14 @@ public sealed partial class OverlayClientMod
         ui.EndTable();
     }
 
+    static string StoppedText => T("Recording was stopped through the control port. Open this page again to record.",
+        "记录已通过控制端口停止。重新打开此页面即可继续记录。");
+
     void DrawActionDetails(IOverlayDraw ui, ActionRow? row, bool zh)
     {
         if (row is null)
         {
-            ui.TextWrapped(_history.Count == 0
+            ui.TextWrapped(_capture is not { Running: true } ? StoppedText : _history.Count == 0
                 ? T("Use a skill or walk, and it appears here.", "使用技能或移动，记录会显示在这里。")
                 : T("Click a row for details. \"Finished\" is the client's view, not a hit. \"Not seen\" means no "
                     + "matching server record, not a refusal.", "点击一行查看详情。“完成”是客户端的判断，不代表命中。“未看到”表示没有匹配的服务器记录，不代表被拒绝。"),
@@ -384,11 +397,7 @@ public sealed partial class OverlayClientMod
             {
                 if (r.TryGetProperty("limit", out var l) && l.ValueKind == JsonValueKind.Number
                     && l.TryGetInt32(out int n)) limit = Math.Clamp(n, 0, HistoryRows);
-                if (r.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True)
-                {
-                    _history.Clear();
-                    _selectedAction = 0;
-                }
+                if (r.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True) ClearActions();
                 if (r.TryGetProperty("record", out var rec)
                     && rec.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
