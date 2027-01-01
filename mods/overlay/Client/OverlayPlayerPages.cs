@@ -36,7 +36,7 @@ public sealed partial class OverlayClientMod
 {
     // Overview, read ten times a second
     long _overviewBuiltMs;
-    bool _overviewZh;
+    bool _overviewZh, _overviewHasPlayer;
     readonly InfoRows _identityRows = new(), _actionRows = new(), _inputRows = new();
     readonly record struct PoolBar(string Text, float Part, uint Color);
     readonly List<PoolBar> _pools = [];
@@ -69,7 +69,7 @@ public sealed partial class OverlayClientMod
             _overviewZh = zh;
             BuildOverview(ctx, st, now);
         }
-        if (ctx.Game.World.GetLocalPlayer() is null)
+        if (!_overviewHasPlayer)
         {
             ui.TextDisabled(T("Enter an area to see your character.", "进入一个区域以查看您的角色。"));
             return;
@@ -144,6 +144,7 @@ public sealed partial class OverlayClientMod
         PlayerIdentityInfo? me = ctx.Game.Player.GetIdentity();
         ActorStateInfo? actor = ctx.Game.Player.GetActorState();
         WorldEntitySnapshot? local = ctx.Game.World.GetLocalPlayer();
+        _overviewHasPlayer = local is not null;
         WorldEntityExtraInfo? extra = ctx.Game.World.GetEntityExtra(0);
         EntityLifePoolsSnapshot? pools = ctx.Game.World.GetEntityLifePools(0);
         OverlaySyncTick? sync = _lastSync;
