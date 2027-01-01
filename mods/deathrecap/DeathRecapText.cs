@@ -76,11 +76,22 @@ public static class DeathRecapText
     static readonly Regex PhysicalReduction = new(@"^-([\d.]+)% Physical Damage Reduction$", RegexOptions.Compiled);
     static readonly Regex BrittleName = new(@"^Brittle \(\+([\d.]+)%\)$", RegexOptions.Compiled);
 
+    /// <summary>The attacker as shown: its name in the display language, marked when the damage was dealt back to the
+    /// player's own hits.</summary>
+    public static string AttackerName(string name, bool reflected, bool zh, Func<string, string>? monsterName = null)
+    {
+        string shown = name == DeathRecapProtocol.SelfName ? zh ? "自己" : name
+            : monsterName is null ? name : monsterName(name);
+        return reflected ? shown + ReflectedMark(zh) : shown;
+    }
+
+    public static string ReflectedMark(bool zh) => zh ? "（反射）" : " (reflected)";
+
     public static string FormatKillingBlow(DeathRecapKillingBlow? killing, bool zh, Func<string, string>? monsterName = null)
     {
         if (killing is null || killing.Kind == "none")
             return zh ? "没有伤害记录" : "No damage recorded";
-        string atk = monsterName is null ? killing.Attacker : monsterName(killing.Attacker);
+        string atk = AttackerName(killing.Attacker, killing.Reflected, zh, monsterName);
         if (killing.Kind == "dot")
         {
             string type = DeathRecapProtocol.TypeName(killing.Type, zh);

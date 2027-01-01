@@ -3,4 +3,8 @@
   <!-- Project mod built via src/GameServer.Modding/Mod.props against LocalExile (GameServer.Modding, Gateway, Core, Game).
        The LECE client plugin lives under Client/ with its own Directory.Build.props and project. -->
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameServer.Gateway.Tests" />
+  </ItemGroup>
+
 </Project>
