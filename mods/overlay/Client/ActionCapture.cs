@@ -94,13 +94,12 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
         bool ran = last is { IsExecutingAction: true }, runs = now.IsExecutingAction;
         bool same = ran && runs && last!.CurrentActionSeq == now.CurrentActionSeq
             && last.CurrentSkillId == now.CurrentSkillId;
+        ushort walked = last?.QueuedSkillId ?? 0, walks = now.QueuedSkillId;
+        // Both ends come first: a walk is over before the skill it led to starts.
         if (ran && !same) Add(last!, ActionRowKind.Ended, movement: false, _open.Main);
+        if (walked != 0 && walked != walks) Add(last!, ActionRowKind.Ended, movement: true, _open.Move);
         if (runs && !same) Add(now, ActionRowKind.Started, movement: false, _open.Main = ++_sampled);
-
-        ushort walked = last?.QueuedSkillId ?? 0;
-        if (walked == now.QueuedSkillId) return;
-        if (walked != 0) Add(last!, ActionRowKind.Ended, movement: true, _open.Move);
-        if (now.QueuedSkillId != 0) Add(now, ActionRowKind.Started, movement: true, _open.Move = ++_sampled);
+        if (walks != 0 && walks != walked) Add(now, ActionRowKind.Started, movement: true, _open.Move = ++_sampled);
     }
 
     void Add(ActorStateInfo state, ActionRowKind kind, bool movement, uint instance)
@@ -132,16 +131,15 @@ internal sealed class ActionNames(IClientContext ctx)
 {
     readonly Dictionary<ushort, (string Name, ushort Type)> _skills = [];
     Dictionary<ushort, string>? _types;
-    bool _named;
-    long _readAtMs, _typesAskedAtMs;
+    long _readAgainAtMs, _typesAskedAtMs;
 
     /// <summary>
-    /// Skill ids belong to the character's current gems, so they are read again after an area change.
+    /// Skill ids belong to the character's current gems, so none is carried into the next area.
     /// </summary>
     public void Forget()
     {
         _skills.Clear();
-        _readAtMs = 0;
+        _readAgainAtMs = 0;
     }
 
     public string Of(ushort skill, ushort type)
@@ -183,7 +181,7 @@ internal sealed class ActionNames(IClientContext ctx)
     public ushort SkillOf(ushort type)
     {
         if (type == 0) return 0;
-        Refresh(force: false);
+        Refresh();
         ushort found = 0;
         foreach (var (id, skill) in _skills)
         {
@@ -196,26 +194,26 @@ internal sealed class ActionNames(IClientContext ctx)
 
     string? Skill(ushort id)
     {
-        if (_skills.TryGetValue(id, out var known) && _named) return known.Name;
-        Refresh(force: true);
-        return _skills.TryGetValue(id, out known) ? known.Name : null;
+        Refresh();
+        return _skills.TryGetValue(id, out var known) ? known.Name : null;
     }
 
-    void Refresh(bool force)
+    /// <summary>Gems can change at any moment, but reading every skill for each action is not free.</summary>
+    void Refresh()
     {
         long now = Environment.TickCount64;
-        // Reading every skill is not free, and an id nobody knows would ask again on each action.
-        if (!force && _named && _skills.Count > 0 || now - _readAtMs < 1000) return;
-        _readAtMs = now;
+        if (now < _readAgainAtMs) return;
         IReadOnlyList<ActorSkillInfo> skills = ctx.Game.Player.GetSkills();
         string[]? names = ReadNames(ctx.Game.DatTables, skills);
+        // A table that cannot be read is looked up in the game's files each time.
+        _readAgainAtMs = now + (names is null ? 1000 : 250);
+        _skills.Clear();
         for (int i = 0; i < skills.Count; i++)
         {
             ActorSkillInfo s = skills[i];
             // Until the table can be read, the internal names still tell the skills apart.
             _skills[s.SkillId] = (names?[i] is { Length: > 0 } name ? name : s.InternalId, s.ActionTypeId);
         }
-        _named = names is not null && skills.Count > 0;
     }
 
     /// <summary>

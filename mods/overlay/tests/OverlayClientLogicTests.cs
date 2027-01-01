@@ -222,6 +222,34 @@ public sealed class OverlayClientLogicTests
     }
 
     [Fact]
+    public void A_held_instant_skill_gets_a_new_row_after_clearing()
+    {
+        var a = new ServerActions(10);
+        a.Read(Reply(7, new OverlayServerAction(1, 1000, 4, Me, 0x105, 0)));
+        // Cleared at 1050, while the key is still down and a request from before is on its way.
+        a.Read(Reply(7, new(2, 1040, 4, Me, 0x105, 0), new(3, 1080, 4, Me, 0x105, 0), new(4, 1120, 4, Me, 0x105, 0),
+            new(5, 1130, 5, Me, 0x105, 0)), instantsFromMs: 1050);
+        ServerAction after = Assert.Single(a.NewInstants).Action;
+        Assert.Equal((2, "used in ~50 ms"), (after.Requests, after.Label(zh: false)));
+        // A use alone is no row: its request was cleared.
+        a.Read(Reply(7, new OverlayServerAction(6, 2000, 4, Me, 0x105, 0)), 1050);
+        a.Read(Reply(7, new OverlayServerAction(7, 2030, 5, Me, 0x105, 0)), 2010);
+        Assert.Empty(a.NewInstants);
+    }
+
+    [Fact]
+    public void A_channel_held_for_minutes_keeps_its_start()
+    {
+        var s = new ServerActions(10);
+        s.Read(Reply(1, new(1, 1000, 1, Me, 0x4000, 5), new(2, 1003, 2, Me, 0x4000, 5)));
+        s.Read(Reply(1, new OverlayServerAction(3, 301_000, 3, Me, 0, 5)));
+        ServerAction held = s.Find(0, Me, 5, 0x4000)!;
+        Assert.Equal((3L, 301_000L), (held.ReplyMs!.Value, held.ChannelEndedMs));
+        s.Read(Reply(1, new OverlayServerAction(4, 1_000_000, 2, Me, 0x4001, 5)));
+        Assert.Equal(0, s.Find(0, Me, 5, 0x4001)!.ReceivedMs);
+    }
+
+    [Fact]
     public void Repeated_and_restarted_replies_are_told_apart()
     {
         var s = new ServerActions(10);
@@ -480,12 +508,49 @@ public sealed class OverlayClientLogicTests
         Assert.Equal("Melee", Read(Row(0xB188, "Melee"), Row(0xB188, "Other"))![0xB188]);
     }
 
+    static ActorSkillInfo Skill(ushort id, string name, ushort type = 0) =>
+        new(id, type, name, 0, 0, 0, 0, 0, 0, 0, 0, false, false);
+
+    [Fact]
+    public async Task Sampled_actions_follow_a_changed_gem_and_keep_their_order()
+    {
+        ActorSkillInfo[] skills = [Skill(0x4000, "Arc", 10), Skill(1, "Move", 20)];
+        var state = new ActorStateInfo(77, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        IPlayerService player = Fake.Of<IPlayerService>(call => call == nameof(IPlayerService.GetSkills) ? skills
+            : call == nameof(IPlayerService.GetActorState) ? state : call.StartsWith("get_") ? false : null);
+        IGameLifecycle lifecycle = Fake.Of<IGameLifecycle>(_ => 1L);
+        IGameServices game = Fake.Of<IGameServices>(call =>
+            call == $"get_{nameof(IGameServices.Player)}" ? player
+            : call == $"get_{nameof(IGameServices.DatTables)}" ? NullDatTableService.Instance
+            : call == $"get_{nameof(IGameServices.Lifecycle)}" ? lifecycle : null);
+        var h = new ActionHistory(20);
+        var capture = new ActionCapture(Fake.Of<IClientContext>(_ => game), h);
+        void Look(ushort main, ushort walk, ushort number)
+        {
+            state = state with { Flags = (byte)(main != 0 ? 2 : 0), CurrentSkillId = main, QueuedSkillId = walk,
+                CurrentActionSeq = number };
+            capture.Frame();
+        }
+
+        capture.Start();
+        Look(0, 20, 0);
+        Look(10, 0, 1);
+        Look(10, 0, 2);
+        Look(0, 0, 0);
+        skills = [Skill(0x4002, "Arc of Surging", 10)];
+        await Task.Delay(1100); // The stand-in has no name table, so the skills are read once a second.
+        Look(10, 0, 3);
+        Assert.Equal([(ActionRowKind.Started, "Move"), (ActionRowKind.Ended, "Move"), (ActionRowKind.Started, "Arc"),
+            (ActionRowKind.Ended, "Arc"), (ActionRowKind.Started, "Arc"), (ActionRowKind.Ended, "Arc"),
+            (ActionRowKind.Started, "Arc of Surging")],
+            h.NewestFirst().Reverse().Where(r => r.Kind != ActionRowKind.Note).Select(r => (r.Kind, r.Name)));
+    }
+
     [Fact]
     public async Task Skills_show_their_internal_name_only_until_every_name_can_be_read()
     {
         bool readable = false;
         ActorSkillInfo[] skills = [Skill(0x4000, "Melee"), Skill(0x4001, "Fireball")];
-        static ActorSkillInfo Skill(ushort id, string name) => new(id, 0, name, 0, 0, 0, 0, 0, 0, 0, 0, false, false);
 
         // The given call works that many times before it fails, so that a read can also stop after the first skill.
         ActionNames NamesFailingAt(string failing, int works)

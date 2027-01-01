@@ -264,7 +264,11 @@ internal sealed class ServerAction
 /// </summary>
 internal sealed class ServerActions(int capacity)
 {
-    const long LongestGuessMs = 2000, ReusedAfterMs = 60_000, SamePressMs = 250;
+    const long LongestGuessMs = 2000, SamePressMs = 250;
+    /// <summary>
+    /// At up to 30 actions a second the client's 32,767 numbers last 18 minutes. One channel can last several.
+    /// </summary>
+    const long ReusedAfterMs = 600_000;
     readonly Dictionary<(int Area, uint Object, ushort Sequence), ServerAction> _actions = [];
     readonly Queue<(int, uint, ushort)> _order = [];
     readonly Dictionary<(int Area, uint Object, ushort Skill), long> _requests = [];
@@ -281,9 +285,10 @@ internal sealed class ServerActions(int capacity)
     public long Last { get; private set; }
 
     /// <summary>
-    /// Takes in a reply. Returns how many actions the server had to drop, or null when it started over.
+    /// Takes in a reply. Returns how many actions the server had to drop, or null when it started over. Requests for
+    /// instant skills from before <paramref name="instantsFromMs"/>, in server time, get no row.
     /// </summary>
-    public long? Read(OverlayActionResp reply)
+    public long? Read(OverlayActionResp reply, long instantsFromMs = 0)
     {
         bool restarted = Session != 0 && Session != reply.Session;
         if (Session != reply.Session)
@@ -303,12 +308,12 @@ internal sealed class ServerActions(int capacity)
             Last = e.Order;
             // The first reply after an area change still brings the last events of the one before. A stay that never
             // got a reply is unknown here, and none of its rows expect one.
-            if (_areas.TryGetValue(e.Stay, out int area)) Add(e, area);
+            if (_areas.TryGetValue(e.Stay, out int area)) Add(e, area, instantsFromMs);
         }
         return restarted ? null : reply.Lost;
     }
 
-    void Add(OverlayServerAction e, int area)
+    void Add(OverlayServerAction e, int area, long instantsFromMs)
     {
         var bySkill = (area, e.ObjectId, e.SkillId);
         if (e.Kind == 1 && e.Sequence == 0)
@@ -319,7 +324,9 @@ internal sealed class ServerActions(int capacity)
         }
         if (e.Kind == 4)
         {
-            if (_instants.TryGetValue(bySkill, out ServerAction? open) && e.TimeMs - open.LastAskedMs <= SamePressMs)
+            if (e.TimeMs < instantsFromMs) return;
+            if (_instants.TryGetValue(bySkill, out ServerAction? open) && open.ReceivedMs >= instantsFromMs
+                && e.TimeMs - open.LastAskedMs <= SamePressMs)
             {
                 open.Requests++;
                 open.LastAskedMs = e.TimeMs;

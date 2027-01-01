@@ -73,26 +73,27 @@ public sealed partial class OverlayClientMod
 
     void OnActionTimes(OverlayActionResp reply)
     {
-        long? lost = _serverActions.Read(reply);
+        DateTime now = DateTime.UtcNow, from = _capture is { } c && c.SinceUtc > _clearedUtc ? c.SinceUtc : _clearedUtc;
+        // The server may still hold some from before this recording or the last Clear.
+        long? lost = _serverActions.Read(reply, reply.ServerTimeMs - (long)(now - from).TotalMilliseconds);
         if (lost > 0)
-            _history.Note(DateTime.UtcNow, OverlayClientLang.IsZh() ? $"服务器有 {lost} 条记录未能送达"
+            _history.Note(now, OverlayClientLang.IsZh() ? $"服务器有 {lost} 条记录未能送达"
                 : $"{lost} server record(s) did not fit and are missing");
         // After a pause of its own the client already marks its rows as not watched.
         else if (lost is null && _serverRecords)
-            _history.Note(DateTime.UtcNow,
+            _history.Note(now,
                 T("The server started a new record. Some of its earlier answers are missing", "服务器开始了新的记录，之前的部分回答缺失"));
         _serverRecords = _history.Watched = true;
-        _serverRepliedUtc = DateTime.UtcNow;
+        _serverRepliedUtc = now;
         foreach ((OverlayServerAction asked, ServerAction action) in _serverActions.NewInstants)
         {
-            DateTime utc = _serverRepliedUtc.AddMilliseconds(asked.TimeMs - reply.ServerTimeMs);
-            // The server may still hold some from before this recording, or answer after it was stopped or cleared.
-            if (_capture is not { Running: true } capture || utc < capture.SinceUtc || utc < _clearedUtc) continue;
-            _history.Add(new(utc, ActionRowKind.Started, ActionSource.Server)
+            if (_capture is not { Running: true } capture) break;
+            _history.Add(new(now.AddMilliseconds(asked.TimeMs - reply.ServerTimeMs), ActionRowKind.Started,
+                ActionSource.Server)
             {
                 Server = action, EntityId = asked.ObjectId, SkillId = asked.SkillId, TargetEntityId = asked.TargetId,
                 TargetX = asked.X, TargetY = asked.Y,
-                Name = _capture?.Names.Of(asked.SkillId, 0) ?? "",
+                Name = capture.Names.Of(asked.SkillId, 0),
             });
         }
         _moreActions = reply.More;
@@ -377,7 +378,8 @@ public sealed partial class OverlayClientMod
                     "服务器时钟。请与其他服务器时间比较，不要与客户端时间比较。"));
             string about = server.Inferred ? zh ? "约 " : "~" : "";
             d.Add(server.Instant ? T("Server used it", "服务器使用") : T("Server started it", "服务器开始"),
-                server.StartedMs == 0 ? T("not seen", "未看到") : Clock(server.StartedMs)
+                server.StartedMs == 0 ? server.Instant ? T("not seen", "未看到")
+                    : T("not seen (some skills never announce a start)", "未看到（部分技能从不通告开始）") : Clock(server.StartedMs)
                     + (server.ReplyMs is { } ms ? zh ? $"，{about}{ms} 毫秒后" : $", {about}{ms} ms later" : "")
                     + (server.Instant ? T(" (matched by skill alone)", "（仅按技能匹配）") : ""));
             if (server.ChannelEndedMs != 0) d.Add(T("Server ended channel", "服务器结束引导"), Clock(server.ChannelEndedMs));
