@@ -1,0 +1,101 @@
+{
+  "id": "prophecy",
+  "name": "Prophecy",
+  "description": "The Prophecy league's mechanic: up to seven active prophecies, Silver Coins to seek and seal them, a 173-entry campaign and map roster, and a native LECE Prophecies panel with cards, plaques and audio.",
+  "author": "opexob10",
+  "version": "0.7.0",
+  "compatibleClientVersions": [
+    "0.9.1-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.8.0 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "prophecy.Client.dll",
+    "payloadDir": "client-assets",
+    "overlays": [],
+    "replaces": [],
+    "spritePatches": [
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyBg",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 0,
+        "y1": 0,
+        "x2": 968,
+        "y2": 1028
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyGlow",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 1000,
+        "y1": 0,
+        "x2": 1146,
+        "y2": 149
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyEye",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 1000,
+        "y1": 200,
+        "x2": 1078,
+        "y2": 278
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyBtnHover",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 1000,
+        "y1": 300,
+        "x2": 1360,
+        "y2": 347
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyBtnSeek",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 1000,
+        "y1": 360,
+        "x2": 1360,
+        "y2": 407
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyBtnSeal",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 1000,
+        "y1": 420,
+        "x2": 1360,
+        "y2": 467
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/Prophecy/ProphecyTabBg",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/Prophecy/ProphecyAtlas.dds",
+        "x1": 1400,
+        "y1": 100,
+        "x2": 1560,
+        "y2": 140
+      }
+    ],
+    "rawAccess": true,
+    "rawAccessJustification": "Writes the native TabButton background/foreground tint fields (+0x330, +0x334, +0x340, +0x1EC) on the single runtime-created Prophecies sidebar tab button; it adds no code hooks and never patches or modifies stock tabs.",
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "datPatches": [
+      "patches/prophecy.datpatch.json"
+    ],
+    "serverHalf": {
+      "id": "prophecy",
+      "minVersion": "0.7.0",
+      "supportsGracefulFallback": true,
+      "channelName": "prophecy"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+﻿{
+  "schemaVersion": 1,
+  "modId": "prophecy",
+  "tables": {
+    "FlavourText": {
+      "modify": [
+        {
+          "id": "UniqueTwoHandAxe1",
+          "fields": {
+            "Text": "Water slicks the stone, a misstep chills the bone,\r\nthe living pools hold the cure."
+          }
+        }
+      ]
+    },
+    "BaseItemTypes": {
+      "modify": [
+        {
+          "id": "Metadata/Items/Currency/CurrencyItemisedProphecy",
+          "fields": {
+            "FlavourTextKey": 1
+          }
+        }
+      ]
+    },
+    "CurrencyItems": {
+      "modify": [
+        {
+          "id": "Metadata/Items/Currency/CurrencyItemisedProphecy",
+          "fields": {
+            "Description": "You will track down a powerful Seething Brine who will drop a unique item when slain.",
+            "Directions": "Right-click to add this prophecy to your character."
+          }
+        }
+      ]
+    }
+  }
+}
