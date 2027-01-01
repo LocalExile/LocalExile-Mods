@@ -36,6 +36,7 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
     public void Start()
     {
         if (Running) return;
+        // First, because this is called every frame: a start that fails must not be tried again and again.
         Running = true;
         SinceUtc = DateTime.UtcNow;
         _last = null;
@@ -131,6 +132,7 @@ internal sealed class ActionNames(IClientContext ctx)
 {
     readonly Dictionary<ushort, (string Name, ushort Type)> _skills = [];
     Dictionary<ushort, string>? _types;
+    bool _named;
     long _readAtMs, _typesAskedAtMs;
 
     /// <summary>
@@ -156,14 +158,25 @@ internal sealed class ActionNames(IClientContext ctx)
         if (_types is null && now - _typesAskedAtMs >= 1000)
         {
             _typesAskedAtMs = now;
-            if (ctx.Game.DatTables.GetTable("ActionTypes") is { } table)
-            {
-                _types = [];
-                foreach (IDatRow row in table.Rows)
-                    _types.TryAdd((ushort)row.GetInt32("HASH16"), row.GetString("Id"));
-            }
+            _types = ReadTypes(ctx.Game.DatTables);
         }
         return _types is not null && _types.TryGetValue(type, out string? id) && id.Length > 0 ? id : $"0x{type:x4}";
+    }
+
+    /// <summary>
+    /// Every action type, or null when the table is missing, empty or fails part-way, so that it is asked for again.
+    /// </summary>
+    internal static Dictionary<ushort, string>? ReadTypes(IDatTableService tables)
+    {
+        try
+        {
+            if (tables.GetTable("ActionTypes") is not { } table) return null;
+            Dictionary<ushort, string> types = [];
+            foreach (IDatRow row in table.Rows) types.TryAdd((ushort)row.GetInt32("HASH16"), row.GetString("Id"));
+            return types.Count > 0 ? types : null;
+        }
+        // Another mod's table file can be unreadable. LECE switches a mod off after a few errors it did not catch.
+        catch (Exception) { return null; }
     }
 
     /// <summary>The skill that uses this action type, or 0 when none or several do.</summary>
@@ -183,7 +196,7 @@ internal sealed class ActionNames(IClientContext ctx)
 
     string? Skill(ushort id)
     {
-        if (_skills.TryGetValue(id, out var known)) return known.Name;
+        if (_skills.TryGetValue(id, out var known) && _named) return known.Name;
         Refresh(force: true);
         return _skills.TryGetValue(id, out known) ? known.Name : null;
     }
@@ -192,12 +205,16 @@ internal sealed class ActionNames(IClientContext ctx)
     {
         long now = Environment.TickCount64;
         // Reading every skill is not free, and an id nobody knows would ask again on each action.
-        if (!force && _skills.Count > 0 || now - _readAtMs < 1000) return;
+        if (!force && _named && _skills.Count > 0 || now - _readAtMs < 1000) return;
         _readAtMs = now;
-        foreach (ActorSkillInfo s in ctx.Game.Player.GetSkills())
+        IDatTable? names = null;
+        try { names = ctx.Game.DatTables.GetTable("ActiveSkills"); }
+        catch (Exception) { } // As in ReadTypes. Until it works, the internal names still tell the skills apart.
+        IReadOnlyList<ActorSkillInfo> skills = ctx.Game.Player.GetSkills();
+        _named = names is { RowCount: > 0 } && skills.Count > 0;
+        foreach (ActorSkillInfo s in skills)
         {
-            string name = ctx.Game.DatTables.FindRowById("ActiveSkills", s.InternalId)?.GetString("DisplayedName")
-                ?? "";
+            string name = names?.FindById(s.InternalId)?.GetString("DisplayedName") ?? "";
             _skills[s.SkillId] = (name.Length > 0 ? name : s.InternalId, s.ActionTypeId);
         }
     }

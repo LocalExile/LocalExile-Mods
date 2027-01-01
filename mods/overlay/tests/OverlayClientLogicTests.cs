@@ -1,4 +1,7 @@
+using System.Reflection;
 using System.Text.Json;
+using LocalExile.Client.Sdk;
+using LocalExile.Client.Sdk.Engine;
 using LocalExile.Mods.Overlay;
 using LocalExile.Mods.Overlay.Client;
 using Xunit;
@@ -445,5 +448,54 @@ public sealed class OverlayClientLogicTests
         Assert.Equal(Agreement.Stale, v.Result);
         v.Update("11, 10", null, same: false, fresh: true, nowMs: 2100);
         Assert.Equal(("-", Agreement.Unknown), (v.Server, v.Result));
+    }
+
+    /// <summary>Stands in for LECE's large interfaces: every call goes to the one function given.</summary>
+    class Fake : DispatchProxy
+    {
+        Func<string, object?> _answer = _ => null;
+
+        public static T Of<T>(Func<string, object?> answer) where T : class
+        {
+            T fake = Create<T, Fake>();
+            ((Fake)(object)fake)._answer = answer;
+            return fake;
+        }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => _answer(method!.Name);
+    }
+
+    [Fact]
+    public void Action_names_are_kept_only_when_the_whole_table_was_read()
+    {
+        static IDatRow Row(int hash, string id) =>
+            Fake.Of<IDatRow>(call => call == nameof(IDatRow.GetInt32) ? hash : id);
+        static Dictionary<ushort, string>? Read(params IDatRow[] rows) =>
+            ActionNames.ReadTypes(Fake.Of<IDatTableService>(_ => Fake.Of<IDatTable>(_ => rows)));
+
+        Assert.Null(ActionNames.ReadTypes(NullDatTableService.Instance));
+        Assert.Null(ActionNames.ReadTypes(Fake.Of<IDatTableService>(_ => throw new IOException())));
+        Assert.Null(Read());
+        Assert.Null(Read(Row(0xB188, "Melee"), Fake.Of<IDatRow>(_ => throw new IOException())));
+        Assert.Equal("Melee", Read(Row(0xB188, "Melee"), Row(0xB188, "Other"))![0xB188]);
+    }
+
+    [Fact]
+    public async Task Skills_show_their_internal_name_only_until_the_table_can_be_read()
+    {
+        bool readable = false;
+        IDatRow row = Fake.Of<IDatRow>(_ => "Heavy Strike");
+        IDatTable table = Fake.Of<IDatTable>(call => call == $"get_{nameof(IDatTable.RowCount)}" ? 1 : row);
+        IDatTableService tables = Fake.Of<IDatTableService>(_ => readable ? table : throw new IOException());
+        ActorSkillInfo[] skills = [new(0x4000, 0xB188, "Melee", 0, 0, 0, 0, 0, 0, 0, 0, false, false)];
+        IPlayerService player = Fake.Of<IPlayerService>(_ => skills);
+        IGameServices game = Fake.Of<IGameServices>(call =>
+            call == $"get_{nameof(IGameServices.DatTables)}" ? tables : player);
+        var names = new ActionNames(Fake.Of<IClientContext>(_ => game));
+
+        Assert.Equal("Melee", names.Of(0x4000, 0xB188));
+        readable = true;
+        await Task.Delay(1100); // The table is asked for once a second at most.
+        Assert.Equal("Heavy Strike", names.Of(0x4000, 0xB188));
     }
 }
