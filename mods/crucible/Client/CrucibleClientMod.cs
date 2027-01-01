@@ -4,9 +4,10 @@ using LocalExile.Client.Sdk.Engine;
 namespace Crucible.Client;
 
 /// <summary>
-/// LECE client half of the crucible mod: the native Crucible Forge popup. LECE's Crucible Forge service reports what the player
-/// picks in the popup and shows the server's answers in it; this half carries both over the mod's channel, and tells the server
-/// whether the mouse button is still down while the player channels. It sends nothing until the server half says it is there.
+/// LECE client half of the crucible mod: the native Crucible Forge popup. LECE's Crucible Forge service reports what
+/// the player picks in the popup and shows the server's answers in it; this half carries both over the mod's channel,
+/// and tells the server whether the mouse button is still down while the player channels. It sends nothing until the
+/// server half says it is there.
 /// </summary>
 public sealed class CrucibleClientMod : IClientMod
 {
@@ -21,9 +22,12 @@ public sealed class CrucibleClientMod : IClientMod
     public sealed record CruciblePopupButton(ushort Sequence, bool Held);
 
     private IClientContext _context = null!;
-    private volatile bool _serverEnabled;
+    private volatile bool _serverEnabled, _unloading;
     private bool _leftDown;
     private ushort? _channelSequence;
+
+    // LECE still runs a handler it queued for the game thread before the mod unloaded.
+    private bool CanSend => _serverEnabled && !_unloading;
 
     /// <inheritdoc/>
     public void Load(IClientContext context)
@@ -38,15 +42,15 @@ public sealed class CrucibleClientMod : IClientMod
 
         _context = context; // the host ends every subscription below when the mod unloads
         forge.Subscribe(OnItemPicked, OnNodePicked);
-        context.Net.On<CruciblePopupState>(OnPopupState);
-        context.Net.On<CruciblePopupItemSync>(sync =>
+        context.Net.OnGameThread<CruciblePopupState>(OnPopupState);
+        context.Net.OnGameThread<CruciblePopupItemSync>(sync =>
         {
             _serverEnabled = true; // the server repeats its state only per area, which a reload of this half misses
             forge.ShowItem(sync.InventoryId, sync.ItemId);
         });
         context.Net.On<CruciblePopupXpPreview>(preview => forge.ShowExperience(preview.Experience));
-        context.Net.On<CruciblePopupCompleted>(completed => forge.ShowCompleted(completed.InventoryId, completed.ItemId));
-        context.Net.On<CruciblePopupChannel>(OnChannel);
+        context.Net.On<CruciblePopupCompleted>(item => forge.ShowCompleted(item.InventoryId, item.ItemId));
+        context.Net.OnGameThread<CruciblePopupChannel>(OnChannel);
         context.Game.Input.OnMouse(OnMouse, allowWhenTextInputFocused: true);
         context.Game.Lifecycle.AreaLeft += _ => ForgetChannel();
         context.Game.Lifecycle.Disconnected += _ =>
@@ -56,14 +60,17 @@ public sealed class CrucibleClientMod : IClientMod
         };
     }
 
+    /// <inheritdoc/>
+    public void Unload() => _unloading = true;
+
     private void OnItemPicked(uint inventoryId, uint itemId)
     {
-        if (_serverEnabled) _context.Net.Send(new CruciblePopupSelectItem(inventoryId, itemId));
+        if (CanSend) _context.Net.Send(new CruciblePopupSelectItem(inventoryId, itemId));
     }
 
     private void OnNodePicked(int column, int row)
     {
-        if (_serverEnabled) _context.Net.Send(new CruciblePopupSelectNode(column, row));
+        if (CanSend) _context.Net.Send(new CruciblePopupSelectNode(column, row));
     }
 
     private void OnPopupState(CruciblePopupState state)
@@ -74,12 +81,12 @@ public sealed class CrucibleClientMod : IClientMod
 
     // Predictive skill repeats can pause for over a second with the button still down.
     // Reply once at channel start (including a tap already released), then only on mouse-up.
-    private void OnChannel(CruciblePopupChannel channel) => _context.Scheduler.RunOnGameThread(() =>
+    private void OnChannel(CruciblePopupChannel channel)
     {
-        if (!_serverEnabled) return;
+        if (!CanSend) return;
         _channelSequence = _leftDown ? channel.Sequence : null;
         _context.Net.Send(new CruciblePopupButton(channel.Sequence, _leftDown));
-    });
+    }
 
     private void OnMouse(MouseEventArgs e)
     {
@@ -89,7 +96,7 @@ public sealed class CrucibleClientMod : IClientMod
         _leftDown = false;
         if (_channelSequence is not ushort sequence) return;
         _channelSequence = null;
-        _context.Net.Send(new CruciblePopupButton(sequence, false));
+        if (CanSend) _context.Net.Send(new CruciblePopupButton(sequence, false));
     }
 
     private void ForgetChannel()

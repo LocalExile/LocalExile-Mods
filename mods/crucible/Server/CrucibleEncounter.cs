@@ -1213,7 +1213,8 @@ public static class CrucibleEncounter
                 InstanceItems.InventoryChange(PlayerInventories.InventoryId(itemRow), items.NextRevision(itemRow), [itemId], [updated]),
                 $"0x00bf inventory {PlayerInventories.InventoryId(itemRow)}: Crucible Forge +{experience} XP on {type.Name}"));
 
-            // 3.21 op 7 completion visuals: native MiscAnimated effect on the player (vanilla + LECE) and the button to an equipped item's tree (LECE).
+            // 3.21 op 7 completion visuals: native MiscAnimated effect on the player (vanilla + LECE) and the button to
+            // an equipped item's tree (LECE).
             bool leveledUp = revealedNow || newlyAllocated > 0;
             ushort? animRow = leveledUp ? CrucibleTables.Current.CompleteLevelUpAnimated : CrucibleTables.Current.CompleteXpAnimated;
             if (animRow is ushort anim)
