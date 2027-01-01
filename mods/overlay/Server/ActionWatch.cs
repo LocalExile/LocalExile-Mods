@@ -16,12 +16,13 @@ internal sealed class ActionWatch
     public const int Received = 1, Started = 2, ChannelEnded = 3, InstantReceived = 4, InstantUsed = 5;
     public const long IdleMs = 5000;
 
-    internal sealed class Log(long session)
+    internal sealed class Log(long session, long askedAtMs)
     {
         readonly OverlayServerAction[] _ring = new OverlayServerAction[Capacity];
         long _last;
         public readonly long Session = session;
-        public long AskedAtMs;
+        /// <summary>Set before others can see the log, or they would take a new one for abandoned.</summary>
+        public long AskedAtMs = askedAtMs;
 
         public void Add(OverlayServerAction action)
         {
@@ -74,7 +75,7 @@ internal sealed class ActionWatch
         foreach (var (key, old) in _logs)
             if (now - Volatile.Read(ref old.AskedAtMs) > IdleMs) _logs.TryRemove(KeyValuePair.Create(key, old));
 
-        Log log = _logs.GetOrAdd(id, _ => new Log(Interlocked.Increment(ref _sessions)));
+        Log log = _logs.GetOrAdd(id, _ => new Log(Interlocked.Increment(ref _sessions), now));
         Volatile.Write(ref log.AskedAtMs, now);
         var (lost, more, events) = log.Read(log.Session == session ? after : 0);
         return new(log.Session, UtcMs, lost, more, events, StayOf(player));
