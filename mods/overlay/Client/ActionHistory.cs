@@ -59,6 +59,8 @@ internal sealed record ActionRow(DateTime Utc, ActionRowKind Kind, ActionSource 
     public ServerAction? Server { get; init; }
     /// <summary>Readable action, or the text of a note.</summary>
     public string Name { get; init; } = "";
+    /// <summary>Kept like the name, because skill ids can mean other gems later.</summary>
+    public string NextName { get; init; } = "";
 
     // Text is made once per row, when it is first drawn.
     string? _time, _ids, _sequence, _frame, _lasted;

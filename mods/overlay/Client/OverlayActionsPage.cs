@@ -25,7 +25,7 @@ public sealed partial class OverlayClientMod
     string _actionFilter = "";
     long _selectedAction;
     readonly InfoRows _detailRows = new();
-    (long Id, bool Zh, string Server) _detailsFor;
+    (long Id, bool Zh, string Server, DateTime Replied) _detailsFor;
 
     bool _serverRecords, _moreActions;
     long _actionsAskedMs;
@@ -319,9 +319,10 @@ public sealed partial class OverlayClientMod
         }
         ServerAction? server = ServerSide(row);
         string serverText = ServerText(row, server, zh).Text;
-        if (_detailsFor != (row.Id, zh, serverText))
+        // Any reply can add to what the server said about the action, for example that its channel ended.
+        if (_detailsFor != (row.Id, zh, serverText, _serverRepliedUtc))
         {
-            _detailsFor = (row.Id, zh, serverText);
+            _detailsFor = (row.Id, zh, serverText, _serverRepliedUtc);
             BuildActionDetails(row, server, serverText, zh);
         }
         ui.BeginChild("##act_details", 0f, 0f, OverlayChildFlags.Borders);
@@ -356,7 +357,7 @@ public sealed partial class OverlayClientMod
             $"0x{row.Flags:x4} / {row.Stage}, {(zh ? "动作实例" : "action instance")} {row.Instance}");
         if (row.Step > 1) d.Add(T("Walk", "移动"), zh ? $"共 {row.Step} 步，中间没有停顿" : $"{row.Step} steps without a pause");
         if (row.NextSkillId != 0) d.Add(T("Waiting next", "等待中的下一个"),
-            $"{_capture?.Names.Of(row.NextSkillId, 0) ?? ""} (0x{row.NextSkillId:x4})");
+            $"{row.NextName} (0x{row.NextSkillId:x4})");
         if (EndMeaning(row) is { Length: > 0 } meaning) d.Add(T("Meaning", "含义"), meaning);
         static string Clock(long ms) =>
             DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm:ss.fff", Inv);

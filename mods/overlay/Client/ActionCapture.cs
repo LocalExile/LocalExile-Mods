@@ -256,6 +256,7 @@ static class LeceActionEvents
                 TargetX = e.TargetGridX,
                 TargetY = e.TargetGridY,
                 Name = names.Of(e.SkillId, e.ActionTypeId),
+                NextName = names.Of(e.NextSkillId, 0),
             });
         }
         player.ActionChanged += OnAction;
