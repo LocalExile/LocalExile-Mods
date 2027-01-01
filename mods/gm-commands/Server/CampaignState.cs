@@ -44,7 +44,7 @@ static class CampaignState
         (int X, int Y) player, double now, IReadOnlyList<string> args, out string? error)
     {
         error = null;
-        if (args.Count == 0) { error = "Usage: /kill <id> | <name> [n] | boss | near [radius] | all"; return []; }
+        if (args.Count == 0) { error = GmLang.T(() => "Usage: /kill <id> | <name> [n] | boss | near [radius] | all", () => "用法：/kill <id> | <name> [n] | boss | near [radius] | all"); return []; }
         double Distance(SpawnedMonster m) { var (x, y) = m.Walk.Position(now); return Math.Sqrt((double)(x - player.X) * (x - player.X) + (double)(y - player.Y) * (y - player.Y)); }
         var living = monsters.Where(kv => kv.Value.Hostile && !kv.Value.Dead && kv.Value.Life > 0)
             .OrderBy(kv => Distance(kv.Value)).Select(kv => (kv.Key, kv.Value)).ToList();
@@ -75,11 +75,11 @@ static class CampaignState
             if (matches.Count == 0) matches = [.. living.Where(m => Contains(m.Value))];
             picked = index is { } i ? i <= matches.Count ? [matches[i - 1]] : [] : matches;
             if (picked.Count == 0)
-                error = index is not null && matches.Count > 0 ? $"Only {matches.Count} living monster(s) called \"{name}\" here."
-                    : $"No living monster called \"{name}\" here. /mobs lists them.";
+                error = index is not null && matches.Count > 0 ? GmLang.T(() => $"Only {matches.Count} living monster(s) called \"{name}\" here.", () => $"此处只有 {matches.Count} 只存活的怪物名为 \"{name}\"。")
+                    : GmLang.T(() => $"No living monster called \"{name}\" here. /mobs lists them.", () => $"此处没有名为 \"{name}\" 的存活怪物。/mobs 可列出。");
             return picked;
         }
-        if (picked.Count == 0) error = $"No living monster matches \"{string.Join(' ', args)}\" here.";
+        if (picked.Count == 0) error = GmLang.T(() => $"No living monster matches \"{string.Join(' ', args)}\" here.", () => $"此处没有匹配 \"{string.Join(' ', args)}\" 的存活怪物。");
         return picked;
 
         static IEnumerable<string> Names(SpawnedMonster m) =>
@@ -132,8 +132,8 @@ static class CampaignState
         var preset = presets.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (preset is null)
         {
-            error = presets.Count == 0 ? "No CharacterStartQuestState table in data/client.db (run scripts/dev/extract-data.ps1)."
-                : $"No preset \"{id}\". Presets: {string.Join(", ", presets.Select(p => p.Id))}.";
+            error = presets.Count == 0 ? GmLang.T(() => "No CharacterStartQuestState table in data/client.db (run scripts/dev/extract-data.ps1).", () => "data/client.db 中没有 CharacterStartQuestState 表（请运行 scripts/dev/extract-data.ps1）。")
+                : GmLang.T(() => $"No preset \"{id}\". Presets: {string.Join(", ", presets.Select(p => p.Id))}.", () => $"没有名为 \"{id}\" 的预设。可用预设：{string.Join("、", presets.Select(p => p.Id))}。");
             return null;
         }
         var used = new List<Preset>();
