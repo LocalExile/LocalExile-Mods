@@ -15,6 +15,9 @@ public sealed partial class OverlayClientMod
     readonly ServerActions _serverActions = new(HistoryRows);
     /// <summary>Nothing is recorded or asked of the server until the page was opened once.</summary>
     bool _actionsWanted;
+    bool _actionsOpen;
+    /// <summary>What the control port asked for. It holds until the page is opened again.</summary>
+    bool? _recordAsked;
     bool _recordInBackground = true;
     bool _showMoves = true, _showRejected = true, _showSteps;
     string _actionFilter = "";
@@ -30,9 +33,9 @@ public sealed partial class OverlayClientMod
     {
         if (_capture is not { } capture) return;
         bool open = visible && _activePage == "player.actions";
-        _actionsWanted |= open;
-        if (_actionsWanted && (open || _recordInBackground)) capture.Start();
-        else capture.Stop();
+        if (open && !_actionsOpen) (_actionsWanted, _recordAsked) = (true, null);
+        _actionsOpen = open;
+        StartOrStopCapture();
         capture.Frame();
 
         if (!capture.Running || !ctx.Game.Screens.IsInGame || !Check(Need.ActionTiming).Ok || now - _actionsAskedMs > ActionPollGapMs) _serverRecords = false;
@@ -42,6 +45,12 @@ public sealed partial class OverlayClientMod
         _actionsAskedMs = now;
         _moreActions = false;
         TrySend(new OverlayActionReq(_serverActions.Session, _serverActions.Last), OverlayProtocol.ActionReqType);
+    }
+
+    void StartOrStopCapture()
+    {
+        if (_recordAsked ?? (_actionsWanted && (_actionsOpen || _recordInBackground))) _capture?.Start();
+        else _capture?.Stop();
     }
 
     void OnActionTimes(OverlayActionResp reply)
@@ -304,8 +313,16 @@ public sealed partial class OverlayClientMod
             if (r.ValueKind == JsonValueKind.Object)
             {
                 if (r.TryGetProperty("limit", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out int n)) limit = Math.Clamp(n, 0, HistoryRows);
-                if (r.TryGetProperty("record", out var rec) && rec.ValueKind is JsonValueKind.True or JsonValueKind.False) _actionsWanted = rec.GetBoolean();
-                if (r.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True) _history.Clear();
+                if (r.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True)
+                {
+                    _history.Clear();
+                    _selectedAction = 0;
+                }
+                if (r.TryGetProperty("record", out var rec) && rec.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    _recordAsked = rec.GetBoolean();
+                    StartOrStopCapture();
+                }
             }
         }
         catch (JsonException) { return """{"ok":false,"error":"bad_json"}"""; }
