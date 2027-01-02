@@ -26,7 +26,7 @@
       "type": "bool",
       "default": true,
       "label": "Allow minimap teleport",
-      "description": "Overlay UI toggle for right-click teleporting on the walkable minimap. This is not server-wide access control.",
+      "description": "Overlay UI toggle for teleporting from the minimap, the entity list and the World tab. This is not server-wide access control.",
       "applies": "now"
     },
     "allowPacketCounters": {
@@ -51,7 +51,7 @@
       "step": 50,
       "unit": "ms",
       "label": "Sync tick interval",
-      "description": "How often a visible overlay asks the server for its position and character state.",
+      "description": "How often a page with live values asks the server for position and character state, at most every 100 ms. Other pages ask once a second and a hidden overlay every two seconds, or less often if this is longer.",
       "applies": "now"
     },
     "allowedAccounts": {

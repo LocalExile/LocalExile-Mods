@@ -24,7 +24,7 @@ Older server overlays never report it.
 - **PLAY:** `Status`, `Player` (`Overview`, `Stats` with 3 s change highlights, `Actions`, `Quest Flags`), `Entities`
 - **MODS:** Shared Mod-Tab Hub. Any LECE 1.6.0+ mod calling `context.Game.Overlay.RegisterTab(...)` shows up here automatically without referencing this mod. The group is hidden while there are none
 - **DEBUG:** `Debug` (`Help` with searchable forms generated from `Program.CommandUsages()`, including `gm-commands`; `Console` with history and Tab completion; `World`; `Character`), `Minimap` (chunked compressed server walkable grid, drag pan, wheel zoom, right-click teleport), `Sync` (client and server position drift chart)
-- **RESEARCH:** `Packets` (S→C opcode counters and notes saved to `packet_notes.tsv`), `Capture checklist` (built-in sample and `checklists/*.json`, bindable pass-through hotkeys, `markers.jsonl`, compact click-through HUD strip while the overlay is hidden), `Timing` (frame ms, server tick ms, pkt/s chart)
+- **RESEARCH:** `Packets` (S→C opcode counters and notes saved to `packet_notes.tsv`), `Capture checklist` (built-in sample and `checklists/*.json`, bindable pass-through hotkeys, `markers.jsonl`, compact click-through HUD strip while the overlay is hidden), `Timing` (frame ms, server work per frame, pkt/s chart)
 - **Footer:** `Log` (merged native and managed ring), `Settings` (UI scale, opaque background, checklist HUD, and the server permissions and file locations in use)
 
 Sidebar groups fold. The overlay remembers the open page, the tab of each page, folded groups and panel sizes in `overlay-settings.json` and `imgui.ini`.
@@ -46,7 +46,7 @@ A list of your character's own actions, newest first, bounded to the last 5,000 
 | Server column | The server half's own record of requests received and starts sent, matched by the action number both sides share |
 
 - `Finished` means that the animation reached its end by itself. It does not mean that the skill hit. `Replaced`, `Interrupted` and `Stopped` actions may still have hit.
-- Holding the button starts a new walk 20 to 30 times a second, even against a wall. The list shows one start and one end for the whole walk. `Every step` shows them all.
+- Holding the button starts a new walk 20 to 30 times a second, even against a wall. The list shows one start and one end for the whole walk. `Every step` shows them all where the client reports the actions itself.
 - `Instant` rows come from the server half alone: instant skills such as Frostblink take none of the client's action slots. The row says whether the server used the skill or only received the request, for example during its cooldown.
 - `got it, no start` is not always a refusal. In Predictive, the server never tells your own client about the start of Leap Slam, Whirling Blades or Shield Charge.
 - When the client refuses the key press itself, for example without mana, it creates no action and nothing is listed.
@@ -72,11 +72,11 @@ Edit through Waypoint or `data/mods/overlay.json`:
 
 This mod opens **no** sockets. When launching the client with `LECE_CTL_PORT=<port>`, LECE itself hosts an authenticated `127.0.0.1` JSON control server and delegates `results`, `packets`, `drift`, `pages`, `navigate`, `actions`, and `cmd` actions to this mod via `IOverlayService.RegisterControlAction`.
 
-- POST `/action/cmd` with `{"command":"/overlay"}`. A queued command returns `{"queued":true,"requestId":1,"command":"/overlay","via":"overlay_bridge"}`. Match the ID in `/results` (latest 40 entries) for the server's `ok` result. A `chat_fallback` entry has `"status":"sent"` and `"ok":null` because chat provides no acknowledgement. A failed send returns `queued: false`. While the overlay is connecting, has lost the server (noticed within about ten seconds while hidden) or is not allowed to run commands, the answer is `"error":"not_allowed"` with the `reason`, and nothing is sent. An area transfer can close the connection before a reply arrives.
+- POST `/action/cmd` with `{"command":"/overlay"}`. A queued command returns `{"queued":true,"requestId":1,"command":"/overlay","via":"overlay_bridge"}`. Match the ID in `/results` (latest 40 entries) for the server's `ok` result. A `chat_fallback` entry has `"status":"sent"` and `"ok":null` because chat provides no acknowledgement. A failed send returns `queued: false`. While the overlay is connecting, has lost the server (noticed within about ten seconds while hidden, later with a `syncIntervalMs` above 2000) or is not allowed to run commands, the answer is `"error":"not_allowed"` with the `reason`, and nothing is sent. An area transfer can close the connection before a reply arrives.
 - `/action/pages` lists every page with `available` and, if not, the `reason`. POST `/action/navigate` with `{"page":"player.actions"}`. Earlier page names still work. Unknown names return `unknown_page`.
 - `/action/actions` returns the newest action rows. The body can hold `limit`, `record` and `clear`. `record` starts or stops recording at once, whether or not the page is open. That holds until the page is next opened, which starts recording again and brings `Keep recording when closed` back into effect. Changing that box also ends a start asked for here.
 - `/action/packets` requests fresh counters and returns the latest cached snapshot with `receivedUtc` and `ageMs`. Poll again for the asynchronous reply. Before the first snapshot, `available` is false and `ageMs` is null.
-- `/action/drift` samples only after both positions stay still for 200 ms. Check `stationary` before interpreting the last sample. `serverAgeMs` is the age of the server position, up to about two seconds while the overlay is hidden. `markers.jsonl` and `state.txt` record it too. The history and peak reset on area changes or when posting `{"reset":true}`.
+- `/action/drift` samples only after both positions stay still for 200 ms. Check `stationary` before interpreting the last sample. `serverAgeMs` is the age of the server position, up to about two seconds while the overlay is hidden, or `syncIntervalMs` if that is longer. `markers.jsonl` and `state.txt` record it too. The history and peak reset on area changes or when posting `{"reset":true}`.
 - The hidden checklist HUD defaults to off. Enable it in Settings or on the Checklist page.
 
 ## Language

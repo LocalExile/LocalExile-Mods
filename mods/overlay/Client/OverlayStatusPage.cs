@@ -215,9 +215,11 @@ public sealed partial class OverlayClientMod
         p.Clear();
         p.Add(T("Client frames", "客户端帧率"), $"{st.Fps:0} FPS, {(st.Fps > 0 ? 1000f / st.Fps : 0):0.0} ms");
         // Before 1.2.0 the server sent a constant here, not a measurement.
-        p.Add(T("Server frames", "服务器帧"), details is null || sync!.TickMs <= 0f ? Unknown : zh
-            ? $"每 {sync!.TickMs:0.0} 毫秒一帧" : $"one every {sync!.TickMs:0.0} ms", ageColor);
-        p.Add(T("Server frame work", "服务器帧耗时"), details is null || sync!.TickMs <= 0f ? Unknown
+        p.Add(T("Server frames", "服务器帧"), details is null ? Unknown : zh
+            ? $"计划每 {sync!.TickMs:0.0} 毫秒一帧" : $"one due every {sync!.TickMs:0.0} ms", ageColor,
+            T("The pace the server aims for. It runs late when its work for a frame takes longer.",
+                "服务器计划的节奏。每帧工作耗时更长时会延迟。"));
+        p.Add(T("Server frame work", "服务器帧耗时"), details is not { MaxWorkMs: > 0f } ? Unknown
             : zh ? $"平均 {details.WorkMs:0.00} 毫秒，最高 {details.MaxWorkMs:0.00} 毫秒"
             : $"{details.WorkMs:0.00} ms average, {details.MaxWorkMs:0.00} ms highest", ageColor,
             T("Time the server spent on this area's recent frames.", "服务器在此区域最近几帧上花费的时间。"));

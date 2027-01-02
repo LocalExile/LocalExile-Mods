@@ -14,6 +14,7 @@ public sealed partial class OverlayClientMod
     uint _minimapAreaSeed;
     ushort _minimapRequestedHash;
     uint _minimapRequestedSeed;
+    long _minimapAskedMs;
     ushort _minimapChunkHash;
     uint _minimapChunkSeed;
     int _minimapChunkCount;
@@ -46,9 +47,9 @@ public sealed partial class OverlayClientMod
     readonly float[] _frameMsRing = new float[ChartCapacity];
     int _frameMsHead;
     int _frameMsCount;
-    readonly float[] _tickMsRing = new float[ChartCapacity];
-    int _tickMsHead;
-    int _tickMsCount;
+    readonly float[] _workMsRing = new float[ChartCapacity];
+    int _workMsHead;
+    int _workMsCount;
     readonly float[] _pktRateRing = new float[ChartCapacity];
     int _pktRateHead;
     int _pktRateCount;
@@ -111,14 +112,19 @@ public sealed partial class OverlayClientMod
 
     // ───────────────────────── Minimap ─────────────────────────
 
+    /// <summary>
+    /// A right-click on the map teleports, so that of another area must not be used. The next server can answer before
+    /// LECE reports its area.
+    /// </summary>
+    bool MapIsHere => _minimapGridW > 0 && _minimapGridH > 0 && _lastSync is { } sync
+        && (sync.AreaHash, sync.AreaSeed) == (_minimapAreaHash, _minimapAreaSeed);
+
     void RequestMinimap()
     {
-        if (_ctx is not { } ctx || !Check(Need.Server).Ok) return;
-        _minimapRequestedHash = _lastSync?.AreaHash ?? ctx.Game.Lifecycle.CurrentArea?.Hash16 ?? 0;
-        _minimapRequestedSeed = _lastSync?.AreaSeed ?? ctx.Game.Lifecycle.CurrentArea?.AreaSeed ?? 0;
-        _minimapChunks.Clear();
-        _minimapChunkCount = 0;
-        TrySend(new OverlayMinimapReq(_minimapRequestedHash), OverlayProtocol.MinimapReqType);
+        ushort hash = _lastSync?.AreaHash ?? 0;
+        if (!Check(Need.Server).Ok || !TrySend(new OverlayMinimapReq(hash), OverlayProtocol.MinimapReqType)) return;
+        (_minimapRequestedHash, _minimapRequestedSeed, _minimapAskedMs) =
+            (hash, _lastSync?.AreaSeed ?? 0, Environment.TickCount64);
     }
 
     void OnMinimapChunk(OverlayMinimapChunk chunk)
@@ -283,7 +289,7 @@ public sealed partial class OverlayClientMod
         string rightClick = teleport.Ok ? T("right-click to teleport", "右键传送")
             : T("no teleport: ", "无法传送：") + teleport.Reason;
         string source = _minimapServerGenerated ? T("server-gen", "服务器生成") : T("layout", "布局");
-        string meta = _minimapGridW > 0
+        string meta = MapIsHere
             ? (zh
                 ? $"{_minimapAreaId}（{_minimapGridW}x{_minimapGridH}，{source}）— 拖动平移，滚轮缩放，{rightClick}"
                 : $"{_minimapAreaId} ({_minimapGridW}x{_minimapGridH}, {source}) - drag to pan, wheel to zoom, "
@@ -317,7 +323,7 @@ public sealed partial class OverlayClientMod
             _mapPanY += canvas.DragDeltaY;
         }
 
-        if (_minimapGridW > 0 && _minimapGridH > 0)
+        if (MapIsHere)
         {
             float baseX = _mapFollowPlayer ? (cw * 0.5f) - ((focusX + 0.5f) * _mapZoom) : (cw * 0.5f) - (_minimapGridW * 0.5f * _mapZoom) + _mapPanX;
             float baseY = _mapFollowPlayer ? (ch * 0.5f) - ((_minimapGridH - 0.5f - focusY) * _mapZoom) : (ch * 0.5f) - (_minimapGridH * 0.5f * _mapZoom) + _mapPanY;
@@ -469,10 +475,10 @@ public sealed partial class OverlayClientMod
         ui.SeparatorText(OverlayClientLang.T("Frame Time & Server Frames", "帧耗时与服务器帧"));
         ui.Text(zh
             ? $"客户端：{st.Fps:0.0} FPS（{st.FrameMs:0.00} ms）   |   "
-                + (_lastSync is { TickMs: > 0f } a ? $"服务器帧间隔：{a.TickMs:0.00} ms"
+                + (_lastSync is { TickMs: > 0f } a ? $"服务器帧计划间隔：{a.TickMs:0.00} ms"
                 + (Check(Need.Packets).Ok ? $"   |   S->C 速率：{a.OutgoingPacketsPerSec:0.0} 包/秒" : "") : "暂无服务器数据")
             : $"Client: {st.Fps:0.0} FPS ({st.FrameMs:0.00} ms)   |   " + (_lastSync is { TickMs: > 0f } b
-                ? $"Server frame every {b.TickMs:0.00} ms" + (Check(Need.Packets).Ok
+                ? $"Server frame due every {b.TickMs:0.00} ms" + (Check(Need.Packets).Ok
                     ? $"   |   S->C rate: {b.OutgoingPacketsPerSec:0.0} pkt/s" : "") : "no server data yet"));
 
         int nf = CopyRing(_frameMsRing, _frameMsHead, _frameMsCount, _plotScratch);
@@ -482,11 +488,11 @@ public sealed partial class OverlayClientMod
         ui.PlotHorizontalLine(OverlayClientLang.T("60 FPS (16.67 ms)##plot_60fps", "60 FPS（16.67 ms）##plot_60fps"), 16.67, OverlayColors.Warn);
         ui.EndPlot();
 
-        int nt = CopyRing(_tickMsRing, _tickMsHead, _tickMsCount, _plotScratch);
-        ui.BeginPlot(OverlayClientLang.T("Server Frame Interval (ms)##tick_plot", "服务器帧间隔（ms）##tick_plot"), -1f,
+        int nw = CopyRing(_workMsRing, _workMsHead, _workMsCount, _plotScratch);
+        ui.BeginPlot(OverlayClientLang.T("Server Frame Work (ms)##work_plot", "服务器帧耗时（ms）##work_plot"), -1f,
             150f * ui.Scale, xLabel: OverlayClientLang.T("Samples (5 Hz)", "采样（5 Hz）"), yLabel: "ms", autoFit: true);
-        if (nt > 0)
-        ui.PlotLine(OverlayClientLang.T("Interval ms##plot_tick_ms", "间隔 ms##plot_tick_ms"), _plotScratch.AsSpan(0, nt),
+        if (nw > 0)
+        ui.PlotLine(OverlayClientLang.T("Work ms##plot_work_ms", "耗时 ms##plot_work_ms"), _plotScratch.AsSpan(0, nw),
             OverlayColors.Accent);
         ui.EndPlot();
 

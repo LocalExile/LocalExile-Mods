@@ -413,7 +413,6 @@ public sealed partial class OverlayClientMod : IClientMod
         AddToast(OverlayClientLang.IsZh() ? $"覆盖层已连接到 {m.ServerVersion}" : $"Overlay connected to {m.ServerVersion}",
             OverlayColors.Ok, replaceDuplicate: true);
         RequestWorldSnapshot();
-        RequestMinimap();
         RequestPackets(reset: false);
     }
 
@@ -438,16 +437,8 @@ public sealed partial class OverlayClientMod : IClientMod
         _link.AreaEntered();
         AddLinkEvent($"Entered {args.AreaId}", $"进入 {args.AreaId}", OverlayColors.Text);
         _capture?.Break(OverlayClientLang.IsZh() ? $"进入 {args.AreaId}" : $"Entered {args.AreaId}");
-        _minimapAreaHash = 0;
-        _minimapAreaSeed = 0;
-        _minimapChunks.Clear();
-        _minimapChunkCount = 0;
-        _minimapRequestedHash = 0;
-        _minimapRequestedSeed = 0;
         _charInputsSeeded = false;
-        if (_hello is null) return;
-        RequestMinimap();
-        RequestWorldSnapshot();
+        if (_hello is not null) RequestWorldSnapshot();
     }
 
     void OnAreaLeft(string areaId)
@@ -468,8 +459,8 @@ public sealed partial class OverlayClientMod : IClientMod
         _syncAskedAt = 0;
         _syncReplyMs = -1;
         ResetDrift();
-        _minimapChunks.Clear();
-        _minimapChunkCount = 0;
+        // Coming back to the same area can have another spawn.
+        _minimapRequestedHash = 0;
     }
 
     /// <summary>What a server sent under its permissions. It must not outlive the handshake that allowed it.</summary>
@@ -492,10 +483,6 @@ public sealed partial class OverlayClientMod : IClientMod
         _link.Disconnected();
         ForgetServerData();
         _lastServerGen = 0;
-        _minimapAreaHash = 0;
-        _minimapAreaSeed = 0;
-        _minimapRequestedHash = 0;
-        _minimapRequestedSeed = 0;
         _cachedEntities = [];
         _sortedStatsCache.Clear();
         _statMemory.Clear();
@@ -556,14 +543,16 @@ public sealed partial class OverlayClientMod : IClientMod
             // No server data is a gap in the chart, not a zero.
             if (_lastSync is { } sync && now - _lastSyncAtMs < SyncStaleMs)
             {
-                if (sync.TickMs > 0f) PushSample(_tickMsRing, ref _tickMsHead, ref _tickMsCount, sync.TickMs);
+                if (sync.Details is { MaxWorkMs: > 0f } details)
+                    PushSample(_workMsRing, ref _workMsHead, ref _workMsCount, details.WorkMs);
                 if (Check(Need.Packets).Ok)
                     PushSample(_pktRateRing, ref _pktRateHead, ref _pktRateCount, sync.OutgoingPacketsPerSec);
             }
         }
     }
 
-    const long SyncStaleMs = 2500;
+    /// <summary>The server's settings can make the overlay ask less often than this.</summary>
+    long SyncStaleMs => Math.Max(2500, (_hello?.SyncIntervalMs ?? 0) * 3 / 2);
 
     /// <summary>
     /// Asks for server data unless an older server overlay is sending it by itself. While hidden it asks now and then,
@@ -693,12 +682,11 @@ public sealed partial class OverlayClientMod : IClientMod
 
         SampleDrift(tick, _ctx?.Game.World.GetLocalPlayer());
 
-        if (tick.HasWalkable
-            && (tick.AreaHash != _minimapAreaHash || tick.AreaSeed != _minimapAreaSeed)
-            && (tick.AreaHash != _minimapRequestedHash || tick.AreaSeed != _minimapRequestedSeed))
-        {
+        // The server leaves a second question for the same area within a second unanswered.
+        var area = (tick.AreaHash, tick.AreaSeed);
+        if (area != (_minimapRequestedHash, _minimapRequestedSeed)
+            || area != (_minimapAreaHash, _minimapAreaSeed) && _lastSyncAtMs - _minimapAskedMs > 1500)
             RequestMinimap();
-        }
     }
 
     void OnShortcutPressed(OverlayShortcut shortcut)
@@ -1559,7 +1547,7 @@ public sealed partial class OverlayClientMod : IClientMod
 
         ui.SameLine();
         if (OverlayUi.Button(ui, OverlayClientLang.T("Use Spawn", "使用出生点"),
-            _minimapGridW > 0 ? Access.Yes : new(false, T("The area map has not arrived yet.", "区域地图尚未到达。"))))
+            MapIsHere ? Access.Yes : new(false, T("The area map has not arrived yet.", "区域地图尚未到达。"))))
         {
             _tpX = _minimapSpawnX;
             _tpY = _minimapSpawnY;
@@ -1908,7 +1896,9 @@ public sealed partial class OverlayClientMod : IClientMod
         OverlaySyncTick? sync = _lastSync;
         long syncAgeMs = Environment.TickCount64 - _lastSyncAtMs;
         WorldEntitySnapshot? player = ctx.Game.World.GetLocalPlayer();
-        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", Inv);
+        float drift = _lastDriftCells;
+        DateTimeOffset taken = DateTimeOffset.Now;
+        string stamp = taken.ToString("yyyyMMdd-HHmmss", Inv);
         string outDir = Path.Combine(_snapshotsDir, stamp);
 
         _ = Task.Run(async () =>
@@ -1921,13 +1911,14 @@ public sealed partial class OverlayClientMod : IClientMod
                     await File.WriteAllBytesAsync(Path.Combine(outDir, "screen.png"), png).ConfigureAwait(false);
 
                 var sb = new StringBuilder();
-                sb.AppendLine($"timestamp={DateTimeOffset.Now:O}");
+                sb.AppendLine($"timestamp={taken:O}");
                 sb.AppendLine($"backend={st.Backend} display={st.DisplayWidth}x{st.DisplayHeight} scale={st.EffectiveScale:0.00} fps={st.Fps:0.0} frameMs={st.FrameMs:0.00}");
                 if (sync is not null)
                     sb.AppendLine($"serverArea={sync.AreaId} hash=0x{sync.AreaHash:x4} seed={sync.AreaSeed} "
                         + $"pos=({sync.GridX},{sync.GridY}) ageMs={syncAgeMs} lvl={sync.Level} gold={sync.Gold}");
                 if (player is not null)
-                    sb.AppendLine($"clientPos=({player.GridX},{player.GridY}) world=({player.Position.X:0.0},{player.Position.Y:0.0},{player.Position.Z:0.0}) drift={_lastDriftCells:0.00}");
+                    sb.AppendLine($"clientPos=({player.GridX},{player.GridY}) world=({player.Position.X:0.0},"
+                        + $"{player.Position.Y:0.0},{player.Position.Z:0.0}) drift={drift:0.00}");
                 await File.WriteAllTextAsync(Path.Combine(outDir, "state.txt"), sb.ToString()).ConfigureAwait(false);
 
                 var logSb = new StringBuilder();

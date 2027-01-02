@@ -109,7 +109,7 @@ public sealed partial class OverlayClientMod
             new("checklist", T("Capture checklist", "采集检查清单"), "RESEARCH",
                 Summary: T("Step tracker, pass-through hotkeys, click-through HUD strip", "步骤跟踪、穿透热键、点击穿透 HUD 条")),
             new("timing", T("Timing", "时序"), "RESEARCH",
-                Summary: T("Frame ms, server frame ms, and packet rate chart", "帧耗时、服务器帧间隔与数据包速率图表")),
+                Summary: T("Frame ms, server frame work, and packet rate chart", "帧耗时、服务器帧耗时与数据包速率图表")),
             new("log", T("Log", "日志"), "FOOTER",
                 Summary: T("Unified native and managed host log ring", "统一的原生与托管宿主日志环")),
             new("settings", T("Settings", "设置"), "FOOTER",

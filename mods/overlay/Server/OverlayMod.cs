@@ -47,7 +47,7 @@ public sealed class OverlayMod : IMod, IDisposable
         public uint LastMinimapSeed;
         public long LastSaveMs;
         public long TimingAtMs;
-        public (float Interval, float Work, float MaxWork) Timing;
+        public (float Work, float MaxWork) Timing;
     }
 
     readonly record struct MinimapCacheKey(ushort Hash, uint Seed, int GridW, int GridH);
@@ -213,16 +213,16 @@ public sealed class OverlayMod : IMod, IDisposable
         return Volatile.Read(ref _outgoingRate);
     }
 
-    /// <summary>How often this area's frames ran over the last second, and how long their work took. There is no global
-    /// server tick: each area has its own frames, and they stop while it is paused.</summary>
-    static (float Interval, float Work, float MaxWork) FrameTiming(Player player, PlayerState state)
+    /// <summary>How long the work of this area's last frames took. There is no global server tick: each area has its
+    /// own frames, and they stop while it is paused.</summary>
+    static (float Work, float MaxWork) FrameTiming(Player player, PlayerState state)
     {
         long now = Environment.TickCount64;
         // Budget() locks and copies the whole ring.
         if (state.TimingAtMs != 0 && now - state.TimingAtMs < 1000) return state.Timing;
         var frames = player.Frames.Budget().AsSpan();
         if (frames.Length > 31) frames = frames[^31..];
-        if (frames.Length < 2) return default;
+        if (frames.Length == 0) return default;
         state.TimingAtMs = now;
         double work = 0, most = 0;
         foreach (ref readonly var frame in frames)
@@ -230,9 +230,7 @@ public sealed class OverlayMod : IMod, IDisposable
             work += frame.TotalMs;
             most = Math.Max(most, frame.TotalMs);
         }
-        double interval = (frames[^1].Time - frames[0].Time) * 1000.0 / (frames.Length - 1);
-        return state.Timing = (double.IsFinite(interval) ? (float)interval : 0f, (float)(work / frames.Length),
-            (float)most);
+        return state.Timing = ((float)(work / frames.Length), (float)most);
     }
 
     static HashSet<string>? ParseAllowedAccounts(string csv)
@@ -618,7 +616,7 @@ public sealed class OverlayMod : IMod, IDisposable
             w.WriteNumber("gridH", layout.GridH);
             w.WriteBoolean("hasWalkable", layout.Walkable is not null);
             w.WriteBoolean("serverGenerated", layout.ServerGenerated);
-            w.WriteNumber("tickMs", MathF.Round(timing.Interval, 2));
+            w.WriteNumber("tickMs", Program.FrameMs);
             w.WriteNumber("life", player.PlayerLife);
             w.WriteNumber("maxLife", pools.Life);
             w.WriteNumber("mana", player.PlayerMana);
