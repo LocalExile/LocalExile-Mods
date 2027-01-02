@@ -192,6 +192,18 @@ public sealed class OverlayClientLogicTests
         h.Add(Walk(ActionRowKind.Ended, 4, 600, ActionEnd.Replaced));
         h.Add(Walk(ActionRowKind.Started, 5, 600) with { SkillId = 7 });
         Assert.Equal([10, 9, 8, 7, 6, 1], Ids(h));
+        // The client counts from 1 again in a new recording. Those rows are not part of an earlier walk.
+        h.Break(Start, "Recording started");
+        ActionRow later = h.Add(Row(ActionRowKind.Started, 1, 700));
+        Assert.Equal((end.Walk, end.Recording + 1), (later.Walk, later.Recording));
+        // A held button repeats the walk up to a target too. The skill at its end belongs to it, but not its time.
+        h.Add(Walk(ActionRowKind.Started, 7, 800));
+        h.Add(Walk(ActionRowKind.Ended, 7, 850, ActionEnd.Replaced));
+        h.Add(Walk(ActionRowKind.Started, 8, 850));
+        h.Add(Walk(ActionRowKind.Ended, 8, 900, ActionEnd.HandedOver));
+        Assert.Equal(7u, h.Add(Row(ActionRowKind.Started, 8, 900)).Walk);
+        end = h.Add(Row(ActionRowKind.Ended, 8, 1500));
+        Assert.Equal((600.0, 7u), (end.Duration!.Value.TotalMilliseconds, end.Walk));
     }
 
     [Fact]
@@ -235,6 +247,11 @@ public sealed class OverlayClientLogicTests
         a.Read(Reply(7, new OverlayServerAction(6, 2000, 4, Me, 0x105, 0)), 1050);
         a.Read(Reply(7, new OverlayServerAction(7, 2030, 5, Me, 0x105, 0)), 2010);
         Assert.Empty(a.NewInstants);
+        // The time of the clearing is only known to within the connection's delay.
+        a.Read(Reply(7, new OverlayServerAction(8, 3000, 4, Me, 0x105, 0)), 2010);
+        a.ForgetInstants();
+        a.Read(Reply(7, new OverlayServerAction(9, 3040, 4, Me, 0x105, 0)), 2990);
+        Assert.Single(a.NewInstants);
     }
 
     [Fact]
@@ -242,10 +259,10 @@ public sealed class OverlayClientLogicTests
     {
         var s = new ServerActions(10);
         s.Read(Reply(1, new(1, 1000, 1, Me, 0x4000, 5), new(2, 1003, 2, Me, 0x4000, 5)));
-        s.Read(Reply(1, new OverlayServerAction(3, 301_000, 3, Me, 0, 5)));
+        s.Read(Reply(1, new OverlayServerAction(3, 901_000, 3, Me, 0, 5)));
         ServerAction held = s.Find(0, Me, 5, 0x4000)!;
-        Assert.Equal((3L, 301_000L), (held.ReplyMs!.Value, held.ChannelEndedMs));
-        s.Read(Reply(1, new OverlayServerAction(4, 1_000_000, 2, Me, 0x4001, 5)));
+        Assert.Equal((3L, 901_000L), (held.ReplyMs!.Value, held.ChannelEndedMs));
+        s.Read(Reply(1, new OverlayServerAction(4, 2_000_000, 2, Me, 0x4001, 5)));
         Assert.Equal(0, s.Find(0, Me, 5, 0x4001)!.ReceivedMs);
     }
 
@@ -536,9 +553,9 @@ public sealed class OverlayClientLogicTests
         Look(0, 20, 0);
         Look(10, 0, 1);
         Look(10, 0, 2);
-        Look(0, 0, 0);
         skills = [Skill(0x4002, "Arc of Surging", 10)];
         await Task.Delay(1100); // The stand-in has no name table, so the skills are read once a second.
+        Look(0, 0, 0);
         Look(10, 0, 3);
         Assert.Equal([(ActionRowKind.Started, "Move"), (ActionRowKind.Ended, "Move"), (ActionRowKind.Started, "Arc"),
             (ActionRowKind.Ended, "Arc"), (ActionRowKind.Started, "Arc"), (ActionRowKind.Ended, "Arc"),

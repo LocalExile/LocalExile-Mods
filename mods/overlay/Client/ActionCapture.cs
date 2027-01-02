@@ -15,7 +15,10 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
     IDisposable? _events;
     ActorStateInfo? _last;
     uint _sampled;
-    (uint Main, uint Move) _open;
+    (Slot Main, Slot Move) _open;
+
+    /// <summary>What runs keeps the skill it started with: its gem can be gone before it ends.</summary>
+    readonly record struct Slot(uint Instance, ushort Skill, string Name);
 
     public bool Running { get; private set; }
     public DateTime SinceUtc { get; private set; }
@@ -98,30 +101,34 @@ internal sealed class ActionCapture(IClientContext ctx, ActionHistory history)
         // Both ends come first: a walk is over before the skill it led to starts.
         if (ran && !same) Add(last!, ActionRowKind.Ended, movement: false, _open.Main);
         if (walked != 0 && walked != walks) Add(last!, ActionRowKind.Ended, movement: true, _open.Move);
-        if (runs && !same) Add(now, ActionRowKind.Started, movement: false, _open.Main = ++_sampled);
-        if (walks != 0 && walks != walked) Add(now, ActionRowKind.Started, movement: true, _open.Move = ++_sampled);
+        if (runs && !same) Add(now, ActionRowKind.Started, movement: false, _open.Main = Open(now.CurrentSkillId));
+        if (walks != 0 && walks != walked) Add(now, ActionRowKind.Started, movement: true, _open.Move = Open(walks));
     }
 
-    void Add(ActorStateInfo state, ActionRowKind kind, bool movement, uint instance)
+    Slot Open(ushort type)
     {
-        ushort type = movement ? state.QueuedSkillId : state.CurrentSkillId;
         ushort skill = _names.SkillOf(type);
+        return new(++_sampled, skill, _names.Of(skill, type));
+    }
+
+    void Add(ActorStateInfo state, ActionRowKind kind, bool movement, Slot slot)
+    {
         history.Add(new(DateTime.UtcNow, kind, ActionSource.ClientSample)
         {
             Frame = ctx.Game.Lifecycle.FrameCount,
             Movement = movement,
             End = kind == ActionRowKind.Ended ? ActionEnd.Gone : ActionEnd.None,
-            Instance = instance,
+            Instance = slot.Instance,
             EntityId = state.EntityId,
-            SkillId = skill,
-            TypeId = type,
+            SkillId = slot.Skill,
+            TypeId = movement ? state.QueuedSkillId : state.CurrentSkillId,
             // The walking slot's number and target are not in the snapshot.
             Sequence = movement ? (ushort)0 : state.CurrentActionSeq,
             Flags = movement ? (ushort)0 : state.CurrentActionFlags,
             TargetEntityId = movement ? 0 : state.TargetEntityId,
             TargetX = movement ? 0 : state.TargetGridX,
             TargetY = movement ? 0 : state.TargetGridY,
-            Name = _names.Of(skill, type),
+            Name = slot.Name,
         });
     }
 }

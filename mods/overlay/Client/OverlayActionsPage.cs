@@ -67,6 +67,7 @@ public sealed partial class OverlayClientMod
     void ClearActions()
     {
         _history.Clear();
+        _serverActions.ForgetInstants();
         _selectedAction = 0;
         _clearedUtc = DateTime.UtcNow;
     }
@@ -277,8 +278,8 @@ public sealed partial class OverlayClientMod
             ui.TableNextRow();
             bool note = row.Kind == ActionRowKind.Note;
             // The start and end of the selected action are marked together.
-            if (selected is not null && !note && row.Walk != 0 && row.Walk == selected.Walk && row.Area == selected.Area
-                && row.Source == selected.Source)
+            if (selected is not null && row.Walk != 0
+                && (row.Walk, row.Recording) == (selected.Walk, selected.Recording))
                 ui.TableSetBgColor(OverlayTableBgTarget.RowBg0, OverlayColors.Rgba(54, 88, 128, 90));
             else if ((row.Id & 1) != 0) ui.TableSetBgColor(OverlayTableBgTarget.RowBg0, OverlayUi.StripeBg);
             ui.PushId((int)row.Id);
@@ -431,7 +432,8 @@ public sealed partial class OverlayClientMod
                 w.WriteString("name", row.Name);
                 if (row.Kind != ActionRowKind.Note)
                 {
-                    w.WriteString("slot", row.Movement ? "movement" : "main");
+                    w.WriteString("slot", row.Source == ActionSource.Server ? "none"
+                        : row.Movement ? "movement" : "main");
                     w.WriteString("end", row.End.ToString());
                     w.WriteNumber("frame", row.Frame);
                     w.WriteNumber("instance", row.Instance);

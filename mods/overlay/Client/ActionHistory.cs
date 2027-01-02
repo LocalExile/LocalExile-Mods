@@ -39,6 +39,8 @@ internal sealed record ActionRow(DateTime Utc, ActionRowKind Kind, ActionSource 
     public uint Instance { get; init; }
     /// <summary>The first action of a walk that went on without a pause. Otherwise the action itself.</summary>
     public uint Walk { get; init; }
+    /// <summary>The client counts its actions from 1 again in the next one.</summary>
+    public int Recording { get; init; }
     /// <summary>
     /// 1 for the first action of a walk, and so on. A held button makes 20 to 30 a second, even against a wall.
     /// </summary>
@@ -90,6 +92,7 @@ internal sealed class ActionHistory(int capacity)
     readonly List<ActionRow> _shown = [];
     ActionRow[]? _frozen;
     long _added, _cleared, _frozenAt;
+    int _recording;
     (long Added, string Text, bool Moves, bool Rejected, bool Steps, bool Frozen)? _shownFor;
 
     public int Capacity => capacity;
@@ -110,21 +113,25 @@ internal sealed class ActionHistory(int capacity)
             bool on = row.Movement && _walked.Step > 0 && _walked.SkillId == row.SkillId
                 && row.Utc - _walked.Utc < NoPause;
             (DateTime since, uint walk, int step) = on ? (_walked.Since, _walked.Walk, _walked.Step + 1)
-                : (row.Utc, row.Instance, 1);
+                : (row.Utc, _open.TryGetValue(row.Instance, out var approach) ? approach.Walk : row.Instance, 1);
             _open[row.Instance] = (since, walk, step);
             row = row with { Walk = walk, Step = step };
             if (_cutShort is { } cut && row.Source != ActionSource.Server && row.Utc - cut.Utc < AtOnce
                 && cut.NextSkillId != 0 && cut.NextSkillId == row.SkillId)
                 cut.End = ActionEnd.Replaced;
         }
-        else if (row.Kind is ActionRowKind.Ended && _open.Remove(row.Instance, out var started))
+        else if (row.Kind is ActionRowKind.Ended && _open.TryGetValue(row.Instance, out var started))
+        {
             row = row with { Duration = row.Utc - started.Since, Walk = started.Walk, Step = started.Step };
+            // After its approach the same action goes on in the main slot.
+            if (row.End != ActionEnd.HandedOver) _open.Remove(row.Instance);
+        }
         if (row.Movement) _walked = row is { Kind: ActionRowKind.Ended, End: not ActionEnd.HandedOver, Duration: { } d }
             ? (row.Utc, row.SkillId, row.Utc - d, row.Walk, row.Step) : default;
         // Ends can be missed; at most one action per slot is open, so anything beyond that is left over.
         if (_open.Count > 16) _open.Clear();
 
-        row = row with { Id = ++_added, Area = Area, Watched = Watched };
+        row = row with { Id = ++_added, Area = Area, Watched = Watched, Recording = _recording };
         // LECE only knows that something was waiting. A stun ends the action too, and then nothing takes over yet.
         if (row.End == ActionEnd.Replaced) (_cutShort = row).End = ActionEnd.Interrupted;
         long at = _added;
@@ -144,6 +151,7 @@ internal sealed class ActionHistory(int capacity)
         _open.Clear();
         _walked = default;
         _cutShort = null;
+        _recording++;
         Note(utc, text);
     }
 
@@ -266,7 +274,7 @@ internal sealed class ServerActions(int capacity)
 {
     const long LongestGuessMs = 2000, SamePressMs = 250;
     /// <summary>
-    /// At up to 30 actions a second the client's 32,767 numbers last 18 minutes. One channel can last several.
+    /// At up to 30 actions a second the client's 32,767 numbers last 18 minutes. A channel's end can come any time.
     /// </summary>
     const long ReusedAfterMs = 600_000;
     readonly Dictionary<(int Area, uint Object, ushort Sequence), ServerAction> _actions = [];
@@ -347,7 +355,7 @@ internal sealed class ServerActions(int capacity)
         }
         var key = (area, e.ObjectId, e.Sequence);
         if (!_actions.TryGetValue(key, out ServerAction? action)
-            || e.TimeMs - Math.Max(action.ReceivedMs, action.StartedMs) > ReusedAfterMs)
+            || e.Kind != 3 && e.TimeMs - Math.Max(action.ReceivedMs, action.StartedMs) > ReusedAfterMs)
         {
             if (action is null)
             {
@@ -374,6 +382,9 @@ internal sealed class ServerActions(int capacity)
     public ServerAction? Find(int area, uint objectId, ushort sequence, ushort skill) =>
         _actions.TryGetValue((area, objectId, sequence), out ServerAction? a)
             && (skill == 0 || a.SkillId == 0 || a.SkillId == skill) ? a : null;
+
+    /// <summary>The rows are gone, so a key that is still held needs a new one.</summary>
+    public void ForgetInstants() => _instants.Clear();
 
     /// <summary>
     /// Later actions belong to a new stay. Those of earlier ones stay available to the rows still listed.
