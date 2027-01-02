@@ -11,9 +11,10 @@ using GameServer.Modding;
 namespace LocalExile.Mods.Overlay;
 
 /// <summary>
-/// Server-side companion for the LECE <c>overlay</c> mod. Streams throttled authoritative sync ticks,
+/// Server-side companion for the LECE <c>overlay</c> mod. Answers sync requests with the server's own state,
 /// serves command metadata + captured command replies, compresses server walkable minimap grids,
-/// executes permission-gated world/character actions, and tracks lightweight atomic S→C opcode counts.
+/// executes permission-gated world/character actions, tracks lightweight atomic S→C opcode counts, and
+/// records the times of the player's own actions while the overlay asks for them (<see cref="ActionWatch"/>).
 /// </summary>
 public sealed class OverlayMod : IMod, IDisposable
 {
@@ -24,6 +25,7 @@ public sealed class OverlayMod : IMod, IDisposable
         public bool AllowCharacterEdits { get; set; } = true;
         public bool AllowMinimapTeleport { get; set; } = true;
         public bool AllowPacketCounters { get; set; } = true;
+        public bool AllowActionTiming { get; set; } = true;
         public int SyncIntervalMs { get; set; } = 200;
         public string AllowedAccounts { get; set; } = "";
         /// <summary>Server reply language: en (default) or zh-Hans.</summary>
@@ -44,11 +46,14 @@ public sealed class OverlayMod : IMod, IDisposable
         public ushort LastMinimapHash;
         public uint LastMinimapSeed;
         public long LastSaveMs;
+        public long TimingAtMs;
+        public (float Work, float MaxWork) Timing;
     }
 
     readonly record struct MinimapCacheKey(ushort Hash, uint Seed, int GridW, int GridH);
 
     readonly NativeBridgeProtocol _bridge = new();
+    readonly ActionWatch _actions = new();
     readonly List<IDisposable> _subscriptions = [];
     readonly ConditionalWeakTable<Player, PlayerState> _players = new();
     readonly object _minimapCacheGate = new();
@@ -68,10 +73,12 @@ public sealed class OverlayMod : IMod, IDisposable
     HashSet<string>? _allowedAccounts;
     bool _outgoingHooked;
     int _langToken;
+    string _version = "";
 
     public void Load(IModContext mod)
     {
         string id = mod.Manifest.Id;
+        _version = mod.Manifest.Version;
         _settings = mod.Settings<OverlaySettings>();
         _langToken = OverlayLang.Claim(IsSimplifiedChinese(_settings.Language));
         _settings.SyncIntervalMs = Math.Clamp(_settings.SyncIntervalMs, 50, 5000);
@@ -79,7 +86,7 @@ public sealed class OverlayMod : IMod, IDisposable
         _serverGeneration = Random.Shared.Next(1, int.MaxValue);
         _bridge.SetLogger(msg => mod.Log(msg));
 
-        if (_settings.AllowPacketCounters)
+        if (_settings.AllowPacketCounters || _settings.AllowActionTiming)
         {
             Program.Outgoing += OnOutgoingPacket;
             _outgoingHooked = true;
@@ -95,7 +102,26 @@ public sealed class OverlayMod : IMod, IDisposable
             return Task.CompletedTask;
         }));
 
-        _subscriptions.Add(GameEvents.AreaTick.Add(id, CreateAreaTicker));
+        if (_settings.AllowActionTiming)
+        {
+            // Watch only: false leaves the message to the server's own handler.
+            foreach (ushort opcode in (ushort[])[InstanceProtocol.UseSkillAtLocationId,
+                InstanceTransfer.UseSkillOnObjectId,
+                InstanceProtocol.LockstepMoveStartId, InstanceProtocol.LockstepUseOnObjectId,
+                InstanceProtocol.UseInstantSkillAtLocationId, InstanceProtocol.UseInstantSkillId])
+            {
+                _subscriptions.Add(GameEvents.Packet(opcode).Add(id, (player, msg) =>
+                {
+                    _actions.OnRequest(player, opcode, msg);
+                    return Task.FromResult(false);
+                }));
+            }
+            _subscriptions.Add(GameEvents.CharacterAtRest.Add(id, player =>
+            {
+                _actions.Forget(player);
+                return Task.CompletedTask;
+            }));
+        }
 
         _subscriptions.Add(GameEvents.Command(id, "overlay", ChatUsage, async (player, _) =>
         {
@@ -126,6 +152,7 @@ public sealed class OverlayMod : IMod, IDisposable
         _subscriptions.Clear();
         _bridge.Clear();
         _bridge.SetLogger(null);
+        _actions.Clear();
         _players.Clear();
         lock (_minimapCacheGate)
         {
@@ -163,6 +190,8 @@ public sealed class OverlayMod : IMod, IDisposable
     {
         // Zero-allocation fast path; skip completely when no overlay client has completed handshake.
         if (_bridge.ReadyClientCount <= 0 || bytes.Length < 2) return;
+        _actions.OnOutgoing(player, bytes);
+        if (!_settings.AllowPacketCounters) return;
         ushort opcode = BinaryPrimitives.ReadUInt16BigEndian(bytes);
         Interlocked.Increment(ref _outgoingCounts[opcode]);
         Interlocked.Increment(ref _totalOutgoing);
@@ -184,30 +213,24 @@ public sealed class OverlayMod : IMod, IDisposable
         return Volatile.Read(ref _outgoingRate);
     }
 
-    Func<Player, double, Task> CreateAreaTicker(Player owner)
+    /// <summary>How long the work of this area's last frames took. There is no global server tick: each area has its
+    /// own frames, and they stop while it is paused.</summary>
+    static (float Work, float MaxWork) FrameTiming(Player player, PlayerState state)
     {
-        double lastSent = double.NegativeInfinity;
-        double lastTickAt = double.NegativeInfinity;
-        float smoothedTickMs = 0f;
-        return (player, now) =>
+        long now = Environment.TickCount64;
+        // Budget() locks and copies the whole ring.
+        if (state.TimingAtMs != 0 && now - state.TimingAtMs < 1000) return state.Timing;
+        var frames = player.Frames.Budget().AsSpan();
+        if (frames.Length > 31) frames = frames[^31..];
+        if (frames.Length == 0) return default;
+        state.TimingAtMs = now;
+        double work = 0, most = 0;
+        foreach (ref readonly var frame in frames)
         {
-            if (double.IsFinite(lastTickAt))
-            {
-                float dtMs = (float)Math.Clamp((now - lastTickAt) * 1000.0, 0.0, 5000.0);
-                smoothedTickMs = smoothedTickMs <= 0f ? dtMs : (smoothedTickMs * 0.8f) + (dtMs * 0.2f);
-            }
-            lastTickAt = now;
-
-            if (!_bridge.IsPluginReady(player) || player.Closed || player.LeavingArea)
-                return Task.CompletedTask;
-
-            double intervalSec = _settings.SyncIntervalMs / 1000.0;
-            if (now - lastSent < intervalSec)
-                return Task.CompletedTask;
-
-            lastSent = now;
-            return SendSyncTickAsync(player, now, smoothedTickMs);
-        };
+            work += frame.TotalMs;
+            most = Math.Max(most, frame.TotalMs);
+        }
+        return state.Timing = ((float)(work / frames.Length), (float)most);
     }
 
     static HashSet<string>? ParseAllowedAccounts(string csv)
@@ -226,7 +249,7 @@ public sealed class OverlayMod : IMod, IDisposable
     {
         await SendHelloAckAsync(player).ConfigureAwait(false);
         await SendCommandListAsync(player).ConfigureAwait(false);
-        await SendSyncTickAsync(player, player.Clock.Elapsed.TotalSeconds, 0f).ConfigureAwait(false);
+        await SendSyncTickAsync(player).ConfigureAwait(false);
     }
 
     async Task<bool> OnOverlayMessageAsync(Player player, string messageType, string payloadJson)
@@ -255,7 +278,7 @@ public sealed class OverlayMod : IMod, IDisposable
                     return true;
 
                 case OverlayProtocol.SyncReqType:
-                    await SendSyncTickAsync(player, player.Clock.Elapsed.TotalSeconds, 0f).ConfigureAwait(false);
+                    await SendSyncTickAsync(player).ConfigureAwait(false);
                     return true;
 
                 case OverlayProtocol.MinimapReqType:
@@ -276,6 +299,10 @@ public sealed class OverlayMod : IMod, IDisposable
 
                 case OverlayProtocol.PacketReqType:
                     await HandlePacketReqAsync(player, root).ConfigureAwait(false);
+                    return true;
+
+                case OverlayProtocol.ActionReqType:
+                    await HandleActionReqAsync(player, root).ConfigureAwait(false);
                     return true;
 
                 default:
@@ -303,6 +330,8 @@ public sealed class OverlayMod : IMod, IDisposable
             w.WriteBoolean("accountAllowed", allowed);
             w.WriteString("accountName", account);
             w.WriteNumber("totalAreas", totalAreas);
+            w.WriteString("overlayVersion", _version);
+            w.WriteBoolean("allowActionTiming", _settings.AllowActionTiming && allowed);
             w.WriteEndObject();
         });
     }
@@ -556,10 +585,15 @@ public sealed class OverlayMod : IMod, IDisposable
             w.WriteEndObject();
         });
 
-    Task SendSyncTickAsync(Player player, double nowSeconds, float tickMs)
+    Task SendSyncTickAsync(Player player)
     {
         AreaLayout layout = player.Layout;
-        var (gx, gy) = player.Walk.Position(nowSeconds);
+        double now = player.Clock.Elapsed.TotalSeconds;
+        var (gx, gy) = player.Walk.Position(now);
+        var (faceX, faceY) = player.Walk.Facing(now);
+        bool moving = player.Walk.Moving(now);
+        var destination = player.Walk.Destination;
+        var timing = FrameTiming(player, _players.GetOrCreateValue(player));
         IPlayerWorld world = Program.WorldOf(player);
         var pools = player.Pools;
         string areaName = AreaTransitionCatalog.NameOf(layout.Hash) ?? layout.Id;
@@ -582,7 +616,7 @@ public sealed class OverlayMod : IMod, IDisposable
             w.WriteNumber("gridH", layout.GridH);
             w.WriteBoolean("hasWalkable", layout.Walkable is not null);
             w.WriteBoolean("serverGenerated", layout.ServerGenerated);
-            w.WriteNumber("tickMs", MathF.Round(tickMs, 2));
+            w.WriteNumber("tickMs", Program.FrameMs);
             w.WriteNumber("life", player.PlayerLife);
             w.WriteNumber("maxLife", pools.Life);
             w.WriteNumber("mana", player.PlayerMana);
@@ -602,6 +636,25 @@ public sealed class OverlayMod : IMod, IDisposable
             w.WriteNumber("serverGeneration", gen);
             w.WriteString("observedMode", player.Connection.LockstepConfirmed ? "lockstep"
                 : player.Connection.LockstepClient ? "unconfirmed" : "predictive");
+            w.WriteStartObject("details");
+            w.WriteNumber("objectId", player.Id);
+            w.WriteNumber("instance", player.InstanceNumber);
+            w.WriteNumber("classRow", player.Character.ClassRow);
+            w.WriteNumber("energyShield", player.EnergyShield.Current);
+            w.WriteNumber("maxEnergyShield", player.EnergyShield.Maximum);
+            w.WriteNumber("reservedLife", player.PlayerReservedLife);
+            w.WriteNumber("reservedMana", Math.Max(0, Game.ReservedMana(player)));
+            w.WriteNumber("facingX", faceX);
+            w.WriteNumber("facingY", faceY);
+            // Before the character has turned or walked the server answers (0, -1), and older ones (0, 0).
+            w.WriteBoolean("facingKnown", (faceX, faceY) != (0, 0) && (moving || (faceX, faceY) != (0, -1)));
+            w.WriteBoolean("moving", moving);
+            w.WriteNumber("destinationX", destination.X);
+            w.WriteNumber("destinationY", destination.Y);
+            w.WriteNumber("frame", player.Frames.Frame);
+            w.WriteNumber("workMs", MathF.Round(timing.Work, 3));
+            w.WriteNumber("maxWorkMs", MathF.Round(timing.MaxWork, 3));
+            w.WriteEndObject();
             w.WriteEndObject();
         });
     }
@@ -938,7 +991,9 @@ public sealed class OverlayMod : IMod, IDisposable
                     }
                     cd.LastSaveMs = nowMs;
                     Program.SaveUnsavedProgressNow("overlay Save now");
-                    await SendAckAsync(player, reqId, action, true, "Saved unsaved progress.").ConfigureAwait(false);
+                    // It reports a failed save only in the server log.
+                    await SendAckAsync(player, reqId, action, true,
+                        "Server ran a save. Its log reports any failure.").ConfigureAwait(false);
                     return;
                 }
 
@@ -1001,7 +1056,7 @@ public sealed class OverlayMod : IMod, IDisposable
                     await SendAckAsync(player, reqId, action, false, $"Unknown character action '{action}'.").ConfigureAwait(false);
                     return;
             }
-            await SendSyncTickAsync(player, player.Clock.Elapsed.TotalSeconds, 0f).ConfigureAwait(false);
+            await SendSyncTickAsync(player).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -1052,6 +1107,41 @@ public sealed class OverlayMod : IMod, IDisposable
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteEndObject();
+        });
+    }
+
+    Task HandleActionReqAsync(Player player, JsonElement root)
+    {
+        if (!_settings.AllowActionTiming || !IsAccountAllowed(player)
+            || _actions.Answer(player, NativeBridgeProtocol.GetLong(root, "session"),
+                NativeBridgeProtocol.GetLong(root, "after")) is not { } answer)
+            return Task.CompletedTask;
+        return _bridge.SendJsonAsync(player, OverlayProtocol.ActionRespType, w =>
+        {
+            w.WriteStartObject();
+            w.WriteNumber("session", answer.Session);
+            w.WriteNumber("serverTimeMs", answer.ServerTimeMs);
+            w.WriteNumber("lost", answer.Lost);
+            w.WriteBoolean("more", answer.More);
+            w.WriteStartArray("events");
+            foreach (var e in answer.Events)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("order", e.Order);
+                w.WriteNumber("timeMs", e.TimeMs);
+                w.WriteNumber("kind", e.Kind);
+                w.WriteNumber("objectId", e.ObjectId);
+                w.WriteNumber("skillId", e.SkillId);
+                w.WriteNumber("sequence", e.Sequence);
+                if (e.TargetId != 0) w.WriteNumber("targetId", e.TargetId);
+                w.WriteNumber("x", e.X);
+                w.WriteNumber("y", e.Y);
+                w.WriteNumber("stay", e.Stay);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteNumber("stay", answer.Stay);
             w.WriteEndObject();
         });
     }

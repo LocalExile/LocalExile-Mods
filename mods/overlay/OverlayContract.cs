@@ -25,6 +25,8 @@ public static class OverlayProtocol
     public const string ActionAckType = nameof(OverlayActionAck);
     public const string PacketReqType = nameof(OverlayPacketReq);
     public const string PacketRespType = nameof(OverlayPacketResp);
+    public const string ActionReqType = nameof(OverlayActionReq);
+    public const string ActionRespType = nameof(OverlayActionResp);
 
     /// <summary>Maximum base64 payload characters per minimap chunk to stay well under the 65,535-byte ruleset frame cap.</summary>
     public const int MinimapChunkChars = 36_000;
@@ -43,7 +45,10 @@ public sealed record OverlayHelloAck(
     bool AccountAllowed,
     string AccountName,
     int TotalAreas,
-    string? ServerBuild = null);
+    string? ServerBuild = null,
+    // Absent from overlays before 1.2.0, so null means "older server overlay".
+    string? OverlayVersion = null,
+    bool AllowActionTiming = false);
 
 public sealed record OverlayCmdEntry(string Name, string Usage, IReadOnlyList<string> Arguments);
 
@@ -83,7 +88,29 @@ public sealed record OverlaySyncTick(
     int OnlinePlayerCount,
     float OutgoingPacketsPerSec,
     int ServerGeneration = 0,
-    string? ObservedMode = null);
+    string? ObservedMode = null,
+    OverlaySyncDetails? Details = null);
+
+/// <summary>
+/// Sent since 1.2.0. <paramref name="FacingKnown"/> is false when the server only has its default direction.
+/// </summary>
+public sealed record OverlaySyncDetails(
+    uint ObjectId,
+    long Instance,
+    int ClassRow,
+    uint EnergyShield,
+    uint MaxEnergyShield,
+    uint ReservedLife,
+    uint ReservedMana,
+    int FacingX,
+    int FacingY,
+    bool FacingKnown,
+    bool Moving,
+    int DestinationX,
+    int DestinationY,
+    long Frame,
+    float WorkMs,
+    float MaxWorkMs);
 
 public sealed record OverlaySyncReq(ushort ExpectedHash = 0);
 
@@ -138,3 +165,40 @@ public sealed record OverlayPacketReq(bool Reset = false, int Limit = 128);
 public sealed record OverlayPacketCount(ushort Opcode, long Count);
 
 public sealed record OverlayPacketResp(long TotalOutgoing, float PacketsPerSec, IReadOnlyList<OverlayPacketCount> Outgoing);
+
+/// <summary>
+/// Asks for the server's own times of this character's actions after <paramref name="After"/>. The server records them
+/// only while these requests keep coming.
+/// </summary>
+public sealed record OverlayActionReq(long Session = 0, long After = 0);
+
+/// <summary>One thing the server did with an action. Times are the server's clock.</summary>
+/// <param name="Kind">1 request received, 2 start sent, 3 channel end sent, 4 instant skill request received, 5 instant
+/// skill use sent.</param>
+/// <param name="Sequence">Number shared with the client. 0 for Lockstep requests and instant skills, which have
+/// none.</param>
+/// <param name="Stay">Which stay in an area it belongs to. Object ids and numbers can repeat in the next one.</param>
+public sealed record OverlayServerAction(
+    long Order,
+    long TimeMs,
+    int Kind,
+    uint ObjectId,
+    ushort SkillId,
+    ushort Sequence,
+    uint TargetId = 0,
+    int X = 0,
+    int Y = 0,
+    long Stay = 0);
+
+/// <param name="Session">Changes when the server started recording again, so earlier actions are missing.</param>
+/// <param name="Lost">Actions dropped before the client asked for them.</param>
+/// <param name="More">Whether another request returns more at once.</param>
+/// <param name="Stay">The stay of the connection that answered. Events from before an area change carry an earlier
+/// one.</param>
+public sealed record OverlayActionResp(
+    long Session,
+    long ServerTimeMs,
+    long Lost,
+    bool More,
+    IReadOnlyList<OverlayServerAction> Events,
+    long Stay = 0);

@@ -26,7 +26,7 @@
       "type": "bool",
       "default": true,
       "label": "Allow minimap teleport",
-      "description": "Overlay UI toggle for right-click teleporting on the walkable minimap. This is not server-wide access control.",
+      "description": "Overlay UI toggle for teleporting from the minimap, the entity list and the World tab. This is not server-wide access control.",
       "applies": "now"
     },
     "allowPacketCounters": {
@@ -34,6 +34,13 @@
       "default": true,
       "label": "Collect packet opcode counters",
       "description": "Counts outgoing server-to-client opcodes while at least one overlay client is connected.",
+      "applies": "now"
+    },
+    "allowActionTiming": {
+      "type": "bool",
+      "default": true,
+      "label": "Send action times",
+      "description": "Lets the overlay's Actions page show when the server received and started your own character's actions. Recorded only while a player's overlay asks for it. By default it keeps asking once the page has been opened.",
       "applies": "now"
     },
     "syncIntervalMs": {
@@ -44,7 +51,7 @@
       "step": 50,
       "unit": "ms",
       "label": "Sync tick interval",
-      "description": "How often the server sends authoritative position and character sync ticks to connected overlay clients.",
+      "description": "How often a page with live values asks the server for position and character state, at most every 100 ms. Other pages ask once a second and a hidden overlay every two seconds, or less often if this is longer.",
       "applies": "now"
     },
     "allowedAccounts": {

@@ -2,7 +2,7 @@
   <!-- LECE client plugin for overlay: builds overlay.Client.dll.
        Resolves LocalExile.Client.Sdk (1.6.0+) from:
          1. NativeModsRoot (a LocalExile-ClientExtender checkout)
-         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.1.6.0.nupkg)
+         2. ClientSdkFeed (a folder holding LocalExile.Client.Sdk.<ClientSdkVersion>.nupkg)
          3. LocalExile's Client/nativemods-host/LocalExile.Client.Sdk.dll (when present in this workspace)
        With none present, restore and build do nothing so building every project under Mods/Source never fails. -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
@@ -30,6 +30,14 @@
     <EnableDefaultItems Condition="'$(_ClientSdk)' == ''">false</EnableDefaultItems>
     <RestoreAdditionalProjectSources Condition="'$(_ClientSdk)' == 'package'">$(RestoreAdditionalProjectSources);$(ClientSdkFeed)</RestoreAdditionalProjectSources>
 
+    <!-- LECE's action events are newer than SDK 1.9.0. Without them the overlay samples actions once per frame. -->
+    <ClientSdkVersion Condition="'$(ClientSdkVersion)' == ''">1.6.0</ClientSdkVersion>
+    <_SdkPlayerTypes>$(NativeModsDir)src\LocalExile.Client.Sdk\Engine\GameStateTypes.cs</_SdkPlayerTypes>
+    <_HasActionEvents Condition="'$(_ClientSdk)' == 'project' and Exists('$(_SdkPlayerTypes)')">$([System.IO.File]::ReadAllText('$(_SdkPlayerTypes)').Contains('record PlayerActionEvent'))</_HasActionEvents>
+    <_HasActionEvents Condition="'$(_ClientSdk)' == 'hostdll'">$([System.IO.File]::ReadAllText('$(_LocalHostSdkPath)').Contains('PlayerActionEvent'))</_HasActionEvents>
+    <_HasActionEvents Condition="'$(_ClientSdk)' == 'package' and $([MSBuild]::VersionGreaterThan('$(ClientSdkVersion)', '1.9.0'))">true</_HasActionEvents>
+    <DefineConstants Condition="'$(_HasActionEvents)' == 'true'">$(DefineConstants);LECE_ACTION_EVENTS</DefineConstants>
+
     <OutputPath Condition="'$(ModClientOutput)' != ''">$(ModClientOutput)</OutputPath>
     <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' != '' and '$(_ClientSdk)' != ''">$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))Client\Mods\overlay\</OutputPath>
     <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' == '' and '$(_ClientSdk)' == 'hostdll'">$(MSBuildThisFileDirectory)..\..\..\..\Client\Mods\overlay\</OutputPath>
@@ -41,7 +49,7 @@
 
     <!-- Compiled against LocalExile.Client.Sdk only (never copied: ClientModLoadContext unifies SDK from the host). -->
     <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.6.0" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="$(ClientSdkVersion)" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
     <Reference Include="LocalExile.Client.Sdk" Condition="'$(_ClientSdk)' == 'hostdll'">
       <HintPath>$(_LocalHostSdkPath)</HintPath>
       <Private>false</Private>
