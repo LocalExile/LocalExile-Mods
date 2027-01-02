@@ -63,7 +63,7 @@ Edit through Waypoint or `data/mods/overlay.json`:
 - `allowCharacterEdits` (default `true`)
 - `allowMinimapTeleport` (default `true`)
 - `allowPacketCounters` (default `true`)
-- `allowActionTiming` (default `true`): each player can see when the server received and started that player's own actions. This and the packet counters look at every message the server sends. With both off the overlay does not
+- `allowActionTiming` (default `true`): each player can see when the server received and started that player's own actions. This and the packet counters look at every message the server sends. With both off, the overlay looks at none of them
 - `syncIntervalMs` (`50..5000`, default `200`)
 - `allowedAccounts` (optional comma-separated allowlist; empty = all accounts for solo local play)
 - `language` (`en` default, or `zh-Hans`; exact values only, other tags are rejected and fall back to `en`)
